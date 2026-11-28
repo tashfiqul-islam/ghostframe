@@ -28,7 +28,7 @@ const THEMES: readonly Theme[] = ['dark', 'light']
 /** Each numbered section's band: its anchor's slug, its name, and a caption of three words or fewer. */
 const SECTIONS = [
   { slug: 'features', name: 'Features', caption: 'TIMELINE · FILES · STATUS LINE' },
-  { slug: 'install', name: 'Install', caption: 'TWO COMMANDS' },
+  { slug: 'install', name: 'Install', caption: 'STATUS LINE · SHELL · NEEDS' },
   { slug: 'keys', name: 'Keys', caption: 'PANE KEYBOARD ONLY' },
   { slug: 'how-it-works', name: 'How it works', caption: 'EVENTS · LEDGER · RENDER' },
   { slug: 'where-it-runs', name: 'Where it runs', caption: 'TERMINAL CLI ONLY' },

@@ -144,21 +144,10 @@ knows when you rewind. [The spec →](docs/design/cockpit.md)
 <a name="install"></a>
 <h3><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/band-install-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/band-install-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/band-install-dark.svg"><img alt="Install" src="docs/assets/readme/band-install-light.svg"></picture></h3>
 
-In a Claude Code session:
-
-```text
-/plugin marketplace add tashfiqul-islam/ghostframe
-/plugin install ghostframe@ghostframe
-```
-
-Cockpit is on as soon as the plugin loads. The status line is a one-time step of its own, because Claude Code reads its
-status line only from your settings:
-
-```text
-/ghostframe-statusline install
-```
-
-It shows the change to your `settings.json`, asks first, and keeps a backup. `uninstall` restores what you had.
+The three commands at the top install everything. Cockpit is on as soon as the plugin loads. The status line is the
+third command, a step of its own because Claude Code reads its status line only from your settings: it shows the
+change to your `settings.json`, asks first, and keeps a backup. `/ghostframe-statusline uninstall` restores what you
+had.
 
 <details>
 <summary><b>From your shell, updates, and uninstalling</b></summary>
