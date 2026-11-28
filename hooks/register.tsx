@@ -27,3 +27,4 @@ export const register: Register = (on, options) => {
   registerAgentRows(on)
   registerStatusline(on)
 }
+// throwaway probe for the pull request comment: a measured change
