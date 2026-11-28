@@ -118,3 +118,4 @@ jobs:
             ${{ runner.temp }}/perf/*.json
           retention-days: 14
           if-no-files-found: error
+# throwaway probe: a performance.yml-only change
