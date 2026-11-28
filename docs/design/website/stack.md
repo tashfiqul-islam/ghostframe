@@ -287,9 +287,10 @@ are thin: they ask site data and words, and render. Nothing else opens a reposit
 ```text
 site/
   README.md                    local dev, build and deploy, for a person
-  AGENTS.md                    what an agent needs that the tree and configs cannot say (below)
+  AGENTS.md                    what an agent needs that the tree and configs cannot say; CLAUDE.md imports it
+  mise.toml                    the site's tasks, the one place its commands live
   package.json  bun.lock  bunfig.toml
-  tsconfig.json                strict, Bun types, the .astro content mapper; fixtures excluded
+  tsconfig.json                Astro's strictest, then the repo's tsconfig.base.json; the .astro content mapper
   astro.config.ts              static output, directory pages, trailing slash
   playwright.config.ts         runs src/**/*.e2e.ts and tests/**/*.e2e.ts against the built site
   oxlint.config.ts             extends the repo's rules; type-aware on tsrs-lint
@@ -362,8 +363,8 @@ One job, `Site`, in `ci.yml` (ADR 0021), checked in the skeleton with actionlint
 2. If nothing in `site/`, `SITE_INPUTS` or the job changed against the base, succeed at once.
 3. Before 1.0.0 is tagged, fetch the release branch and write its `CHANGELOG.md` into the checkout.
 4. Set up Bun from `mise.toml`; `bun install --cwd site --frozen-lockfile --ignore-scripts`.
-5. `bun run --cwd site check`: both type checks, lint, format, specs, build (brand copy, Astro, `_headers`), site checks,
-   browser tests, Lighthouse. Chrome is the runner's own; no browser download.
+5. `mise -C site run check` (the `check` task in `site/mise.toml`): both type checks, lint, format, specs, build (brand
+   copy, Astro, `_headers`), site checks, browser tests, Lighthouse. Chrome is the runner's own; no browser download.
 
 Measured locally on the skeleton, on Windows: 74 s for the whole chain. Not measured on a Linux runner; the budget
 there is 4 minutes, and the first CI run of the build measures it.
@@ -525,29 +526,22 @@ not installed as a skill (only its CLI is on this machine), so its critique and 
 dropped at the owner's request. The research agents covered areas in groups (1, 2, 16; 3, 5; 4, 6; 7, 8; 9, 12, 14;
 10, 11; 13), not one agent per area.
 
-## Proposed site/AGENTS.md
+## site/AGENTS.md
 
-Added by the build, not by this change.
+The build wrote it from the draft that stood here: [site/AGENTS.md](../../../site/AGENTS.md) is the one source for
+agents working in `site/`, and `site/CLAUDE.md` imports it. Run everything with `mise run check` from `site/`.
 
-```markdown
-# site/
+## What the build changed
 
-The ghostframe website: Astro static output, plain TypeScript, plain CSS. Decisions: docs/decisions/0013 to 0028.
-Words for its parts: docs/design/website/GLOSSARY.md. Run everything with `bun run check`.
+Where the build settled something this file states otherwise, the build's choice holds:
 
-- Every file you write is TypeScript (.ts, .tsx) or .astro with TypeScript scripts. Generated JavaScript stays in
-  dist/; a site check fails on any other .js, .mjs, .cjs or .jsx.
-- Put a piece in the folder of its glossary section, named with the glossary's word: Piece.astro, piece.ts and
-  piece.e2e.ts side by side. An .astro script only imports its module and calls it.
-- Read repository facts and release notes through build/site-data only. A new repository file the site reads joins
-  SITE_INPUTS, and the CI job's list with it.
-- Write words in src/content/words.ts. A phone-only shorter string is the entry's `short`; facts never live there.
-- Take colours, spacing, motion values and breakpoints from src/styles/tokens.css. A new value is a new token.
-- Copy brand files unchanged: list them in BRAND_FILES. The check compares their bytes.
-- Name unit tests *.spec.ts and browser tests *.e2e.ts; the plugin's runner picks up *.test.ts.
-- Write the failing test first. Expected values come from the design, the real changelog or a literal.
-- In `.astro`, write `<script>`, not `<script lang="ts">`: an attribute makes Astro ship the script untranspiled.
-- Every page scores 100 in the four Lighthouse categories and passes every Agentic Browsing audit that counts. A new
-  form or a WebMCP tool makes another audit count: read ADR 0028 first. Never run Lighthouse with
-  --only-categories=agentic-browsing; its CLS audit errors.
-```
+- **Commands are mise tasks.** `site/mise.toml` holds every site command (`setup`, `typecheck`, `lint`, `test`,
+  `build`, `checks`, `e2e`, `lighthouse`, `check` and more), with sources so unchanged work is skipped;
+  `package.json` has no scripts.
+- **Isolated installs.** `site/bunfig.toml` sets `linker = "isolated"`: a package sees only what it declares.
+- **The repo's TypeScript options.** `site/tsconfig.json` extends `tsconfig.base.json` after Astro's strictest preset,
+  with three overrides, each with its reason beside it.
+- **`#build/` subpath imports.** `package.json`'s `imports` field maps `#build/*` to `build/*.ts`; a spec proves Bun,
+  tsc, tsrs and Astro's build all resolve it.
+- **DESIGN.md points at `tokens.css`.** It holds the design's rules and names tokens, never their values; the design
+  record spec holds it to that instead of comparing copies.
