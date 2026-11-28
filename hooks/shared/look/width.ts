@@ -74,15 +74,20 @@ const hex = (cp: number): string => `\\u${cp.toString(16).padStart(4, '0')}`
 // only this, and segmenting it costs about 30 times as much, which is every row of every redraw.
 const ONE_CELL = new RegExp(`^[${ONE_CELL_RANGES.map(([lo, hi]) => `${hex(lo)}-${hex(hi)}`).join('')}]*$`, 'u')
 
+/** Whether `widthOf` and `graphemesOf` answer `s` without segmenting it: it holds only `ONE_CELL_RANGES` code points. */
+export function takesFastPath(s: string): boolean {
+  return ONE_CELL.test(s)
+}
+
 /** The grapheme clusters of `s`: what a terminal draws as one character, so a cut never splits one. */
 export function graphemesOf(s: string): string[] {
-  if (ONE_CELL.test(s)) return s.split('')
+  if (takesFastPath(s)) return s.split('')
 
   return Array.from(graphemes.segment(s), g => g.segment)
 }
 
 export function widthOf(s: string): number {
-  return ONE_CELL.test(s) ? s.length : segmentedWidth(s)
+  return takesFastPath(s) ? s.length : segmentedWidth(s)
 }
 
 /** `widthOf` without its fast path: the full measure, which the fast path must always agree with. */

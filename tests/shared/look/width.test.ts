@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { ONE_CELL_RANGES, graphemesOf, segmentedWidth, stripAnsi, widthOf } from '../../../hooks/shared/look/width'
+import { ONE_CELL_RANGES, graphemesOf, segmentedWidth, stripAnsi, takesFastPath, widthOf } from '../../../hooks/shared/look/width'
 
 test('plain text and the empty string take one cell per character', () => {
   expect(widthOf('')).toBe(0)
@@ -77,22 +77,35 @@ test('the fast path never takes a zero-width or joining code point', () => {
   expect(graphemesOf('e\u0301x')).toEqual(['e\u0301', 'x'])
 })
 
-// The whole BMP, in 16 blocks of 4096 code points: one test for all of it took over the 5 s limit on a slow runner.
-for (let block = 0; block < 16; block++) {
-  const from = block * 0x1000
+// The fast path agrees with the full measure on every code point it takes ("the fast path is exact" above). A code point
+// it does not take goes to the full measure itself, so what must hold is that it takes nothing outside its ranges.
+// Comparing both measures on all 127k BMP strings segmented each one four times: 1 to 4 s on CI, past the 5 s limit
+// under load, and the same work again when split into 16 blocks.
+test('the fast path takes nothing outside its ranges: every BMP code point, every 61st above', () => {
+  const inRanges = (cp: number) => ONE_CELL_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi)
+  const wrong: string[] = []
 
-  test(`the fast path takes nothing the full measure would answer differently: U+${from.toString(16).padStart(4, '0')} to U+${(from + 0xfff).toString(16)}`, () => {
-    const wrong: string[] = []
+  for (let cp = 0; cp <= 0x10ffff; cp += cp < 0x10000 ? 1 : 61) {
+    if (cp >= 0xd800 && cp <= 0xdfff) continue
+    const ch = String.fromCodePoint(cp)
 
-    for (let cp = from; cp < from + 0x1000; cp++) {
-      if (cp >= 0xd800 && cp <= 0xdfff) continue
-      const ch = String.fromCodePoint(cp)
+    if (takesFastPath(ch) !== inRanges(cp) || takesFastPath(`a${ch}`) !== inRanges(cp)) wrong.push(cp.toString(16))
+  }
+  expect(wrong).toEqual([])
+})
 
-      for (const s of [ch, `a${ch}`]) {
-        if (widthOf(s) !== segmentedWidth(s)) wrong.push(`width ${cp.toString(16)}`)
-        if (JSON.stringify(graphemesOf(s)) !== JSON.stringify(clustersOf(s))) wrong.push(`clusters ${cp.toString(16)}`)
-      }
+test('a string the fast path does not take is measured in full, as the segmenter sees it (every 61st BMP code point)', () => {
+  const wrong: string[] = []
+
+  for (let cp = 0; cp <= 0xffff; cp += 61) {
+    if (cp >= 0xd800 && cp <= 0xdfff) continue
+    const ch = String.fromCodePoint(cp)
+
+    for (const s of [ch, `a${ch}`]) {
+      if (takesFastPath(s)) continue
+      if (widthOf(s) !== segmentedWidth(s)) wrong.push(`width ${cp.toString(16)}`)
+      if (JSON.stringify(graphemesOf(s)) !== JSON.stringify(clustersOf(s))) wrong.push(`clusters ${cp.toString(16)}`)
     }
-    expect(wrong).toEqual([])
-  })
-}
+  }
+  expect(wrong).toEqual([])
+})
