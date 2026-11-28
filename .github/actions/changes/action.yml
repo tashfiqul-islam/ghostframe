@@ -1,4 +1,4 @@
-name: Changes
+name: Detect changed areas
 description: >-
   Which jobs a change needs: tools/ci/map.ts sorts the changed files (each rule says what it guards), and this outputs
   each decision. Jobs skip with `if:`, never by a workflow's `on: paths`, so every required check still reports. A
@@ -43,12 +43,12 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Set up Bun (mise)
+    - name: Install Bun
       uses: $/.github/actions/setup
       with:
         install: 'false'
 
-    - name: Plan the jobs from the changed files (tools/ci/map.ts)
+    - name: Plan the jobs
       id: plan
       shell: bash
       env:

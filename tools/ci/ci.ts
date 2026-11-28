@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import { join, posix, resolve } from 'node:path'
 
 import { MARKER, OLD_MARKERS, ciDataOf, perfDataOf, render, selfTest as commentSelfTest, stateOf, type CiData, type State } from './comment'
-import { DECISION_IDS, DECISIONS, JOBS, RULES, planOf, ruleOf, runsIn, type Decision, type Job, type Plan, type Step } from './map'
+import { DECISION_IDS, DECISIONS, JOBS, RULES, WORKFLOW_TAGS, planOf, ruleOf, runsIn, type Decision, type Job, type Plan, type Step } from './map'
 
 const ROOT = resolve(import.meta.dirname, '..', '..')
 const WORKFLOWS = join(ROOT, '.github', 'workflows')
@@ -199,7 +199,7 @@ export function failureOf(job: string, step: Step, output: string, code: number)
   const shown = (errors.length > 0 ? errors : all.filter(Boolean)).slice(errors.length > 0 ? 0 : -20).slice(0, 20)
 
   return [
-    `### ❌ ${job}: ${step.id} (exit ${code})`,
+    `### ❌ ${step.name} (${job}, exit ${code})`,
     '',
     '```text',
     `$ ${step.run}`,
@@ -361,6 +361,69 @@ function sparseProblems(): string[] {
   return problems
 }
 
+/**
+ * Why a step's name breaks the naming rules (docs/development/ci.md, "Names"), or undefined when it keeps them: an
+ * imperative phrase of 2 to 5 words in sentence case, with no version, SHA, URL, `@` or expression in it.
+ * @param name the step's name, undefined when it has none
+ * @returns the reason, or undefined
+ */
+export function stepNameProblem(name: string | undefined): string | undefined {
+  if (name === undefined || name.trim() === '') return 'has no name'
+  const words = name.trim().split(/\s+/).length
+
+  if (words < 2 || words > 5) return `"${name}" has ${words} words, not 2 to 5`
+  if (!/^[A-Z]/.test(name)) return `"${name}" does not start with a capital`
+  if (/@|:\/\/|\$\{\{|\bv?\d+\.\d+|\b[0-9a-f]{7,40}\b|[`()]/.test(name)) return `"${name}" holds a version, SHA, URL, @, expression, backtick or parenthesis`
+
+  return undefined
+}
+
+/**
+ * The names: each workflow's tag and each job's name are the map's (a matrix job's name may add ` · ${{ matrix.label }}`),
+ * every step in every workflow and composite action keeps the naming rules, and a step run through ci.ts has the name
+ * the map gives it.
+ * @returns the problems
+ */
+function nameProblems(): string[] {
+  const problems: string[] = []
+  const stepsIn = (where: string, steps: unknown[]): void => {
+    for (const [i, st] of steps.entries()) {
+      const problem = stepNameProblem(text(field(st, 'name')) || undefined)
+
+      if (problem !== undefined) problems.push(`${where}: step ${i + 1} ${problem}`)
+      const m = /tools\/ci\/ci\.ts step (\S+) (\S+)/.exec(text(field(st, 'run')))
+      const mapped = m === null ? undefined : JOBS.find(j => j.job === m[1] && j.workflow.length > 0)?.steps?.find(x => x.id === m[2])
+
+      if (mapped !== undefined && text(field(st, 'name')) !== mapped.name)
+        problems.push(`${where}: step ${m?.[1]} ${m?.[2]} is named "${text(field(st, 'name'))}", not the map's "${mapped.name}"`)
+    }
+  }
+
+  for (const file of readdirSync(WORKFLOWS).filter(f => f.endsWith('.yml'))) {
+    const wf = Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), 'utf8'))
+
+    if (text(field(wf, 'name')) !== WORKFLOW_TAGS[file])
+      problems.push(`${file}: named "${text(field(wf, 'name'))}", not its tag "${WORKFLOW_TAGS[file] ?? '(none in map.ts)'}"`)
+    for (const [id, job] of entries(field(wf, 'jobs'))) {
+      const mapped = JOBS.find(j => j.workflow === file && j.job === id)
+      const name = text(field(job, 'name'))
+
+      if (mapped !== undefined && name !== mapped.name && name !== `${mapped.name} · \${{ matrix.label }}`)
+        problems.push(`${file}: job ${id} is named "${name}", not the map's "${mapped.name}"`)
+      stepsIn(`${file} job ${id}`, list(field(job, 'steps')))
+    }
+  }
+  for (const action of readdirSync(join(ROOT, '.github', 'actions'))) {
+    const yml = Bun.YAML.parse(readFileSync(join(ROOT, '.github', 'actions', action, 'action.yml'), 'utf8'))
+
+    if (stepNameProblem(text(field(yml, 'name')) || undefined) !== undefined)
+      problems.push(`.github/actions/${action}: its name ${stepNameProblem(text(field(yml, 'name')) || undefined)}`)
+    stepsIn(`.github/actions/${action}`, list(field(field(yml, 'runs'), 'steps')))
+  }
+
+  return problems
+}
+
 /** The checks: every workflow job is in the map and every job and step the map names exists, and every tracked file has a rule. */
 function check(): string[] {
   const problems: string[] = []
@@ -401,7 +464,7 @@ function check(): string[] {
   const outputs = field(Bun.YAML.parse(readFileSync(join(ROOT, '.github', 'actions', 'changes', 'action.yml'), 'utf8')), 'outputs')
 
   for (const d of DECISION_IDS) if (field(outputs, d) === undefined) problems.push(`.github/actions/changes: no output ${d}`)
-  problems.push(...sparseProblems())
+  problems.push(...sparseProblems(), ...nameProblems())
   for (const f of lines(git('ls-files')))
     if (ruleOf(f).id === 'unclassified') problems.push(`${f} matches no rule in tools/ci/map.ts (so every pull request that touches it runs everything)`)
 
@@ -499,7 +562,7 @@ function selfTest(): void {
   const report = reportOf(docsOnly, { changes: 'success', check: 'skipped', docs: 'failure', tests: 'skipped', dependencies: 'success' }, 'https://x/runs/42')
 
   eq(report.startsWith('## CI'), true, 'report: its heading first')
-  eq(report.includes('**CI failed:** Docs.'), true, 'report: names the failed job')
+  eq(report.includes('**CI failed:** Docs and links.'), true, 'report: names the failed job')
   eq(report.includes('reproduce with `mise run ci:run -- docs`'), true, 'report: the local command')
   eq(report.includes('`gh run view 42 --log-failed`'), true, 'report: where the first errors are')
   eq(reportOf(docsOnly, { changes: 'success', check: 'skipped', docs: 'success' }, 'u').includes('**CI passed.**'), true, 'report: passed')
@@ -516,10 +579,10 @@ function selfTest(): void {
     }),
     {
       passed: false,
-      failed: [{ name: 'Quality gate', local: 'mise run ci:run -- check' }],
+      failed: [{ name: 'Lint, types and format', local: 'mise run ci:run -- check' }],
       areas: ['perf', 'statusline'],
-      ran: ['Quality gate', 'Tests', 'Dependency review', 'Conventional title', 'Performance'],
-      skipped: ['Docs', 'Repo settings']
+      ran: ['Lint, types and format', 'Test suite', 'Dependency review', 'Title format', 'Benchmark budgets'],
+      skipped: ['Docs and links', 'Repo settings']
     },
     'ci data: the failure with its command, the areas, what ran and skipped'
   )
@@ -529,14 +592,22 @@ function selfTest(): void {
   eq(sparseHas(['/tools/ci/', '/mise.toml'], 'tools/bench/budgets.ts'), false, 'sparse: a folder left out')
   eq(sparseHas(['/tools/ci/', '/mise.toml'], 'tools/ci/map.ts') && sparseHas(['/mise.toml'], 'mise.toml'), true, 'sparse: a folder and a file kept')
 
-  const failure = failureOf('check', { id: 'lint', run: 'bun run lint' }, 'ok line\nsrc/a.ts:3 error: no-unused\n 12 pass\n 0 fail\n', 1)
+  const failure = failureOf(
+    'check',
+    { id: 'lint', name: 'Lint TypeScript', run: 'bun run lint' },
+    'ok line\nsrc/a.ts:3 error: no-unused\n 12 pass\n 0 fail\n',
+    1
+  )
 
   eq(failure.includes('src/a.ts:3 error: no-unused') && !failure.includes('0 fail'), true, 'failure: the error lines, not the pass counts')
   eq(failure.includes('`mise run ci:run -- check`'), true, 'failure: the job to rerun')
   eq(
-    failureOf('check', { id: 'actionlint', run: 'if [ -n "$GITHUB_ACTIONS" ]; then actionlint -format x; fi', repro: 'actionlint' }, 'e: error', 1).includes(
-      'Reproduce: `actionlint`'
-    ),
+    failureOf(
+      'check',
+      { id: 'actionlint', name: 'Lint workflows', run: 'if [ -n "$GITHUB_ACTIONS" ]; then actionlint -format x; fi', repro: 'actionlint' },
+      'e: error',
+      1
+    ).includes('Reproduce: `actionlint`'),
     true,
     'failure: the local command, not the CI-only one'
   )
@@ -566,7 +637,7 @@ if (import.meta.main) {
 
       for (const job of jobs) {
         console.log(`\n== ${job.name}${job.job === 'tests' ? ` (on this system only; CI runs it on three)` : ''}`)
-        const steps = job.steps?.filter(s => only.length > 0 || stepRuns(s, plan)) ?? [{ id: job.job, run: job.local ?? '' }]
+        const steps = job.steps?.filter(s => only.length > 0 || stepRuns(s, plan)) ?? [{ id: job.job, name: job.name, run: job.local ?? '' }]
 
         for (const s of steps) {
           // oxlint-disable-next-line eslint/no-await-in-loop -- one step after another, as CI runs them, each output whole

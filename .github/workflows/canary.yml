@@ -1,5 +1,5 @@
-name: Canary
-run-name: 'Canary · latest Claude Code · ${{ github.event_name }}'
+name: CANARY
+run-name: 'CANARY · latest Claude Code · ${{ github.event_name }}'
 
 # ghostframe draws through Claude Code's plugin API and render sites, which change with the engine. Once a week, and on
 # demand, this runs the checks against the latest Claude Code instead of the pinned one, so an engine change shows up
@@ -23,51 +23,58 @@ defaults:
 
 jobs:
   canary:
-    name: Latest Claude Code (${{ matrix.os }})
+    name: 'Engine canary · ${{ matrix.label }}'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        # The label names the check, so a runner image upgrade never renames it.
+        include:
+          - label: Ubuntu
+            os: ubuntu-24.04
+          - label: Windows
+            os: windows-2025
+          - label: macOS
+            os: macos-15
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     permissions:
       contents: read # check out this repo
     steps:
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up toolchain (mise)
+      - name: Install the toolchain
         uses: $/.github/actions/setup
         with:
           tools: bun
           install: 'false'
 
-      - name: Install the latest Claude Code (checked against its release manifest)
+      - name: Install latest Claude Code
         id: cli
         uses: $/.github/actions/claude
         with:
           version: latest
 
-      - name: Validate plugin (claude plugin validate)
+      - name: Validate the plugin
         run: claude plugin validate .
 
-      - name: Run the plugin's tests (claude plugin test)
+      - name: Run the plugin tests
         if: ${{ !cancelled() }}
         run: claude plugin test .
 
-      - name: Run the status line's unit tests (bun test)
+      - name: Run the status line specs
         if: ${{ !cancelled() }}
         run: bun test ./statusline
 
-      - name: Run the live checks' own unit tests (bun test, no session)
+      - name: Run the live check tests
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: |
           bun install --cwd tools/live --frozen-lockfile --ignore-scripts
           cd tools/live && bun test
 
-      - name: Say which Claude Code was tested, and whether it is inside ghostframe's range
+      - name: Report the tested engine
         if: ${{ always() && steps.cli.outputs.version != '' }}
         env:
           TESTED: ${{ steps.cli.outputs.version }}

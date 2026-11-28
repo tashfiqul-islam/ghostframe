@@ -8,7 +8,7 @@ holds the budgets it is held to, how to run the benchmarks that check them, and 
 - [Profile with GHOSTFRAME_PERF=1](#profile-with-ghostframe_perf1)
 - [The fixtures](#the-fixtures)
 - [In CI](#in-ci)
-- [The Performance check](#the-performance-check)
+- [The Benchmark budgets check](#the-benchmark-budgets-check)
 
 ## The budgets
 
@@ -51,12 +51,12 @@ runs in it: it costs about 3 ms at 50 kept turns, in a moment when no hook runs.
 
 CI has budgets of its own, in the same file:
 
-| Budget          | Limit                                                     | Why                                                           |
-| --------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
-| `ciRequired`    | a pull request's required checks, push to green, 10 min   | short enough to wait for; the jobs run side by side           |
-| `ciTests`       | each Tests job (Ubuntu, Windows, macOS) in 4 min          | the suite itself is 2 to 4 min on a shared runner             |
-| `ciQualityGate` | the Quality gate in 3 min                                 | it no longer runs the plugin's tests, which the Tests jobs do |
-| `ciPerformance` | the Performance check in 10 min, main's and the PR's runs | inside the required checks' 10, side by side with them        |
+| Budget          | Limit                                                           | Why                                                                |
+| --------------- | --------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `ciRequired`    | a pull request's required checks, push to green, 10 min         | short enough to wait for; the jobs run side by side                |
+| `ciTests`       | each Test suite job (Ubuntu, Windows, macOS) in 4 min           | the suite itself is 2 to 4 min on a shared runner                  |
+| `ciQualityGate` | the Lint, types and format job in 3 min                         | it no longer runs the plugin's tests, which the Test suite jobs do |
+| `ciPerformance` | the Benchmark budgets check in 10 min, main's and the PR's runs | inside the required checks' 10, side by side with them             |
 
 Every job's `timeout-minutes` is about twice its budget, so a hang fails in minutes. The live benchmark has no limit:
 it runs on `main` only, nightly and on each push, never on a pull request.
@@ -188,13 +188,13 @@ ghostframe-off run, so they are not scaled.
   `bun tools/bench/run.ts --live` on `windows-2025`, on every push to `main` and nightly. It reports only (the job
   summary) and never blocks; the Performance comment links its latest run. Its drift job, on `ubuntu-24.04`, keeps the
   budget drift issue (below).
-- **Performance** ([`performance.yml`](../../.github/workflows/performance.yml)): on every pull request, below.
+- **PERF / Benchmark budgets** ([`performance.yml`](../../.github/workflows/performance.yml)): on every pull request, below.
 
-## The Performance check
+## The Benchmark budgets check
 
-Every pull request gets a check named **Performance** and its line and biggest moves in the pull request's one comment
+Every pull request gets a check named **Benchmark budgets** (`PERF / Benchmark budgets`) and its line and biggest moves in the pull request's one comment
 ([ci.md](ci.md#what-a-pull-request-says)). The full report (every measure, its interval and the rules) is a check run
-of the repo's app, **Performance report**, on the commit; until the app is set up, the Performance run's job summary.
+of the repo's app, **Full report**, on the commit; until the app is set up, the PERF run's job summary.
 
 ### How it compares
 
@@ -254,7 +254,7 @@ yellow, never red.
 
 A pull request over a budget blocks only when it is also slower than `main`, so `main` itself is held to the budgets:
 the Benchmarks workflow's drift job ([`tools/bench/drift.ts`](../../tools/bench/drift.ts)) measures `main` on every push
-and nightly as the Performance check does (three runs, pooled), and keeps one issue open, titled "Performance: main is
+and nightly as the Benchmark budgets check does (three runs, pooled), and keeps one issue open, titled "Performance: main is
 over a budget", naming each measure over in two drift runs in a row with `main`'s numbers (one slow runner puts all
 three runs over at once). It updates that issue, never opens a second, closes it once `main` is back within every
 budget, and blocks no pull request.
@@ -293,12 +293,12 @@ blocks the merge. A renamed file counts by both its names.
 
 ### Required
 
-The check blocks merging: `Performance` is one of the `main` ruleset's required status checks
-([`.github/rulesets/main.json`](../../.github/rulesets/main.json), the live ruleset's copy), beside `CI`,
-`Conventional title` and `Dependency review` ([ci.md](ci.md)):
+The check blocks merging: `Benchmark budgets` is one of the `main` ruleset's required status checks
+([`.github/rulesets/main.json`](../../.github/rulesets/main.json), the live ruleset's copy), beside `Merge gate`,
+`Title format` and `Dependency review` ([ci.md](ci.md)):
 
 ```json
-{ "context": "Performance", "integration_id": 15368 }
+{ "context": "Benchmark budgets", "integration_id": 15368 }
 ```
 
 The ruleset is applied by a maintainer, not by CI: change the live one and this file together. A pull request opened

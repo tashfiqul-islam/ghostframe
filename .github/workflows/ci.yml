@@ -34,7 +34,7 @@ env:
 # request's CI comment.
 jobs:
   changes:
-    name: Changes
+    name: Change detection
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -51,18 +51,18 @@ jobs:
       site: ${{ steps.changes.outputs.site }}
     steps:
       # The merge commit and its first parent, the base as it is now: enough to list the pull request's files.
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: Plan the jobs from the changed files (tools/ci/map.ts)
+      - name: Plan the jobs
         id: changes
         uses: $/.github/actions/changes
 
   check:
-    name: Quality gate
+    name: Lint, types and format
     needs: changes
     if: needs.changes.outputs.gate == 'true'
     runs-on: ubuntu-24.04
@@ -71,18 +71,18 @@ jobs:
     permissions:
       contents: read # check out this repo
     steps:
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up toolchain (mise) and dev tools (tools/)
+      - name: Install the toolchain
         id: setup
         uses: $/.github/actions/setup
         with:
           tools: bun actionlint zizmor shellcheck lychee rumdl
 
-      - name: Install Claude Code CLI (pinned, checksum-verified)
+      - name: Install Claude Code
         id: cli
         uses: $/.github/actions/claude
         with:
@@ -93,70 +93,70 @@ jobs:
       # (tsconfig.json) and the type-aware lint rules need the engine's generated declarations, which only a local
       # session writes (Claude Code's early-access API file, never committed), so they run in the local gate only. The
       # dev tools (tools/tsconfig.json) need only Bun's types, so they are type-checked here, by tsrs.
-      - name: Check the repo is TypeScript-only (no tracked JavaScript)
+      - name: Forbid tracked JavaScript
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check lint-js
 
-      - name: Check the hooks' module boundaries (shared, cockpit, transcript) and the screens list
+      - name: Check module boundaries
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check boundaries
 
-      - name: Check README.md, its art and the engine range it repeats (readme.ts, readme-art.ts, engines.ts)
+      - name: Check the README
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.readme == 'true' }}
         run: bun tools/ci/ci.ts step check readme
 
-      - name: Type-check the dev tools (tsrs, tools/tsconfig.json)
+      - name: Type-check the dev tools
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check typecheck-tools
 
-      - name: Check the first Cockpit spec regenerates byte for byte (mockgen)
+      - name: Check the Cockpit spec
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check mockgen
 
       # The plugin's tests run in the Tests jobs, on all three systems; running them here too doubled this job's time.
-      - name: Validate plugin (claude plugin validate)
+      - name: Validate the plugin
         if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check validate
 
-      - name: Check the Performance check's rating rules (tools/bench/compare.ts)
+      - name: Check the rating rules
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check rating-rules
 
-      - name: Check the budget drift guard's issue logic (tools/bench/drift.ts)
+      - name: Check the drift guard
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check drift-guard
 
-      - name: Check the CI map against the workflows and the tracked files (tools/ci/map.ts)
+      - name: Check the CI map
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check ci-map
 
-      - name: Lint TypeScript (oxlint, syntax rules)
+      - name: Lint TypeScript
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check lint
 
-      - name: Check formatting (oxfmt)
+      - name: Check formatting
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check format
 
-      - name: Lint workflows (actionlint)
+      - name: Lint workflows
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check actionlint
 
-      - name: Audit workflows (zizmor)
+      - name: Audit workflows
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check zizmor
 
-      - name: Lint shell scripts (shellcheck)
+      - name: Lint shell scripts
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check shellcheck
 
-      - name: Lint the Markdown and check its links and anchors (rumdl, lychee offline)
+      - name: Check Markdown and links
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check docs
 
   # A change with no code: the Quality gate's Markdown checks alone, and README's when it changes.
   docs:
-    name: Docs
+    name: Docs and links
     needs: changes
     if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-24.04
@@ -164,21 +164,21 @@ jobs:
     permissions:
       contents: read # check out this repo
     steps:
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up toolchain (mise) and dev tools (tools/)
+      - name: Install the toolchain
         id: setup
         uses: $/.github/actions/setup
         with:
           tools: bun lychee rumdl
 
-      - name: Lint the Markdown and check its links and anchors (rumdl, lychee offline)
+      - name: Check Markdown and links
         run: bun tools/ci/ci.ts step docs docs
 
-      - name: Check README.md, its art and the engine range it repeats (readme.ts, readme-art.ts, engines.ts)
+      - name: Check the README
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.readme == 'true' }}
         run: bun tools/ci/ci.ts step docs readme
 
@@ -193,15 +193,15 @@ jobs:
     permissions:
       contents: read # check out this repo
     steps:
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up toolchain (mise) and dev tools (tools/)
+      - name: Install the toolchain
         uses: $/.github/actions/setup
 
-      - name: Check the repo settings' JSON and YAML parse and are formatted
+      - name: Check repo settings
         run: bun tools/ci/ci.ts step settings settings
 
   # ghostframe runs wherever Claude Code does, so its tests run on all three systems whenever source or tests change:
@@ -209,18 +209,22 @@ jobs:
   # breaks. The plugin's tests (claude plugin test, the pinned CLI) and the status line's specs (bun test); the status
   # line alone runs its specs alone. The live checks need a signed-in session: docs/development/live-checks.md.
   tests:
-    name: Tests (${{ matrix.os }})
+    name: 'Test suite · ${{ matrix.label }}'
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     strategy:
       fail-fast: false
       matrix:
+        # The label names the check (Test suite · Ubuntu), so a runner image upgrade never renames it.
         include:
-          - os: ubuntu-24.04
+          - label: Ubuntu
+            os: ubuntu-24.04
             sha256: LINUX_X64
-          - os: windows-2025
+          - label: Windows
+            os: windows-2025
             sha256: WIN32_X64
-          - os: macos-15
+          - label: macOS
+            os: macos-15
             sha256: DARWIN_ARM64
     runs-on: ${{ matrix.os }}
     # Budget 4 minutes (tools/bench/budgets.ts, ciTests); twice that, so a hang fails fast.
@@ -228,29 +232,29 @@ jobs:
     permissions:
       contents: read # check out this repo
     steps:
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up toolchain (mise)
+      - name: Install the toolchain
         uses: $/.github/actions/setup
         with:
           tools: bun
           install: 'false'
 
-      - name: Install Claude Code CLI (pinned, checksum-verified)
+      - name: Install Claude Code
         if: needs.changes.outputs.plugin_tests == 'true'
         uses: $/.github/actions/claude
         with:
           version: ${{ env.CLAUDE_CODE_VERSION }}
           sha256: ${{ matrix.sha256 == 'WIN32_X64' && env.CLAUDE_CODE_SHA256_WIN32_X64 || matrix.sha256 == 'DARWIN_ARM64' && env.CLAUDE_CODE_SHA256_DARWIN_ARM64 || env.CLAUDE_CODE_SHA256_LINUX_X64 }}
 
-      - name: Run the plugin's tests (claude plugin test)
+      - name: Run the plugin tests
         if: needs.changes.outputs.plugin_tests == 'true'
         run: bun tools/ci/ci.ts step tests plugin
 
-      - name: Run the status line's unit tests (bun test)
+      - name: Run the status line specs
         if: ${{ !cancelled() }}
         run: bun tools/ci/ci.ts step tests statusline
 
@@ -265,7 +269,7 @@ jobs:
     permissions:
       contents: read # read the dependency diff
     steps:
-      - name: Review dependency changes for vulnerabilities
+      - name: Review new dependencies
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: moderate
@@ -275,7 +279,7 @@ jobs:
   # the result, each job's reason and each failure's local command to its summary and, through
   # performance-comment.yml, to the pull request's one comment.
   ci:
-    name: CI
+    name: Merge gate
     needs: [changes, check, docs, settings, tests, dependencies]
     if: always()
     runs-on: ubuntu-24.04
@@ -287,7 +291,7 @@ jobs:
       # each of its steps goes on when it fails, and says so in the summary (the next step).
       # tools/ci, what it imports (ci.ts --check holds the list to its imports), and the two commits the
       # change-detection job planned from: the report plans again from them.
-      - name: Check out tools/ci and what it imports
+      - name: Check out the report tools
         id: checkout
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -301,7 +305,7 @@ jobs:
             /.github/
           sparse-checkout-cone-mode: false
 
-      - name: Set up Bun (mise)
+      - name: Install Bun
         id: setup
         if: steps.checkout.outcome == 'success'
         continue-on-error: true
@@ -309,7 +313,7 @@ jobs:
         with:
           install: 'false'
 
-      - name: Say what ran and why (the summary, and the comment's upload)
+      - name: Write the CI report
         id: report
         if: steps.setup.outcome == 'success'
         continue-on-error: true
@@ -321,7 +325,7 @@ jobs:
           printf '%s\n' "$PR" > "$RUNNER_TEMP/ci-comment/pr.txt"
           bun tools/ci/ci.ts report --out "$RUNNER_TEMP/ci-comment/ci.json"
 
-      - name: Keep the CI comment for the comment job
+      - name: Upload the CI report
         id: upload
         if: steps.report.outcome == 'success' && github.event_name == 'pull_request'
         continue-on-error: true
@@ -332,7 +336,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-      - name: Say so when the report failed (it never fails the check)
+      - name: Flag a failed report
         if: steps.checkout.outcome != 'success' || steps.setup.outcome != 'success' || steps.report.outcome != 'success' || (github.event_name == 'pull_request' && steps.upload.outcome != 'success')
         env:
           OUTCOMES: checkout ${{ steps.checkout.outcome }}, setup ${{ steps.setup.outcome }}, report ${{ steps.report.outcome }}, upload ${{ steps.upload.outcome }}
@@ -342,7 +346,7 @@ jobs:
 
       # The verdict, from the jobs' results alone: pass when each passed or skipped itself, fail on any failure or
       # cancellation. No checkout, no tool: nothing but the results can fail it.
-      - name: Pass only if every job passed or was skipped
+      - name: Decide the merge gate
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |

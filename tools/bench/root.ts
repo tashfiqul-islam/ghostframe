@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 
 const REPO = resolve(import.meta.dirname, '..', '..')
-/** The plugin itself: from `plugin` when one is named (the Performance check measures main's with this tree's harness). */
+/** The plugin itself: from `plugin` when one is named (the Benchmark budgets check measures main's with this tree's harness). */
 const PLUGIN = ['.claude-plugin', 'hooks', 'types']
 /** The harness: always this tree's, so both sides of a comparison are measured with the same benchmark. */
 const COPIED = [join('tests', 'support'), join('tests', 'fixtures'), join('tests', 'tsconfig.json'), join('tools', 'perf', 'probe', 'hooks')]

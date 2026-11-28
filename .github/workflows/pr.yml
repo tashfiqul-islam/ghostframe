@@ -1,5 +1,5 @@
-name: Pull request checks
-run-name: 'Pull request checks · #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}'
+name: PR
+run-name: 'PR · #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}'
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ jobs:
   # as passed, so a body-only edit that skipped it would hide a failing title. Required checks are recorded per commit
   # and never carried forward, so every push needs a fresh result. Only the files commitlint needs are checked out.
   title:
-    name: Conventional title
+    name: Title format
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
@@ -28,7 +28,7 @@ jobs:
     permissions:
       contents: read # check out the commitlint config
     steps:
-      - name: Check out tools/ (commitlint config and lockfile)
+      - name: Check out commitlint config
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -38,10 +38,10 @@ jobs:
             /.github/actions/
           sparse-checkout-cone-mode: false
 
-      - name: Set up Bun (mise) and dev tools (tools/)
+      - name: Install Bun and tools
         uses: $/.github/actions/setup
 
-      - name: Lint the title with commitlint (same rules as the commit-msg hook)
+      - name: Lint the PR title
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$TITLE" | bun run --cwd tools commitlint --verbose

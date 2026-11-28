@@ -1,4 +1,4 @@
-// The Performance check's verdict (docs/development/performance.md, "The Performance check"): main's and the pull
+// The Benchmark budgets check's verdict (docs/development/performance.md, "The Benchmark budgets check"): main's and the pull
 // request's harness reports, several runs each, compared measure by measure (one taken from samples by every run's
 // samples, pooled: its mean at a seeded two-level bootstrap's 99% interval; any other by its median), each measure
 // rated, and the pull request comment that says so. Exits 1 when a measure is red and the pull request is not perf-accepted.

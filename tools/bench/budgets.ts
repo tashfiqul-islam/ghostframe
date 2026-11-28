@@ -83,22 +83,22 @@ export const BUDGETS: Readonly<Record<BudgetName, Budget>> = {
     why: 'A pull request’s required checks, push to all green, in 10 minutes of wall time: short enough to wait for rather than switch away from. The jobs run side by side, so the slowest one sets it.'
   },
   ciTests: {
-    label: 'Tests job',
+    label: 'Test suite',
     limit: 4,
     unit: 'min',
-    why: 'Each Tests job (Ubuntu, Windows, macOS) in 4 minutes: the suite itself takes 2 to 4 on a shared runner, so this is the suite and its setup with nothing else. Its timeout is twice this, so a hang fails fast.'
+    why: 'Each Test suite job (Ubuntu, Windows, macOS) in 4 minutes: the suite itself takes 2 to 4 on a shared runner, so this is the suite and its setup with nothing else. Its timeout is twice this, so a hang fails fast.'
   },
   ciQualityGate: {
-    label: 'Quality gate',
+    label: 'Lint, types and format',
     limit: 3,
     unit: 'min',
-    why: 'The Quality gate in 3 minutes: types, lint, format, workflows and docs are each seconds; the plugin’s tests run in the Tests jobs, not again here. Its timeout is twice this.'
+    why: 'The Lint, types and format job in 3 minutes: types, lint, format, workflows and docs are each seconds; the plugin’s tests run in the Test suite jobs, not again here. Its timeout is twice this.'
   },
   ciPerformance: {
-    label: 'Performance check',
+    label: 'Benchmark budgets',
     limit: 10,
     unit: 'min',
-    why: 'The Performance check in 10 minutes, main’s runs and the pull request’s together: inside the required checks’ 10, side by side with them. That is why it runs the harness alone (the live benchmark runs on main) and Cockpit on alone (only on is budgeted). Its timeout is twice this.'
+    why: 'The Benchmark budgets check in 10 minutes, main’s runs and the pull request’s together: inside the required checks’ 10, side by side with them. That is why it runs the harness alone (the live benchmark runs on main) and Cockpit on alone (only on is budgeted). Its timeout is twice this.'
   }
 }
 

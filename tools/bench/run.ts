@@ -208,7 +208,7 @@ const report = argOf('--report')
 
 if (report !== undefined) writeFileSync(report, readFileSync(out))
 console.log(`\n${checks.filter(c => !c.ok).length} of ${checks.length} over budget. Full numbers: ${out}`)
-if (process.env['GITHUB_STEP_SUMMARY'] !== undefined) {
+if ((process.env['GITHUB_STEP_SUMMARY'] ?? '') !== '') {
   writeFileSync(
     process.env['GITHUB_STEP_SUMMARY'],
     checks.map(c => `| ${c.ok ? '✅' : '❌'} | ${c.budget} | ${c.measure} | ${fmt(c.value)} | ${fmt(c.limit)} |`).join('\n'),

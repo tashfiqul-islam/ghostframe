@@ -1,4 +1,4 @@
-// The Performance check (docs/development/performance.md): main's plugin and this checkout's, measured by this
+// The Benchmark budgets check (docs/development/performance.md): main's plugin and this checkout's, measured by this
 // checkout's harness, in turns on one machine (main, PR; PR, main; main, PR), then compared by tools/bench/compare.ts.
 // Taking turns spreads any drift in the machine's speed over both sides.
 //
@@ -32,7 +32,8 @@ for (let i = 0; i < runs; i++) {
     const r = spawnSync(
       process.execPath,
       [join(import.meta.dirname, 'run.ts'), '--on-only', '--plugin', side === 'main' ? resolve(main) : REPO, '--report', report],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024 }
+      // Without the job summary: six runs of raw rows would bury the full report the workflow writes there.
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GITHUB_STEP_SUMMARY: '' } }
     )
 
     if (r.status !== 0) throw new Error(`run ${i + 1} of ${side} exited ${r.status}:\n${r.stdout}`)
