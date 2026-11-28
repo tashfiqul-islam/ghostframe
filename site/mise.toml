@@ -12,14 +12,24 @@ run = "bun install --frozen-lockfile --ignore-scripts"
 sources = ["package.json", "bun.lock", "bunfig.toml"]
 outputs = ["node_modules/.bun/**/*"]
 
+# tsconfig.json includes .astro/types.d.ts, so everything that type-checks (typecheck, type-aware lint, the checker
+# specs) depends on this; a missing output always makes it run.
+[tasks.sync]
+description = "Generate Astro's types into .astro/ (astro sync)"
+run = "astro sync"
+sources = ["astro.config.ts", "tsconfig.json", "package.json", "bun.lock"]
+outputs = [".astro/types.d.ts"]
+
 [tasks.typecheck]
-description = "Type-check: astro sync, then tsc over the .ts files and tsrs over everything, .astro included"
-run = ["astro sync", "tsc -p .", "tsrs -p . --runExternalCode"]
+description = "Type-check: tsc over the .ts files and tsrs over everything, .astro included"
+depends = ["sync"]
+run = ["tsc -p .", "tsrs -p . --runExternalCode"]
 sources = ["src/**/*", "build/**/*", "tests/**/*", "*.ts", "tsconfig.json", "package.json", "bun.lock", "../tsconfig.base.json"]
 
 [tasks.lint]
 description = "Lint with the repo's oxlint rules plus the site's, type-aware"
 # The lint fixtures are skipped here, not in oxlint.config.ts: build/checks/lint.spec.ts lints them on purpose.
+depends = ["sync"]
 run = 'oxlint --type-aware --deny-warnings --ignore-pattern "build/checks/fixtures/lint/**"'
 env = { TSRS_LINT_RUN_EXTERNAL_CODE = "1" }
 sources = ["src/**/*", "build/**/*", "tests/**/*", "*.ts", "tsconfig.json", "package.json", "bun.lock", "../tsconfig.base.json", "../tools/oxlint.config.ts"]
@@ -40,6 +50,7 @@ run = "oxfmt --check site"
 description = "Run the specs (bun test; the Lighthouse spec runs in its own task)"
 # No sources: the specs read files across the repository (its configs, the CI map, the site inputs), more than a
 # list here would keep up with, and the run takes about 3 seconds.
+depends = ["sync"]
 run = "bun test ./build ./src ./tests/chrome-flags.spec.ts ./tests/lighthouse-median.spec.ts"
 
 [tasks.build]
