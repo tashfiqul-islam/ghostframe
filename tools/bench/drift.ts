@@ -1,6 +1,6 @@
-// The budget drift guard (docs/development/performance.md, "How budgets are guarded"): the Performance check blocks a
+// The budget drift guard (docs/development/performance.md, "How budgets are guarded"): the Benchmark budgets check blocks a
 // pull request over a budget only when it is also slower than main, so slowdowns too small to block can add up until
-// main itself is over. This holds main's own runs to the budgets, measured and pooled as the Performance check does
+// main itself is over. This holds main's own runs to the budgets, measured and pooled as the Benchmark budgets check does
 // (compare.ts, main against itself), and keeps one issue open while any measure is over in this run and the one
 // before: opened, then updated in place, then closed once main is back within every budget. A measure over in one run
 // alone waits for the next, as a slow shared runner puts main over a budget in all three of its runs at once. It never
@@ -69,7 +69,7 @@ export function bodyOf(over: readonly Over[], meta: { runUrl: string; runs: numb
     MARKER,
     `## ${TITLE}`,
     '',
-    `Main's own runs (${meta.runs}, pooled as the Performance check pools them) are over these budgets ([the run](${meta.runUrl})).`,
+    `Main's own runs (${meta.runs}, pooled as the Benchmark budgets check pools them) are over these budgets ([the run](${meta.runUrl})).`,
     'No pull request is blocked for it: each was within 5% of main when it merged, so the slowdown came in small steps.',
     'Find them with the Performance comments, or bisect with `bun tools/bench/check.ts`; this issue closes itself once main is back within every budget.',
     '',

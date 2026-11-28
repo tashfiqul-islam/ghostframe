@@ -162,6 +162,8 @@ export const DECISIONS: Readonly<Record<Decision, { areas: readonly Area[]; guar
 /** One step CI runs through `bun tools/ci/ci.ts step <job> <id>`, and `mise run ci:run` runs locally: the same command. */
 export type Step = {
   id: string
+  /** The step's name in the workflow and in its failure summary: 2 to 5 words, imperative, no version or command. */
+  name: string
   run: string
   when?: Decision
   /** The command a failure says to run here, when `run` holds CI-only parts (an annotation format). */
@@ -196,61 +198,75 @@ const README_CHECKS = [
 ].join(' && ')
 
 const GATE_STEPS: readonly Step[] = [
-  { id: 'lint-js', run: 'mise run lint-js' },
-  { id: 'boundaries', run: 'bun tools/scripts/boundaries.ts --self-test && bun tools/scripts/boundaries.ts && bun tools/scripts/screens.ts --check' },
-  { id: 'readme', when: 'readme', run: README_CHECKS },
-  { id: 'typecheck-tools', run: 'bun run --cwd tools typecheck:tools' },
-  { id: 'mockgen', run: 'bun tools/mockgen/gen/build.ts "$CI_TMP/cockpit-v7.md" && cmp docs/design/history/cockpit-v7.md "$CI_TMP/cockpit-v7.md"' },
-  { id: 'validate', run: 'claude plugin validate .' },
-  { id: 'rating-rules', run: 'bun tools/bench/compare.ts --self-test' },
-  { id: 'drift-guard', run: 'bun tools/bench/drift.ts --self-test' },
-  { id: 'ci-map', run: 'bun tools/ci/ci.ts --self-test && bun tools/ci/ci.ts --check' },
-  { id: 'lint', run: 'bun run --cwd tools lint:ci' },
-  { id: 'format', run: 'bun run --cwd tools fmt:check' },
+  { id: 'lint-js', name: 'Forbid tracked JavaScript', run: 'mise run lint-js' },
+  {
+    id: 'boundaries',
+    name: 'Check module boundaries',
+    run: 'bun tools/scripts/boundaries.ts --self-test && bun tools/scripts/boundaries.ts && bun tools/scripts/screens.ts --check'
+  },
+  { id: 'readme', name: 'Check the README', when: 'readme', run: README_CHECKS },
+  { id: 'typecheck-tools', name: 'Type-check the dev tools', run: 'bun run --cwd tools typecheck:tools' },
+  {
+    id: 'mockgen',
+    name: 'Check the Cockpit spec',
+    run: 'bun tools/mockgen/gen/build.ts "$CI_TMP/cockpit-v7.md" && cmp docs/design/history/cockpit-v7.md "$CI_TMP/cockpit-v7.md"'
+  },
+  { id: 'validate', name: 'Validate the plugin', run: 'claude plugin validate .' },
+  { id: 'rating-rules', name: 'Check the rating rules', run: 'bun tools/bench/compare.ts --self-test' },
+  { id: 'drift-guard', name: 'Check the drift guard', run: 'bun tools/bench/drift.ts --self-test' },
+  { id: 'ci-map', name: 'Check the CI map', run: 'bun tools/ci/ci.ts --self-test && bun tools/ci/ci.ts --check' },
+  { id: 'lint', name: 'Lint TypeScript', run: 'bun run --cwd tools lint:ci' },
+  { id: 'format', name: 'Check formatting', run: 'bun run --cwd tools fmt:check' },
   // On GitHub each finding is an annotation on its line (actionlint's template, zizmor's github format); here, plain text.
   {
     id: 'actionlint',
+    name: 'Lint workflows',
     repro: 'actionlint',
     run: `if [ -n "\${GITHUB_ACTIONS:-}" ]; then actionlint -format '{{range $err := .}}::error file={{$err.Filepath}},line={{$err.Line}},col={{$err.Column}},title=actionlint {{$err.Kind}}::{{$err.Message}}\n{{end}}'; else actionlint; fi`
   },
   {
     id: 'zizmor',
+    name: 'Audit workflows',
     repro: 'zizmor --offline --persona auditor .github',
     run: 'if [ -n "${GITHUB_ACTIONS:-}" ]; then zizmor --offline --persona auditor --format github .github; else zizmor --offline --persona auditor .github; fi'
   },
-  { id: 'shellcheck', run: 'files=$(git ls-files "*.sh"); if [ -n "$files" ]; then shellcheck $files; else echo "No shell scripts."; fi' },
-  { id: 'docs', run: 'mise run lint-docs' }
+  {
+    id: 'shellcheck',
+    name: 'Lint shell scripts',
+    run: 'files=$(git ls-files "*.sh"); if [ -n "$files" ]; then shellcheck $files; else echo "No shell scripts."; fi'
+  },
+  { id: 'docs', name: 'Check Markdown and links', run: 'mise run lint-docs' }
 ]
 
 export const JOBS: readonly Job[] = [
   {
     workflow: 'ci.yml',
     job: 'changes',
-    name: 'Changes',
+    name: 'Change detection',
     runs: 'always',
     why: "sorts the pull request's files with this map; every other job's yes or no comes from it"
   },
-  { workflow: 'ci.yml', job: 'check', name: 'Quality gate', runs: 'gate', why: DECISIONS.gate.guards, steps: GATE_STEPS },
+  { workflow: 'ci.yml', job: 'check', name: 'Lint, types and format', runs: 'gate', why: DECISIONS.gate.guards, steps: GATE_STEPS },
   {
     workflow: 'ci.yml',
     job: 'docs',
-    name: 'Docs',
+    name: 'Docs and links',
     runs: 'docs',
     why: DECISIONS.docs.guards,
     steps: [
-      { id: 'docs', run: 'mise run lint-docs' },
-      { id: 'readme', when: 'readme', run: README_CHECKS }
+      { id: 'docs', name: 'Check Markdown and links', run: 'mise run lint-docs' },
+      { id: 'readme', name: 'Check the README', when: 'readme', run: README_CHECKS }
     ]
   },
   {
     workflow: 'ci.yml',
     job: 'tests',
-    name: 'Tests',
+    name: 'Test suite',
     runs: 'tests',
     why: DECISIONS.tests.guards,
     steps: [
-      { id: 'plugin', when: 'plugin_tests', run: 'claude plugin test .' },
-      { id: 'statusline', run: 'bun test ./statusline' }
+      { id: 'plugin', name: 'Run the plugin tests', when: 'plugin_tests', run: 'claude plugin test .' },
+      { id: 'statusline', name: 'Run the status line specs', run: 'bun test ./statusline' }
     ]
   },
   {
@@ -259,7 +275,7 @@ export const JOBS: readonly Job[] = [
     name: 'Repo settings',
     runs: 'settings',
     why: DECISIONS.settings.guards,
-    steps: [{ id: 'settings', run: 'bun tools/ci/ci.ts settings' }]
+    steps: [{ id: 'settings', name: 'Check repo settings', run: 'bun tools/ci/ci.ts settings' }]
   },
   {
     workflow: 'ci.yml',
@@ -268,18 +284,18 @@ export const JOBS: readonly Job[] = [
     runs: 'always',
     why: "a new dependency's known vulnerabilities, on every pull request"
   },
-  { workflow: 'ci.yml', job: 'ci', name: 'CI', runs: 'always', why: 'the required check: passes only when every job above passed or skipped' },
+  { workflow: 'ci.yml', job: 'ci', name: 'Merge gate', runs: 'always', why: 'the required check: passes only when every job above passed or skipped' },
   {
     workflow: 'pr.yml',
     job: 'title',
-    name: 'Conventional title',
+    name: 'Title format',
     runs: 'always',
     why: 'the squash commit takes the title, so it must pass commitlint; it runs on every event and never skips'
   },
   {
     workflow: 'performance.yml',
     job: 'performance',
-    name: 'Performance',
+    name: 'Benchmark budgets',
     runs: 'perf',
     reports: true,
     why: `${DECISIONS.perf.guards}; it reports on every pull request and passes at once when nothing measured changed`,
@@ -290,17 +306,29 @@ export const JOBS: readonly Job[] = [
   {
     workflow: 'performance-comment.yml',
     job: 'comment',
-    name: 'Post the pull request comment',
+    name: 'PR comment',
     runs: 'never',
     why: 'runs after CI or Performance finishes, from main'
   },
-  { workflow: 'benchmarks.yml', job: 'changes', name: 'Changes', runs: 'never', why: "main's pushes and the nightly run: sorts a push's files" },
-  { workflow: 'benchmarks.yml', job: 'bench', name: 'Benchmarks (report only)', runs: 'never', why: "main's pushes on a measured path, and nightly" },
+  { workflow: 'benchmarks.yml', job: 'changes', name: 'Change detection', runs: 'never', why: "main's pushes and the nightly run: sorts a push's files" },
+  { workflow: 'benchmarks.yml', job: 'bench', name: 'Live benchmarks', runs: 'never', why: "main's pushes on a measured path, and nightly" },
   { workflow: 'benchmarks.yml', job: 'drift', name: 'Budget drift', runs: 'never', why: 'main held to the budgets, on pushes on a measured path and nightly' },
-  { workflow: 'canary.yml', job: 'canary', name: 'Latest Claude Code', runs: 'never', why: 'weekly, against the latest engine' },
+  { workflow: 'canary.yml', job: 'canary', name: 'Engine canary', runs: 'never', why: 'weekly, against the latest engine' },
   { workflow: 'release.yml', job: 'release-please', name: 'Release', runs: 'never', why: 'pushes to main' },
-  { workflow: 'scorecard.yml', job: 'analysis', name: 'OpenSSF Scorecard', runs: 'never', why: 'weekly and on pushes to main' }
+  { workflow: 'scorecard.yml', job: 'analysis', name: 'Scorecard analysis', runs: 'never', why: 'weekly and on pushes to main' }
 ]
+
+/** Each workflow's tag: its `name:`, short and uppercase, so a check reads `CI / Merge gate`. */
+export const WORKFLOW_TAGS: Readonly<Record<string, string>> = {
+  'ci.yml': 'CI',
+  'pr.yml': 'PR',
+  'performance.yml': 'PERF',
+  'performance-comment.yml': 'COMMENT',
+  'benchmarks.yml': 'NIGHTLY',
+  'canary.yml': 'CANARY',
+  'release.yml': 'RELEASE',
+  'scorecard.yml': 'SCORECARD'
+}
 
 const GLOBS = RULES.map(r => ({ rule: r, globs: r.paths.map(p => new Bun.Glob(p)) }))
 

@@ -159,7 +159,7 @@ export function render(state: State, repoUrl: string): string {
         : RATINGS.filter(r => perf.counts[r] > 0 || r === 'green')
             .map(r => `${MARK[r]} ${perf.counts[r]} ${r}`)
             .join(' · ')
-  const lines = [MARKER, `**CI** ${ciLine} · **Performance** ${perfLine}`]
+  const lines = [MARKER, `**Merge gate** ${ciLine} · **Benchmark budgets** ${perfLine}`]
 
   if (ci !== undefined) {
     lines.push(
@@ -181,7 +181,7 @@ export function render(state: State, repoUrl: string): string {
     )
   }
   if (perf?.measured === true) {
-    const report = link(perf.reportUrl) ? `[Full report](${perf.reportUrl})` : 'Full report: the Performance run'
+    const report = link(perf.reportUrl) ? `[Full report](${perf.reportUrl})` : 'Full report: the PERF run'
     const rated = `${repoUrl}/blob/main/docs/development/performance.md#how-a-measure-taken-from-samples-is-compared`
 
     lines.push('', `${report} · ${perf.seconds === undefined ? '' : `${seconds(perf.seconds)} · `}${perf.runs} runs each · [how it's rated](${rated})`)
@@ -194,7 +194,13 @@ export function render(state: State, repoUrl: string): string {
 /** The module's own checks, run by `bun tools/ci/ci.ts --self-test`. */
 export function selfTest(eq: (a: unknown, b: unknown, what: string) => void): void {
   const repo = 'https://github.com/o/r'
-  const ci: CiData = { passed: true, failed: [], areas: ['plugin', 'perf'], ran: ['Quality gate', 'Tests', 'Performance'], skipped: ['Docs', 'Repo settings'] }
+  const ci: CiData = {
+    passed: true,
+    failed: [],
+    areas: ['plugin', 'perf'],
+    ran: ['Lint, types and format', 'Test suite', 'Benchmark budgets'],
+    skipped: ['Docs and links', 'Repo settings']
+  }
   const moves = [
     { short: 'turn.complete · stream · 280 cols', rating: 'yellow', main: 6.07, pr: 7.1, unit: 'ms', change: 17, limit: 45, quantile: 0.95 },
     { short: 'status line · cold · this repo', rating: 'green', main: 24.2, pr: 23.9, unit: 'ms', change: -1, limit: 150, quantile: 0.5 }
@@ -206,8 +212,12 @@ export function selfTest(eq: (a: unknown, b: unknown, what: string) => void): vo
   const shown = both.split('\n')
 
   eq(shown[0], MARKER, 'comment: its marker first')
-  eq(shown[1], '**CI** ✅ passed · **Performance** 🟡 1 yellow · 🟢 31 green', 'comment: one line for CI and Performance, with counts')
-  eq(shown[2], '**Areas** plugin, perf · **Ran** Quality gate, Tests, Performance · **Skipped** Docs, Repo settings', 'comment: one line for areas and jobs')
+  eq(shown[1], '**Merge gate** ✅ passed · **Benchmark budgets** 🟡 1 yellow · 🟢 31 green', 'comment: one line for CI and Performance, with counts')
+  eq(
+    shown[2],
+    '**Areas** plugin, perf · **Ran** Lint, types and format, Test suite, Benchmark budgets · **Skipped** Docs and links, Repo settings',
+    'comment: one line for areas and jobs'
+  )
   eq(
     both.includes('| 🟡 turn.complete · stream · 280 cols | 6.07 → 7.10 ms | +17% | 45 ms p95 |'),
     true,
@@ -221,13 +231,17 @@ export function selfTest(eq: (a: unknown, b: unknown, what: string) => void): vo
   )
   eq(stateOf(both), { ci, performance: perf }, 'state: read back as written')
   eq(
-    render({ ...stateOf(both), ci: { ...ci, passed: false, failed: [{ name: 'Quality gate', local: 'mise run ci:run -- check' }] } }, repo)
+    render({ ...stateOf(both), ci: { ...ci, passed: false, failed: [{ name: 'Lint, types and format', local: 'mise run ci:run -- check' }] } }, repo)
       .split('\n')[1]
-      ?.startsWith('**CI** ❌ failed: Quality gate (`mise run ci:run -- check`) · **Performance** 🟡'),
+      ?.startsWith('**Merge gate** ❌ failed: Lint, types and format (`mise run ci:run -- check`) · **Benchmark budgets** 🟡'),
     true,
     'comment: a failure and its command, Performance kept'
   )
-  eq(render({ performance: { measured: false } }, repo).split('\n')[1], '**CI** ⏳ running · **Performance** not measured', 'comment: docs only, CI not in yet')
+  eq(
+    render({ performance: { measured: false } }, repo).split('\n')[1],
+    '**Merge gate** ⏳ running · **Benchmark budgets** not measured',
+    'comment: docs only, CI not in yet'
+  )
   eq(perfDataOf({ notMeasured: true }, ''), { measured: false }, 'perf: the not-measured marker')
   eq(perfDataOf({ counts: { red: 0 }, moves: [], runs: 3 }, ''), undefined, 'perf: a summary missing counts is refused')
   eq(

@@ -1,4 +1,4 @@
-name: Set up toolchain
+name: Set up the toolchain
 description: >-
   Install tools pinned in mise.toml and, optionally, the dev tools in tools/ from the frozen
   lockfile. Expects the repository (or the files the job needs) checked out. Load it with
@@ -17,20 +17,20 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Install toolchain (${{ inputs.tools }} via mise)
+    - name: Install the toolchain
       uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
       with:
         install_args: ${{ inputs.tools }}
 
     # Bun's download cache, by the lockfiles it installs from: a run with the same lockfiles downloads nothing.
-    - name: Restore Bun's install cache
+    - name: Restore dependency cache
       if: inputs.install == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.bun/install/cache
         key: bun-install-${{ runner.os }}-${{ hashFiles('tools/bun.lock', 'tools/live/bun.lock') }}
 
-    - name: Install dev tools (frozen lockfile, scripts off)
+    - name: Install the dev tools
       if: inputs.install == 'true'
       shell: bash
       run: bun install --cwd tools --frozen-lockfile --ignore-scripts

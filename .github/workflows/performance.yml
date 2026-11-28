@@ -1,5 +1,5 @@
-name: Performance
-run-name: 'Performance · #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}'
+name: PERF
+run-name: 'PERF · #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}'
 
 # The Performance check (docs/development/performance.md): main's plugin and the pull request's, measured by the pull
 # request's harness benchmarks, in turns, in this one job on one runner, three runs each, compared by
@@ -30,7 +30,7 @@ env:
 
 jobs:
   performance:
-    name: Performance
+    name: Benchmark budgets
     runs-on: ubuntu-24.04
     # Its budget is 10 minutes (tools/bench/budgets.ts, ciPerformance); twice that, so a hang fails fast.
     timeout-minutes: 20
@@ -38,17 +38,17 @@ jobs:
       contents: read # check out this pull request and main
     steps:
       # Its merge commit and the base as it is now (the first parent): enough to list the pull request's files.
-      - name: Check out the pull request
+      - name: Check out the PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: See whether the pull request changes code on a measured path
+      - name: Detect measured changes
         id: changes
         uses: $/.github/actions/changes
 
-      - name: Check out main beside it
+      - name: Check out main
         if: steps.changes.outputs.perf == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,25 +57,25 @@ jobs:
           persist-credentials: false
 
       # Out of the pull request's tree, so its git status (which the status line benchmark times) sees no extra folder.
-      - name: Move main's checkout out of the pull request's tree
+      - name: Move main's checkout aside
         if: steps.changes.outputs.perf == 'true'
         run: mv .perf-main "$RUNNER_TEMP/main"
 
-      - name: Set up toolchain (mise)
+      - name: Install the toolchain
         if: steps.changes.outputs.perf == 'true'
         uses: $/.github/actions/setup
         with:
           tools: bun
           install: 'false'
 
-      - name: Install Claude Code CLI (pinned, checksum-verified)
+      - name: Install Claude Code
         if: steps.changes.outputs.perf == 'true'
         uses: $/.github/actions/claude
         with:
           version: ${{ env.CLAUDE_CODE_VERSION }}
           sha256: ${{ env.CLAUDE_CODE_SHA256_LINUX_X64 }}
 
-      - name: Measure main and the pull request, three runs each, and rate every measure
+      - name: Measure and rate
         if: steps.changes.outputs.perf == 'true'
         env:
           BENCH_REPO: ${{ runner.temp }}/ghostframe-perf-repo
@@ -86,7 +86,7 @@ jobs:
           if [ "$ACCEPTED" = true ]; then accepted=(--accepted); fi
           bun tools/bench/check.ts --main "$RUNNER_TEMP/main" --runs 3 --out "$RUNNER_TEMP/perf" "${accepted[@]}"
 
-      - name: Say that nothing was measured
+      - name: Note nothing was measured
         if: steps.changes.outputs.perf != 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/perf"
@@ -96,7 +96,7 @@ jobs:
           printf '%s\n' '{"notMeasured":true}' > "$RUNNER_TEMP/perf/perf.json"
           cat "$RUNNER_TEMP/perf/comment.md"
 
-      - name: Keep the comment and the pull request's number for the comment job
+      - name: Write the PR number
         if: ${{ !cancelled() }}
         env:
           PR: ${{ github.event.pull_request.number }}
@@ -107,7 +107,7 @@ jobs:
           printf '%s\n' "$PR" > "$RUNNER_TEMP/perf/pr.txt"
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$RUNNER_TEMP/perf/comment.md" >> "$GITHUB_STEP_SUMMARY"; fi
 
-      - name: Upload the comment
+      - name: Upload the PERF report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

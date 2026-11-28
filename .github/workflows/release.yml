@@ -1,5 +1,5 @@
-name: Release
-run-name: 'Release · ${{ github.ref_name }}'
+name: RELEASE
+run-name: 'RELEASE · ${{ github.ref_name }}'
 
 # release-please (release-please-config.json) keeps one release PR open from the conventional commits on
 # main: it bumps .claude-plugin/plugin.json and writes CHANGELOG.md. Merging that PR tags vX.Y.Z and
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   release-please:
-    name: Release PR and release
+    name: Release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # The app's secrets live in this environment, which only main can use (wizard: tools/scripts/release-app-wizard.sh).
@@ -27,7 +27,7 @@ jobs:
     # with GITHUB_TOKEN starts no workflows, so the release PR would never get main's required checks.
     permissions: {}
     steps:
-      - name: Mint a token for the release app
+      - name: Mint the release token
         id: app
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
@@ -37,7 +37,7 @@ jobs:
           permission-pull-requests: write # open and update the release PR
           permission-issues: write # the release PR's labels
 
-      - name: Open or update the release PR, or tag and publish a merged one
+      - name: Open or publish releases
         id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
@@ -47,7 +47,7 @@ jobs:
 
       # Claude Code resolves a dependency's version range against <plugin>--v<version> tags
       # (code.claude.com/docs/en/plugins/dependencies), so each release also gets that tag, at the same commit.
-      - name: Tag the release for Claude Code's dependency resolution (ghostframe--vX.Y.Z)
+      - name: Tag the plugin release
         if: ${{ steps.release.outputs.release_created == 'true' }}
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}

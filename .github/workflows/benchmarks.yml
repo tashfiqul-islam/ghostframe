@@ -1,5 +1,5 @@
-name: Benchmarks
-run-name: "Benchmarks · ${{ github.event_name == 'schedule' && 'nightly' || github.ref_name }}"
+name: NIGHTLY
+run-name: "NIGHTLY · ${{ github.event_name == 'schedule' && 'nightly' || github.ref_name }}"
 
 # The whole benchmark suite (docs/development/performance.md): the harness benchmark over the long-session fixture,
 # the status line's run time, and the real session against a local stand-in for the API, held to the budgets. On
@@ -36,7 +36,7 @@ jobs:
   # A push that changes nothing on a measured path (docs, tests alone) measures nothing; nightly and dispatched runs
   # always measure (.github/actions/changes, diff-pushes).
   changes:
-    name: Changes
+    name: Change detection
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -44,20 +44,20 @@ jobs:
     outputs:
       perf: ${{ steps.changes.outputs.perf }}
     steps:
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: Sort the pushed files into areas
+      - name: Detect changed areas
         id: changes
         uses: $/.github/actions/changes
         with:
           diff-pushes: 'true'
 
   bench:
-    name: Benchmarks (report only)
+    name: Live benchmarks
     needs: changes
     if: needs.changes.outputs.perf == 'true'
     runs-on: windows-2025
@@ -67,34 +67,34 @@ jobs:
     permissions:
       contents: read # check out this repo
     steps:
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up toolchain (mise)
+      - name: Install the toolchain
         uses: $/.github/actions/setup
         with:
           tools: bun
           install: 'false'
 
-      - name: Install Claude Code CLI (pinned, checksum-verified)
+      - name: Install Claude Code
         uses: $/.github/actions/claude
         with:
           version: ${{ env.CLAUDE_CODE_VERSION }}
           sha256: ${{ env.CLAUDE_CODE_SHA256_WIN32_X64 }}
 
-      - name: Restore Bun's install cache (the live harness's lockfile)
+      - name: Restore dependency cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
           key: bun-install-${{ runner.os }}-live-${{ hashFiles('tools/live/bun.lock') }}
 
       # node-pty's install script places its prebuilt binary; the live checks' lockfile pins it and trusts it alone.
-      - name: Install the live harness (node-pty, xterm headless)
+      - name: Install the live harness
         run: bun install --cwd tools/live --frozen-lockfile
 
-      - name: Run the benchmarks against the budgets (report only)
+      - name: Run the benchmarks
         env:
           BENCH_REPO: ${{ runner.temp }}\ghostframe-perf-repo
           BENCH_REPO_SMALL: ${{ runner.temp }}\ghostframe-perf-lite
@@ -104,7 +104,7 @@ jobs:
   # runner and three runs), held to the budgets, and one issue kept open while any is over. A pull request over a
   # budget blocks only when it is slower than main, so this is what catches many small slowdowns adding up.
   drift:
-    name: Budget drift (main, three runs)
+    name: Budget drift
     needs: changes
     # Main's alone: a run dispatched on another branch neither files the issue nor leaves the list the next run reads.
     if: github.ref == 'refs/heads/main' && needs.changes.outputs.perf == 'true'
@@ -120,24 +120,24 @@ jobs:
       # Whether the app's key is set: a step's if: cannot read secrets.
       HAS_BOT_KEY: ${{ secrets.GHOSTFRAME_BOT_PRIVATE_KEY != '' }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
     steps:
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up toolchain (mise)
+      - name: Install the toolchain
         uses: $/.github/actions/setup
         with:
           tools: bun
           install: 'false'
 
-      - name: Install Claude Code CLI (pinned, checksum-verified)
+      - name: Install Claude Code
         uses: $/.github/actions/claude
         with:
           version: ${{ env.CLAUDE_CODE_VERSION }}
           sha256: ${{ env.CLAUDE_CODE_SHA256_LINUX_X64 }}
 
-      - name: Measure main three times, as the Performance check does
+      - name: Measure main three times
         env:
           BENCH_REPO: ${{ runner.temp }}/ghostframe-perf-repo
         run: |
@@ -147,7 +147,7 @@ jobs:
 
       # The repo's app (ghostframe-bot) posts the issue once it is set up: a token for this repo with issues alone.
       # Until GHOSTFRAME_BOT_CLIENT_ID and GHOSTFRAME_BOT_PRIVATE_KEY exist, Actions' own token posts it.
-      - name: Mint the bot's token (issues)
+      - name: Mint the bot token
         id: bot
         if: vars.GHOSTFRAME_BOT_CLIENT_ID != '' && env.HAS_BOT_KEY == 'true'
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
@@ -158,7 +158,7 @@ jobs:
           repositories: ${{ github.event.repository.name }}
           permission-issues: write
 
-      - name: Open, update or close the budget drift issue
+      - name: Update the drift issue
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token || github.token }}
           BOT_LOGIN: ${{ steps.bot.outputs.app-slug && format('{0}[bot]', steps.bot.outputs.app-slug) || '' }}
@@ -188,7 +188,7 @@ jobs:
           esac
 
       # Even when the issue step failed, so the next run compares with this one, never the one before it.
-      - name: Keep this run's list for the next
+      - name: Upload the drift list
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

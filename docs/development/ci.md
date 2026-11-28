@@ -19,7 +19,7 @@ For an agent, in one line: **run `mise run ci:plan` before pushing; the PR's CI 
   for a reader; the rule's comment says what was checked. A file no rule claims falls to the last rule, `unclassified`, which runs everything too.
 - **Decisions:** the yes or no each guard needs (`gate`, `docs`, `settings`, `tests`, `plugin_tests`, `perf`,
   `readme`, `site`), each turned on by its areas and saying what it guards. `all` turns on every one but `docs` and
-  `settings`: the Quality gate checks the Markdown and formats the settings itself, so the Docs and Repo settings jobs
+  `settings`: the Lint, types and format job checks the Markdown and formats the settings itself, so the Docs and links and Repo settings jobs
   run only for a change with no code.
 - **Jobs:** every job in every workflow, when it runs on a pull request (a decision, always, or never), and the steps
   CI runs through `ci.ts`.
@@ -29,15 +29,29 @@ A push to `main`, a dispatched run and the release-please pull request run every
 nightly run always measures.
 
 Jobs skip with `if:`, never with a workflow's `on: paths`: a required check that never starts counts as missing and
-blocks the merge. The ruleset requires **CI**, the job at the end of `ci.yml`, which passes only when every job in
-the workflow passed or was skipped and fails on any failure or cancellation; it also requires **Conventional title**,
-which never skips (it lints the title on every open, edit, reopen and push, since a skipped required check
-counts as passing and the title becomes the squash commit release-please reads), **Dependency review**, and **Performance**, which runs on every pull request and passes at once when nothing measured
-changed.
+blocks the merge. The ruleset requires four checks by name:
+
+- **Merge gate** (`CI / Merge gate`), the job at the end of `ci.yml`, which passes only when every job in the
+  workflow passed or was skipped and fails on any failure or cancellation;
+- **Title format** (`PR / Title format`), which never skips: it lints the title on every open, edit, reopen and push,
+  since a skipped required check counts as passing and the title becomes the squash commit release-please reads;
+- **Dependency review** (`CI / Dependency review`);
+- **Benchmark budgets** (`PERF / Benchmark budgets`), which runs on every pull request and passes at once when nothing
+  measured changed.
+
+## Names
+
+Every workflow has a short uppercase tag and every job a 2 to 4 word name in sentence case, so a check reads
+`CI / Lint, types and format`: CI, PR, PERF, COMMENT, NIGHTLY, CANARY, RELEASE, SCORECARD. A matrix job's name
+comes from a display label in its matrix (`Test suite · Ubuntu`), never the runner image, so an image upgrade never
+renames a check. Every step has a name: an imperative phrase of 2 to 5 words in sentence case that says what it
+does, with no version, SHA, URL, `@` or command in it. A step run through `ci.ts step` has the name its entry in
+`map.ts` gives it, which is also what its failure summary prints. `ci.ts --check` fails when a job's name drifts
+from the map or a step breaks these rules.
 
 ## The map checks itself
 
-`bun tools/ci/ci.ts --self-test` (the Quality gate's `ci-map` step) holds every rule to a fixture, a list of changed
+`bun tools/ci/ci.ts --self-test` (the Lint, types and format job's `ci-map` step) holds every rule to a fixture, a list of changed
 files and the decisions they must turn on, and fails on a rule with no fixture. `bun tools/ci/ci.ts --check` fails
 when a workflow job is not in the map, when the map names a job or step no workflow has, when a step that runs only
 under a decision has an `if:` that does not say so, when the change-detection job or the action lacks a decision's
@@ -48,7 +62,7 @@ of running everything forever.
 
 ```sh
 mise run ci:plan                  # what CI will run for this branch against origin/main, and why
-mise run ci:run                   # run exactly that here (the Tests job on this system only)
+mise run ci:run                   # run exactly that here (the Test suite job on this system only)
 mise run ci:run -- check tests    # just these jobs, every step
 ```
 

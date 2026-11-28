@@ -118,7 +118,7 @@ one function (`statusline/ansi.ts`).
   full commit SHAs. The Claude Code CLI that CI runs is pinned and checked against its SHA-256 for each platform.
   Dependabot proposes updates only after a 14-day cooldown.
 - **Checked on every change.** CI audits the workflows (`zizmor`, `actionlint`), reviews dependency changes, and runs
-  the OpenSSF Scorecard weekly.
+  the OpenSSF Scorecard workflow (SCORECARD) weekly.
 - **Protected `main`.** Changes land through pull requests only, as signed squash merges with linear history and the
   required checks passing; force pushes and deletion are refused ([.github/rulesets](.github/rulesets)).
 - **Releases.** release-please opens the release PR and tags the release. It acts through a GitHub App with only the
