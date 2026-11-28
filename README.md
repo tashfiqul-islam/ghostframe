@@ -333,5 +333,5 @@ mise run check                    # types, lint, format, tests, workflows, docs
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/footer-dark.svg"><img alt="ghostframe haunts your terminal, never your code." src="docs/assets/readme/footer-light.svg"></picture>
   <br>
-  <sub><a href="LICENSE">MIT</a> · Made for Claude Code. Not affiliated with or endorsed by Anthropic.</sub>
+  <sub>Made for Claude Code. Not affiliated with or endorsed by Anthropic.</sub>
 </p>
