@@ -76,6 +76,17 @@ export function parseTests(raw: string): TestCounts | undefined {
 
   if (dotnet !== undefined) return full(countsIn(dotnet.replace(/\b(Passed|Failed|Skipped):\s+(\d+)/g, '$2 $1')))
 
+  // deno `ok | 12 passed | 0 failed (35ms)`, `FAILED | 10 passed | 2 failed (40ms)`
+  const deno = last(lines.filter(l => /^(?:ok|FAILED) \| \d+ passed/.test(l.trim())))
+
+  if (deno !== undefined) return full(countsIn(deno))
+
+  // go `ok  	example.com/a	0.012s` / `FAIL	example.com/b	0.020s`: one line per package, no test counts
+  const goLines = lines.filter(l => /^(?:ok|FAIL)\s+\S+\s+(?:[\d.]+s|\(cached\))/.test(l))
+
+  if (goLines.length > 0)
+    return { passed: goLines.filter(l => l.startsWith('ok')).length, failed: goLines.filter(l => l.startsWith('FAIL')).length, skipped: 0 }
+
   // bun `  145 pass` / `  0 fail` / `  2 skip`, playwright `  145 passed (38s)` / `  3 failed`,
   // mocha `  5 passing (12ms)` / `  2 failing` / `  1 pending`
   const tail: Partial<TestCounts> = {}

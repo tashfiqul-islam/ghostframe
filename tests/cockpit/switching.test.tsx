@@ -58,11 +58,12 @@ test('docked → fallback → docked in fullscreen: a finished turn gains its wo
   await dock($)
   await mixedTurn($, clock, 1)
 
-  // Docked: no worked node; the receipt says the steps, with the failure card for what still fails above it (7.8).
+  // Docked: no worked node; the receipt says the steps. The failed `ls` is no check, so the turn is DONE with a failed
+  // step and no failure card (7.8, 13.1).
   const docked = await answer($, 1, 127)
   expect(docked.some(r => /◇  worked/.test(r))).toBe(false)
-  expect(docked).toContainEqual(expect.stringMatching(/^ {13}│ {4}× shell ls \/nope +exit 2 *$/))
-  expect(docked.at(-1)).toMatch(/^ +17s ×  FAILED   [⣀-⣿]+   5 steps · 1 still failing · 1 file · 1 source · 1 agent$/)
+  expect(docked.some(r => /│ {4}×/.test(r))).toBe(false)
+  expect(docked.at(-1)).toMatch(/^ +17s ✓  DONE   [⣀-⣿]+   5 steps · 1 failed step · 1 file · 1 source · 1 agent$/)
   expect(await failing(1, 127)).toEqual([])
 
   // The pane leaves (closed, or the window narrowed): the same rows, drawn again, are fallback's.
@@ -71,10 +72,10 @@ test('docked → fallback → docked in fullscreen: a finished turn gains its wo
   expect(fallback[0]).toMatch(/^ {9}16s ◇  worked   [⣀-⣿]+   5 steps · 1 agent$/)
   // The failure drew its own row when it settled (13.1): no card repeats it.
   expect(fallback.some(r => /│ {4}×/.test(r))).toBe(false)
-  expect(fallback.at(-1)).toMatch(/^ +17s ×  FAILED   [⣀-⣿]+   5 steps · 1 still failing · 1 file · 1 source · 1 agent$/)
+  expect(fallback.at(-1)).toMatch(/^ +17s ✓  DONE   [⣀-⣿]+   5 steps · 1 failed step · 1 file · 1 source · 1 agent$/)
   expect((await failing(1, 100))[0]).toBe('             ×  shell ls /nope   exit 2   1s')
 
-  // The pane comes back: the worked node and the failure row go, the docked receipt and its card come back.
+  // The pane comes back: the worked node and the failure row go, the docked receipt comes back.
   await dock($)
   expect(await answer($, 1, 127)).toEqual(docked)
   expect(await failing(1, 127)).toEqual([])
@@ -124,7 +125,7 @@ test('a turn run with no pane placed draws quiet once the pane docks: no pane is
   await dock($)
   const docked = await answer($, 5, 127)
   expect(docked.some(r => /◇  worked/.test(r))).toBe(false)
-  expect(docked.at(-1)).toMatch(/×  FAILED   [⣀-⣿]+   5 steps · 1 still failing/)
+  expect(docked.at(-1)).toMatch(/✓  DONE   [⣀-⣿]+   5 steps · 1 failed step/)
 })
 
 test('a row depends only on the mode and its data: drawn under a new request (a reload, a resume) it is the same', ON, async ($, on) => {

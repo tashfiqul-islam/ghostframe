@@ -104,12 +104,12 @@ test('13.1: counted by key, not by attempt; fixed by a later broader success', (
     ['e', 'bun test', pass]
   ])
 
-  expect(failureCounts(log.steps)).toEqual({ failed: ['bun · test · hooks/width', 'npm · audit ·'], open: ['npm · audit ·'] })
+  // `npm audit` is no check (13.1): left unfixed it is a failed step, and the turn whose tests passed is DONE.
+  expect(failureCounts(log.steps)).toEqual({ failed: ['bun · test · hooks/width', 'npm · audit ·'], open: [], stray: ['npm · audit ·'] })
 
   const receipt = receiptOf(endTurn(log, 0, false, 9_000))
 
-  expect(receipt).toMatchObject({ failures: 2, fixed: 1, state: 'failed', blocked: 0 })
-  expect(receipt.open.map(o => o.subject)).toEqual(['npm audit --omit dev'])
+  expect(receipt).toMatchObject({ failures: 2, fixed: 1, stray: 1, state: 'done', blocked: 0, open: [] })
 })
 
 test('13.1: a negative answer settles as a pass with its word; the cd prefix never reaches the subject (13.4)', () => {

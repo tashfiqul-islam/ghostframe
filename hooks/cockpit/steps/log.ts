@@ -4,7 +4,8 @@ import type { LastTurn, Receipt, StepLog, LogStep } from '../../../types'
 import { DENIED } from '../../shared/calls/describe'
 import { levelsOf } from '../../shared/look/trace'
 import { exitOf } from '../../shared/look/words'
-import { canFail, failureKey, fixes, hookWords, keyOf, keyText, negativeAnswer } from './failures'
+import { parseTests } from '../../shared/calls/tests'
+import { canFail, failureKey, fixes, hookWords, isCheckCommand, keyOf, keyText, negativeAnswer } from './failures'
 import { UNLISTED, command, kindOf, rec, subjectOf } from './kinds'
 import { outcomeOf, plural } from './results'
 
@@ -193,19 +194,39 @@ export function noteChanged(log: StepLog, id: string, paths: readonly string[]):
   return s === undefined ? log : { ...log, steps: log.steps.with(at, { ...s, changed: [...paths] }) }
 }
 
-/** The failures of these steps counted by key (13.1): the same failing command run five times is one failure. */
-export function failureCounts(steps: readonly LogStep[], from = 0): { failed: string[]; open: string[] } {
+/**
+ * Whether a step rules on the turn's work (13.1): a test, or a shell check (a build, a lint, a type check). Still
+ * failing at the turn's end, it makes the turn FAILED; any other failure left open is a failed step.
+ */
+export const isCheck = (s: LogStep): boolean => s.kind === 'test' || (s.kind === 'shell' && isCheckCommand(s.subject))
+
+/** A launch one of whose agents failed (13.1): FAILED, and never fixed but by the same agent. */
+const isAgentFailure = (s: LogStep): boolean => s.kind === 'agent' && !s.isRunning && s.state === undefined && (s.failed ?? 0) > 0
+
+/**
+ * The failures of these steps counted by key (13.1): the same failing command run five times is one failure. `open`
+ * holds the keys still failing that make the turn FAILED (checks and agents); `stray`, the other keys left unfixed,
+ * the turn's failed steps.
+ */
+export function failureCounts(steps: readonly LogStep[], from = 0): { failed: string[]; open: string[]; stray: string[] } {
   const failed = new Set<string>()
   const open = new Set<string>()
+  const stray = new Set<string>()
 
   for (const [i, s] of steps.entries()) {
-    if (i < from || !isTurnFailure(s)) continue
+    if (i < from) continue
+    if (isAgentFailure(s)) {
+      failed.add(s.key)
+      open.add(s.key)
+    }
+    if (!isTurnFailure(s)) continue
 
     failed.add(s.key)
-    if (isOpen(steps, i)) open.add(s.key)
+    if (isOpen(steps, i)) (isCheck(s) ? open : stray).add(s.key)
   }
 
-  return { failed: [...failed], open: [...open] }
+  // A key left open by a check run and by another step is still failing, not a failed step.
+  return { failed: [...failed], open: [...open], stray: [...stray].filter(k => !open.has(k)) }
 }
 
 /** How a refused call is told apart (13.7, 13.8): the person's refusal is a denial; any other refusal is a block. */
@@ -329,7 +350,13 @@ export function settleStep(log: StepLog, end: StepEnd): StepLog {
 
   const said = end.outcome.text ?? ''
   const stderr = rec(end.outcome.result)['stderr']
-  const negative = end.outcome.isError === true ? negativeAnswer(command(end.input), exitOf(said), typeof stderr === 'string' ? stderr : undefined) : undefined
+  // A test with its runner's summary in the output is decided by that summary, whatever the pipeline exited (13.1).
+  const summary = row.kind === 'test' ? parseTests(said) : undefined
+  const shell = end.tool === 'PowerShell' ? 'pwsh' : 'bash'
+  const negative =
+    end.outcome.isError === true && summary === undefined
+      ? negativeAnswer(command(end.input), exitOf(said), typeof stderr === 'string' ? stderr : undefined, shell)
+      : undefined
 
   // A search or a compare that answered "no" (13.1): a passing step.
   if (negative !== undefined) return settled({ ...row, result: negative, mark: '', isRunning: false, clock })
@@ -379,18 +406,19 @@ export function endLaunched(log: StepLog, call: string, isFailed: boolean, at: n
 }
 
 /** `[ LAST ]`'s verdict: the state word, the story in a few words, and what waits. */
-function verdict(steps: readonly LogStep[], isAborted: boolean): Pick<LastTurn, 'state' | 'story' | 'wait'> {
+function verdict(steps: readonly LogStep[], isAborted: boolean, isError = false): Pick<LastTurn, 'state' | 'story' | 'wait'> {
   if (isAborted) {
     const cutAt = steps.findLast(s => s.result === 'interrupted')
 
     return { state: 'interrupted', story: cutAt === undefined ? plural(steps.length, 'step') : `cut at ${cutAt.kind} ${cutAt.subject}`, wait: '' }
   }
 
+  if (isError) return { state: 'failed', story: 'ended in an error', wait: 'ask Claude to continue' }
   if (steps.length === 0) return { state: 'done', story: 'no steps', wait: '' }
 
   // Counted by key (13.1): a failing command run five times is one failure.
   const counts = failureCounts(steps)
-  const failures = counts.failed
+  const failures = counts.failed.filter(k => !counts.stray.includes(k))
   const first = steps.find((s, i) => isOpen(steps, i) && s.key === counts.open[0])
 
   if (first !== undefined) {
@@ -401,6 +429,7 @@ function verdict(steps: readonly LogStep[], isAborted: boolean): Pick<LastTurn, 
   const committed = steps.findLast(s => s.mark === '±')
   const facts = [
     ...(failures.length > 0 ? [`${plural(failures.length, 'failure')} → fixed`] : []),
+    ...(counts.stray.length > 0 ? [plural(counts.stray.length, 'failed step')] : []),
     ...(committed === undefined ? [] : [`↗ ${committed.result}`]),
     ...(shipped === undefined ? [] : [`↗ ${shipped.result}`])
   ]
@@ -415,7 +444,7 @@ function verdict(steps: readonly LogStep[], isAborted: boolean): Pick<LastTurn, 
  * live row read; `[ LAST ]` adds the typed turn's earlier engine turns (`workedMs`). Without `endedAt`, or without
  * a known start, the engine's `engineMs` stands.
  */
-export function endTurn(log: StepLog, engineMs: number, isAborted = false, endedAt?: number): StepLog {
+export function endTurn(log: StepLog, engineMs: number, isAborted = false, endedAt?: number, isError = false): StepLog {
   const segmentMs = endedAt !== undefined && log.segmentStart !== null ? Math.max(0, endedAt - log.segmentStart) : engineMs
   const turnEnd = log.startedAt === null ? undefined : endedAt !== undefined ? Math.max(0, endedAt - log.startedAt) : log.workedMs + segmentMs
   // A launch still running when the turn ends ran its agents in the background: it settles when they report.
@@ -425,7 +454,8 @@ export function endTurn(log: StepLog, engineMs: number, isAborted = false, ended
   // One clock (13.9): the typed turn's time, its prompt to this end, for its one receipt, the pane head and `/steps`
   // alike; an agent's report turn carries the typed turn on, so its end is the typed turn's end so far.
   const last: LastTurn = {
-    ...verdict(steps, isAborted),
+    ...verdict(steps, isAborted, isError && !isAborted),
+    ...(isError && !isAborted ? { isError: true as const } : {}),
     durationMs: turnEnd ?? segmentMs,
     endedAt: log.segmentStart === null ? null : log.segmentStart + segmentMs
   }
@@ -477,7 +507,7 @@ export function receiptOf(log: StepLog): Receipt {
   const counts = failureCounts(all, from)
   // One open row per key (13.1), its latest attempt's.
   const open = counts.open.flatMap(key => {
-    const s = all.findLast((t, i) => i >= from && t.key === key && isTurnFailure(t))
+    const s = all.findLast((t, i) => i >= from && t.key === key && (isTurnFailure(t) || isAgentFailure(t)))
 
     return s === undefined ? [] : [{ kind: s.kind, subject: s.subject, result: s.result, clock: s.clock }]
   })
@@ -500,7 +530,8 @@ export function receiptOf(log: StepLog): Receipt {
   )
   const pr = steps.findLast(s => s.mark === '↗' && /^PR #\d+$/.test(s.result))?.result
   const isCut = log.last?.state === 'interrupted'
-  const state = isCut ? 'interrupted' : open.length > 0 ? 'failed' : 'done'
+  const isError = log.last?.isError === true
+  const state = isCut ? 'interrupted' : open.length > 0 || isError ? 'failed' : 'done'
 
   return {
     turn: log.turn,
@@ -510,7 +541,9 @@ export function receiptOf(log: StepLog): Receipt {
     agents: 0,
     steps: all.length + log.dropped,
     failures: counts.failed.length,
-    fixed: counts.failed.length - counts.open.length,
+    fixed: counts.failed.length - counts.open.length - counts.stray.length,
+    stray: counts.stray.length,
+    ...(isError ? { isError: true as const } : {}),
     blocked: steps.filter(s => s.state === 'blocked').length,
     files: files.size,
     launched,

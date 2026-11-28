@@ -175,8 +175,10 @@ test(
       return m === null ? [] : m[1] === '│' && m[2] !== '+' ? [] : [m[1] === '│' ? '+' : `${m[1]} ${m[2]}`]
     })
 
-    // The order the left reads, top to bottom: the three keys' rows, the count of the rest, the worked node, the receipt.
-    expect(marks).toEqual(['× shell', '× shell', '× shell', '+', '◇ worked', '× FAILED'])
+    // The order the left reads, top to bottom: the three keys' rows, the count of the rest, the worked node. The `ls`
+    // runs are no checks, so the receipt is DONE with its failed steps (13.1).
+    expect(marks).toEqual(['× shell', '× shell', '× shell', '+', '◇ worked'])
+    expect(left.at(-1)).toMatch(/✓ {2}DONE {3}[⣀-⣿]+ {3}.*\b5 failed steps\b/)
     // Directly under the third row's detail line, and nothing of the answer between.
     const more = left.indexOf('             │  + 2 more · /steps 1')
     expect(more).toBeGreaterThan(0)

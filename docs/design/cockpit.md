@@ -60,7 +60,7 @@ Truecolor hex. Cockpit draws on the terminal's background; `bg` is the colour th
 | `machineDim`      | `#4E7A75` | durations, results, counts                                         |
 | `ok`              | `#96D292` | `✓`, DONE, passing results, added lines                            |
 | `err`             | `#EC84A0` | `×`, FAILED, failing results, removed lines                        |
-| `warn`            | `#E8B98A` | `!`, NEEDS YOU, WAITING, `⊘` BLOCKED                               |
+| `warn`            | `#E8B98A` | `!`, NEEDS YOU, WAITING, `⊘` BLOCKED, the failed steps count       |
 | `agent`           | `#B4A0DE` | `◇` agents and their bars                                          |
 | `link`            | `#8FB8DE` | URLs, YAML keys                                                    |
 | `barDone`         | `#3F6E68` | gantt bars of finished work                                        |
@@ -379,7 +379,7 @@ A one-row card: `▲ NOTE` in `machine`, bold, then one sentence in `text`. Used
              │    → Next: set LANG=C.UTF-8 in ci.yml, or skip these two on Windows. Tell me which.
 ```
 
-- An `errCard` card: a count row (`× n still failing`, err, bold) then at most 3 failure rows, one per key still failing: the step's kind and subject, its result at the right. Screen 03 draws one row per failing test instead (its path, `:line`, expected and received) and the runner's target on the count row; those come from the test's own output, which Cockpit does not parse yet, so the live card names the failing step.
+- An `errCard` card: a count row (`× n still failing`, err, bold) then at most 3 failure rows, one per key still failing (13.1: a check or an agent; a failed step draws no card, its own `×` row says it): the step's kind and subject, its result at the right. Screen 03 draws one row per failing test instead (its path, `:line`, expected and received) and the runner's target on the count row; those come from the test's own output, which Cockpit does not parse yet, so the live card names the failing step.
 - One `→ Next:` line follows only when Claude's answer gives the next action. Nothing in the engine says it apart from the prose, so Cockpit never writes one of its own.
 - Docked, this card is how a failure shows on the left; a `×` event row (7.10) draws only in fallback (13.1).
 - More than 3 failures: the 3rd row is `+ n more · /steps n` (dim).
@@ -439,13 +439,16 @@ One row each, on the spine, label = the duration into the turn at which it happe
 ### 7.12 The receipt
 
 ```text
-      2m 44s ✓  DONE   ⣀⣤⣴⣶⣿⣶⣤⣴⣿⣷⣤⣀   23 steps · 1 fixed · 3 files · 2 sources · ↗ a1f3c2e
-      3m 12s ×  FAILED   ⣀⣤⣶⣿⣷⣶⣿⣤⣀   12 steps · 2 still failing · 1 file
+      2m 44s ✓  DONE   ⣀⣤⣴⣶⣿⣶⣤⣴⣿⣷⣤⣀   23 steps · 1 fixed · 3 failed steps · 3 files · ↗ a1f3c2e
+      3m 12s ×  FAILED   ⣀⣤⣶⣿⣷⣶⣿⣤⣀   12 steps · 2 still failing · 1 failed step · 1 file
+         41s ×  FAILED   ⣀⣤⣶⣿   6 steps · ended in an error · 1 file
+      1m 05s ✓  DONE   ⣀⣤⣶⣿⣶⣤   8 steps · 1 fixed · 2 files
 ```
 
-- Label: the turn's duration (the same value the pane head shows). The glyph, the state word (bold), a braille trace of the turn's activity (bucketed, in the trace steps), then the counts in dim, in the order the screens draw them: steps, fixed, still failing, files, blocked (screen 13), sources (`n sources, m cited` when not every one is cited), `n agents`, `n browser` and `n mcp`, then `↗` and the commit hash or PR.
+- Label: the turn's duration (the same value the pane head shows). The glyph, the state word (bold), a braille trace of the turn's activity (bucketed, in the trace steps), then the counts in dim, in the order the screens draw them: steps, `ended in an error` (13.1), fixed, still failing, failed steps (`n failed steps` in `warn`, 13.1), files, blocked (screen 13), sources (`n sources, m cited` when not every one is cited), `n agents`, `n browser` and `n mcp`, then `↗` and the commit hash or PR.
 - **One receipt per typed turn.** While background agents still run after an answer, no receipt is drawn: the pane head's summary says `Waiting on n agents`, or with no pane docked the band above the prompt (7.11). The receipt draws under the answer of the first engine turn that ends with no agent running, and moves under a later one's when a late report turn answers after it (an agent that finished before its report reached Claude): it is always under the turn's last answer, and counts the whole turn from its header: every step (the report turns' too), the agents its launches started, its whole time. `WAITING` is only for rate limits and retries.
-- Narrow, the counts drop in E.32's order (commit, sources, files, agents, steps). The state word never drops.
+- Narrow, the counts drop in E.32's order (commit, sources, files, failed steps, agents, steps). The state word never drops.
+- The state word is the turn's verdict (13.1): `FAILED` only when a check or an agent is still failing or the turn ended in an error; a turn whose other failures went unfixed is `DONE`, with `n failed steps`.
 - Drawn at `TurnDuration`, anchored to the turn's answer row (amendment 8), or to its last call row when the turn wrote no text (amendment 10).
 - No receipt for an interrupted turn (correction G).
 - `no steps` when the turn made none.
@@ -507,7 +510,7 @@ A `paneCard` card with half-block edges:
 1. **Pill and range.** A pill (glyph and state word, bold, in its colour, on its pill background from section 2, with `▐` `▌` half-cell ends): `✓ DONE`, `● LIVE`, `× FAILED`, `! NEEDS YOU`, `◇ PLAN`, `◇ AGENT`, `◼ INTERRUPTED` (muted, for a turn the person stopped: a failure in it never makes it FAILED). Then `TURN n` and the time range at the right. A turn whose start is not known has `—` for its range, never a clock read from a stand-in.
 2. **Summary.** One sentence, `textBright`: what the turn did, or what it is doing now.
 3. **Sparkline.** The turn's activity, one cell per bucket, `machine`; failed buckets in `err`. It always shows the whole turn: steps are bucketed per column (screen 08).
-4. **Stats.** Steps, then the counts that apply (`1 fixed`, `2 still failing`, `1 open`, `1 waiting`, `1 blocked`, `3 agents`, `3 files`), 4 cells apart, in `dim` with the numbers in `text`; the duration at the right.
+4. **Stats.** Steps, then the counts that apply (`1 fixed`, `2 still failing`, `3 failed steps`, `1 open`, `1 waiting`, `1 blocked`, `3 agents`, `3 files`), 4 cells apart, in `dim` with the numbers in `text`; the duration at the right. `n failed steps` (13.1), number and words in `warn`, shows once the turn has ended: while it runs a failure may still be fixed. The pill is `× FAILED` by 13.1's verdict, never for failed steps alone.
 
 - **Pinned** (screen 09): the live turn shrinks to one line on top, `● LIVE  TURN 8  running · 4 steps  2m 10s`, and the card below reads `PINNED  TURN 7`. The top line's pill is the live turn's state (`LIVE`, `DONE` or `FAILED`), on its own row above `PINNED`, so a pinned past turn never hides what the session is doing now.
 - **Waiting on agents:** while background agents run after the turn's answer, the summary reads `Waiting on n agents` and the turn is still live: the pill is `● LIVE` and the range ends `now` until the turn's receipt draws (7.12).
@@ -3364,7 +3367,8 @@ A step is a **failure** when all of these hold:
 - its kind is `test`, `shell`, `edit`, `write` or `agent`; the first spec's `notebook` kind counts as `edit`. A `fetch` or `search` never is (amendment 6), nor a `read`;
 - the tool reported an error (`isError`), or a command exited non-zero;
 - it was not blocked (13.7), denied (13.8) or interrupted;
-- it is not a negative answer. `grep`, `rg`, `git diff --exit-code` or `--quiet`, `diff`, `cmp`, `test` and `[` exiting 1 mean "no" or "differs"; exit 2 and up are those tools' own errors. The engine hands an errored shell call back as one text with no stderr apart, so the exit code decides; when an outcome does carry `stderr`, a non-empty one makes it a failure. The step is `✓`, with the result `differs` for `diff`, `cmp` and `git diff`, otherwise `no match`.
+- it is not a negative answer. A search that found nothing exits 1: `grep`, `egrep`, `fgrep`, `rg`, `ag`, `ack`, `git grep`, and in PowerShell `Select-String` (`sls`), `findstr` and a `Where-Object` (`?`) pipeline; so do `test` and `[` for "no", and `git diff --exit-code` or `--quiet`, `diff` and `cmp` for "differs". Exit 2 and up are those tools' own errors. The command that answers is the one whose exit the step reports: a pipeline's last stage (`cat notes.md | grep todo`, `Get-ChildItem -Recurse | Where-Object …`), the command a wrapper runs (`timeout 10 rg TODO`), a PowerShell assignment's right side; a command joined after a search with `&&` or `;` answers for itself (`grep -q x a && cp a b` exiting 1 is `cp`'s failure). The engine hands an errored shell call back as one text with no stderr apart, so the exit code decides; when an outcome does carry `stderr`, a non-empty one makes it a failure. The step is `✓`, with the result `differs` for `diff`, `cmp` and `git diff`, otherwise `no match`: not a failure, and not a fix.
+- a test is decided by its runner's own summary whenever the output holds one, whatever the command exited: a test piped into a search exits as the search did (`bun test a.test.ts 2>&1 | grep -E "pass|fail"` exits 0 on a red run when grep finds `fail`, and 1 on a green one when it finds nothing). The summaries read: bun's `N pass` / `N fail`, vitest's and jest's `Tests: …`, pytest's `== N failed, N passed in …s ==`, playwright's `N passed` / `N failed`, deno's `ok | N passed | N failed`, go's `ok` / `FAIL` package lines, cargo's `test result:`, dotnet's `Failed: N, Passed: N`, mocha's `N passing` / `N failing`. A summary with failures is a failure; one with none is a pass, and fixes an earlier red run of the same key. Only when the search filtered the summary out does the exit decide, as for any command: exit 1 with nothing on stderr from a trailing search is `no match`.
 
 **The failure key.** Each failure has a key: _program_, _subcommand_, _target_.
 
@@ -3386,6 +3390,7 @@ A step is a **failure** when all of these hold:
 | `sed -i "4s/3/4/" a.test.ts && bun test`            | `bun · test ·`                  |
 | `timeout 600 bun test hooks/width`                  | `bun · test · hooks/width`      |
 | `bun test --timeout 1000 tests/a.test.ts`           | `bun · test · tests/a.test.ts`  |
+| `bun test a.test.ts 2>&1 \| grep -E "pass\|fail"`   | `bun · test · a.test.ts`        |
 
 **Fixed.** A failure is fixed when a later step in the same turn succeeds with:
 
@@ -3396,9 +3401,17 @@ A failed `edit` or `write` is also fixed when a later step of the same turn chan
 
 An agent's failure is fixed only by the same agent (amendment 13). A turn whose failures are all fixed is `DONE`, never `FAILED`.
 
+**Verdict.** A turn is `FAILED` when, at its end:
+
+- a **check** is still failing. A check is a step that rules on the work: every `test` step (the runners above, `playwright test`, `vitest`, `jest`, `pytest`, `deno test` among them, and a test run under a wrapper such as `timeout`), and a shell step that builds, lints or checks: `tsc`, `eslint`, `oxlint`, `ruff`, `mypy`, `pyright`, `biome`, `prettier --check`, `actionlint`, `zizmor`, `make`, `gradle`, `mvn`, `Invoke-Pester`, `cargo build`/`check`/`test`/`clippy`, `go build`/`test`/`vet`, `dotnet build`/`test`, `deno check`/`lint`, a `mise run` task named `check`, `lint`, `test`, `build`, `typecheck` or `verify`, and `bun`, `npm`, `pnpm` or `yarn` running a script of those names. A script or task name may carry a `:suffix` (`lint:fix`); a runner (`npx`, `bunx`, `pnpm exec`) and a wrapper come off first;
+- an **agent** failed; or
+- the turn **ended in an error** (the engine's `turn.complete` reason `error`: an API or engine error). An interrupted turn is `INTERRUPTED`, as before.
+
+Any other failure left unfixed (a `cp` to a wrong path, a `head` on a missing file, a `gh` query exiting 1, an edit abandoned for another way, since the checks rule on whether the work landed) is a **failed step**. The turn stays `DONE`, and the receipt and the head card count it: `n failed steps`, in `warn`. Each failed step keeps its `×` row in `err`; only the turn's verdict changes. A key a check and another step share counts as still failing. A turn of one command that failed is `DONE · 1 failed step`: Cockpit cannot tell what a turn was about without guessing, and the amber says to look.
+
 Not a fix: a step in a later turn (each turn's receipt counts its own steps, and a drawn receipt never changes, amendment 9).
 
-**Counting.** Counts are by key, not by attempt. Running the same failing command five times is one failure. The receipt's `n still failing` and `n fixed`, the head card's stats and the failure card's count all count keys.
+**Counting.** Counts are by key, not by attempt. Running the same failing command five times is one failure. The receipt's `n still failing`, `n failed steps` and `n fixed`, the head card's stats and the failure card's count all count keys. A receipt kept before the verdict (it has no failed steps count) counts every key it left open as still failing, as it was drawn.
 
 **Showing.**
 

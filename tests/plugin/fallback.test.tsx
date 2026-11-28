@@ -23,7 +23,8 @@ function countsOf(rows: readonly string[]): Counts {
     agents: count(rows, 'agent'),
     files: count(rows, 'file'),
     sources: count(rows, 'source'),
-    failures: count(rows, 'still failing'),
+    // The turn's failed `ls` is no check: a failed step (13.1).
+    failures: count(rows, 'failed step'),
     // The receipt's label is the turn's time (7.12).
     time: /^ *(\S+(?: \S+s)?) [✓×]/.exec(receipt ?? '')?.[1]
   }
@@ -56,13 +57,13 @@ test('the same turn at 200 columns docked and at 100 columns in fallback shows t
   expect(left).toEqual({ steps: 5, agents: 1, files: 1, sources: 1, failures: 1, time: '17s' })
   expect(countsOf(fallback)).toEqual(left)
   // Docked, the pane's head counted the same steps; in fallback the failure drew its own row at once.
-  expect(paneRows.some(r => /^ {2}5 steps {4}1 still failing/.test(r))).toBe(true)
+  expect(paneRows.some(r => /^ {2}5 steps {4}1 failed step/.test(r))).toBe(true)
   expect(failure[0]).toBe('             ×  shell ls /nope   exit 2   1s')
   expect(failure[1]).toBe("             │  └ ls: cannot access '/nope': No such file or directory")
   // Fallback: the worked node opens the answer; both receipts say the same.
   expect(fallback[0]).toMatch(/^ {9}16s ◇  worked   [⣀-⣿]+   5 steps · 1 agent$/)
-  expect(fallback.at(-1)).toMatch(/^ +17s ×  FAILED   [⣀-⣿]+   5 steps · 1 still failing · 1 file · 1 source · 1 agent$/)
-  expect(docked.at(-1)).toMatch(/^ +17s ×  FAILED   [⣀-⣿]+   5 steps · 1 still failing · 1 file · 1 source · 1 agent$/)
+  expect(fallback.at(-1)).toMatch(/^ +17s ✓  DONE   [⣀-⣿]+   5 steps · 1 failed step · 1 file · 1 source · 1 agent$/)
+  expect(docked.at(-1)).toMatch(/^ +17s ✓  DONE   [⣀-⣿]+   5 steps · 1 failed step · 1 file · 1 source · 1 agent$/)
 })
 
 test('off, the same turn draws as it does on main: narration, the engine`s rows and the old footer, no capsule', async ($, on) => {

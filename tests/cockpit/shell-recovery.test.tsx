@@ -76,9 +76,10 @@ for (const [what, command] of [
   })
 }
 
-test('13.1: a refused Edit, then a shell step that changes another file: still failing, the turn FAILED', ON, async ($, on) => {
+test('13.1: a refused Edit, then a shell step that changes another file: not fixed, a failed step, the turn DONE', ON, async ($, on) => {
   const rows = await turnOf($, on, 'python fix.py', '1\t1\thooks/b.ts\0')
 
-  expect(rows.some(r => /FAILED/.test(r))).toBe(true)
-  expect(rows).toContainEqual(expect.stringMatching(/\b1 still failing\b/))
+  // An edit left unfixed is a failed step (13.1's verdict): the checks rule on whether the work landed.
+  expect(rows.some(r => /FAILED|still failing/.test(r))).toBe(false)
+  expect(rows).toContainEqual(expect.stringMatching(/\b1 failed step\b/))
 })

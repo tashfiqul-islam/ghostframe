@@ -17,7 +17,10 @@ export function receiptCounts(r: Receipt): TurnCounts {
     durationMs: r.durationMs,
     steps: r.steps,
     fixed: r.fixed,
-    open: r.failures - r.fixed,
+    // A receipt kept before 13.1's verdict has no `stray`: its unfixed failures all count as still failing.
+    open: r.failures - r.fixed - (r.stray ?? 0),
+    stray: r.stray ?? 0,
+    ...(r.isError === true ? { isError: true as const } : {}),
     blocked: r.blocked ?? 0,
     files: r.files,
     sources: r.sources ?? 0,

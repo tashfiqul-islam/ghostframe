@@ -69,7 +69,7 @@ test('ctrl+o: a sentence Claude said while working is a `│` row with the turn 
   const narrow = await at(100)
   for (const rows of [wide, narrow]) {
     expect(rows.some(r => /◇  worked/.test(r))).toBe(false)
-    expect(rows.at(-1)).toMatch(/×  FAILED   [⣀-⣿]+   5 steps · 1 still failing/)
+    expect(rows.at(-1)).toMatch(/✓  DONE   [⣀-⣿]+   5 steps · 1 failed step/)
   }
 
   // Folded again: the sentence leaves the left.

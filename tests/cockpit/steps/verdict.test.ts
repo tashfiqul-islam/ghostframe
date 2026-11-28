@@ -1,0 +1,249 @@
+import { expect, test } from 'claude-code/testing'
+
+import { isCheckCommand, negativeAnswer } from '../../../hooks/cockpit/steps/failures'
+import { endLaunched, endTurn, failureCounts, newLog, newTurn, receiptOf, settleStep, startStep } from '../../../hooks/cockpit/steps/log'
+import { receiptRow } from '../../../hooks/cockpit/rows/left'
+import { receiptCounts } from '../../../hooks/cockpit/rows/receipt'
+import { TOKEN } from '../../../hooks/shared/look/palette'
+import { parseTests } from '../../../hooks/shared/calls/tests'
+import type { Receipt, StepLog } from '../../../types'
+
+// The receipt's verdict (13.1, 7.12): a turn is FAILED only when its work failed: a check still failing (a test, a
+// build, a lint, a type check), an agent that failed, or the turn ending in an error. Any other failure left unfixed
+// (a `cp` to a wrong path, a `head` on a missing file, a `gh` query exiting 1, an edit abandoned for another way) is a
+// failed step: the turn is DONE and the receipt counts `n failed steps` in `warn`. Seen live: turns whose work landed
+// ended `FAILED · 1 still failing` on a `git fetch` blip or a `Get-ChildItem … | Where-Object …` that found nothing.
+
+const PROJECT = 'D:\\Projects\\ghostframe'
+type Call = { tool: string; input: Record<string, unknown>; outcome: Record<string, unknown> }
+const bash = (command: string, outcome: Record<string, unknown>): Call => ({ tool: 'Bash', input: { command }, outcome })
+const pwsh = (command: string, outcome: Record<string, unknown>): Call => ({ tool: 'PowerShell', input: { command }, outcome })
+const edit = (file_path: string, outcome: Record<string, unknown>): Call => ({ tool: 'Edit', input: { file_path, old_string: 'a', new_string: 'b' }, outcome })
+const exit = (code: number, text = '') => ({ isError: true as const, text: `Exit code ${code}${text.length > 0 ? `\n${text}` : ''}` })
+const ok = (stdout = '') => ({ result: { stdout, stderr: '' } })
+const EDITED = { result: { structuredPatch: [{ lines: ['+a', '-b'] }] }, text: 'ok' }
+const NO_MATCH_EDIT = { isError: true as const, text: '<tool_use_error>String to replace not found in file.</tool_use_error>' }
+const RED = exit(1, ' 12 pass\n 2 fail')
+const GREEN = ok(' 14 pass\n 0 fail')
+
+/** One typed turn of these calls, in order. */
+function turn(calls: readonly Call[]): StepLog {
+  let log = newTurn(newLog(null, null), 't1', 0)
+
+  for (const [i, c] of calls.entries()) {
+    log = startStep(log, { id: `c${i}`, tool: c.tool, input: c.input, at: i * 1_000 }, PROJECT)
+    log = settleStep(log, { id: `c${i}`, tool: c.tool, input: c.input, outcome: c.outcome, at: i * 1_000 + 500 })
+  }
+
+  return log
+}
+
+const receipt = (calls: readonly Call[], isError = false) => receiptOf(endTurn(turn(calls), 0, false, 9_000, isError))
+const text = (r: Receipt) =>
+  receiptRow(receiptCounts(r), 120)
+    .map(p => p.t)
+    .join('')
+
+test('7.12: work done, incidental steps failed and not retried: `✓ DONE · 3 failed steps`, the count in warn', () => {
+  const r = receipt([
+    edit('D:\\Projects\\ghostframe\\src\\width.ts', EDITED),
+    bash('head -n 5 notes/missing.md', exit(1, 'head: cannot open')),
+    bash('cp build/out.txt /tmp/nowhere/', exit(1, 'cp: cannot create')),
+    bash('gh pr view 99 --json state', exit(1))
+  ])
+
+  expect(r).toMatchObject({ state: 'done', failures: 3, fixed: 0, stray: 3, open: [] })
+  expect(text(r)).toMatch(/✓ {2}DONE {3}[⣀-⣿]+ {3}4 steps · 3 failed steps · 1 file$/)
+  const row = receiptRow(receiptCounts(r), 120)
+  expect(row.find(p => p.t === '3 failed steps')?.color).toBe(TOKEN.warn)
+})
+
+test('7.12: an abandoned edit is a failed step, not FAILED; the same edit fixed later is fixed (#62)', () => {
+  expect(receipt([edit('D:\\Projects\\ghostframe\\src\\a.ts', NO_MATCH_EDIT), bash('bun run check', ok())])).toMatchObject({ state: 'done', stray: 1 })
+  expect(receipt([edit('D:\\Projects\\ghostframe\\src\\a.ts', NO_MATCH_EDIT), edit('D:\\Projects\\ghostframe\\src\\a.ts', EDITED)])).toMatchObject({
+    state: 'done',
+    fixed: 1,
+    stray: 0
+  })
+})
+
+test('7.12: a red check left red is FAILED: `2 still failing` counts checks only, `1 failed step` the rest', () => {
+  const r = receipt([
+    bash('bun test tests/a.test.ts', RED),
+    bash('mise run check', exit(1, 'oxlint: 3 errors')),
+    bash('head -n 5 notes/missing.md', exit(1)),
+    edit('D:\\Projects\\ghostframe\\src\\width.ts', EDITED)
+  ])
+
+  expect(r).toMatchObject({ state: 'failed', failures: 3, fixed: 0, stray: 1 })
+  expect(r.open.map(o => o.subject)).toEqual(['bun test tests/a.test.ts', 'mise run check'])
+  expect(text(r)).toMatch(/× {2}FAILED {3}[⣀-⣿]+ {3}4 steps · 2 still failing · 1 failed step · 1 file$/)
+})
+
+test('7.12: a turn that ended in an error is FAILED: `ended in an error`', () => {
+  const r = receipt([edit('D:\\Projects\\ghostframe\\src\\width.ts', EDITED), bash('ls', ok('a'))], true)
+
+  expect(r).toMatchObject({ state: 'failed', isError: true })
+  expect(text(r)).toMatch(/× {2}FAILED {3}[⣀-⣿]+ {3}2 steps · ended in an error · 1 file$/)
+})
+
+test('7.12: red, then green on the same test file: `✓ DONE · 1 fixed`', () => {
+  const r = receipt([bash('bun test tests/a.test.ts', RED), edit('D:\\Projects\\ghostframe\\src\\a.ts', EDITED), bash('bun test tests/a.test.ts', GREEN)])
+
+  expect(r).toMatchObject({ state: 'done', fixed: 1, stray: 0 })
+  expect(text(r)).toMatch(/✓ {2}DONE {3}[⣀-⣿]+ {3}3 steps · 1 fixed · 1 file$/)
+})
+
+test('7.12: a failed agent is FAILED', () => {
+  let log = turn([])
+  log = startStep(log, { id: 'a1', tool: 'Agent', input: { description: 'audit' }, at: 1_000 }, PROJECT)
+  log = endLaunched(log, 'a1', true, 5_000)
+  const r = receiptOf(endTurn(log, 0, false, 9_000))
+
+  expect(r.state).toBe('failed')
+  expect(failureCounts(log.steps).open).toHaveLength(1)
+})
+
+test('7.12: narrow, `n failed steps` drops right after the files; the state word never drops', () => {
+  const r = receipt([edit('D:\\Projects\\ghostframe\\src\\a.ts', EDITED), bash('head x.md', exit(1))])
+  const at = (w: number) =>
+    receiptRow(receiptCounts(r), w)
+      .map(p => p.t)
+      .join('')
+
+  expect(at(120)).toMatch(/2 steps · 1 failed step · 1 file$/)
+  expect(at(44)).toMatch(/2 steps · 1 failed step$/)
+  expect(at(34)).toMatch(/DONE {3}[⣀-⣿]+ {3}2 steps$/)
+})
+
+test('7.12: a receipt kept before this rule (no `stray`) draws as it did: its open failures still failing', () => {
+  const old = { ...receipt([bash('bun test a.test.ts', RED)]), stray: undefined } as unknown as Receipt
+
+  expect(receiptCounts(old)).toMatchObject({ open: 1, stray: 0 })
+})
+
+for (const [what, command] of [
+  ['tsc', 'npx tsc --noEmit'],
+  ['a mise check task', 'mise run check'],
+  ['a mise lint task', 'mise run lint:fix'],
+  ['a package script', 'bun run typecheck'],
+  ['npm test', 'npm test'],
+  ['yarn build', 'yarn build'],
+  ['cargo clippy', 'cargo clippy --all-targets'],
+  ['go vet', 'go vet ./...'],
+  ['dotnet build', 'dotnet build'],
+  ['make', 'make all'],
+  ['gradle', './gradlew build'],
+  ['mvn', 'mvn -q verify'],
+  ['eslint', 'eslint .'],
+  ['oxlint', 'bunx oxlint --deny-warnings'],
+  ['ruff', 'ruff check .'],
+  ['mypy', 'mypy src'],
+  ['pyright', 'pyright'],
+  ['biome', 'biome check .'],
+  ['prettier --check', 'prettier --check .'],
+  ['deno check', 'deno check main.ts'],
+  ['deno lint', 'deno lint'],
+  ['actionlint', 'actionlint'],
+  ['zizmor', 'zizmor .github/workflows'],
+  ['Invoke-Pester', 'Invoke-Pester -Path tests'],
+  ['a wrapped check', 'timeout 600 mise run check > g.log 2>&1'],
+  ['a check after cd', 'cd D:\\Projects\\ghostframe && bun run check']
+] as const) {
+  test(`13.1: ${what} is a check: \`${command}\``, () => expect(isCheckCommand(command)).toBe(true))
+}
+
+for (const command of [
+  'prettier --write .',
+  'git fetch origin',
+  'gh pr view 99',
+  'cp a b',
+  'head x',
+  'bun run dev',
+  'mise run ci:plan',
+  'npm install',
+  'git status'
+]) {
+  test(`13.1: not a check: \`${command}\``, () => expect(isCheckCommand(command)).toBe(false))
+}
+
+test('13.1: a shell check left red makes the turn FAILED; the same command run otherwise is a failed step', () => {
+  expect(receipt([bash('cargo clippy', exit(101))]).state).toBe('failed')
+  expect(receipt([bash('prettier --write .', exit(2))]).state).toBe('done')
+})
+
+// Searches that find nothing (13.1): exit 1 with nothing on stderr is "no match", not a failure and not a fix.
+for (const [what, command] of [
+  ['grep', 'grep -rn "TODO" src'],
+  ['rg', 'rg -n TODO hooks'],
+  ['git grep', 'git grep -n TODO'],
+  ['a wrapped search', 'timeout 10 rg TODO'],
+  ['a pipeline ending in a search', 'cat notes.md | grep -i todo'],
+  ['a cd prefix, then a pipeline', 'cd D:\\Projects\\ghostframe && git log --oneline | grep -E "fix\\(cockpit\\)"']
+] as const) {
+  test(`13.1: bash, ${what} that found nothing is \`no match\`: \`${command}\``, () => expect(negativeAnswer(command, 1, '')).toBe('no match'))
+}
+
+for (const [what, command] of [
+  ['Select-String', 'Select-String -Path hooks\\*.ts -Pattern TODO'],
+  ['sls', 'sls TODO hooks\\a.ts'],
+  ['findstr', 'findstr /s /i TODO *.ts'],
+  ['a Where-Object pipeline', "Get-ChildItem -Recurse -Filter *.ts | Where-Object { $_.Name -like '*width*' }"],
+  ['an assigned Where-Object pipeline', '$hits = Get-Content a.log | Where-Object { $_ -match "error" }'],
+  ['a pipeline ending in Select-String', 'Get-Content a.log | Select-String -Pattern "error"']
+] as const) {
+  test(`13.1: PowerShell, ${what} that found nothing is \`no match\``, () => expect(negativeAnswer(command, 1, '', 'pwsh')).toBe('no match'))
+}
+
+test('13.1: a search that errs stays a failure: exit 2, or anything on stderr', () => {
+  expect(negativeAnswer('grep -rn TODO src', 2, '')).toBeUndefined()
+  expect(negativeAnswer('rg TODO', 1, 'rg: nope: No such file or directory')).toBeUndefined()
+  expect(negativeAnswer('Select-String -Path x -Pattern y', 1, 'Cannot find path', 'pwsh')).toBeUndefined()
+  // A search first, then something else: the exit is the last command's, not the search's.
+  expect(negativeAnswer('grep -q x a.txt && cp a.txt b/', 1, '')).toBeUndefined()
+})
+
+test('13.1: a search with no match in a turn is a passing step: no failure, no fix, the turn DONE', () => {
+  const r = receipt([
+    bash('grep -rn "TODO" src', exit(1)),
+    pwsh("Get-ChildItem -Recurse | Where-Object { $_.Name -like '*x*' }", exit(1)),
+    bash('cat notes.md | grep -i todo', exit(1))
+  ])
+
+  expect(r).toMatchObject({ state: 'done', failures: 0, fixed: 0, stray: 0 })
+  expect(turn([bash('rg TODO', exit(1))]).steps[0]?.result).toBe('no match')
+})
+
+// A test piped into a search (13.1): the pipeline's exit is the search's, so the runner's own summary decides.
+test('13.1: a test piped into grep: a red run that exits 0 is failed, keyed on its test file', () => {
+  const log = turn([bash('bun test tests/a.test.ts 2>&1 | grep -E "pass|fail"', ok(' 12 pass\n 2 fail'))])
+
+  expect(failureCounts(log.steps).open).toEqual(['bun · test · tests/a.test.ts'])
+  expect(log.steps[0]).toMatchObject({ result: '2 of 14 fail', mark: '✕' })
+})
+
+test('13.1: a test piped into grep: a green run that exits 1 passed, and fixes the red run of its file', () => {
+  const r = receipt([
+    bash('bun test tests/a.test.ts 2>&1 | grep -E "pass|fail"', ok(' 12 pass\n 2 fail')),
+    bash('bun test tests/a.test.ts 2>&1 | grep -E "\\(fail\\)"', exit(1, ' 14 pass\n 0 fail'))
+  ])
+
+  expect(r).toMatchObject({ state: 'done', failures: 1, fixed: 1 })
+})
+
+test('13.1: a test piped into grep that filtered out the summary: the exit decides, a search`s exit 1 is no match', () => {
+  expect(turn([bash('bun test tests/a.test.ts | grep "(fail)"', exit(1))]).steps[0]).toMatchObject({ result: 'no match', mark: '' })
+  expect(receipt([bash('bun test tests/a.test.ts | grep "(fail)"', exit(2))]).state).toBe('failed')
+})
+
+test('13.1: a test run under `timeout` is a test step, and red-then-green ends DONE', () => {
+  const r = receipt([bash('timeout 600 bun test tests/a.test.ts', RED), bash('bun test tests/a.test.ts', GREEN)])
+
+  expect(r).toMatchObject({ state: 'done', fixed: 1 })
+})
+
+test('test summaries: deno test and go test are read', () => {
+  expect(parseTests('ok | 12 passed | 0 failed (35ms)')).toEqual({ passed: 12, failed: 0, skipped: 0 })
+  expect(parseTests('FAILED | 10 passed | 2 failed (40ms)')).toEqual({ passed: 10, failed: 2, skipped: 0 })
+  expect(parseTests('ok  \texample.com/a\t0.012s\nFAIL\texample.com/b\t0.020s')).toEqual({ passed: 1, failed: 1, skipped: 0 })
+})

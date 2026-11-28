@@ -411,15 +411,16 @@ export async function logSaid($: EngineInterface, content: readonly { type: stri
  * @param durationMs how long the engine says the turn ran
  * @param isAborted whether it was interrupted (correction G: no receipt; `[ LAST ]` carries the state)
  * @param answer the id of the turn's last answer row, where its receipt is drawn ('' when it wrote none)
+ * @param isError whether the turn ended in an error (an API or engine error): FAILED (13.1)
  */
-export async function logTurnEnd($: EngineInterface, durationMs: number, isAborted: boolean, answer = ''): Promise<void> {
+export async function logTurnEnd($: EngineInterface, durationMs: number, isAborted: boolean, answer = '', isError = false): Promise<void> {
   if (!isOn()) return
 
   // The turn's calls' files are noted after each call returns: the receipt and history count them all.
   await workSettled()
   const now = await $.clock.now()
   const [, agents] = await Promise.all([
-    updateLog($, log => endTurn(log, durationMs, isAborted, now)),
+    updateLog($, log => endTurn(log, durationMs, isAborted, now, isError)),
     update($, roster, list => endTurnAgents(list, isAborted, now))
   ])
   const waiting = waitingOn(agents)
