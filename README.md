@@ -200,7 +200,6 @@ Code's back.
   </picture>
 </p>
 
-Outside the Claude Code versions it is tested with, ghostframe goes dormant and hands every row back to Claude Code.
 [Architecture →](docs/architecture.md) · [Decisions →](docs/decisions/README.md)
 
 <a name="where-it-runs"></a>
@@ -272,9 +271,8 @@ off in `/config`; the layout stays the same.
 <details>
 <summary><b>My Claude Code version is newer than the supported range.</b></summary>
 
-On a Claude Code outside its tested range, ghostframe goes dormant: it draws nothing, Claude Code draws everything
-itself, and the session says so once; the status line keeps working. `GHOSTFRAME_ENGINE_CHECK=0` runs it anyway, but
-its look may break on a version it was not tested with. [Compatibility](docs/guide/compatibility.md) has the range.
+ghostframe stays dormant there ([the range](#claude-code-range)); the status line keeps working. `GHOSTFRAME_ENGINE_CHECK=0`
+runs it anyway, but its look may break on a version it was not tested with.
 
 </details>
 
