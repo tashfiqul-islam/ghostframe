@@ -208,10 +208,12 @@ jobs:
   # paths, shells, git and the temp folder differ between them, and Windows paths and shell quoting are where it
   # breaks. The plugin's tests (claude plugin test, the pinned CLI) and the status line's specs (bun test); the status
   # line alone runs its specs alone. The live checks need a signed-in session: docs/development/live-checks.md.
+  # The job always starts and its steps skip when it is not needed: a matrix job skipped as a whole reports one check
+  # under its unexpanded name, so only a job that starts reports as Test suite · Ubuntu, · macOS and · Windows.
   tests:
     name: 'Test suite · ${{ matrix.label }}'
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -232,12 +234,18 @@ jobs:
     permissions:
       contents: read # check out this repo
     steps:
+      - name: Note the skipped suite
+        if: needs.changes.outputs.tests != 'true'
+        run: echo "This change touches no plugin or status line source and no tests, so the suite is skipped (docs/development/ci.md)."
+
       - name: Check out code
+        if: needs.changes.outputs.tests == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install the toolchain
+        if: needs.changes.outputs.tests == 'true'
         uses: $/.github/actions/setup
         with:
           tools: bun
@@ -255,7 +263,7 @@ jobs:
         run: bun tools/ci/ci.ts step tests plugin
 
       - name: Run the status line specs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.tests == 'true' }}
         run: bun tools/ci/ci.ts step tests statusline
 
   # The benchmarks run in their own workflows: benchmarks.yml (the live run, on main) and performance.yml (the
