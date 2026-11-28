@@ -9,7 +9,7 @@
     "lint": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --type-aware --deny-warnings --ignore-pattern 'build/checks/fixtures/lint/**'",
     "fmt": "cd .. && oxfmt site",
     "fmt:check": "cd .. && oxfmt --check site",
-    "test": "bun test ./build ./src ./tests/chrome-flags.spec.ts",
+    "test": "bun test ./build ./src ./tests/chrome-flags.spec.ts ./tests/lighthouse-median.spec.ts",
     "checks": "bun build/checks/run.ts",
     "e2e": "playwright test",
     "lighthouse": "bun test ./tests/lighthouse.spec.ts",

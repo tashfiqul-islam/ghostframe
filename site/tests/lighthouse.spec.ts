@@ -1,13 +1,15 @@
 // The Lighthouse budget: 100 in Performance, Accessibility, Best Practices and SEO, and every counted Agentic Browsing
 // audit passing, mobile and desktop, on every page.
+// Each page and preset runs three times, one after another, and every assertion reads the median run, as Lighthouse's CI
+// guidance recommends (its own computeMedianRun picks it). A run that errors fails the test: no retry, no replacement.
 // Run against the built site served with real status codes: `bun test ./tests/lighthouse.spec.ts` after a build.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { z } from 'astro/zod'
 import { builtPages } from '../build/page-text/pages'
 import { chromeFlags } from './chrome-flags'
+import { agentic, markdownTable, medianIndex, reportSchema, scriptBytes, summarise, type Report, type Row } from './lighthouse-median'
 
 const site = join(import.meta.dir, '..')
 const port = 4410
@@ -17,6 +19,10 @@ if (pages.length === 0) throw new Error('no built pages: run the build first')
 // Lighthouse 13.6 will not audit a page that answers 404 (ERRORED_DOCUMENT_REQUEST, every category null), so the 404
 // page is audited at /404.html, where it is a file served with 200. tests/landing.e2e.ts holds the real 404 status.
 const exempt: Record<string, string[]> = {}
+
+const RUNS = 3
+// Three runs of one page take up to a minute or so; this is the time allowed, not a budget.
+const TEST_TIMEOUT_MS = 300_000
 
 let server: ReturnType<typeof Bun.spawn>
 beforeAll(async () => {
@@ -35,17 +41,6 @@ async function serverUp(left: number): Promise<void> {
   await Bun.sleep(100)
   return serverUp(left - 1)
 }
-afterAll(() => server.kill())
-
-const reportSchema = z.object({
-  categories: z.record(z.string(), z.object({ score: z.number().nullable(), auditRefs: z.array(z.object({ id: z.string(), weight: z.number() })) })),
-  audits: z.record(
-    z.string(),
-    z.object({ score: z.number().nullable(), scoreDisplayMode: z.string(), numericValue: z.number().optional(), details: z.unknown().optional() })
-  )
-})
-const requests = z.object({ items: z.array(z.object({ resourceType: z.string().optional(), transferSize: z.number() })) })
-type Report = z.infer<typeof reportSchema>
 
 function lighthouse(path: string, preset: 'mobile' | 'desktop'): Report {
   const out = join(mkdtempSync(join(tmpdir(), 'lh-')), 'report.json')
@@ -81,28 +76,74 @@ function shortfalls(run: Report, path: string): Record<string, string[]> {
 // manual (report-utils.js, calculateCategoryFraction). The budget is every counted audit passing, and exactly these
 // counted: the site serves no ard.json and registers no WebMCP tools (ADR 0028), so those audits never count.
 const AGENTIC_COUNTED = ['agent-accessibility-tree', 'cumulative-layout-shift', 'llms-txt']
-const NOT_COUNTED = new Set(['notApplicable', 'informative', 'manual'])
-
-/** Each Agentic Browsing audit: "pass" or "fail" when it counts, otherwise its display mode. */
-function agentic(run: Report): Record<string, string> {
-  return Object.fromEntries(
-    run.categories['agentic-browsing']!.auditRefs.map(({ id }) => {
-      const audit = run.audits[id]!
-      return [id, NOT_COUNTED.has(audit.scoreDisplayMode) ? audit.scoreDisplayMode : audit.score === 1 ? 'pass' : 'fail']
-    })
-  )
-}
-
-const reports = new Map<string, Report>()
-/** One Lighthouse run per page and preset, shared by that page's budget tests. */
-function report(path: string, preset: 'mobile' | 'desktop'): Report {
-  const key = `${preset} ${path}`
-  if (!reports.has(key)) reports.set(key, lighthouse(path, preset))
-  return reports.get(key)!
-}
 
 const JS_CEILING_BYTES = 120 * 1024
 const LCP_BUDGET_MS = 1800
+
+/** The counted Agentic Browsing audits of a run, each "pass" or "fail". */
+const counted = (run: Report): Record<string, string> => Object.fromEntries(Object.entries(agentic(run)).filter(([, r]) => r === 'pass' || r === 'fail'))
+
+/** Whether one run meets every budget below; the report shows it for all three runs, the tests assert it on the median. */
+function passes(run: Report, path: string, preset: 'mobile' | 'desktop'): boolean {
+  const clean = Object.values(shortfalls(run, path)).every(ids => ids.length === 0)
+  const agenticOk = JSON.stringify(counted(run)) === JSON.stringify(Object.fromEntries(AGENTIC_COUNTED.map(id => [id, 'pass'])))
+  const lcp = run.audits['largest-contentful-paint']?.numericValue
+  return (
+    clean &&
+    agenticOk &&
+    agentic(run)['webmcp-registered-tools'] === 'informative' &&
+    scriptBytes(run) < JS_CEILING_BYTES &&
+    run.audits['cumulative-layout-shift']?.numericValue === 0 &&
+    (preset === 'desktop' || (lcp !== undefined && lcp < LCP_BUDGET_MS))
+  )
+}
+
+interface Runs {
+  all: Report[]
+  median: number
+}
+const results = new Map<string, Runs>()
+/** Three Lighthouse runs per page and preset, one after another, shared by that page's budget tests. */
+function runs(path: string, preset: 'mobile' | 'desktop'): Runs {
+  const key = `${preset} ${path}`
+  if (!results.has(key)) {
+    const all = Array.from({ length: RUNS }, () => lighthouse(path, preset))
+    results.set(key, { all, median: medianIndex(all) })
+  }
+  return results.get(key)!
+}
+/** The median run of a page and preset: what every assertion reads. */
+const report = (path: string, preset: 'mobile' | 'desktop'): Report => {
+  const { all, median } = runs(path, preset)
+  return all[median]!
+}
+
+// The record of all three runs: stdout, a gitignored file, and CI's job summary when there is one.
+afterAll(() => {
+  server.kill()
+  const tables = (['mobile', 'desktop'] as const).flatMap(preset => {
+    const done = pages.filter(path => results.has(`${preset} ${path}`))
+    if (done.length === 0) return []
+    return [
+      markdownTable(
+        preset,
+        done.map(path => {
+          const { all, median } = results.get(`${preset} ${path}`)!
+          const rows: Row[] = all.map((run, i) => ({ summary: summarise(run), median: i === median, passed: passes(run, path, preset) }))
+          return { path, rows }
+        })
+      )
+    ]
+  })
+  if (tables.length === 0) return
+  const markdown = tables.join('\n')
+  console.log(`\n${markdown}`)
+  const dir = join(site, 'test-results-lighthouse')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'report.md'), markdown)
+  const summary = Bun.env['GITHUB_STEP_SUMMARY']
+  if (summary) appendFileSync(summary, `${markdown}\n`)
+})
 
 describe.each(['mobile', 'desktop'] as const)('Lighthouse, %s', preset => {
   test.each(pages)(
@@ -110,30 +151,36 @@ describe.each(['mobile', 'desktop'] as const)('Lighthouse, %s', preset => {
     path => {
       expect(shortfalls(report(path, preset), path)).toEqual({ performance: [], accessibility: [], 'best-practices': [], seo: [] })
     },
-    120_000
+    TEST_TIMEOUT_MS
   )
 
   test.each(pages)(
     '%s passes every Agentic Browsing audit that counts, and exactly the planned ones count',
     path => {
-      const results = agentic(report(path, preset))
-      const counted = Object.entries(results).filter(([, r]) => r === 'pass' || r === 'fail')
-      expect(Object.fromEntries(counted)).toEqual(Object.fromEntries(AGENTIC_COUNTED.map(id => [id, 'pass'])))
+      const run = report(path, preset)
+      expect(counted(run)).toEqual(Object.fromEntries(AGENTIC_COUNTED.map(id => [id, 'pass'])))
       // The flag took: Chrome exposed WebMCP, so the registered-tools audit ran (it lists none) rather than going N/A.
-      expect(results['webmcp-registered-tools']).toBe('informative')
+      expect(agentic(run)['webmcp-registered-tools']).toBe('informative')
     },
-    120_000
+    TEST_TIMEOUT_MS
   )
 
-  test.each(pages)('%s loads under 120 KB of JavaScript, gzipped, and never shifts', path => {
-    const { audits } = report(path, preset)
-    const scripts = requests.parse(audits['network-requests']?.details).items.filter(i => i.resourceType === 'Script')
-    expect(scripts.reduce((sum, i) => sum + i.transferSize, 0)).toBeLessThan(JS_CEILING_BYTES)
-    expect(audits['cumulative-layout-shift']?.numericValue).toBe(0)
-  })
+  test.each(pages)(
+    '%s loads under 120 KB of JavaScript, gzipped, and never shifts',
+    path => {
+      const run = report(path, preset)
+      expect(scriptBytes(run)).toBeLessThan(JS_CEILING_BYTES)
+      expect(run.audits['cumulative-layout-shift']?.numericValue).toBe(0)
+    },
+    TEST_TIMEOUT_MS
+  )
 })
 
 // The mid-range phone of the budget is Lighthouse's mobile run: simulated slow 4G and a 4x slower CPU.
-test.each(pages)('%s paints its largest content within 1.8 s on the throttled phone run', path => {
-  expect(report(path, 'mobile').audits['largest-contentful-paint']?.numericValue).toBeLessThan(LCP_BUDGET_MS)
-})
+test.each(pages)(
+  '%s paints its largest content within 1.8 s on the throttled phone run',
+  path => {
+    expect(report(path, 'mobile').audits['largest-contentful-paint']?.numericValue).toBeLessThan(LCP_BUDGET_MS)
+  },
+  TEST_TIMEOUT_MS
+)
