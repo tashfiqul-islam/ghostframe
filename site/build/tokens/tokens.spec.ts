@@ -117,7 +117,18 @@ const artboardValues = {
   '--corner-nav-weight': '1.5px',
   '--docked-fill': 'rgba(11, 11, 14, 0.88)',
   '--docked-edge': 'rgba(236, 234, 242, 0.14)',
-  '--z-docked-bar': '60'
+  '--z-docked-bar': '60',
+  // The nav's layout values (Nav.dc.html: the 56 px gap and phone bar, 10 px chip padding and icon gap; state 04:
+  // 1088 x 56, 12 px from the top, 12 px between controls, blur 14 px with saturation 1.4).
+  '--nav-gap': '56px',
+  '--nav-h-phone': '56px',
+  '--pad-chip': '10px',
+  '--gap-icon': '10px',
+  '--docked-w': '1088px',
+  '--docked-h': '56px',
+  '--docked-top': '12px',
+  '--docked-gap': '12px',
+  '--docked-blur': 'blur(14px) saturate(1.4)'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {

@@ -36,12 +36,17 @@ export function wireMenuSheet(button: HTMLAnchorElement, dialog: HTMLDialogEleme
       last.focus()
     }
   })
-  // A link to a section of this page scrolls under the sheet: close it so the section shows.
+  // A link to a section of this page scrolls under the sheet: close it so the section shows. Focus then returns to
+  // the button without scrolling, so the page stays at the section the link went to.
+  let followed = false
   dialog.addEventListener('click', event => {
-    if (event.target instanceof Element && event.target.closest('a')) dialog.close()
+    if (!(event.target instanceof Element && event.target.closest('a'))) return
+    followed = true
+    dialog.close()
   })
   dialog.addEventListener('close', () => {
     button.setAttribute('aria-expanded', 'false')
-    button.focus()
+    button.focus({ preventScroll: followed })
+    followed = false
   })
 }

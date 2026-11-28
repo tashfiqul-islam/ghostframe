@@ -60,7 +60,7 @@ const { menu } = words.nav
     border: 0;
     /* The cell grid's dots under the bar, in Slate. */
     background:
-      radial-gradient(circle, var(--surface-2) 0.8px, transparent 1.3px) 0 56px / var(--cell-w) var(--cell-h),
+      radial-gradient(circle, var(--surface-2) 0.8px, transparent 1.3px) 0 var(--nav-h-phone) / var(--cell-w) var(--cell-h),
       var(--bg);
     color: var(--text);
   }
@@ -110,7 +110,7 @@ const { menu } = words.nav
     align-items: center;
     justify-content: space-between;
     box-sizing: border-box;
-    height: 56px;
+    height: var(--nav-h-phone);
     padding: 0 var(--space-2) 0 var(--margin-phone);
     border-bottom: 1px solid var(--line-1);
     background: var(--bg);
@@ -179,7 +179,8 @@ const { menu } = words.nav
     min-height: 64px;
     padding-block: 14px;
     border-top: 1px solid var(--line-1);
-    font: var(--weight-display) 30px / 1.15 var(--sans);
+    font-size: 30px;
+    font-weight: var(--weight-display);
     letter-spacing: -0.03em;
   }
   .n {
@@ -209,7 +210,7 @@ const { menu } = words.nav
     flex: 1;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: var(--gap-icon);
     height: 44px;
     box-shadow: inset 0 0 0 1px var(--line-2);
     font: var(--weight-mono) 12px / 1 var(--mono);
@@ -239,7 +240,7 @@ const { menu } = words.nav
     align-items: center;
     gap: var(--space-2);
     height: 28px;
-    padding-inline: 10px;
+    padding-inline: var(--pad-chip);
     border-radius: var(--radius-chip);
     box-shadow: inset 0 0 0 1px var(--line-2);
     font: var(--weight-mono) 12px / 1 var(--mono);

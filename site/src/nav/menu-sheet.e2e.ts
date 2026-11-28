@@ -25,7 +25,7 @@ test.describe('the menu sheet at 390', () => {
     expect(await sheet(page).boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
   })
 
-  test('lists the four sections in 64 px rows, then Docs, Source and Install, and the hint', async ({ page }) => {
+  test('lists the four sections in rows of 64 px at least (68 as the export renders them), then Docs, Source and Install, and the hint', async ({ page }) => {
     await page.goto('/releases/')
     await menuButton(page).click()
     const rows = sheet(page).locator('[data-menu-row]')
@@ -38,7 +38,7 @@ test.describe('the menu sheet at 390', () => {
         height: row instanceof HTMLElement ? row.offsetHeight : 0
       }))
     )
-    expect(shown).toEqual(words.nav.links.map(link => ({ href: link.href, text: `${link.n}${link.long ?? link.label}`, height: 64 })))
+    expect(shown).toEqual(words.nav.links.map(link => ({ href: link.href, text: `${link.n}${link.long ?? link.label}`, height: 68 })))
     // The current page is marked: aria-current and a gold square.
     await expect(rows.nth(3)).toHaveAttribute('aria-current', 'page')
     await expect(rows.nth(3).locator('[data-menu-mark]')).toHaveCSS('background-color', 'rgb(255, 200, 61)')
@@ -82,12 +82,18 @@ test.describe('the menu sheet at 390', () => {
     await expect(sheet(page)).toBeVisible()
   })
 
-  test('closes when one of its links is followed on the same page', async ({ page }) => {
+  test('closes when one of its links is followed on the same page, leaving the page at the section', async ({ page }) => {
     await page.goto('/')
+    // Room to scroll on the short landing page, so the section can reach the top of the window.
+    await page.locator('main').evaluate(main => (main.style.paddingBottom = '4000px'))
     await menuButton(page).click()
     await sheet(page).locator('[data-menu-row]').first().click()
     await expect(sheet(page)).toBeHidden()
     await expect(page).toHaveURL(/\/#cockpit$/)
+    await expect(menuButton(page)).toBeFocused()
+    const top = await page.locator('section#cockpit').evaluate(section => Math.round(section.getBoundingClientRect().top + scrollY))
+    expect(top).toBeGreaterThan(0)
+    expect(await page.evaluate(() => Math.round(scrollY))).toBe(top)
   })
 
   test.describe('without JavaScript', () => {

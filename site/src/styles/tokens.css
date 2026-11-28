@@ -85,6 +85,19 @@
   --content-w-narrow: 560px;
   --margin-phone: 20px;
   --nav-h: 80px;
+  /* The nav (Nav artboard): the gap from the lockup to the link track at 1440, the phone bar's height (the menu
+     sheet's bar too), a chip's side padding and the gap between an icon and its label. */
+  --nav-gap: 56px;
+  --nav-h-phone: 56px;
+  --pad-chip: 10px;
+  --gap-icon: 10px;
+  /* The docked bar (Nav, state 04): its size, its distance from the top (it enters from that far above), the gap
+     between its right-hand controls, and the blur behind it. */
+  --docked-w: 1088px;
+  --docked-h: 56px;
+  --docked-top: 12px;
+  --docked-gap: 12px;
+  --docked-blur: blur(14px) saturate(1.4);
   /* The content column, and how far title blocks and edge lines stand outside it. Its 100% is the width of whatever
      box uses it: 1280 px inside margins of at least 48 px from 1024 up, 560 px at most inside 20 px below. */
   --column: min(var(--content-w), 100% - 2 * var(--space-6));
