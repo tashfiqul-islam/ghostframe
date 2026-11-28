@@ -14,7 +14,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { BUDGETS, CI_HEADROOM, limitOf, type BudgetName } from './budgets.ts'
+import { BUDGETS, CI_HEADROOM, limitOf, shortName, type BudgetName, type NameParts } from './budgets.ts'
 import { buildRepo } from './fixtures.ts'
 import { runInRoot } from './root.ts'
 import { measureStatusline } from './statusline.ts'
@@ -41,17 +41,18 @@ const benchLines = (output: string): Record<string, unknown>[] =>
 /**
  * One budget checked: the measure, its value, the limit, and whether it held. A measure taken from samples also keeps
  * them, and the quantile its value is when not the p95, so tools/bench/compare.ts can pool them over the runs instead
- * of trusting one run's.
+ * of trusting one run's. `short` is the name the pull request comment shows (budgets.ts, shortName).
  */
-type Check = { budget: BudgetName; measure: string; value: number | null; limit: number; ok: boolean; samples?: number[]; quantile?: number }
+type Check = { budget: BudgetName; measure: string; short: string; value: number | null; limit: number; ok: boolean; samples?: number[]; quantile?: number }
 
 const checks: Check[] = []
-const check = (budget: BudgetName, measure: string, value: number | null, samples?: number[], quantile?: number): void => {
+const check = (budget: BudgetName, measure: string, parts: NameParts, value: number | null, samples?: number[], quantile?: number): void => {
   const limit = limitOf(budget, isCi)
 
   checks.push({
     budget,
     measure,
+    short: shortName(budget, parts),
     value,
     limit,
     ok: value !== null && Number.isFinite(value) && value <= limit,
@@ -83,7 +84,11 @@ if (harness.status !== 0)
 const phaseOf = (config: string, name: string): Phase | undefined => phases.find(p => p.config === config && p.phase === name)
 const hookOf = (p: Phase | undefined, hook: string): Hook | undefined => p?.hooks.find(h => h.hook === hook)
 
-for (const config of ['on-280x70', 'on-120x40']) {
+// The Cockpit-on configs tests/bench/session.bench.tsx draws, and their terminal widths.
+for (const { config, columns } of [
+  { config: 'on-280x70', columns: 280 },
+  { config: 'on-120x40', columns: 120 }
+]) {
   const keys = phaseOf(config, 'keystroke')
   const band = hookOf(keys, 'ui.render AbovePrompt')?.samples
   const hint = hookOf(keys, 'ui.render PromptHint')?.samples
@@ -92,18 +97,25 @@ for (const config of ['on-280x70', 'on-120x40']) {
   check(
     'keystroke',
     `${config}: AbovePrompt + PromptHint p95 per key`,
+    { columns },
     keys === undefined ? null : (hookOf(keys, 'ui.render AbovePrompt')?.p95 ?? 0) + (hookOf(keys, 'ui.render PromptHint')?.p95 ?? 0),
     band !== undefined && hint !== undefined && band.length === hint.length ? band.map((b, i) => b + (hint[i] ?? 0)) : undefined
   )
   for (const h of phaseOf(config, 'redraw-unchanged')?.hooks.filter(x => x.hook.startsWith('ui.render ')) ?? []) {
-    check('unchangedRow', `${config}: ${h.hook} unchanged, p95`, h.p95, h.samples)
+    check('unchangedRow', `${config}: ${h.hook} unchanged, p95`, { subject: h.hook, columns }, h.p95, h.samples)
   }
   const pane = hookOf(phaseOf(config, 'pane'), 'ui.render Pane')
 
-  check('pane', `${config}: ui.render Pane p95`, pane?.p95 ?? null, pane?.samples)
+  check('pane', `${config}: ui.render Pane p95`, { columns }, pane?.p95 ?? null, pane?.samples)
   for (const name of ['stream', 'turn-step']) {
     for (const h of phaseOf(config, name)?.hooks.filter(x => x.hook === 'turn.step' || x.hook === 'turn.complete' || x.hook.startsWith('tool.call')) ?? []) {
-      check('eventHook', `${config} ${name}: ${h.hook} p95`, h.calls > h.overlapped ? h.p95 : null, h.calls > h.overlapped ? h.samples : undefined)
+      check(
+        'eventHook',
+        `${config} ${name}: ${h.hook} p95`,
+        { subject: h.hook, phase: name, columns },
+        h.calls > h.overlapped ? h.p95 : null,
+        h.calls > h.overlapped ? h.samples : undefined
+      )
     }
   }
 }
@@ -120,8 +132,8 @@ const statusline = args.includes('--no-statusline')
 const repoName = (repo: string): string => (repo === bigRepo ? 'the 40,000-file repo' : 'this repo')
 
 for (const s of statusline.filter(x => x.form.startsWith('bun statusline.js'))) {
-  check('statusline', `${s.form}, cold p50 (${repoName(s.repo)})`, s.coldP50, s.cold, 0.5)
-  check('statusline', `${s.form}, warm p50 (${repoName(s.repo)})`, s.warmP50, s.warm, 0.5)
+  check('statusline', `${s.form}, cold p50 (${repoName(s.repo)})`, { phase: 'cold', detail: repoName(s.repo) }, s.coldP50, s.cold, 0.5)
+  check('statusline', `${s.form}, warm p50 (${repoName(s.repo)})`, { phase: 'warm', detail: repoName(s.repo) }, s.warmP50, s.warm, 0.5)
 }
 
 // The real session.
@@ -146,18 +158,41 @@ if (args.includes('--live') || liveLog !== undefined) {
 
     // Below 144 columns the pane opens only when asked (`/cockpit`, typed by the script), so its first draw is not the start's.
     if (Number(on.size.split('x')[0]) >= 144)
-      check('firstDraw', `${on.size} ${on.repo}: session start to the pane's first draw`, on['sessionStartToPaneMs'] ?? null)
+      check(
+        'firstDraw',
+        `${on.size} ${on.repo}: session start to the pane's first draw`,
+        { detail: `${on.size} ${on.repo}` },
+        on['sessionStartToPaneMs'] ?? null
+      )
     if (off === undefined) continue
-    check('idleCpu', `${on.size}: idle CPU over ghostframe off, % of a core`, (on['idleCpuPct'] ?? 0) - (off['idleCpuPct'] ?? 0))
-    check('session', `${on.size}: scripted session CPU, on ÷ off`, (on['scriptCpuMs'] ?? 0) / Math.max(1, off['scriptCpuMs'] ?? 0))
-    check('session', `${on.size}: streamed turn wall, on ÷ off`, (on['streamWallMs'] ?? 0) / Math.max(1, off['streamWallMs'] ?? 0))
+    check('idleCpu', `${on.size}: idle CPU over ghostframe off, % of a core`, { detail: on.size }, (on['idleCpuPct'] ?? 0) - (off['idleCpuPct'] ?? 0))
+    check(
+      'session',
+      `${on.size}: scripted session CPU, on ÷ off`,
+      { phase: 'scripted CPU', detail: on.size },
+      (on['scriptCpuMs'] ?? 0) / Math.max(1, off['scriptCpuMs'] ?? 0)
+    )
+    check(
+      'session',
+      `${on.size}: streamed turn wall, on ÷ off`,
+      { phase: 'streamed turn wall', detail: on.size },
+      (on['streamWallMs'] ?? 0) / Math.max(1, off['streamWallMs'] ?? 0)
+    )
   }
   for (const l of live.filter(x => x.error !== undefined))
-    checks.push({ budget: 'session', measure: `${l.mode} ${l.repo}: ${l.error}`, value: null, limit: BUDGETS.session.limit, ok: false })
+    checks.push({
+      budget: 'session',
+      measure: `${l.mode} ${l.repo}: ${l.error}`,
+      short: shortName('session', { phase: l.mode, detail: l.repo }),
+      value: null,
+      limit: BUDGETS.session.limit,
+      ok: false
+    })
   const memOn = memory.find(x => x.mode === 'on')
   const memOff = memory.find(x => x.mode === 'off')
 
-  if (memOn !== undefined && memOff !== undefined) check('memoryGrowth', 'growth, minute 1 to 10, over ghostframe off', memOn.growthMb - memOff.growthMb)
+  if (memOn !== undefined && memOff !== undefined)
+    check('memoryGrowth', 'growth, minute 1 to 10, over ghostframe off', { detail: 'minute 1 to 10' }, memOn.growthMb - memOff.growthMb)
 }
 
 const fmt = (n: number | null): string => (n === null ? 'n/a' : n >= 100 ? n.toFixed(0) : n.toFixed(2))

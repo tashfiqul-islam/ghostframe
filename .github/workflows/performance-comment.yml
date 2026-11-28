@@ -1,16 +1,20 @@
 name: Pull request comment
 run-name: 'Pull request comment · ${{ github.event.workflow.name }} · ${{ github.event.workflow_run.display_title }}'
 
-# Writes the pull request's one comment, edited in place: CI's section (what ran, what skipped and why, how to
-# reproduce a failure: tools/ci/ci.ts report) and the Performance check's (tools/bench/compare.ts), each replaced when
-# its workflow finishes. It runs from main's code (workflow_run), never checks out or runs the pull request's, and
-# treats what the run uploaded as untrusted text: the pull request's number is taken from GitHub, not the upload, the
-# section must start with its own marker, and the comment is only posted on the pull request whose head the run ran
-# on. So a fork's pull request gets its comment without ever holding a token that can write.
+# Writes the pull request's one comment, edited in place (tools/ci/comment.ts): CI's and Performance's results in one
+# line, the areas and jobs in another, the biggest moves, and a link to the full report. Each run that finishes
+# replaces its own part. It runs from main's code (workflow_run), never checks out or runs the pull request's, and
+# treats what the run uploaded as untrusted: the pull request's number is taken from GitHub, not the upload, the
+# upload is read field by field and escaped, and the comment is only posted on the pull request whose head the run
+# ran on. So a fork's pull request gets its comment without ever holding a token that can write.
+#
+# It posts as the repo's app (ghostframe-bot) once GHOSTFRAME_BOT_CLIENT_ID and GHOSTFRAME_BOT_PRIVATE_KEY are set, and
+# then puts Performance's full report in a check run of the app's own, "Performance report"; until then it posts with
+# Actions' own token, and the full report is the Performance run's job summary.
 
 on:
   # The one safe use of this trigger: nothing here checks out or runs the pull request's code, the upload is read as
-  # text and checked (above), and the token can write comments only.
+  # data and checked (above), and the tokens can write comments and check runs only.
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI, Performance]
     types: [completed]
@@ -33,17 +37,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: read # check out main's tools/ci, which merges the sections
-      actions: read # download the run's upload, and find the latest live benchmark on main
-      pull-requests: write # write the comment
+      contents: read # check out main's tools/ci and tools/bench, which render the comment
+      actions: read # download the run's upload
+      pull-requests: write # write the comment, while the app is not set up
+    env:
+      # Whether the app's key is set: a step's if: cannot read secrets.
+      HAS_BOT_KEY: ${{ secrets.GHOSTFRAME_BOT_PRIVATE_KEY != '' }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
     steps:
       # Main's code (the default branch: a workflow_run job runs there), never the pull request's.
-      - name: Check out main's tools/ci
+      - name: Check out main's tools/ci and tools/bench
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
             /tools/ci/
+            /tools/bench/
             /mise.toml
             /.github/
           sparse-checkout-cone-mode: false
@@ -53,46 +61,78 @@ jobs:
         with:
           install: 'false'
 
-      - name: Download the run's section
+      - name: Download the run's upload
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ github.event.workflow.name == 'CI' && 'ci-comment' || 'performance-comment' }}
-          path: ${{ runner.temp }}/section
+          path: ${{ runner.temp }}/upload
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
+      # This repo alone, with the two permissions this job uses: the comment, and the full report's check run.
+      - name: Mint the bot's token (pull requests, checks)
+        id: bot
+        if: vars.GHOSTFRAME_BOT_CLIENT_ID != '' && env.HAS_BOT_KEY == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.GHOSTFRAME_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.GHOSTFRAME_BOT_PRIVATE_KEY }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: write
+          permission-checks: write
+
       - name: Post the comment, or edit the one already there
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.bot.outputs.token || github.token }}
+          HAS_APP: ${{ steps.bot.outputs.token != '' }}
+          BOT_LOGIN: ${{ steps.bot.outputs.app-slug && format('{0}[bot]', steps.bot.outputs.app-slug) || '' }}
           REPO: ${{ github.repository }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           KIND: ${{ github.event.workflow.name == 'CI' && 'ci' || 'performance' }}
         run: |
           set -euo pipefail
-          dir="$RUNNER_TEMP/section"
+          dir="$RUNNER_TEMP/upload"
           # The pull request from GitHub: the open one whose head is the commit the run ran on.
           claimed=$(head -c 20 "$dir/pr.txt" | tr -cd '0-9')
           # As fields, never pasted into the URL: a branch name may hold & or =.
           pr=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)
           if [ -z "$pr" ] || [ "$pr" != "$claimed" ]; then echo "::error::No open pull request has head $HEAD_SHA (the upload names #$claimed)"; exit 1; fi
 
-          head -c 60000 "$dir/comment.md" > "$RUNNER_TEMP/new.md"
+          data="$dir/ci.json"
+          extra=()
           if [ "$KIND" = performance ]; then
-            live=$(gh api "repos/$REPO/actions/workflows/benchmarks.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].html_url // empty')
-            if [ -n "$live" ]; then printf '\n\nThe live benchmark (never blocks) runs on main nightly and on each push: [its latest run](%s).\n' "$live" >> "$RUNNER_TEMP/new.md"; fi
+            data="$dir/perf.json"
+            report="$RUN_URL"
+            # With the app, the full report is a check run of its own on the commit; without, the run's job summary.
+            if [ "$HAS_APP" = true ] && ! jq -e '.notMeasured == true' "$data" > /dev/null; then
+              head -c 60000 "$dir/comment.md" > "$RUNNER_TEMP/report.md"
+              report=$(jq -n --arg sha "$HEAD_SHA" --rawfile text "$RUNNER_TEMP/report.md" \
+                '{name: "Performance report", head_sha: $sha, status: "completed", conclusion: "neutral",
+                  output: {title: "Performance: the full report", summary: "Every measure, its bootstrap interval and its rating; the rating rules are at the end.", text: $text}}' \
+                | gh api --method POST "repos/$REPO/check-runs" --input - --jq .html_url)
+            fi
+            extra=(--report-url "$report")
           fi
 
-          # The one comment: this bot's, starting with the comment's marker or (from before CI's section) the Performance one.
-          id=$(gh api --paginate "repos/$REPO/issues/$pr/comments" --jq '.[] | select(.user.login == "github-actions[bot]" and ((.body | startswith("<!-- ghostframe-pr -->")) or (.body | startswith("<!-- ghostframe-performance -->")))) | .id' | head -n 1)
+          # The one comment: this repo's bot's or Actions', starting with the comment's marker or an older one.
+          markers=$(bun tools/ci/ci.ts markers | jq -R . | jq -cs .)
+          logins=$(jq -cn --arg bot "$BOT_LOGIN" '["github-actions[bot]", $bot] | map(select(. != ""))')
+          gh api --paginate --slurp "repos/$REPO/issues/$pr/comments" > "$RUNNER_TEMP/comments.json"
+          id=$(jq -r --argjson logins "$logins" --argjson markers "$markers" \
+            '[.[][] | select((.user.login as $l | $logins | index($l)) and (.body as $b | $markers | any(. as $m | $b | startswith($m))))][0].id // empty' \
+            "$RUNNER_TEMP/comments.json")
           old=()
           if [ -n "$id" ]; then
             gh api "repos/$REPO/issues/comments/$id" --jq .body > "$RUNNER_TEMP/old.md"
             old=(--old "$RUNNER_TEMP/old.md")
           fi
-          # Refuses a section that does not start with its own marker.
-          bun tools/ci/ci.ts comment --kind "$KIND" --section "$RUNNER_TEMP/new.md" "${old[@]}" > "$RUNNER_TEMP/body.md"
+          # Refuses an upload that is not what its run writes.
+          bun tools/ci/ci.ts comment --kind "$KIND" --data "$data" --repo-url "$REPO_URL" "${extra[@]}" "${old[@]}" > "$RUNNER_TEMP/body.md"
 
           if [ -n "$id" ]; then
             gh api --method PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/body.md" > /dev/null

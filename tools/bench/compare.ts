@@ -4,7 +4,8 @@
 // rated, and the pull request comment that says so. Exits 1 when a measure is red and the pull request is not perf-accepted.
 //
 //   bun tools/bench/compare.ts --main a.json,b.json,c.json --pr d.json,e.json,f.json --out comment.md
-//     [--accepted] [--live-url <url>] [--seconds <n>]
+//     [--accepted] [--live-url <url>] [--seconds <n>] [--perf perf.json]
+//     comment.md is the full report; perf.json the pull request comment's summary (counts and biggest moves)
 //   bun tools/bench/compare.ts --self-test
 import { readFileSync, writeFileSync } from 'node:fs'
 
@@ -36,7 +37,16 @@ export const floorOf = (budget: BudgetName): number => BUDGETS[budget].limit * N
  * One measure as a harness report holds it (tools/bench/run.ts writes `checks`). A measure taken from samples keeps
  * them, and the quantile its value is (0.95 when not given).
  */
-export type Check = { budget: BudgetName; measure: string; value: number | null; limit: number; samples?: readonly number[]; quantile?: number }
+export type Check = {
+  budget: BudgetName
+  measure: string
+  /** The comment's name for it (budgets.ts, shortName); a report from before short names has none. */
+  short?: string
+  value: number | null
+  limit: number
+  samples?: readonly number[]
+  quantile?: number
+}
 
 /**
  * One measure compared: main's and the pull request's value (the pooled p95 where both kept samples, else the median
@@ -46,11 +56,13 @@ export type Check = { budget: BudgetName; measure: string; value: number | null;
 export type Row = {
   budget: BudgetName
   measure: string
+  short: string
+  quantile: number
   main: number | null
   pr: number | null
   limit: number
   rating: Rating
-  mean?: { ratio: number; interval: [number, number] }
+  mean?: { main: number; pr: number; ratio: number; interval: [number, number] }
 }
 
 /**
@@ -293,19 +305,90 @@ export function compare(mainRuns: readonly (readonly Check[])[], prRuns: readonl
         return {
           budget: c.budget,
           measure: c.measure,
+          short: c.short ?? c.measure,
+          quantile: c.quantile ?? 0.95,
           main: s.main[SHOWN],
           pr: s.pr[SHOWN],
           limit,
           rating: rateSpread(s, limit, isAccepted, floor),
-          mean: { ratio: s.pr[MEAN] / Math.max(s.main[MEAN], Number.EPSILON), interval: s.ratios[MEAN] ?? [Number.NaN, Number.NaN] }
+          mean: {
+            main: s.main[MEAN],
+            pr: s.pr[MEAN],
+            ratio: s.pr[MEAN] / Math.max(s.main[MEAN], Number.EPSILON),
+            interval: s.ratios[MEAN] ?? [Number.NaN, Number.NaN]
+          }
         }
       }
       const main = median(valuesOf(mainRuns, c.measure))
       const pr = median(valuesOf(prRuns, c.measure))
 
-      return { budget: c.budget, measure: c.measure, main, pr, limit, rating: rate(main, pr, limit, isAccepted, floor) }
+      return {
+        budget: c.budget,
+        measure: c.measure,
+        short: c.short ?? c.measure,
+        quantile: c.quantile ?? 0.95,
+        main,
+        pr,
+        limit,
+        rating: rate(main, pr, limit, isAccepted, floor)
+      }
     })
     .toSorted((a, b) => ORDER[a.rating] - ORDER[b.rating] || a.measure.localeCompare(b.measure))
+}
+
+/** One of the comment's biggest moves: main's and the pull request's pooled mean (else the median of runs). */
+export type Move = { short: string; rating: Rating; main: number; pr: number; unit: string; change: number; limit: number; quantile: number }
+
+/** What the pull request comment shows of a check: each rating's count, and the biggest moves. */
+export type PerfSummary = { counts: Record<Rating, number>; moves: Move[]; runs: number; seconds?: number }
+
+/** How many of the largest changes the comment shows, besides every yellow, red and accepted measure. */
+export const MOVES = 3
+
+/**
+ * The comment's summary of a check: the rating counts, and as its biggest moves the MOVES measures whose pooled mean
+ * changed most (either way), plus every measure that is not green, not-greens first.
+ * @param rows the compared measures
+ * @param meta the run count and the check's time
+ * @param meta.runs how many runs each side had
+ * @param meta.seconds how long the check took
+ * @returns the summary
+ */
+export function perfSummaryOf(rows: readonly Row[], meta: { runs: number; seconds?: number }): PerfSummary {
+  const counts: Record<Rating, number> = { red: 0, accepted: 0, yellow: 0, green: 0 }
+
+  for (const r of rows) counts[r.rating] += 1
+  const moved = rows.flatMap((r): (Move & { by: number })[] => {
+    const main = r.mean?.main ?? r.main
+    const pr = r.mean?.pr ?? r.pr
+
+    if (main === null || pr === null) return []
+    const ratio = r.mean?.ratio ?? pr / Math.max(main, Number.EPSILON)
+
+    return [
+      {
+        short: r.short,
+        rating: r.rating,
+        main,
+        pr,
+        unit: BUDGETS[r.budget].unit,
+        change: Math.round((ratio - 1) * 100),
+        limit: r.limit,
+        quantile: r.quantile,
+        by: Math.abs(ratio - 1)
+      }
+    ]
+  })
+  const largest = moved.toSorted((a, b) => b.by - a.by).slice(0, MOVES)
+  const flagged = moved.filter(m => m.rating !== 'green')
+  const shown = [...flagged, ...largest.filter(m => !flagged.includes(m))]
+
+  return {
+    counts,
+    moves: shown.toSorted((a, b) => ORDER[a.rating] - ORDER[b.rating] || b.by - a.by).map(({ by: _, ...m }) => m),
+    runs: meta.runs,
+    ...(meta.seconds === undefined ? {} : { seconds: meta.seconds })
+  }
 }
 
 /** The hidden line the comment job finds the sticky comment by. */
@@ -501,6 +584,43 @@ function selfTest(): void {
     undefined,
     'compare: a side without samples falls back to the medians'
   )
+  // The comment's summary: counts, the three largest mean changes either way, and every measure that is not green.
+  const row = (short: string, rating: Rating, main: number, pr: number, mean?: [number, number]): Row => ({
+    budget: 'eventHook',
+    measure: `long ${short}`,
+    short,
+    quantile: 0.95,
+    main,
+    pr,
+    limit: 45,
+    rating,
+    ...(mean === undefined ? {} : { mean: { main: mean[0], pr: mean[1], ratio: mean[1] / mean[0], interval: [1, 1] as [number, number] } })
+  })
+  const summary = perfSummaryOf(
+    [
+      row('a', 'green', 5, 5, [4, 2]),
+      row('b', 'green', 5, 5, [4, 6]),
+      row('c', 'green', 5, 5, [4, 4.4]),
+      row('d', 'green', 5, 5, [4, 4.1]),
+      row('e', 'yellow', 5, 5.6, [4, 4.04]),
+      row('f', 'green', 10, 13)
+    ],
+    { runs: 3, seconds: 290 }
+  )
+
+  eq(summary.counts, { red: 0, accepted: 0, yellow: 1, green: 5 }, 'summary: the counts')
+  eq(
+    summary.moves.map(m => m.short),
+    ['e', 'a', 'b', 'f'],
+    'summary: every yellow, then the three largest mean changes either way (a median where no samples were kept)'
+  )
+  eq(
+    summary.moves.find(m => m.short === 'a'),
+    { short: 'a', rating: 'green', main: 4, pr: 2, unit: 'ms', change: -50, limit: 45, quantile: 0.95 },
+    'summary: means, whole percent, the unit'
+  )
+  eq(summary.moves.find(m => m.short === 'f')?.change, 30, 'summary: a measure without samples by its medians')
+  eq(compare([run(4, 1)], [run(4, 1)], false, false)[0]?.short, 'keys', 'compare: a report without short names keeps the long one')
   console.log('compare.ts self-test: ok')
 }
 
@@ -532,6 +652,14 @@ if (import.meta.main) {
   })
 
   writeFileSync(out, comment)
+  const perf = argOf('--perf')
+
+  if (perf !== undefined) {
+    writeFileSync(
+      perf,
+      JSON.stringify(perfSummaryOf(rows, { runs: Math.min(mainRuns.length, prRuns.length), ...(seconds === undefined ? {} : { seconds: Number(seconds) }) }))
+    )
+  }
   console.log(comment)
   process.exit(rows.some(r => r.rating === 'red') ? 1 : 0)
 }
