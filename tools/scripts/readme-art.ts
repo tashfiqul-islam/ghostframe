@@ -1172,19 +1172,21 @@ function ruler(t: Theme, isNarrow: boolean): string {
     g.text(s, { ...face, size: valueSize, x, y: base(top, face, valueSize), fill })
   const slab = (x: number, right: number, top: number, fill: string, isLeftStraight = false, isRightStraight = false): string =>
     slabPath(x, right, top, barH, { isLeftStraight, isRightStraight, fill })
-  let height = barH
+  // Room above the bar evens the gap to the code block with the one GitHub leaves under an inline image.
+  const top = 8
+  let height = top + barH
 
   if (isNarrow) {
     const tested = words.tested
     const goldRight = Math.round(2 * pad + labelW('TESTED') + gap + widthOf(tested, NUMBER_FACE, valueSize) - slant / 2)
 
     parts.push(
-      slab(0, goldRight, 0, 'url(#gold)', true),
-      slab(goldRight + slit, w, 0, r.dormant, false, true),
-      label('TESTED', pad, 0, ink),
-      value(tested, pad + labelW('TESTED') + gap, 0, NUMBER_FACE, ink)
+      slab(0, goldRight, top, 'url(#gold)', true),
+      slab(goldRight + slit, w, top, r.dormant, false, true),
+      label('TESTED', pad, top, ink),
+      value(tested, pad + labelW('TESTED') + gap, top, NUMBER_FACE, ink)
     )
-    const second = barH + 6
+    const second = top + barH + 6
 
     parts.push(
       slab(0, w, second, r.dormant, true, true),
@@ -1202,15 +1204,15 @@ function ruler(t: Theme, isNarrow: boolean): string {
     const contentX = goldLeft + slant / 2 + pad
 
     parts.push(
-      slab(0, goldLeft - slit, 0, r.dormant, true),
-      slab(goldLeft, goldRight, 0, 'url(#gold)'),
-      slab(goldRight + slit, w, 0, r.dormant, false, true),
-      label('TESTED', contentX, 0, ink),
-      value(testedText, contentX + labelW('TESTED') + gap, 0, NUMBER_FACE, ink),
-      label(words.before, pad, 0, r.label),
-      value('dormant', pad + labelW(words.before) + gap, 0, MONO, r.value),
-      label(words.after, w - pad - dormantW - gap, 0, r.label, 'end'),
-      value('dormant', w - pad - dormantW, 0, MONO, r.value)
+      slab(0, goldLeft - slit, top, r.dormant, true),
+      slab(goldLeft, goldRight, top, 'url(#gold)'),
+      slab(goldRight + slit, w, top, r.dormant, false, true),
+      label('TESTED', contentX, top, ink),
+      value(testedText, contentX + labelW('TESTED') + gap, top, NUMBER_FACE, ink),
+      label(words.before, pad, top, r.label),
+      value('dormant', pad + labelW(words.before) + gap, top, MONO, r.value),
+      label(words.after, w - pad - dormantW - gap, top, r.label, 'end'),
+      value('dormant', w - pad - dormantW, top, MONO, r.value)
     )
   }
 
