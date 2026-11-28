@@ -27,25 +27,18 @@ export function wireTitleBlocks(root: ParentNode): void {
     const section = block.closest('section')
     const range = block.querySelector<HTMLElement>('[data-range]')
     if (!section || !range?.querySelector('[data-rows]')) throw new Error('a title block must open a section and hold a [data-range] with [data-rows]')
-    return { section, range }
+    return { block, section, range }
   })
   if (blocks.length === 0) return
-  const tokens = getComputedStyle(document.documentElement)
-  const token = (name: string): string => {
-    const value = tokens.getPropertyValue(name).trim()
-    if (!value) throw new Error(`tokens.css declares no ${name}`)
-    return value
-  }
-  const narrow = matchMedia(`(max-width: ${token('--bp-narrow')})`)
-  const stage = parseFloat(token('--stage-w'))
-  const cell = parseFloat(token('--cell-h'))
+  const cell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell-h'))
+  if (!(cell > 0)) throw new Error('tokens.css declares no --cell-h')
   const write = () => {
-    // HANDOFF section 9: from the 390 layout up to 1440 the stage keeps 1440's grid, scaled by width / 1440.
-    const scale = narrow.matches ? 1 : Math.min(1, document.documentElement.clientWidth / stage)
     for (const block of blocks) {
       const box = block.section.getBoundingClientRect()
-      const row = (y: number) => Math.floor((y + scrollY) / scale / cell)
+      // Real rows, as the row ruler draws them. PR 2: a section inside a scaled stage (HANDOFF section 9) divides by its scale.
+      const row = (y: number) => Math.floor((y + scrollY) / cell)
       const text = rowRange(row(box.top), row(box.bottom))
+      block.block.dataset['measured'] = ''
       if (block.range.querySelector('[data-rows]')?.textContent === text) continue
       // A fresh copy replaces the range: new boxes are not layout shifts, while text that slides inside an edited,
       // right-aligned range is.

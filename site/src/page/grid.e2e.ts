@@ -49,6 +49,21 @@ test.describe('the page grid', () => {
     }
   }
 
+  for (const width of [1024, 1100, 1280]) {
+    test(`every row numeral is whole and inside the page at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      const cut = await page
+        .locator('[data-ruler="row"] i')
+        .evaluateAll(numerals =>
+          numerals
+            .map(i => ({ text: getComputedStyle(i, '::before').content, left: i.getBoundingClientRect().left, fits: i.scrollWidth <= i.clientWidth }))
+            .filter(n => n.left < 0 || !n.fits)
+        )
+      expect(cut).toEqual([])
+    })
+  }
+
   test('the skip link is the first focusable element and moves focus to main', async ({ page }) => {
     await page.goto('/')
     await page.keyboard.press('Tab')

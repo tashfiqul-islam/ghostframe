@@ -202,9 +202,10 @@ Responsive rules (HANDOFF.md section 9): 1440 and up keeps the 1440 design centr
 `--space-6` (48 px); 600 to 1023 is the 390 layout capped at `--content-w-narrow` (560 px); under 600 is the 390
 design, fluid, with `--margin-phone` (20 px) margins. No sideways page scroll from 320 up.
 
-Three breakpoint tokens record these in `src/styles/tokens.css`, since a media query cannot read a custom property:
+Four breakpoint tokens record these in `src/styles/tokens.css`, since a media query cannot read a custom property:
 `--bp-narrow` (1023 px) is where the 390 layout starts below, `--bp-fluid` (599 px) is where 20 px margins start below,
-and `--bp-pair` (768 px) is where two-column groups start from.
+`--bp-pair` (768 px) is where two-column groups start from, and `--bp-wide` (1439 px) is where the 1440 design starts
+above (below it the row numerals close up to the edge line).
 
 Spacing steps: `--space-1` (4 px), `--space-2` (8 px), `--space-3` (16 px), `--space-4` (24 px), `--space-5` (32 px),
 `--space-6` (48 px), `--space-7` (64 px) and `--space-8` (96 px).

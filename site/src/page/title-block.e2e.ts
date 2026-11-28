@@ -25,11 +25,32 @@ test.describe('a title block', () => {
     test(`reads its section's real row range at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await page.goto('/')
-      const range = block(page).locator('[data-rows]')
-      await expect(range).toHaveText(await realRange(page))
-      expect(await range.textContent()).not.toBe(rowRange(...ROWS_AT_1440['02']!))
+      await expect(block(page)).toHaveAttribute('data-measured', '')
+      await expect(block(page).locator('[data-rows]')).toHaveText(await realRange(page))
     })
   }
+
+  test('at 390 replaces the 1440 range the build printed', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await expect(block(page)).toHaveAttribute('data-measured', '')
+    await expect(block(page).locator('[data-rows]')).not.toHaveText(rowRange(...ROWS_AT_1440['02']!))
+  })
+
+  test('at 1280 counts the same rows as the row ruler beside it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/')
+    await expect(block(page)).toHaveAttribute('data-measured', '')
+    const { sectionTop, rulerTop } = await block(page).evaluate(element => {
+      const ruler = document.querySelector('[data-ruler="row"]')
+      if (!ruler) throw new Error('no row ruler')
+      return { sectionTop: element.closest('section')!.getBoundingClientRect().top + scrollY, rulerTop: ruler.getBoundingClientRect().top + scrollY }
+    })
+    // The ruler's ticks fall on real 16 px rows of the page, so its row n is page y 16n.
+    expect(rulerTop % 16).toBe(0)
+    const from = Number((await block(page).locator('[data-rows]').textContent())?.split(' ')[0])
+    expect(from).toBe(Math.floor(sectionTop / 16))
+  })
 
   test.describe('without JavaScript', () => {
     test.use({ javaScriptEnabled: false })

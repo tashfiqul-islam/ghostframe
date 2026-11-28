@@ -58,6 +58,8 @@
   --bp-narrow: 1023px;
   --bp-fluid: 599px;
   --bp-pair: 768px;
+  /* wide: the 1440 design from above it (below, the row numerals close up to the edge line). */
+  --bp-wide: 1439px;
 
   /* space, radius */
   --cell-w: 8px;

@@ -8,8 +8,9 @@ interface Props {
 const { axis } = Astro.props
 // 0 to 160: the content column at 1440. Numerals that do not fit a narrower column wrap out of sight.
 const columnNumerals = 17
-// Rows 10 to 1000, past the longest page at 1440 (Page-1440-b ends at row 667); the ruler clips what the page lacks.
-const rowNumerals = 100
+// Rows 10 to 990, past the longest page at 1440 (Page-1440-b ends at row 667), and never wider than three digits; the
+// ruler clips what the page lacks.
+const rowNumerals = 99
 ---
 
 {
@@ -94,14 +95,22 @@ const rowNumerals = 100
     border-inline: 1px solid var(--line-1);
     background: repeating-linear-gradient(180deg, var(--line-2) 0 1px, transparent 1px var(--cell-h)) 0 0 / 4px 100% no-repeat;
   }
-  /* Numerals end 10 px left of the edge line, each centred on its row: row 10 is 160 px down the page. */
+  /* Numerals end 10 px left of the edge line (right: 100% is the line's inner edge, 1 px in), each centred on its
+     row: row 10 is 160 px down the page. Each box is as wide as a 3-digit numeral. */
   .row-ruler .numerals {
     position: absolute;
     top: calc(10 * var(--cell-h) - 6px - var(--nav-h));
-    left: -39px;
-    width: 28px;
+    right: calc(100% + 11px);
+    width: 3ch;
     text-align: right;
     counter-reset: numeral;
+  }
+  /* --bp-wide: below 1440 the edge line can sit 24 px from the page's edge, so the numerals close up to 4 px from it
+     and a 3-digit numeral still starts inside the page. */
+  @media (max-width: 1439px) {
+    .row-ruler .numerals {
+      right: calc(100% + 1px + var(--space-1));
+    }
   }
   .row-ruler i {
     display: block;

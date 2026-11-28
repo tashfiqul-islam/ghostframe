@@ -100,6 +100,7 @@ const artboardValues = {
   '--bp-narrow': '1023px',
   '--bp-fluid': '599px',
   '--bp-pair': '768px',
+  '--bp-wide': '1439px',
   // The page grid: Page-1440-a (content 1280 at x = 80, the ruler under the 80 px nav), Page-390-a (20 px margins),
   // HANDOFF section 9 (the 1440 stage, the 560 px column), and the caret's blink in both pages.
   '--stage-w': '1440px',
