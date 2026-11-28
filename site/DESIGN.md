@@ -5,8 +5,8 @@ description: The cockpit for Claude Code.
 
 # Design System: ghostframe
 
-Values: `src/styles/tokens.css`, never restated here. Pieces and their behaviour: docs/design/website/GLOSSARY.md
-and the artboards beside it.
+Values: `src/styles/tokens.css`, never restated here. Detail: docs/design/website/GLOSSARY.md, the artboards and
+[HANDOFF.md](../docs/design/website/handoff/HANDOFF.md).
 
 ## Overview
 
@@ -31,7 +31,8 @@ Snap every position to `--cell-w` by `--cell-h`. Each `@media` width is a `--bp-
 
 ## Components
 
-Frames, tiles and title blocks are square; nothing is a pill. Hairlines, not shadows. The frame's corners never scale.
+Frames, tiles and title blocks are square; nothing is a pill. Hairlines, not shadows: one shadow, under the frame. The
+frame's corners never scale. The only gradients are the scanlines, the vignette and the rulers.
 
 ## Do's and Don'ts
 
@@ -43,4 +44,4 @@ Frames, tiles and title blocks are square; nothing is a pill. Hairlines, not sha
 ### Don't:
 
 - **Don't** alter the brand art, or show a number the repository cannot prove.
-- **Don't** use gradients, glass, bento grids, `ease-in`, or motion for a keyboard action.
+- **Don't** use purple, blue or pink gradients, glass, bento grids, `ease-in`, or motion for a keyboard action.

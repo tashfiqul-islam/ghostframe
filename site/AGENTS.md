@@ -41,7 +41,7 @@ did not change is skipped; `mise run --force <task>` reruns it. Done means `mise
 
 ## Generated files
 
-Never edit these by hand: `.astro/` (`astro sync`, in `typecheck`), `dist/` and `public/brand/` (`build`; the brand
+Never edit these by hand: `.astro/` (`sync`, which typecheck, lint and test run first), `dist/` and `public/brand/` (`build`; the brand
 bytes come from docs/design/brand), and `public/fonts/` with src/styles/fonts.css (`mise run fonts`, which needs the
 fontTools that mise installs and the network).
 
