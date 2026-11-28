@@ -36,6 +36,12 @@
     outline: 2px solid var(--gold);
     outline-offset: 3px;
   }
+  /* Ambient motion off: whatever loops on its own carries data-ambient and stops. !important because a component's
+     own unlayered animation would otherwise beat this layer; other transitions (the nav frame) keep moving. */
+  [data-motion='off'] [data-ambient] {
+    animation: none !important;
+    transition: none !important;
+  }
   .sr-only {
     position: absolute;
     width: 1px;

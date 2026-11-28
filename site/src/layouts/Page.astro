@@ -9,6 +9,8 @@ import '../styles/tokens.css'
 import '../styles/fonts.css'
 import '../styles/base.css'
 import Ruler from '../page/Ruler.astro'
+import MotionSwitch from '../motion/MotionSwitch.astro'
+import { setMotion } from '../motion/head'
 import { words } from '../content/words'
 import { origin } from '../site'
 const { title, description } = Astro.props
@@ -25,6 +27,8 @@ const { title, description } = Astro.props
     <link rel="icon" href="/brand/icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/brand/icons/apple-touch-icon.png" />
     <link rel="canonical" href={new URL(Astro.url.pathname, origin).href} />
+    <!-- Set before first paint: head.ts's function inlined at build time, hashed into the CSP by build/headers. -->
+    <script is:inline set:html={`(${setMotion.toString()})()`} />
     <slot name="head" />
   </head>
   <body>
@@ -32,7 +36,7 @@ const { title, description } = Astro.props
     <header></header>
     <Ruler axis="column" />
     <main id="main" tabindex="-1"><slot /></main>
-    <footer></footer>
+    <footer><MotionSwitch /></footer>
     <Ruler axis="row" />
     <i class="fx" data-fx aria-hidden="true"></i>
   </body>

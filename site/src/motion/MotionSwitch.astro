@@ -1,0 +1,53 @@
+---
+import { words } from '../content/words'
+---
+
+<!-- Hidden until the script shows it: without JavaScript the switch would do nothing. -->
+<button type="button" class="motion-switch" aria-pressed="true" data-motion-switch hidden>
+  <i aria-hidden="true"></i>{words.footer.motionSwitch} · <b data-motion-state>on</b>
+</button>
+
+<style>
+  .motion-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 32px;
+    padding-inline: 10px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+    font: var(--weight-label) var(--type-label) / 1 var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .motion-switch[hidden] {
+    display: none;
+  }
+  .motion-switch i {
+    width: 6px;
+    height: 6px;
+    background: var(--calm-eye);
+  }
+  .motion-switch[aria-pressed='false'] i {
+    background: var(--text-3);
+  }
+  b {
+    font-weight: var(--weight-mono-medium);
+    color: var(--text);
+  }
+  /* Below 1024 a touch target is at least 44 px (HANDOFF section 9). */
+  @media (max-width: 1023px) {
+    .motion-switch {
+      min-height: 44px;
+    }
+  }
+</style>
+
+<script>
+  import { wireAmbientMotion } from './ambient-motion'
+  const button = document.querySelector<HTMLButtonElement>('[data-motion-switch]')
+  if (button) wireAmbientMotion(button)
+</script>

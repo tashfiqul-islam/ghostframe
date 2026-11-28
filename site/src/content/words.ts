@@ -18,6 +18,9 @@ export const words = {
     rows: 'rows',
     to: 'to'
   },
+  footer: {
+    motionSwitch: 'ambient motion'
+  },
   demo: {
     name: 'live session',
     count: 'scripted',
