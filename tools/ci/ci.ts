@@ -569,9 +569,11 @@ function selfTest(): void {
       ['.github/rulesets/main.json', 'hooks/register.tsx'],
       [...GATE_TESTS, 'perf', 'nightly']
     ],
-    [['README.md'], ['docs', 'readme']],
+    [['README.md'], ['gate', 'readme', 'site']],
+    [['CHANGELOG.md'], ['gate', 'site']],
+    [['statusline/render.ts'], ['gate', 'tests', 'perf', 'site']],
     [['docs/assets/readme/hero.svg'], ['docs', 'readme']],
-    [['docs/design/brand/ghostframe-wordmark-white.svg'], ['docs', 'readme']],
+    [['docs/design/brand/ghostframe-wordmark-white.svg'], ['docs', 'readme', 'site']],
     // A workflow's own file runs that workflow's jobs and the gate's lint, never another workflow's.
     [['.github/workflows/ci.yml'], ['gate', 'docs', 'settings', 'tests', 'plugin_tests', 'readme', 'site']],
     [['.github/workflows/performance.yml'], ['gate', 'perf', 'nightly']],
@@ -588,7 +590,7 @@ function selfTest(): void {
     [['release-please-config.json'], ALL],
     [['tools/ci/map.ts'], ALL],
     [['a-new-top-level-file.toml'], ALL],
-    [['.claude-plugin/plugin.json'], [...GATE_TESTS, 'perf', 'readme', 'nightly']],
+    [['.claude-plugin/plugin.json'], [...GATE_TESTS, 'perf', 'readme', 'nightly', 'site']],
     [['hooks/shared/range.ts'], [...GATE_TESTS, 'perf', 'readme', 'nightly']],
     [['hooks/register.ts'], [...GATE_TESTS, 'perf', 'nightly']],
     [['hooks/cockpit/NOTES.md'], [...GATE_TESTS, 'perf', 'nightly']],
@@ -619,7 +621,7 @@ function selfTest(): void {
   eq(planOf([], 'a push run').decisions.perf, true, 'a push runs everything')
   eq(planOf([], 'a push run').decisions.docs, false, 'everything: the gate checks the docs, the Docs job skips')
 
-  const docsOnly = planOf(['README.md'])
+  const docsOnly = planOf(['docs/development/ci.md'])
   const gate = jobOf('check')
 
   eq(runsIn(gate, docsOnly), false, 'docs only: the gate skips')
