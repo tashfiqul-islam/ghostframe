@@ -7,6 +7,9 @@ import { pageCode, pageText } from '../page-text/page-text'
 
 export interface Facts {
   version: string
+  /** The https://github.com/ URL of the repository, from plugin.json. */
+  repository: string
+  licence: string
   claudeCode: { from: string; below: string }
   commands: string[]
   /** The usages (percent) where the eyes turn busy and hot. */
@@ -15,7 +18,12 @@ export interface Facts {
 
 const PLUGIN_JSON = '.claude-plugin/plugin.json'
 // Only the shape; the facts below say which field is missing or wrong, by name.
-const pluginJson = z.object({ version: z.unknown().optional(), engines: z.record(z.string(), z.unknown()).optional() })
+const pluginJson = z.object({
+  version: z.unknown().optional(),
+  repository: z.unknown().optional(),
+  license: z.unknown().optional(),
+  engines: z.record(z.string(), z.unknown()).optional()
+})
 const range = /^>=(\d+\.\d+\.\d+) <(\d+\.\d+\.\d+)$/
 const command = /(?:^|[\s`])(\/(?:plugin|ghostframe-[\w-]+)(?: [^\s`<]+)*)/gm
 // statusline/render.ts: `const toneOf = (p: number): Tone => (p < 60 ? 'calm' : p < 85 ? 'warm' : 'hot')`
@@ -30,6 +38,10 @@ export function readFacts(root: string): Facts {
   const declared = plugin.engines?.['claude-code']
   const bounds = typeof declared === 'string' ? range.exec(declared) : null
   if (!bounds) throw new Error(`fact "claudeCode": ${PLUGIN_JSON} engines["claude-code"] is ${JSON.stringify(declared)}, not ">=x.y.z <x.y.z"`)
+  if (typeof plugin.repository !== 'string') throw new Error(`fact "repository": ${PLUGIN_JSON} has no "repository"`)
+  if (!plugin.repository.startsWith('https://github.com/'))
+    throw new Error(`fact "repository": ${PLUGIN_JSON} "repository" is ${JSON.stringify(plugin.repository)}, not an https://github.com/ URL`)
+  if (typeof plugin.license !== 'string') throw new Error(`fact "licence": ${PLUGIN_JSON} has no "license"`)
   const readme = readFileSync(join(root, 'README.md'), 'utf8')
   const commands = [...new Set([...readme.matchAll(command)].map(m => m[1]!))]
   if (commands.length === 0) throw new Error('fact "commands": README.md gives no install command')
@@ -37,6 +49,8 @@ export function readFacts(root: string): Facts {
   if (!tone) throw new Error(`fact "eyeThresholds": ${STATUS_LINE} has no toneOf of the form p < N ? calm : p < M ? warm : hot`)
   return {
     version: plugin.version,
+    repository: plugin.repository,
+    licence: plugin.license,
     claudeCode: { from: bounds[1]!, below: bounds[2]! },
     commands,
     eyeThresholds: { busy: Number(tone[1]), hot: Number(tone[2]) }

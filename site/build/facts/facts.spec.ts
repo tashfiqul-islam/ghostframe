@@ -38,6 +38,45 @@ describe('readFacts', () => {
   })
 })
 
+describe('readFacts, repository and licence', () => {
+  test('reads the repository and the licence from plugin.json', () => {
+    const facts = readFacts(fixture)
+    expect({ repository: facts.repository, licence: facts.licence }).toEqual({
+      repository: 'https://github.com/tashfiqul-islam/ghostframe',
+      licence: 'MIT'
+    })
+  })
+
+  test('fails, naming the fact and its source, when plugin.json has no repository', () => {
+    const root = repoWith(r =>
+      writeFileSync(join(r, '.claude-plugin/plugin.json'), '{ "version": "1.0.0", "license": "MIT", "engines": { "claude-code": ">=2.1.329 <2.2.0" } }')
+    )
+    expect(() => readFacts(root)).toThrow('fact "repository": .claude-plugin/plugin.json has no "repository"')
+  })
+
+  test('fails when the repository is not an https://github.com/ URL', () => {
+    const root = repoWith(r =>
+      writeFileSync(
+        join(r, '.claude-plugin/plugin.json'),
+        '{ "version": "1.0.0", "repository": "git@github.com:tashfiqul-islam/ghostframe.git", "license": "MIT", "engines": { "claude-code": ">=2.1.329 <2.2.0" } }'
+      )
+    )
+    expect(() => readFacts(root)).toThrow(
+      'fact "repository": .claude-plugin/plugin.json "repository" is "git@github.com:tashfiqul-islam/ghostframe.git", not an https://github.com/ URL'
+    )
+  })
+
+  test('fails, naming the fact and its source, when plugin.json has no license', () => {
+    const root = repoWith(r =>
+      writeFileSync(
+        join(r, '.claude-plugin/plugin.json'),
+        '{ "version": "1.0.0", "repository": "https://github.com/tashfiqul-islam/ghostframe", "engines": { "claude-code": ">=2.1.329 <2.2.0" } }'
+      )
+    )
+    expect(() => readFacts(root)).toThrow('fact "licence": .claude-plugin/plugin.json has no "license"')
+  })
+})
+
 describe('readFacts, eye thresholds', () => {
   test("reads the eye thresholds from the status line's own tone rule", () => {
     expect(readFacts(fixture).eyeThresholds).toEqual({ busy: 60, hot: 85 })
