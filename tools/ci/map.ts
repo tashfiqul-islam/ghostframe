@@ -10,6 +10,7 @@ export const AREAS = [
   'settings',
   'readme',
   'site',
+  'site-input',
   'plugin',
   'statusline',
   'tests',
@@ -183,13 +184,13 @@ export const RULES: readonly Rule[] = [
   {
     id: 'site-changelog',
     paths: ['CHANGELOG.md'],
-    areas: ['docs', 'site'],
+    areas: ['docs', 'site-input'],
     why: "the release notes: the Markdown checks, and the site's release pages read them (site/build/site-data)"
   },
   {
     id: 'readme',
     paths: ['README.md', 'docs/design/brand/**'],
-    areas: ['docs', 'readme', 'site'],
+    areas: ['docs', 'readme', 'site-input'],
     why: "README and the brand art it shows: the docs checks and README's own, and the site reads both (site/build/site-data)"
   },
   {
@@ -226,7 +227,7 @@ export const DECISIONS: Readonly<Record<Decision, { areas: readonly Area[]; guar
   plugin_tests: { areas: ['plugin', 'tests', 'ci-workflow'], guards: "the plugin's tests (claude plugin test); the status line alone runs its specs alone" },
   perf: { areas: ['perf'], guards: 'the speed of code on a measured path: the plugin runtime, the status line, the benchmarks, the runtime' },
   readme: { areas: ['readme', 'ci-workflow'], guards: "README.md's boxes, badge and art, and the engine range it repeats" },
-  site: { areas: ['site', 'ci-workflow'], guards: 'the website' },
+  site: { areas: ['site', 'site-input', 'ci-workflow'], guards: 'the website' },
   nightly: { areas: ['perf', 'nightly'], guards: 'the report-only benchmarks and the budget drift guard, on a push to main' }
 }
 
