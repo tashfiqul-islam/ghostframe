@@ -5,19 +5,6 @@
   "imports": {
     "#build/*": "./build/*.ts"
   },
-  "scripts": {
-    "build": "bun build/brand/copy.ts && astro build && bun build/headers/write.ts",
-    "dev": "bun build/brand/copy.ts && astro dev",
-    "typecheck": "astro sync && tsc -p . && tsrs -p . --runExternalCode",
-    "lint": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --type-aware --deny-warnings --ignore-pattern 'build/checks/fixtures/lint/**'",
-    "fmt": "cd .. && oxfmt site",
-    "fmt:check": "cd .. && oxfmt --check site",
-    "test": "bun test ./build ./src ./tests/chrome-flags.spec.ts ./tests/lighthouse-median.spec.ts",
-    "checks": "bun build/checks/run.ts",
-    "e2e": "playwright test",
-    "lighthouse": "bun test ./tests/lighthouse.spec.ts",
-    "check": "bun run typecheck && bun run lint && bun run fmt:check && bun run test && bun run build && bun run checks && bun run e2e && bun run lighthouse"
-  },
   "dependencies": {
     "astro": "7.4.13"
   },

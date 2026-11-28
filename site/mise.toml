@@ -1,0 +1,96 @@
+# The site's commands: `mise run <task>` from site/, or `mise -C site run <task>` from the repository root. Tools and
+# their versions come from the repository's mise.toml, which mise reads from the parent folder; nothing is pinned here.
+# A task with sources is skipped while none of them changed since its last success (`mise run --force` runs it anyway).
+
+[env]
+# The packages' own binaries (astro, tsc, tsrs, oxlint, oxfmt, playwright), found the way `bun run` finds them.
+_.path = ["{{config_root}}/node_modules/.bin"]
+
+[tasks.setup]
+description = "Install the site's packages from the lockfile, lifecycle scripts off (as CI does)"
+run = "bun install --frozen-lockfile --ignore-scripts"
+sources = ["package.json", "bun.lock", "bunfig.toml"]
+outputs = ["node_modules/.bun/**/*"]
+
+[tasks.typecheck]
+description = "Type-check: astro sync, then tsc over the .ts files and tsrs over everything, .astro included"
+run = ["astro sync", "tsc -p .", "tsrs -p . --runExternalCode"]
+sources = ["src/**/*", "build/**/*", "tests/**/*", "*.ts", "tsconfig.json", "package.json", "bun.lock", "../tsconfig.base.json"]
+
+[tasks.lint]
+description = "Lint with the repo's oxlint rules plus the site's, type-aware"
+# The lint fixtures are skipped here, not in oxlint.config.ts: build/checks/lint.spec.ts lints them on purpose.
+run = 'oxlint --type-aware --deny-warnings --ignore-pattern "build/checks/fixtures/lint/**"'
+env = { TSRS_LINT_RUN_EXTERNAL_CODE = "1" }
+sources = ["src/**/*", "build/**/*", "tests/**/*", "*.ts", "tsconfig.json", "package.json", "bun.lock", "../tsconfig.base.json", "../tools/oxlint.config.ts"]
+
+# Formatting runs from the repository root, where .oxfmtrc.json and its ignore patterns live. Neither format task
+# declares sources: they read every file under site/ and take well under a second.
+[tasks.fmt]
+description = "Format the site's files with the repo's oxfmt config"
+dir = "{{config_root}}/.."
+run = "oxfmt site"
+
+[tasks.fmt-check]
+description = "Check the site's files are formatted (the repo's oxfmt config)"
+dir = "{{config_root}}/.."
+run = "oxfmt --check site"
+
+[tasks.test]
+description = "Run the specs (bun test; the Lighthouse spec runs in its own task)"
+# No sources: the specs read files across the repository (its configs, the CI map, the site inputs), more than a
+# list here would keep up with, and the run takes about 3 seconds.
+run = "bun test ./build ./src ./tests/chrome-flags.spec.ts ./tests/lighthouse-median.spec.ts"
+
+[tasks.build]
+description = "Build the site into dist/: the brand copy, Astro, then _headers"
+run = ["bun build/brand/copy.ts", "astro build", "bun build/headers/write.ts"]
+# The repository files the site reads are SITE_INPUTS (build/site-data); build/checks/tasks.spec.ts holds this list to it.
+sources = [
+  "src/**/*",
+  "build/**/*.ts",
+  "public/fonts/**/*",
+  "astro.config.ts",
+  "tsconfig.json",
+  "package.json",
+  "bun.lock",
+  "../.claude-plugin/plugin.json",
+  "../README.md",
+  "../CHANGELOG.md",
+  "../docs/design/brand/**/*",
+  "../statusline/render.ts"
+]
+outputs = ["dist/**/*", "public/brand/**/*"]
+
+[tasks.checks]
+description = "Check the built site: facts, internal names, hand-written JavaScript, brand bytes, tokens, fonts"
+depends = ["build"]
+# No sources: the JavaScript check walks all of site/, and the run takes well under a second.
+run = "bun build/checks/run.ts"
+
+[tasks.dev]
+description = "Serve the site with Astro's dev server"
+run = ["bun build/brand/copy.ts", "astro dev"]
+
+[tasks.e2e]
+description = "Run the browser tests (Playwright with Chrome and axe) against dist/, served on port 4400"
+depends = ["build"]
+run = "playwright test"
+sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts", "package.json", "bun.lock"]
+
+[tasks.lighthouse]
+description = "Run Lighthouse on every built page, mobile and desktop, against the budgets"
+depends = ["build"]
+run = "bun test ./tests/lighthouse.spec.ts"
+sources = ["dist/**/*", "tests/**/*", "package.json", "bun.lock"]
+
+[tasks.fonts]
+description = "Rebuild the font subsets, coverage.json and src/styles/fonts.css (needs mise's fontTools and the network)"
+run = "bun build/fonts/subset.ts"
+sources = ["build/fonts/glyphs.ts", "build/fonts/subset.ts", "src/content/words.ts"]
+outputs = ["public/fonts/**/*", "src/styles/fonts.css"]
+
+[tasks.check]
+description = "The whole site gate, in order: the fast checks together, then the site checks, browser tests, Lighthouse"
+# One step at a time: the browser tests and Lighthouse each serve dist/ on a fixed port.
+run = [{ tasks = ["typecheck", "lint", "fmt-check", "test"] }, { task = "checks" }, { task = "e2e" }, { task = "lighthouse" }]
