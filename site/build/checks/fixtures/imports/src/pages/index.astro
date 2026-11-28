@@ -1,0 +1,7 @@
+---
+import { readTokens } from '#build/tokens/tokens'
+
+const count: number = readTokens(':root { --a: 1px; --b: 2px; }').size
+---
+
+<p>tokens {count}</p>

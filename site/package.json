@@ -2,6 +2,9 @@
   "name": "ghostframe-site",
   "private": true,
   "type": "module",
+  "imports": {
+    "#build/*": "./build/*.ts"
+  },
   "scripts": {
     "build": "bun build/brand/copy.ts && astro build && bun build/headers/write.ts",
     "dev": "bun build/brand/copy.ts && astro dev",
