@@ -1,9 +1,10 @@
 // Cockpit's own measure of a string's terminal cells (spec sections 6 and 13.5): how many columns a
 // string takes once drawn, so rows, rules and padding line up without trusting a terminal library.
 
-// OSC first (it may end in ESC \), then CSI, then any other two-character escape.
+// OSC first (it may end in ESC \), then CSI, then any other escape: ESC, intermediate bytes and a final byte, so
+// `ESC ( B` (the charset reset `tput sgr0` prints) goes as much as `ESC c`, as hooks/shared/calls/tests.ts strips them.
 // oxlint-disable-next-line eslint/no-control-regex -- ESC and BEL are the point: this strips terminal escapes
-const ANSI = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]/g
+const ANSI = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]/g
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 

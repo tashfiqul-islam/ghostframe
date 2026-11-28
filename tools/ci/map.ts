@@ -253,6 +253,7 @@ const GATE_STEPS: readonly Step[] = [
   { id: 'validate', name: 'Validate the plugin', run: 'claude plugin validate .' },
   { id: 'rating-rules', name: 'Check the rating rules', run: 'bun tools/bench/compare.ts --self-test' },
   { id: 'drift-guard', name: 'Check the drift guard', run: 'bun tools/bench/drift.ts --self-test' },
+  { id: 'properties', name: 'Run the property tests', run: 'bun run --cwd tools test:properties' },
   { id: 'ci-map', name: 'Check the CI map', run: 'bun tools/ci/ci.ts --self-test && bun tools/ci/ci.ts --check' },
   { id: 'lint', name: 'Lint TypeScript', run: 'bun run --cwd tools lint:ci' },
   { id: 'format', name: 'Check formatting', run: 'bun run --cwd tools fmt:check' },

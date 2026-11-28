@@ -127,6 +127,11 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check drift-guard
 
+      # fast-check properties of the code that reads text from outside (tools/properties): OpenSSF Scorecard's Fuzzing.
+      - name: Run the property tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun tools/ci/ci.ts step check properties
+
       - name: Check the CI map
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check ci-map
