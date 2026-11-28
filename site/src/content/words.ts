@@ -19,7 +19,9 @@ export const words = {
     to: 'to'
   },
   footer: {
-    motionSwitch: 'ambient motion'
+    motionSwitch: 'ambient motion',
+    motionOn: 'on',
+    motionOff: 'off'
   },
   demo: {
     name: 'live session',

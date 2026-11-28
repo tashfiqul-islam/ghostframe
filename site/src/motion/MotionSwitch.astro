@@ -3,8 +3,8 @@ import { words } from '../content/words'
 ---
 
 <!-- Hidden until the script shows it: without JavaScript the switch would do nothing. -->
-<button type="button" class="motion-switch" aria-pressed="true" data-motion-switch hidden>
-  <i aria-hidden="true"></i>{words.footer.motionSwitch} · <b data-motion-state>on</b>
+<button type="button" class="motion-switch" aria-pressed="true" data-motion-switch data-on={words.footer.motionOn} data-off={words.footer.motionOff} hidden>
+  <i aria-hidden="true"></i>{words.footer.motionSwitch} · <b data-motion-state>{words.footer.motionOn}</b>
 </button>
 
 <style>

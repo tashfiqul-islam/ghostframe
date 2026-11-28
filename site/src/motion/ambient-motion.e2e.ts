@@ -1,18 +1,39 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const switchButton = (page: Page) => page.getByRole('button', { name: /ambient motion/i })
+import { words } from '../content/words'
+
+const { motionSwitch, motionOn, motionOff } = words.footer
+const label = (state: string) => `${motionSwitch} · ${state}`
+
+const switchButton = (page: Page) => page.locator('[data-motion-switch]')
 
 test.describe('the ambient motion switch', () => {
   test('starts on, and turning it off sets the attribute, the state and the label', async ({ page }) => {
     await page.goto('/')
     const button = switchButton(page)
     await expect(button).toHaveAttribute('aria-pressed', 'true')
-    await expect(button).toContainText('on')
+    await expect(button).toHaveText(label(motionOn))
     await expect(page.locator('html')).not.toHaveAttribute('data-motion', 'off')
     await button.click()
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'off')
     await expect(button).toHaveAttribute('aria-pressed', 'false')
-    await expect(button).toContainText('off')
+    await expect(button).toHaveText(label(motionOff))
+  })
+
+  // The e2e server sends dist/_headers (tests/serve.ts), so this runs under the shipped CSP: a blocked inline head
+  // script or module would log a violation as a console error.
+  test('runs under the shipped CSP through a load, a toggle and a reload with the choice stored, with no violation', async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto('/')
+    await switchButton(page).click()
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'off')
+    await expect(switchButton(page)).toHaveText(label(motionOff))
+    expect(errors).toEqual([])
   })
 
   test('keeps the choice across a reload, with the attribute set before first paint', async ({ page }) => {

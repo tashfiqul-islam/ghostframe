@@ -11,7 +11,7 @@ export function wireAmbientMotion(button: HTMLButtonElement): void {
   const show = () => {
     const on = root.dataset['motion'] !== 'off'
     button.setAttribute('aria-pressed', String(on))
-    state.textContent = on ? 'on' : 'off'
+    state.textContent = (on ? button.dataset['on'] : button.dataset['off']) ?? ''
   }
   button.addEventListener('click', () => {
     const turnOff = root.dataset['motion'] !== 'off'
