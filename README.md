@@ -165,11 +165,9 @@ The [install guide](docs/guide/install.md) has every step.
 
 | Requirement | Detail                                                                                                    |
 | ----------- | --------------------------------------------------------------------------------------------------------- |
-| Claude Code | The terminal CLI, 2.1.329 up to (not including) 2.2.0. On any other version ghostframe stays dormant.     |
 | Terminal    | True colour is best; the status line falls back to 256 colours and honours `NO_COLOR`.                    |
 | Width       | The pane docks from 144 columns, or from 110 after `/cockpit`. The status line draws two rows from 90.    |
 | Font        | A [Nerd Font](https://www.nerdfonts.com/) for the status line's icons, or turn **Status line icons** off. |
-| Bun         | [Bun](https://bun.sh), for the status line only.                                                          |
 
 <a name="keys"></a>
 <h3><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/band-keys-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/band-keys-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/band-keys-dark.svg"><img alt="Keys" src="docs/assets/readme/band-keys-light.svg"></picture></h3>
