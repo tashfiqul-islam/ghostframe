@@ -281,26 +281,38 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: read # check out tools/ci
+      contents: read # check out tools/ci and tools/bench, for the report
     steps:
-      # tools/ci, and the two commits the change-detection job planned from: the report plans again from them.
-      - name: Check out tools/ci
+      # The report: what ran and why, for the job summary and the pull request comment. It never decides the check:
+      # each of its steps goes on when it fails, and says so in the summary (the next step).
+      # tools/ci, what it imports (ci.ts --check holds the list to its imports), and the two commits the
+      # change-detection job planned from: the report plans again from them.
+      - name: Check out tools/ci and what it imports
+        id: checkout
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
           sparse-checkout: |
             /tools/ci/
+            /tools/bench/
             /mise.toml
             /.github/
           sparse-checkout-cone-mode: false
 
       - name: Set up Bun (mise)
+        id: setup
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
         uses: $/.github/actions/setup
         with:
           install: 'false'
 
-      - name: Pass only if every job passed or was skipped, and say what ran and why
+      - name: Say what ran and why (the summary, and the comment's upload)
+        id: report
+        if: steps.setup.outcome == 'success'
+        continue-on-error: true
         env:
           NEEDS: ${{ toJSON(needs) }}
           PR: ${{ github.event.pull_request.number }}
@@ -310,10 +322,30 @@ jobs:
           bun tools/ci/ci.ts report --out "$RUNNER_TEMP/ci-comment/ci.json"
 
       - name: Keep the CI comment for the comment job
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        id: upload
+        if: steps.report.outcome == 'success' && github.event_name == 'pull_request'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-comment
           path: ${{ runner.temp }}/ci-comment/
           retention-days: 14
           if-no-files-found: error
+
+      - name: Say so when the report failed (it never fails the check)
+        if: steps.checkout.outcome != 'success' || steps.setup.outcome != 'success' || steps.report.outcome != 'success' || (github.event_name == 'pull_request' && steps.upload.outcome != 'success')
+        env:
+          OUTCOMES: checkout ${{ steps.checkout.outcome }}, setup ${{ steps.setup.outcome }}, report ${{ steps.report.outcome }}, upload ${{ steps.upload.outcome }}
+        run: |
+          echo "::warning title=CI report::The report failed ($OUTCOMES): the pull request comment is not updated. The verdict below does not depend on it."
+          printf '%s\n' '## ⚠️ The CI report failed' '' "Steps: $OUTCOMES. The pull request comment was not updated; the check's verdict does not depend on the report." >> "$GITHUB_STEP_SUMMARY"
+
+      # The verdict, from the jobs' results alone: pass when each passed or skipped itself, fail on any failure or
+      # cancellation. No checkout, no tool: nothing but the results can fail it.
+      - name: Pass only if every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null

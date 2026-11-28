@@ -13,7 +13,7 @@
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, posix, resolve } from 'node:path'
 
 import { MARKER, OLD_MARKERS, ciDataOf, perfDataOf, render, selfTest as commentSelfTest, stateOf, type CiData, type State } from './comment'
 import { DECISION_IDS, DECISIONS, JOBS, RULES, planOf, ruleOf, runsIn, type Decision, type Job, type Plan, type Step } from './map'
@@ -296,6 +296,71 @@ function settingsProblems(): string[] {
   return problems
 }
 
+/**
+ * The repo files a module needs to run: it and its relative imports, followed.
+ * @param entry the module, repo-relative
+ * @returns every file, repo-relative
+ */
+export function importsOf(entry: string): string[] {
+  const seen = new Set<string>()
+  const todo = [entry]
+
+  for (let f = todo.pop(); f !== undefined; f = todo.pop()) {
+    if (seen.has(f)) continue
+    seen.add(f)
+    for (const m of readFileSync(join(ROOT, f), 'utf8').matchAll(/from '(\.{1,2}\/[^']+)'/g)) {
+      const target = posix.join(posix.dirname(f), m[1] ?? '')
+
+      todo.push(/\.tsx?$/.test(target) ? target : existsSync(join(ROOT, `${target}.ts`)) ? `${target}.ts` : `${target}.tsx`)
+    }
+  }
+
+  return [...seen].toSorted()
+}
+
+/**
+ * Whether a sparse checkout holds a file: one of its patterns (`/tools/ci/`, `/mise.toml`) is the file or a folder
+ * above it.
+ * @param patterns the checkout's sparse-checkout lines
+ * @param file a repo-relative path
+ * @returns whether the checkout has it
+ */
+export const sparseHas = (patterns: readonly string[], file: string): boolean =>
+  patterns.some(p => {
+    const path = p.replace(/^\//, '')
+
+    return path.endsWith('/') ? file.startsWith(path) : file === path
+  })
+
+/**
+ * Every job that runs tools/ci/ci.ts from a sparse checkout must check out all it imports: else it fails on GitHub
+ * with "Cannot find module", where a full local checkout passes.
+ * @returns the problems
+ */
+function sparseProblems(): string[] {
+  const needed = importsOf('tools/ci/ci.ts')
+  const problems: string[] = []
+
+  for (const file of readdirSync(WORKFLOWS).filter(f => f.endsWith('.yml'))) {
+    for (const [id, job] of entries(field(Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), 'utf8')), 'jobs'))) {
+      const steps = list(field(job, 'steps'))
+
+      if (!steps.some(s => text(field(s, 'run')).includes('tools/ci/ci.ts'))) continue
+      for (const s of steps) {
+        const sparse = text(field(field(s, 'with'), 'sparse-checkout'))
+
+        if (sparse === '') continue
+        const patterns = lines(sparse)
+
+        for (const f of needed.filter(n => !sparseHas(patterns, n)))
+          problems.push(`${file}: job ${id} runs tools/ci/ci.ts, but its sparse checkout leaves out ${f}`)
+      }
+    }
+  }
+
+  return problems
+}
+
 /** The checks: every workflow job is in the map and every job and step the map names exists, and every tracked file has a rule. */
 function check(): string[] {
   const problems: string[] = []
@@ -336,6 +401,7 @@ function check(): string[] {
   const outputs = field(Bun.YAML.parse(readFileSync(join(ROOT, '.github', 'actions', 'changes', 'action.yml'), 'utf8')), 'outputs')
 
   for (const d of DECISION_IDS) if (field(outputs, d) === undefined) problems.push(`.github/actions/changes: no output ${d}`)
+  problems.push(...sparseProblems())
   for (const f of lines(git('ls-files')))
     if (ruleOf(f).id === 'unclassified') problems.push(`${f} matches no rule in tools/ci/map.ts (so every pull request that touches it runs everything)`)
 
@@ -459,6 +525,9 @@ function selfTest(): void {
   )
   eq(ciDataOf(ciDataFor(docsOnly, { changes: 'success' })) !== undefined, true, 'ci data: what the CI job writes, the comment reads')
   commentSelfTest(eq)
+  eq(importsOf('tools/ci/ci.ts').includes('tools/bench/budgets.ts'), true, 'imports: followed into tools/bench (comment.ts reads the budgets)')
+  eq(sparseHas(['/tools/ci/', '/mise.toml'], 'tools/bench/budgets.ts'), false, 'sparse: a folder left out')
+  eq(sparseHas(['/tools/ci/', '/mise.toml'], 'tools/ci/map.ts') && sparseHas(['/mise.toml'], 'mise.toml'), true, 'sparse: a folder and a file kept')
 
   const failure = failureOf('check', { id: 'lint', run: 'bun run lint' }, 'ok line\nsrc/a.ts:3 error: no-unused\n 12 pass\n 0 fail\n', 1)
 
@@ -542,8 +611,8 @@ if (import.meta.main) {
     if (out !== undefined) writeFileSync(out, JSON.stringify(ciDataFor(plan, results)))
     const summary = process.env['GITHUB_STEP_SUMMARY']
 
+    // It reports and never decides: the CI job's verdict step reads the results itself.
     if (summary !== undefined) appendFileSync(summary, `${report}\n`)
-    process.exit(Object.values(results).every(r => r === 'success' || r === 'skipped') ? 0 : 1)
   } else if (cmd === 'comment') {
     const kind = argOf('--kind')
     const data = argOf('--data')
