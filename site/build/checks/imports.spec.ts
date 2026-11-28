@@ -3,6 +3,7 @@
 // imports through `#build/tokens/tokens` and is clean, so a tool that stops resolving the alias fails here.
 import { describe, expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { build } from 'astro'
 import { count } from './fixtures/imports/alias'
@@ -41,7 +42,8 @@ describe('a #build/ subpath import', () => {
   })
 
   test("resolves in Astro's build from an .astro page", async () => {
-    const outDir = mkdtempSync(join(fixtures, '.run-'))
+    // Outside site/: the site check counts any .mjs under it as hand-written JavaScript.
+    const outDir = mkdtempSync(join(tmpdir(), 'site-imports-'))
     // The same tsconfig astro.config.ts names, so Vite never walks up to the repository's own.
     await build({ root: fixtures, outDir, configFile: false, logLevel: 'error', vite: { tsconfig: join(site, 'tsconfig.json') } })
     expect(readFileSync(join(outDir, 'index.html'), 'utf8')).toContain('<p>tokens 2</p>')
