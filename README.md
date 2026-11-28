@@ -93,10 +93,6 @@ Outside that range, ghostframe hands everything back to Claude Code and says so 
 <a name="features"></a>
 <h3><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/band-features-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/band-features-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/band-features-dark.svg"><img alt="Features" src="docs/assets/readme/band-features-light.svg"></picture></h3>
 
-**Cockpit** keeps the conversation on the left and puts the work on the right: each step of the turn on a timeline, the
-files it changed, the pages it read, its to-do list and its agents. **The status line** gives you the model, the
-repository, your context and your 5-hour and weekly budgets in two rows.
-
 <table>
 <tr>
 <td width="44%" valign="middle">
