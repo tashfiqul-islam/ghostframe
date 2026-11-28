@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // The property tests' own project, as tools/bench has: they import the status line, whose modules name their .ts
+  // files, so they check with allowImportingTsExtensions; Bun's types and fast-check come from the dev tools' install.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "types": ["bun"],
+    "typeRoots": ["../node_modules/@types"],
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["*.ts"]
+}

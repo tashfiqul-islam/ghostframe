@@ -34,6 +34,18 @@ type-aware lint run locally only; CI runs the syntax lint and type-checks the de
 has the layout and the helpers. The engine fills the manifest's option defaults into every test, so Cockpit is on in a
 test unless it passes `OFF` (`{ options: { cockpit: false } }`) from `tests/support/cockpit.ts`.
 
+## Property tests
+
+`tools/properties/` holds property-based tests ([fast-check](https://fast-check.dev/), pinned in `tools/package.json`)
+for the code that reads text from outside: the secret detector (`hooks/transcript/rows/secret.ts`), failure keys
+(`hooks/cockpit/steps/failures.ts`), the status line's command quoting and settings edit
+(`hooks/statusline/settings.ts`), the shell-output cleaner and ANSI stripping, and the status line's reading of
+Claude Code's JSON. Each states an invariant over generated input (a wrapped command keys like the unwrapped one, a
+plain log line is never hidden, cleaned output holds no control character) and runs a hundred cases in well under a
+second: `bun run --cwd tools test:properties`, part of `mise run check` and of the lint job. A failure prints the
+smallest input that breaks the invariant and the seed to replay it. They are what OpenSSF Scorecard's Fuzzing check
+counts for TypeScript: it looks for a `fast-check` import in a `*.ts` file.
+
 ## The spec's screens
 
 `tests/support/screens.ts` is generated from the spec's section 12 by `bun run --cwd tools screens`. The screen tests

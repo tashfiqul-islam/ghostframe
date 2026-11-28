@@ -41,6 +41,12 @@ test('ANSI escapes take no cells and stripAnsi removes them', () => {
   expect(stripAnsi('\x1b]8;;https://example.com\x07link\x1b]8;;\x1b\\')).toBe('link')
 })
 
+test('an escape with an intermediate byte takes no cells either: the charset reset `tput sgr0` prints', () => {
+  expect(stripAnsi('\x1b(B\x1b[mdone')).toBe('done')
+  expect(widthOf('\x1b(Bdone')).toBe(4)
+  expect(stripAnsi('\x1b=\x1bcok')).toBe('ok')
+})
+
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const clustersOf = (s: string): string[] => Array.from(segmenter.segment(s), g => g.segment)
 
@@ -71,17 +77,22 @@ test('the fast path never takes a zero-width or joining code point', () => {
   expect(graphemesOf('e\u0301x')).toEqual(['e\u0301', 'x'])
 })
 
-test('the fast path takes nothing the full measure would answer differently, anywhere in the BMP', () => {
-  const wrong: string[] = []
+// The whole BMP, in 16 blocks of 4096 code points: one test for all of it took over the 5 s limit on a slow runner.
+for (let block = 0; block < 16; block++) {
+  const from = block * 0x1000
 
-  for (let cp = 0; cp <= 0xffff; cp++) {
-    if (cp >= 0xd800 && cp <= 0xdfff) continue
-    const ch = String.fromCodePoint(cp)
+  test(`the fast path takes nothing the full measure would answer differently: U+${from.toString(16).padStart(4, '0')} to U+${(from + 0xfff).toString(16)}`, () => {
+    const wrong: string[] = []
 
-    for (const s of [ch, `a${ch}`]) {
-      if (widthOf(s) !== segmentedWidth(s)) wrong.push(`width ${cp.toString(16)}`)
-      if (JSON.stringify(graphemesOf(s)) !== JSON.stringify(clustersOf(s))) wrong.push(`clusters ${cp.toString(16)}`)
+    for (let cp = from; cp < from + 0x1000; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue
+      const ch = String.fromCodePoint(cp)
+
+      for (const s of [ch, `a${ch}`]) {
+        if (widthOf(s) !== segmentedWidth(s)) wrong.push(`width ${cp.toString(16)}`)
+        if (JSON.stringify(graphemesOf(s)) !== JSON.stringify(clustersOf(s))) wrong.push(`clusters ${cp.toString(16)}`)
+      }
     }
-  }
-  expect(wrong).toEqual([])
-})
+    expect(wrong).toEqual([])
+  })
+}
