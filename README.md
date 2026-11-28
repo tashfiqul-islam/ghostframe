@@ -20,7 +20,7 @@
   and a status line that shows what your session is costing you.
 </p>
 
-<!-- tools/scripts/engines.ts --check fails if the Claude Code badge's or the SPEC box's range disagrees with plugin.json's engines. -->
+<!-- tools/scripts/engines.ts --check fails if the Claude Code badge's or the range ruler's range disagrees with plugin.json's engines. -->
 <!-- release-please rewrites the first version on each line of the block below: the release badge's alt text and its address (tools/scripts/readme.ts checks). -->
 <p align="center">
   <a href="https://github.com/tashfiqul-islam/ghostframe/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/tashfiqul-islam/ghostframe/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -68,32 +68,27 @@
   </picture>
 </p>
 
-**Install**, in a Claude Code session ([every step](#install)):
+**Install** in a Claude Code session ([every step](#install)). The third command adds the status line; it needs
+[Bun](https://bun.sh), nothing else does:
 
 ```text
 /plugin marketplace add tashfiqul-islam/ghostframe
 /plugin install ghostframe@ghostframe
+/ghostframe-statusline install
 ```
+
+<!-- The range ruler is drawn from plugin.json's engines; its alt text says the same range (tools/scripts/engines.ts checks both). -->
+
+<a name="claude-code-range"></a>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/range-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/range-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/range-dark.svg"><img alt="ghostframe is tested with Claude Code 2.1.329 to 2.1.x and goes dormant outside that range" src="docs/assets/readme/range-light.svg"></picture></p>
+
+Outside that range, ghostframe hands everything back to Claude Code and says so once.
+
+<a name="private-by-design"></a>
 
 > [!NOTE]
-> **Private by design.** ghostframe runs inside your own Claude Code session. It makes no network requests and never
-> reads, stores or sends your credentials. The [security policy](SECURITY.md) has the threat model.
-
-<!-- tools/scripts/readme.ts --check fails if a line of a box here is not as wide as its top rule. -->
-
-```text
-+-------------------------- [ SPEC ] --------------------------+
-|                                                              |
-| plugin       a Claude Code hooks module, nothing to install  |
-| cockpit      the conversation left, the turn's work right    |
-| status line  model, repo, context, 5-hour and weekly budgets |
-| network      none: no requests, no telemetry, no credentials |
-| engine       Claude Code 2.1.329 to 2.1.x, dormant outside   |
-| systems      Windows, Linux, macOS                           |
-| license      MIT                                             |
-|                                                              |
-+--------------------------------------------------------------+
-```
+> **Private by design.** ghostframe runs inside your own Claude Code session, makes no network requests, and never
+> reads, stores or sends your credentials. [The threat model →](SECURITY.md#threat-model)
 
 <a name="features"></a>
 <h3><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/band-features-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/band-features-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/band-features-dark.svg"><img alt="Features" src="docs/assets/readme/band-features-light.svg"></picture></h3>

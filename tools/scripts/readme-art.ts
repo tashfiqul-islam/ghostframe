@@ -1,6 +1,7 @@
 // The README's designed images, drawn from the brand's tokens and the brand's SVGs, as SVG under docs/assets/readme/,
 // each in a dark and a light version: the banner, the platform chip, the divider, the feature strip (wide, and stacked
-// for narrow screens), a band above each numbered section (wide, and narrow without its caption) and the footer card.
+// for narrow screens), the Claude Code range ruler (wide, and two bars for narrow screens), a band above each numbered
+// section (wide, and narrow without its caption) and the footer card.
 //
 // Text is turned into outlines here (Hanken Grotesk for the brand's type, JetBrains Mono for the interface's), each
 // glyph drawn once and placed with <use>, so an image needs no font. Motion is CSS inside the SVG: every animation
@@ -13,6 +14,9 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Font } from 'fontkit'
+
+import { parseRange, type Range } from '../../hooks/shared/range'
+import { factsRange, rangeAlt, rangeOf } from './engines'
 
 const root = join(import.meta.dirname, '..', '..')
 const out = join(root, 'docs', 'assets', 'readme')
@@ -43,6 +47,8 @@ const IMAGES: readonly { stem: string; limit: number }[] = [
   { stem: 'features', limit: 48 * KB },
   { stem: 'features-narrow', limit: 48 * KB },
   { stem: 'footer', limit: 40 * KB },
+  { stem: 'range', limit: 16 * KB },
+  { stem: 'range-narrow', limit: 16 * KB },
   ...SECTIONS.flatMap(s => [
     { stem: `band-${s.slug}`, limit: 16 * KB },
     { stem: `band-${s.slug}-narrow`, limit: 16 * KB }
@@ -202,6 +208,58 @@ export function artProblems(): string[] {
   return problems
 }
 
+// ─── Shapes shared by the bands and the range ruler ───
+
+/**
+ * A chip's type size and padding at a bar height: the band's own chip is 22px type with 18px padding on a 52px bar.
+ * @param h the bar's height
+ * @returns its type size and its padding
+ */
+function chipMetrics(h: number): { size: number; pad: number } {
+  return { size: (h * 22) / 52, pad: (h * 18) / 52 }
+}
+
+/**
+ * One slanted segment: a left end on the 18° slant (or straight) and a right end on it (or straight), its top and
+ * bottom on whole pixels.
+ * @param x where its left end meets the bottom
+ * @param right where its right end meets the bottom
+ * @param top its top
+ * @param h its height
+ * @param o which of its ends are straight, and its fill
+ * @returns the segment's path
+ */
+function slabPath(x: number, right: number, top: number, h: number, o: { isLeftStraight: boolean; isRightStraight: boolean; fill: string }): string {
+  const slant = h * Math.tan((18 * Math.PI) / 180)
+  const bottom = top + h
+  const topLeft = o.isLeftStraight ? x : x + slant
+  const topRight = o.isRightStraight ? right : right + slant
+
+  return `<path fill="${o.fill}" d="M${n(x)} ${bottom}L${n(topLeft)} ${top}L${n(topRight)} ${top}L${n(right)} ${bottom}Z"/>`
+}
+
+/**
+ * The range ruler's words, from plugin.json's range.
+ * @param range the manifest's range
+ * @returns the dormant span below it, the tested span, and the dormant span from its ceiling
+ */
+function rulerWords(range: Range): { before: string; tested: string; after: string } {
+  const [, top] = factsRange(range).split(' to ')
+
+  if (top === undefined) throw new Error(`no ceiling in "${factsRange(range)}"`)
+
+  return { before: `BEFORE ${range.min.join('.')}`, tested: `${range.min.join('.')} → ${top}`, after: `${range.below.join('.')} AND NEWER` }
+}
+
+/**
+ * The ruler's colours: its dormant segments, their labels (held to 4.5:1 by the self-test) and their values. The light
+ * segments are a step darker than the bands' path colour, so they read as segments beside the code block's #f6f8fa.
+ */
+const RULER = {
+  dark: { dormant: '#1a2029', label: '#9198a1', value: '#f0f3f6' },
+  light: { dormant: '#dde2e7', label: '#59636e', value: '#1f2328' }
+} as const
+
 const fail = (what: string): never => {
   throw new Error(`readme-art self-test: ${what}`)
 }
@@ -215,6 +273,33 @@ function selfTest(): void {
   if (svgProblems('e.svg', '<svg><image href="https://x.test/a.png"/></svg>').length === 0) fail('an outside image passed')
   if (svgProblems('m.svg', '<svg><style>@keyframes a{}</style></svg>').length === 0) fail('motion without a reduced-motion rule passed')
   if (svgProblems('d.svg', '<svg><clipPath id="p"/><path id="p"/></svg>').length === 0) fail('a repeated id passed')
+
+  // The band's own chip is 22px type with 18px padding on a 52px bar; every chip keeps those ratios.
+  const big = chipMetrics(52)
+
+  if (big.size !== 22 || big.pad !== 18) fail(`a 52px chip is ${big.size}px type with ${big.pad}px padding, not 22 and 18`)
+  // A slab's slanted edges lean like "/" at 18°, and its top and bottom sit on whole pixels.
+  const corners = [...slabPath(0, 200, 0, 36, { isLeftStraight: false, isRightStraight: false, fill: '#000' }).matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(
+    m => ({ x: Number(m[1]), y: Number(m[2]) })
+  )
+  const [bl, tl] = corners
+
+  if (bl === undefined || tl === undefined) throw new Error('readme-art self-test: a slab path has no corners')
+  const angle = (Math.atan2(tl.x - bl.x, bl.y - tl.y) * 180) / Math.PI
+
+  if (Math.abs(angle - 18) > 0.05) fail(`a slab leans ${angle.toFixed(2)}°, not 18°`)
+  if (corners.some(c => !Number.isInteger(c.y))) fail('a slab has a top or bottom off the pixel grid')
+
+  const words = rulerWords(parseRange('>=2.1.329 <2.2.0'))
+
+  if (words.before !== 'BEFORE 2.1.329' || words.tested !== '2.1.329 → 2.1.x' || words.after !== '2.2.0 AND NEWER') {
+    fail(`the ruler reads ${JSON.stringify(words)}`)
+  }
+  for (const t of THEMES) {
+    const r = RULER[t]
+
+    if (contrast(r.label, r.dormant) < 4.5) fail(`the ${t} ruler's labels are under 4.5:1 on its dormant segments`)
+  }
   console.log('readme-art self-test: ok')
 }
 
@@ -950,6 +1035,9 @@ const BAND = {
   light: { path: '#e8ebef', git: '#eef0f3', caption: '#eef0f3', muted: '#818b98', bright: '#1f2328', green: '#1a7f37', capText: '#818b98' }
 } as const
 const NUMBER_FACE = { family: 'mono', weight: 700 } as const
+/** The gold segment's gradient, the eyes' gold, in both themes. */
+const GOLD =
+  '<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3C9"/><stop offset=".5" stop-color="#FFC83D"/><stop offset="1" stop-color="#FFA21A"/></linearGradient>'
 const SIZE = { number: 22, path: 19, icon: 18, git: 16, caption: 12.5 } as const
 
 /**
@@ -961,12 +1049,7 @@ const SIZE = { number: 22, path: 19, icon: 18, git: 16, caption: 12.5 } as const
  * @returns the segment's path
  */
 function segment(x: number, right: number, o: { isLeftStraight: boolean; isRightStraight: boolean; fill: string }): string {
-  const top = BAND_ABOVE
-  const bottom = BAND_ABOVE + BAR_H
-  const topLeft = o.isLeftStraight ? x : x + SLANT
-  const topRight = o.isRightStraight ? right : right + SLANT
-
-  return `<path fill="${o.fill}" d="M${n(x)} ${bottom}L${n(topLeft)} ${top}L${n(topRight)} ${top}L${n(right)} ${bottom}Z"/>`
+  return slabPath(x, right, BAND_ABOVE, BAR_H, o)
 }
 
 /** GitHub's Octicons git-branch (16px, MIT), from docs/assets/icons/git-branch.svg: its path, unchanged. */
@@ -1045,12 +1128,96 @@ function band(t: Theme, s: (typeof SECTIONS)[number], isNarrow: boolean): string
     )
   }
   return svg(w, h, {
-    defs:
-      '<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3C9"/><stop offset=".5" stop-color="#FFC83D"/><stop offset="1" stop-color="#FFA21A"/></linearGradient>' +
-      g.defsContent,
+    defs: GOLD + g.defsContent,
     body: parts.join(''),
     // The band is the section's heading: the README's <img> carries the section's name as its alt text.
     label: s.name
+  })
+}
+
+// ─── The range ruler ───
+
+/** plugin.json's Claude Code range, the one place it lives. */
+const engineRange = (): Range => rangeOf(readFileSync(join(root, '.claude-plugin', 'plugin.json'), 'utf8')).range
+
+/**
+ * The Claude Code range as one bar in the bands' language: the dormant span below the range, a gold chip sized to the
+ * tested range in the middle, and the dormant span from the range's ceiling. Narrow, it is two bars: the gold chip cut
+ * at 18° with the bar running on after it, and "any other" dormant under it. The chip keeps the band chip's
+ * proportions; labels are one size, values another. The range comes from plugin.json, and the image's label says it in
+ * a sentence (tools/scripts/engines.ts checks both).
+ */
+function ruler(t: Theme, isNarrow: boolean): string {
+  const r = RULER[t]
+  const w = isNarrow ? BAND_NARROW : BAND_WIDE
+  const range = engineRange()
+  const words = rulerWords(range)
+  const barH = 36
+  const { size: valueSize, pad } = chipMetrics(barH)
+  const slant = barH * Math.tan((18 * Math.PI) / 180)
+  // The band's slit, 3px on a 34px bar, scaled to this one.
+  const slit = (3 * barH) / 34
+  const labelFace = { family: 'mono', weight: 500 } as const
+  const labelSize = 12.5
+  const tracking = 0.1
+  const gap = 10
+  const ink = '#151000'
+  const g = new Glyphs()
+  const parts: string[] = []
+  const labelW = (s: string): number => widthOf(s, labelFace, labelSize, tracking)
+  const base = (top: number, face: Face, size: number): number => Math.round(top + barH / 2 + capOf(face, size) / 2)
+  const label = (s: string, x: number, top: number, fill: string, anchor: 'start' | 'end' = 'start'): string =>
+    g.text(s, { ...labelFace, size: labelSize, x, y: base(top, labelFace, labelSize), fill, tracking, anchor })
+  const value = (s: string, x: number, top: number, face: Face, fill: string): string =>
+    g.text(s, { ...face, size: valueSize, x, y: base(top, face, valueSize), fill })
+  const slab = (x: number, right: number, top: number, fill: string, isLeftStraight = false, isRightStraight = false): string =>
+    slabPath(x, right, top, barH, { isLeftStraight, isRightStraight, fill })
+  let height = barH
+
+  if (isNarrow) {
+    const tested = words.tested
+    const goldRight = Math.round(2 * pad + labelW('TESTED') + gap + widthOf(tested, NUMBER_FACE, valueSize) - slant / 2)
+
+    parts.push(
+      slab(0, goldRight, 0, 'url(#gold)', true),
+      slab(goldRight + slit, w, 0, r.dormant, false, true),
+      label('TESTED', pad, 0, ink),
+      value(tested, pad + labelW('TESTED') + gap, 0, NUMBER_FACE, ink)
+    )
+    const second = barH + 6
+
+    parts.push(
+      slab(0, w, second, r.dormant, true, true),
+      label('ANY OTHER', pad, second, r.label),
+      value('dormant', pad + labelW('ANY OTHER') + gap, second, MONO, r.value)
+    )
+    height = second + barH
+  } else {
+    const testedText = `Claude Code ${words.tested}`
+    const goldW = 2 * pad + labelW('TESTED') + gap + widthOf(testedText, NUMBER_FACE, valueSize)
+    // The gold chip is centred on the bar at mid-height, its ends on whole pixels.
+    const goldLeft = Math.round(w / 2 - goldW / 2 - slant / 2)
+    const goldRight = Math.round(goldLeft + goldW)
+    const dormantW = widthOf('dormant', MONO, valueSize)
+    const contentX = goldLeft + slant / 2 + pad
+
+    parts.push(
+      slab(0, goldLeft - slit, 0, r.dormant, true),
+      slab(goldLeft, goldRight, 0, 'url(#gold)'),
+      slab(goldRight + slit, w, 0, r.dormant, false, true),
+      label('TESTED', contentX, 0, ink),
+      value(testedText, contentX + labelW('TESTED') + gap, 0, NUMBER_FACE, ink),
+      label(words.before, pad, 0, r.label),
+      value('dormant', pad + labelW(words.before) + gap, 0, MONO, r.value),
+      label(words.after, w - pad - dormantW - gap, 0, r.label, 'end'),
+      value('dormant', w - pad - dormantW, 0, MONO, r.value)
+    )
+  }
+
+  return svg(w, height, {
+    defs: GOLD + g.defsContent,
+    body: parts.join(''),
+    label: rangeAlt(range)
   })
 }
 
@@ -1089,6 +1256,8 @@ for (const t of THEMES) {
   writeFileSync(join(out, `features-${t}.svg`), features(t, false))
   writeFileSync(join(out, `features-narrow-${t}.svg`), features(t, true))
   writeFileSync(join(out, `footer-${t}.svg`), footer(t))
+  writeFileSync(join(out, `range-${t}.svg`), ruler(t, false))
+  writeFileSync(join(out, `range-narrow-${t}.svg`), ruler(t, true))
   for (const s of SECTIONS) {
     writeFileSync(join(out, `band-${s.slug}-${t}.svg`), band(t, s, false))
     writeFileSync(join(out, `band-${s.slug}-narrow-${t}.svg`), band(t, s, true))

@@ -84,8 +84,11 @@ export function markerProblem(markdown: string): string | undefined {
   return undefined
 }
 
-/** The designed images that are decoration: the banner, the dividers, the feature strip, the section bands, the footer. */
-const DECORATIVE = /docs\/assets\/readme\/(?:banner|divider|features|band-|footer)/
+/**
+ * The designed images, which must never become links: the banner, the dividers, the feature strip, the range ruler, the
+ * section bands, the footer.
+ */
+const DECORATIVE = /docs\/assets\/readme\/(?:banner|divider|features|range|band-|footer)/
 
 /**
  * Where a decorative image would become a link. GitHub wraps a bare <img> in a link to the raw file, but not one inside
@@ -198,6 +201,9 @@ function selfTest(): void {
   if (linkProblems(`<p>${divider}</p>`).length > 0) fail('a divider in a <picture> was refused')
   if (linkProblems('<p><img alt="" src="docs/assets/readme/divider-light.svg"></p>').length === 0) fail('a bare decorative <img> passed')
   if (linkProblems(`<a href="#x">${divider}</a>`).length === 0) fail('a decorative image inside a link passed')
+  if (linkProblems('<a href="docs/guide/compatibility.md"><picture><img alt="r" src="docs/assets/readme/range-light.svg"></picture></a>').length === 0) {
+    fail('the range ruler inside a link passed')
+  }
   if (linkProblems('<a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-30363d"></a>').length > 0) {
     fail('a badge with its link was refused')
   }
