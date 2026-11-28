@@ -93,6 +93,7 @@ jobs:
           printf '%s\n' '<!-- ghostframe-performance -->' '## Performance' '' \
             'This pull request changes no code on a measured path (docs/development/ci.md): nothing to measure, so the check passes.' \
             > "$RUNNER_TEMP/perf/comment.md"
+          printf '%s\n' '{"notMeasured":true}' > "$RUNNER_TEMP/perf/perf.json"
           cat "$RUNNER_TEMP/perf/comment.md"
 
       - name: Keep the comment and the pull request's number for the comment job

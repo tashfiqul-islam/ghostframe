@@ -59,11 +59,21 @@ both run the same command. `mise run check` is still the whole local gate.
 
 ## What a pull request says
 
-The change-detection job writes the plan to its job summary. The CI job writes the result to its summary and uploads
-it, and [`performance-comment.yml`](../../.github/workflows/performance-comment.yml) puts it in the pull request's
-one comment: a CI section (the result, each job's result and reason, the local command for each failure, and the
-plan) above the Performance section. Each section is replaced when its workflow finishes, and the comment is never
-posted twice.
+The change-detection job writes the plan to its job summary, and the CI job the result with each job's reason. The
+pull request's one comment ([`tools/ci/comment.ts`](../../tools/ci/comment.ts), posted by
+[`performance-comment.yml`](../../.github/workflows/performance-comment.yml)) stays small:
+
+- one line: CI's result (a failed job with its local command) and Performance's counts, or `not measured`;
+- one line: the areas touched, the jobs that ran and the jobs that skipped;
+- **Biggest moves**: the three measures whose pooled mean changed most, and every yellow or red one, each by its short
+  name (`tools/bench/budgets.ts`, `shortName`), main → PR, the change in whole percent, and the limit;
+- a link to the full report, the check's time and runs, and a link to how a measure is rated.
+
+Each run that finishes replaces its own part, and the comment is edited in place, never posted twice. It posts as
+the repo's app, ghostframe-bot, once its Client ID (`GHOSTFRAME_BOT_CLIENT_ID`, a repo variable) and private key
+(`GHOSTFRAME_BOT_PRIVATE_KEY`, a repo secret) are set: each job that posts mints a token for this repo alone, with
+only the permissions it uses (`actions/create-github-app-token`). Until then it posts with Actions' own token. The
+budget drift issue does the same.
 
 ## Reading a failure
 

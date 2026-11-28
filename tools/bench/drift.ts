@@ -20,7 +20,8 @@ import { compare, type Check } from './compare.ts'
 /** The hidden line the guard finds its own issue by. */
 export const MARKER = '<!-- ghostframe-budget-drift -->'
 export const TITLE = 'Performance: main is over a budget'
-const BOT = 'github-actions[bot]'
+// The logins the guard posts as: Actions' own token, and the repo's app when it is set up (BOT_LOGIN).
+const BOTS = new Set(['github-actions[bot]', ...(process.env['BOT_LOGIN'] === undefined || process.env['BOT_LOGIN'] === '' ? [] : [process.env['BOT_LOGIN']])])
 
 /** A measure main is over its budget on: main's value (pooled over its runs) and the limit. */
 export type Over = { budget: Check['budget']; measure: string; main: number; limit: number }
@@ -103,7 +104,7 @@ export function actionOf(
   const over = now.filter(o => before.includes(o.measure))
   const mine = open
     .flat()
-    .filter(i => i.pull_request === undefined && i.user?.login === BOT && (i.body ?? '').startsWith(MARKER))
+    .filter(i => i.pull_request === undefined && BOTS.has(i.user?.login ?? '') && (i.body ?? '').startsWith(MARKER))
     .toSorted((a, b) => a.number - b.number)[0]
 
   if (over.length > 0) {
@@ -140,10 +141,10 @@ function selfTest(): void {
   eq(overOf([report(20, 1, 100)], true), [], 'over: nothing when main is within every budget')
   eq(overOf([report(20, 1, 100), report(20, 1, 100), report(30, 1, 100)], true).length, 1, 'over: one slow run pools into the p95')
 
-  const mine = { number: 7, body: `${MARKER}\nold`, user: { login: BOT } }
-  const pr = { number: 3, body: `${MARKER}\nold`, user: { login: BOT }, pull_request: {} }
+  const mine = { number: 7, body: `${MARKER}\nold`, user: { login: 'github-actions[bot]' } }
+  const pr = { number: 3, body: `${MARKER}\nold`, user: { login: 'github-actions[bot]' }, pull_request: {} }
   const someone = { number: 5, body: `${MARKER}\nquoted`, user: { login: 'someone' } }
-  const other = { number: 4, body: 'unrelated', user: { login: BOT } }
+  const other = { number: 4, body: 'unrelated', user: { login: 'github-actions[bot]' } }
 
   const both = over.map(o => o.measure)
   const pane = over.slice(0, 1)

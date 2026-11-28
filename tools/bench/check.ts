@@ -58,6 +58,9 @@ const verdict = spawnSync(
     reports.pr.join(','),
     '--out',
     join(out, 'comment.md'),
+    // The comment's summary; main's rater writes it once it knows the flag, and ignores it before.
+    '--perf',
+    join(out, 'perf.json'),
     '--seconds',
     String((performance.now() - started) / 1000),
     ...(args.includes('--accepted') ? ['--accepted'] : []),

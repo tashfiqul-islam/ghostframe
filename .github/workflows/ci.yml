@@ -307,7 +307,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ci-comment"
           printf '%s\n' "$PR" > "$RUNNER_TEMP/ci-comment/pr.txt"
-          bun tools/ci/ci.ts report --out "$RUNNER_TEMP/ci-comment/comment.md"
+          bun tools/ci/ci.ts report --out "$RUNNER_TEMP/ci-comment/ci.json"
 
       - name: Keep the CI comment for the comment job
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}

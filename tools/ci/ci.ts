@@ -6,8 +6,8 @@
 //   bun tools/ci/ci.ts settings              the repo settings' JSON and YAML parse and are formatted
 //   bun tools/ci/ci.ts github                the change-detection job: decisions to GITHUB_OUTPUT, the plan to the summary
 //   bun tools/ci/ci.ts report                the CI job: every job's result, the summary and the pull request comment
-//   bun tools/ci/ci.ts comment --kind <ci|performance> --section <file> [--old <file>]
-//                                            the one pull request comment with this section replaced, to stdout
+//   bun tools/ci/ci.ts comment --kind <ci|performance> --data <file> --repo-url <url> [--report-url <url>] [--old <file>]
+//                                            the pull request's one comment with this run's report in it, to stdout
 //   bun tools/ci/ci.ts --check               the map against the workflows and the tracked files
 //   bun tools/ci/ci.ts --self-test
 import { spawnSync } from 'node:child_process'
@@ -15,18 +15,13 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, write
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { MARKER, OLD_MARKERS, ciDataOf, perfDataOf, render, selfTest as commentSelfTest, stateOf, type CiData, type State } from './comment'
 import { DECISION_IDS, DECISIONS, JOBS, RULES, planOf, ruleOf, runsIn, type Decision, type Job, type Plan, type Step } from './map'
 
 const ROOT = resolve(import.meta.dirname, '..', '..')
 const WORKFLOWS = join(ROOT, '.github', 'workflows')
 const args = process.argv.slice(2)
 const argOf = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
-
-/** The comment's first line, and each section's own first line (compare.ts writes the Performance one). */
-export const COMMENT = '<!-- ghostframe-pr -->'
-const KINDS = ['ci', 'performance'] as const
-type Kind = (typeof KINDS)[number]
-export const SECTION_MARKERS: Readonly<Record<Kind, string>> = { ci: '<!-- ghostframe-ci -->', performance: '<!-- ghostframe-performance -->' }
 
 /** Parsed YAML and JSON, read without trusting their shape. */
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -118,12 +113,12 @@ export function planText(plan: Plan): string {
 }
 
 /**
- * The CI section of the pull request comment: the result, each job's result and why, and for a failure the command
- * that reproduces it here and where its first errors are.
+ * The CI job's summary: the result, each job's result and why, and for a failure the command that reproduces it here
+ * and where its first errors are.
  * @param plan the plan the change-detection job made (undefined when it failed)
  * @param results each ci.yml job's result (success, failure, cancelled, skipped)
  * @param runUrl this run
- * @returns the section, its marker first
+ * @returns the summary
  */
 export function reportOf(plan: Plan | undefined, results: Readonly<Record<string, string>>, runUrl: string): string {
   const failed = Object.entries(results).filter(([, r]) => r !== 'success' && r !== 'skipped')
@@ -144,7 +139,6 @@ export function reportOf(plan: Plan | undefined, results: Readonly<Record<string
   })
 
   return [
-    SECTION_MARKERS.ci,
     '## CI',
     '',
     head,
@@ -163,31 +157,31 @@ export function reportOf(plan: Plan | undefined, results: Readonly<Record<string
 }
 
 /**
- * The one pull request comment with one section replaced: CI's first, then Performance's. A comment from before the
- * sections (the Performance comment alone) is read as its Performance section.
- * @param old the comment as it is, or undefined when there is none
- * @param kind the section to replace
- * @param section the new section, its own marker first
- * @returns the comment
+ * What the CI job reports for the pull request comment (tools/ci/comment.ts): the result, each failed job and its
+ * local command, the areas, and which jobs ran and skipped.
+ * @param plan the plan the change-detection job made (undefined when it failed)
+ * @param results each ci.yml job's result (success, failure, cancelled, skipped)
+ * @returns the data
  */
-export function mergeComment(old: string | undefined, kind: Kind, section: string): string {
-  if (!section.startsWith(SECTION_MARKERS[kind])) throw new Error(`the ${kind} section does not start with ${SECTION_MARKERS[kind]}`)
-  const sections: Partial<Record<Kind, string>> = {}
+export function ciDataFor(plan: Plan | undefined, results: Readonly<Record<string, string>>): CiData {
+  const failed = Object.entries(results)
+    .filter(([, r]) => r !== 'success' && r !== 'skipped')
+    .map(([id]) => {
+      const job = PR_JOBS.find(j => j.job === id)
+      const local = job === undefined || plan === undefined ? undefined : localOf(job, plan)
 
-  if (old !== undefined) {
-    if (old.startsWith(COMMENT)) {
-      for (const k of KINDS) {
-        const m = new RegExp(`<!-- section:${k} -->\\n([\\s\\S]*?)\\n<!-- /section:${k} -->`).exec(old)
+      return { name: job?.name ?? id, ...(local === undefined ? {} : { local }) }
+    })
+  // The jobs that do work, not the two that only plan and gather.
+  const shown = PR_JOBS.filter(j => j.job !== 'changes' && j.job !== 'ci')
 
-        if (m?.[1] !== undefined) sections[k] = m[1]
-      }
-    } else if (old.startsWith(SECTION_MARKERS.performance)) sections.performance = old
+  return {
+    passed: failed.length === 0,
+    failed,
+    areas: plan?.areas ?? [],
+    ran: plan === undefined ? [] : shown.filter(j => runsIn(j, plan)).map(j => j.name),
+    skipped: plan === undefined ? [] : shown.filter(j => !runsIn(j, plan)).map(j => j.name)
   }
-  sections[kind] = section.trimEnd()
-
-  return [COMMENT, ...KINDS.flatMap(k => (sections[k] === undefined ? [] : [`<!-- section:${k} -->`, sections[k], `<!-- /section:${k} -->`, '']))]
-    .join('\n')
-    .trimEnd()
 }
 
 /**
@@ -438,29 +432,33 @@ function selfTest(): void {
 
   const report = reportOf(docsOnly, { changes: 'success', check: 'skipped', docs: 'failure', tests: 'skipped', dependencies: 'success' }, 'https://x/runs/42')
 
-  eq(report.startsWith(SECTION_MARKERS.ci), true, 'report: its marker first')
+  eq(report.startsWith('## CI'), true, 'report: its heading first')
   eq(report.includes('**CI failed:** Docs.'), true, 'report: names the failed job')
   eq(report.includes('reproduce with `mise run ci:run -- docs`'), true, 'report: the local command')
   eq(report.includes('`gh run view 42 --log-failed`'), true, 'report: where the first errors are')
   eq(reportOf(docsOnly, { changes: 'success', check: 'skipped', docs: 'success' }, 'u').includes('**CI passed.**'), true, 'report: passed')
   eq(reportOf(undefined, { changes: 'failure' }, 'u').includes('The change detection failed'), true, 'report: no plan')
 
-  const perf = `${SECTION_MARKERS.performance}\n## Performance\n\n**32 green**`
-  const one = mergeComment(undefined, 'ci', report)
-  const both = mergeComment(one, 'performance', perf)
-
-  eq(both.indexOf('## CI') < both.indexOf('## Performance'), true, 'comment: CI first, then Performance')
-  eq(mergeComment(both, 'ci', reportOf(docsOnly, { docs: 'success' }, 'u')).includes('**CI failed'), false, 'comment: a section is replaced, not added')
-  eq(mergeComment(both, 'ci', report).split(SECTION_MARKERS.performance).length, 2, 'comment: the other section kept once')
-  eq(mergeComment(perf, 'ci', report).includes('**32 green**'), true, 'comment: an old Performance comment becomes its section')
-  let refused = false
-
-  try {
-    mergeComment(undefined, 'ci', 'not a section')
-  } catch {
-    refused = true
-  }
-  eq(refused, true, 'comment: a section without its marker is refused')
+  eq(
+    ciDataFor(planOf(['statusline/io.ts']), {
+      changes: 'success',
+      check: 'failure',
+      docs: 'skipped',
+      settings: 'skipped',
+      tests: 'success',
+      dependencies: 'success'
+    }),
+    {
+      passed: false,
+      failed: [{ name: 'Quality gate', local: 'mise run ci:run -- check' }],
+      areas: ['perf', 'statusline'],
+      ran: ['Quality gate', 'Tests', 'Dependency review', 'Conventional title', 'Performance'],
+      skipped: ['Docs', 'Repo settings']
+    },
+    'ci data: the failure with its command, the areas, what ran and skipped'
+  )
+  eq(ciDataOf(ciDataFor(docsOnly, { changes: 'success' })) !== undefined, true, 'ci data: what the CI job writes, the comment reads')
+  commentSelfTest(eq)
 
   const failure = failureOf('check', { id: 'lint', run: 'bun run lint' }, 'ok line\nsrc/a.ts:3 error: no-unused\n 12 pass\n 0 fail\n', 1)
 
@@ -537,23 +535,42 @@ if (import.meta.main) {
     // The same plan the change-detection job made, from the same commits.
     const plan = results['changes'] === 'success' ? githubPlan() : undefined
     const runUrl = `${process.env['GITHUB_SERVER_URL']}/${process.env['GITHUB_REPOSITORY']}/actions/runs/${process.env['GITHUB_RUN_ID']}`
-    const section = reportOf(plan, results, runUrl)
+    const report = reportOf(plan, results, runUrl)
     const out = argOf('--out')
 
-    console.log(section)
-    if (out !== undefined) writeFileSync(out, section)
+    console.log(report)
+    if (out !== undefined) writeFileSync(out, JSON.stringify(ciDataFor(plan, results)))
     const summary = process.env['GITHUB_STEP_SUMMARY']
 
-    if (summary !== undefined) appendFileSync(summary, `${section}\n`)
+    if (summary !== undefined) appendFileSync(summary, `${report}\n`)
     process.exit(Object.values(results).every(r => r === 'success' || r === 'skipped') ? 0 : 1)
   } else if (cmd === 'comment') {
-    const kindArg = argOf('--kind')
-    const kind = KINDS.find(k => k === kindArg)
-    const section = argOf('--section')
+    const kind = argOf('--kind')
+    const data = argOf('--data')
     const old = argOf('--old')
+    const repoUrl = argOf('--repo-url')
 
-    if (kind === undefined || section === undefined) throw new Error('usage: ci.ts comment --kind <ci|performance> --section <file> [--old <file>]')
-    process.stdout.write(mergeComment(old !== undefined && existsSync(old) ? readFileSync(old, 'utf8') : undefined, kind, readFileSync(section, 'utf8')))
+    if ((kind !== 'ci' && kind !== 'performance') || data === undefined || repoUrl === undefined) {
+      throw new Error('usage: ci.ts comment --kind <ci|performance> --data <file> --repo-url <url> [--report-url <url>] [--old <file>]')
+    }
+    const state: State = stateOf(old !== undefined && existsSync(old) ? readFileSync(old, 'utf8') : undefined)
+    const raw: unknown = JSON.parse(readFileSync(data, 'utf8'))
+
+    if (kind === 'ci') {
+      const ci = ciDataOf(raw)
+
+      if (ci === undefined) throw new Error("the CI upload is not the CI job's data")
+      state.ci = ci
+    } else {
+      const performance = perfDataOf(raw, argOf('--report-url') ?? '')
+
+      if (performance === undefined) throw new Error("the Performance upload is not the check's summary")
+      state.performance = performance
+    }
+    process.stdout.write(render(state, repoUrl))
+  } else if (cmd === 'markers') {
+    // The markers the comment workflow finds the one comment by, one per line.
+    console.log([MARKER, ...OLD_MARKERS].join('\n'))
   } else {
     throw new Error('usage: ci.ts plan | run [job…] | step <job> <id> | settings | github | report | comment | --check | --self-test')
   }

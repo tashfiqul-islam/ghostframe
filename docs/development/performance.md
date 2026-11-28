@@ -192,7 +192,9 @@ ghostframe-off run, so they are not scaled.
 
 ## The Performance check
 
-Every pull request gets a check named **Performance** and one comment, edited in place on each push, never a new one.
+Every pull request gets a check named **Performance** and its line and biggest moves in the pull request's one comment
+([ci.md](ci.md#what-a-pull-request-says)). The full report (every measure, its interval and the rules) is a check run
+of the repo's app, **Performance report**, on the commit; until the app is set up, the Performance run's job summary.
 
 ### How it compares
 
@@ -275,9 +277,10 @@ is compared with the slower `main`. Say in the pull request why it is accepted.
 `performance.yml` runs the pull request's code with a read-only token and no secrets. It writes the comment to an
 upload and stops. [`performance-comment.yml`](../../.github/workflows/performance-comment.yml) runs when it finishes
 (`workflow_run`), from `main`'s code, never checking out the pull request: it takes the pull request's number from
-GitHub (the open pull request whose head is the commit measured), checks the upload is a Performance comment, adds the
-link to the latest live benchmark, and edits its section of the pull request's one comment (CI's section is above it:
-[ci.md](ci.md#what-a-pull-request-says)) with `GITHUB_TOKEN`. A `workflow_run` workflow
+GitHub (the open pull request whose head is the commit measured), reads the upload field by field and escapes every
+string in it, writes the full report as the app's check run, and edits its part of the pull request's one comment, with
+the app's token, else `GITHUB_TOKEN`. The app's key is only read there and by the budget drift job, both of which
+run `main`'s code. A `workflow_run` workflow
 runs from the default branch only, so the comment job starts working once it is on `main`.
 
 ### Changes that skip the work
