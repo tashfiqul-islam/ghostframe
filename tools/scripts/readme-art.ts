@@ -136,7 +136,9 @@ const PLATFORMS = [
   { icon: 'linux', name: 'Linux' }
 ] as const
 
-const n = (v: number): string => String(Math.round(v * 100) / 100)
+/** A number to the hundredths every coordinate is written in. */
+const r2 = (v: number): number => Math.round(v * 100) / 100
+const n = (v: number): string => String(r2(v))
 
 /** A #rrggbb colour's relative luminance (WCAG). */
 const lum = (hex: string): number => {
@@ -230,12 +232,16 @@ function chipMetrics(h: number): { size: number; pad: number } {
  * @returns the segment's path
  */
 function slabPath(x: number, right: number, top: number, h: number, o: { isLeftStraight: boolean; isRightStraight: boolean; fill: string }): string {
-  const slant = h * Math.tan((18 * Math.PI) / 180)
+  // Each end and the slant are rounded to the hundredths the path is written in before they are added, so every
+  // slanted edge runs the same distance and holds 18° whatever its start.
+  const slant = r2(h * Math.tan((18 * Math.PI) / 180))
+  const left = r2(x)
+  const end = r2(right)
   const bottom = top + h
-  const topLeft = o.isLeftStraight ? x : x + slant
-  const topRight = o.isRightStraight ? right : right + slant
+  const topLeft = o.isLeftStraight ? left : left + slant
+  const topRight = o.isRightStraight ? end : end + slant
 
-  return `<path fill="${o.fill}" d="M${n(x)} ${bottom}L${n(topLeft)} ${top}L${n(topRight)} ${top}L${n(right)} ${bottom}Z"/>`
+  return `<path fill="${o.fill}" d="M${n(left)} ${bottom}L${n(topLeft)} ${top}L${n(topRight)} ${top}L${n(end)} ${bottom}Z"/>`
 }
 
 /**
@@ -289,6 +295,15 @@ function selfTest(): void {
 
   if (Math.abs(angle - 18) > 0.05) fail(`a slab leans ${angle.toFixed(2)}°, not 18°`)
   if (corners.some(c => !Number.isInteger(c.y))) fail('a slab has a top or bottom off the pixel grid')
+  // Written to two decimals, an edge that starts between hundredths still leans the same: 11.7 across 36px.
+  for (const start of [670.176, 0.333]) {
+    const xs = [...slabPath(start, start + 50, 8, 36, { isLeftStraight: false, isRightStraight: false, fill: '#000' }).matchAll(/[ML](-?[\d.]+) /g)].map(m =>
+      Number(m[1])
+    )
+    const run = Math.round(((xs[1] ?? 0) - (xs[0] ?? 0)) * 100) / 100
+
+    if (run !== 11.7) fail(`a slab starting at x ${start} leans ${run} across 36px, not 11.7`)
+  }
 
   const words = rulerWords(parseRange('>=2.1.329 <2.2.0'))
 
@@ -1172,9 +1187,11 @@ function ruler(t: Theme, isNarrow: boolean): string {
     g.text(s, { ...face, size: valueSize, x, y: base(top, face, valueSize), fill })
   const slab = (x: number, right: number, top: number, fill: string, isLeftStraight = false, isRightStraight = false): string =>
     slabPath(x, right, top, barH, { isLeftStraight, isRightStraight, fill })
-  // Room above the bar evens the gap to the code block with the one GitHub leaves under an inline image.
+  // Room above the bar keeps it clear of the code block; the little room below sets the caption, which shares the
+  // ruler's paragraph, close under it (GitHub adds its inline-image gap and the caption's leading to this).
   const top = 8
-  let height = top + barH
+  const below = 4
+  let height = top + barH + below
 
   if (isNarrow) {
     const tested = words.tested
@@ -1193,7 +1210,7 @@ function ruler(t: Theme, isNarrow: boolean): string {
       label('ANY OTHER', pad, second, r.label),
       value('dormant', pad + labelW('ANY OTHER') + gap, second, MONO, r.value)
     )
-    height = second + barH
+    height = second + barH + below
   } else {
     const testedText = `Claude Code ${words.tested}`
     const goldW = 2 * pad + labelW('TESTED') + gap + widthOf(testedText, NUMBER_FACE, valueSize)

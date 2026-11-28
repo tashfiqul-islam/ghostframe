@@ -80,9 +80,8 @@
 <!-- The range ruler is drawn from plugin.json's engines; its alt text says the same range (tools/scripts/engines.ts checks both). -->
 
 <a name="claude-code-range"></a>
-<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/range-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/range-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/range-dark.svg"><img alt="ghostframe is tested with Claude Code 2.1.329 to 2.1.x and goes dormant outside that range" src="docs/assets/readme/range-light.svg"></picture></p>
-
-Outside that range, ghostframe hands everything back to Claude Code and says so once.
+<p><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/range-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/range-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/range-dark.svg"><img alt="ghostframe is tested with Claude Code 2.1.329 to 2.1.x and goes dormant outside that range" src="docs/assets/readme/range-light.svg"></picture><br>
+Outside that range, ghostframe hands everything back to Claude Code and says&nbsp;so&nbsp;once.</p>
 
 <a name="private-by-design"></a>
 
