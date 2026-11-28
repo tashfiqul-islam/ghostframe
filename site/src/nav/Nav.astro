@@ -123,7 +123,7 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
     gap: var(--space-2);
     width: 112px;
     height: 40px;
-    font: var(--weight-label) 12px / 1 var(--mono);
+    font: var(--weight-label) var(--type-nav) / 1 var(--mono);
     letter-spacing: var(--track-label);
     color: var(--text-2);
     white-space: nowrap;
@@ -135,8 +135,8 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
     width: 120px;
   }
   .n {
-    font-size: 9px;
-    letter-spacing: 0.06em;
+    font-size: var(--type-nav-number);
+    letter-spacing: var(--track-nav-number);
     color: var(--text-3);
   }
   .link[aria-current] {
@@ -212,7 +212,7 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
     padding-inline: var(--pad-chip);
     border-radius: var(--radius-chip);
     box-shadow: inset 0 0 0 1px var(--line-2);
-    font: var(--weight-mono) 12px / 1 var(--mono);
+    font: var(--weight-mono) var(--type-nav) / 1 var(--mono);
   }
   .face i {
     width: 6px;
@@ -243,7 +243,7 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
     border-radius: var(--radius-button);
     background: var(--bg);
     box-shadow: inset 0 0 0 1px var(--line-2);
-    font: 600 14px / 1 var(--sans);
+    font: 600 var(--type-mono) / 1 var(--sans);
   }
   .install :global(svg) {
     color: var(--gold);
@@ -344,7 +344,7 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
   }
   .readout {
     font: var(--weight-mono) var(--type-label) / 1 var(--mono);
-    letter-spacing: 0.08em;
+    letter-spacing: var(--track-readout);
     color: var(--text-2);
     white-space: nowrap;
   }
@@ -360,7 +360,7 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
     border-radius: var(--radius-button);
     background: var(--gold);
     color: var(--bg);
-    font: 700 14px / 1 var(--sans);
+    font: 700 var(--type-mono) / 1 var(--sans);
   }
   /* The progress line: 1 px of gold along the bottom edge, scaled by the scroll (docked-bar.ts), with no easing. */
   .progress-line {
@@ -409,11 +409,11 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
     .chip {
       align-items: center;
       height: 44px;
-      padding-inline: 6px;
+      padding-inline: var(--pad-chip-hit);
     }
     .face {
-      gap: 6px;
-      padding: var(--space-1) 7px;
+      gap: var(--gap-chip-phone);
+      padding: var(--space-1) var(--pad-chip-phone);
       font-size: var(--type-label);
     }
     .face i {
@@ -425,7 +425,7 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: var(--gap-menu-bars);
       width: 44px;
       height: 44px;
     }

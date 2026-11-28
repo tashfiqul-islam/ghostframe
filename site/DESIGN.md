@@ -252,6 +252,11 @@ outlined Install. The nav frame (40 px, Graphite, four `--corner-nav` (6 px) gol
 `--move` (240 ms) and jumps from the keyboard. After 96 px of scroll the docked bar appears: 1088 by 56 px, fixed 12 px from the top, with four `--corner-dock` (12 px) gold corners,
 with a progress line in gold. At 390 a menu button opens the menu sheet.
 
+Nav type: links, chip and the sheet's buttons `--type-nav` (12 px), link numbers `--type-nav-number` (9 px) at
+`--track-nav-number` (0.06em), the docked readout at `--track-readout` (0.08em), the menu sheet's title and hint
+`--type-sheet-label` (10 px), its rows `--type-sheet-row` (30 px) at `--track-sheet-row` (-0.03em) and its Install
+`--type-sheet-button` (16 px).
+
 ### Status tile
 
 A square tile on Slate: a label, a percentage and a meter of 5 px segments with 3 px gaps, filled to the budget and

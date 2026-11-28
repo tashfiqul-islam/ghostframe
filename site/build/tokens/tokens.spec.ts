@@ -128,7 +128,23 @@ const artboardValues = {
   '--docked-h': '56px',
   '--docked-top': '12px',
   '--docked-gap': '12px',
-  '--docked-blur': 'blur(14px) saturate(1.4)'
+  '--docked-blur': 'blur(14px) saturate(1.4)',
+  // Nav.dc.html at 390: the chip's link padding 0 6px, its face padding 4px 7px and gap 6px, the menu button's bars
+  // 6px apart, the sheet rows' padding 14px 0. Type: links, chip and sheet buttons 12px, numbers 9px at 0.06em, the
+  // sheet's title and hint 10px, rows 30px at -0.03em, Install 16px; the docked readout at 0.08em.
+  '--pad-chip-hit': '6px',
+  '--pad-chip-phone': '7px',
+  '--gap-chip-phone': '6px',
+  '--gap-menu-bars': '6px',
+  '--pad-sheet-row': '14px',
+  '--type-nav': '12px',
+  '--type-nav-number': '9px',
+  '--type-sheet-label': '10px',
+  '--type-sheet-row': '30px',
+  '--type-sheet-button': '16px',
+  '--track-nav-number': '0.06em',
+  '--track-readout': '0.08em',
+  '--track-sheet-row': '-0.03em'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {

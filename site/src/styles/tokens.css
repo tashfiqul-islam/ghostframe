@@ -57,6 +57,16 @@
   --track-display: -0.04em;
   --track-title: -0.015em;
   --track-label: 0.13em;
+  /* the nav (Nav artboard): its mono size (links, chip, the sheet's buttons), the link numbers, the menu sheet's title
+     and hint, its rows and its Install button; the numbers' and the readout's tracking, and the rows' */
+  --type-nav: 12px;
+  --type-nav-number: 9px;
+  --type-sheet-label: 10px;
+  --type-sheet-row: 30px;
+  --type-sheet-button: 16px;
+  --track-nav-number: 0.06em;
+  --track-readout: 0.08em;
+  --track-sheet-row: -0.03em;
 
   /* breakpoints: media queries cannot read custom properties, so these record each one and build/checks holds every
      @media width to them. narrow: the 390 layout below it. fluid: 20px margins below it. pair: two-column groups from
@@ -91,6 +101,13 @@
   --nav-h-phone: 56px;
   --pad-chip: 10px;
   --gap-icon: 10px;
+  /* At 390: the side padding that makes the chip a 44 px target, the chip's own side padding and gap, the gap
+     between the menu button's two bars, and a menu sheet row's padding above and below. */
+  --pad-chip-hit: 6px;
+  --pad-chip-phone: 7px;
+  --gap-chip-phone: 6px;
+  --gap-menu-bars: 6px;
+  --pad-sheet-row: 14px;
   /* The docked bar (Nav, state 04): its size, its distance from the top (it enters from that far above), the gap
      between its right-hand controls, and the blur behind it. */
   --docked-w: 1088px;
