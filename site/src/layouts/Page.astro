@@ -34,6 +34,7 @@ const { title, description } = Astro.props
     <main id="main" tabindex="-1"><slot /></main>
     <footer></footer>
     <Ruler axis="row" />
+    <i class="fx" data-fx aria-hidden="true"></i>
   </body>
 </html>
 
@@ -53,5 +54,21 @@ const { title, description } = Astro.props
   }
   .skip:focus {
     top: 12px;
+  }
+  /* Page-1440-a and Page-390-a: scanlines over the whole page, last in paint order, and at 1440 a vignette that
+     darkens the 56 px outside each edge line. Clicks pass through. */
+  .fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(0deg, var(--scanline) 0 1px, transparent 1px 3px),
+      linear-gradient(90deg, var(--vignette), transparent calc(7 * var(--cell-w)), transparent calc(100% - 7 * var(--cell-w)), var(--vignette));
+  }
+  /* --bp-narrow in tokens.css: the 390 board has the scanlines only. */
+  @media (max-width: 1023px) {
+    .fx {
+      background: repeating-linear-gradient(0deg, var(--scanline) 0 1px, transparent 1px 3px);
+    }
   }
 </style>

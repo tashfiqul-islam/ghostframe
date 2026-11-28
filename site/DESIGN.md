@@ -110,7 +110,8 @@ holds the pixel ghost at the end. Everything else is quiet around it: obsidian a
 structure, monospace detail, and one warm light, the gold eyes.
 
 The feel is a high-end instrument panel, not a cyberpunk poster. Atmosphere comes from detail: a terminal cell grid
-under everything, rulers and readouts that report real positions, scanlines at about 3% white, a glyph field behind
+under everything, rulers and readouts that report real positions, scanlines over the whole page in `--scanline`
+(rgba(236, 234, 242, 0.022)), a side vignette in `--vignette` (rgba(6, 6, 8, 0.8)) at 1440, a glyph field behind
 the mascot. Density is editorial: large display type, generous negative space, asymmetric layouts on a 12-column grid.
 
 **Key Characteristics:**

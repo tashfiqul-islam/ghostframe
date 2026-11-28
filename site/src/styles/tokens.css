@@ -23,6 +23,9 @@
   --busy-eye: #fab387;
   --hot: #ec84a0;
   --hot-eye: #d7263d;
+  /* the page's overlays (Page-1440-a, Page-390-a): scanlines of Bone at 2.2%, a side vignette of Abyss at 80% */
+  --scanline: rgba(236, 234, 242, 0.022);
+  --vignette: rgba(6, 6, 8, 0.8);
 
   /* type */
   --sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;

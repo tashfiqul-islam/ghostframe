@@ -64,6 +64,38 @@ test.describe('the page grid', () => {
     })
   }
 
+  for (const path of pages) {
+    test(`${path} lays its scanlines over the page as decoration that clicks pass through`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto(path)
+      const fx = page.locator('[data-fx]')
+      await expect(fx).toHaveAttribute('aria-hidden', 'true')
+      // The h1 under the layer is what the pointer reaches at its centre.
+      const hit = await page.locator('h1').evaluate(h1 => {
+        const box = h1.getBoundingClientRect()
+        return h1.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+      })
+      expect(hit).toBe(true)
+      expect(await fx.evaluate(element => getComputedStyle(element).backgroundImage)).toContain('repeating-linear-gradient')
+    })
+  }
+
+  test('a control under the scanlines takes the click', async ({ page }) => {
+    await page.goto('/')
+    // trial: Playwright's actionability check fails when another element would receive the click.
+    await page.getByRole('button', { name: 'Copy the command' }).click({ trial: true, timeout: 2000 })
+  })
+
+  test('the side vignette is drawn at 1440 and absent at 390', async ({ page }) => {
+    const gradients = async (width: number) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      return page.locator('[data-fx]').evaluate(element => getComputedStyle(element).backgroundImage.match(/(?:repeating-)?linear-gradient/g))
+    }
+    expect(await gradients(1440)).toEqual(['repeating-linear-gradient', 'linear-gradient'])
+    expect(await gradients(390)).toEqual(['repeating-linear-gradient'])
+  })
+
   test('the skip link is the first focusable element and moves focus to main', async ({ page }) => {
     await page.goto('/')
     await page.keyboard.press('Tab')

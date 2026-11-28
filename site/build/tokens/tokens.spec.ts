@@ -108,7 +108,10 @@ const artboardValues = {
   '--content-w-narrow': '560px',
   '--margin-phone': '20px',
   '--nav-h': '80px',
-  '--blink': '1100ms'
+  '--blink': '1100ms',
+  // The page's overlays, drawn over every page of Page-1440-a/b, Page-390-a/b and Releases-1440/390.
+  '--scanline': 'rgba(236, 234, 242, 0.022)',
+  '--vignette': 'rgba(6, 6, 8, 0.8)'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {
