@@ -11,7 +11,12 @@ For an agent, in one line: **run `mise run ci:plan` before pushing; the PR's CI 
 `map.ts` holds three lists:
 
 - **Rules:** paths (`Bun.Glob` patterns) and the areas they touch, each with its reason. The first rule a path matches
-  decides, so narrow rules come first. Shared setup (workflows, actions, anything a workflow or tool reads such as
+  decides, so narrow rules come first. A workflow's own file runs that workflow's jobs, to prove it, and the gate,
+  which lints every workflow, but never another workflow's: `ci.yml` runs every CI job and no benchmark,
+  `performance.yml` the benchmark and not the tests, `benchmarks.yml` its own benchmarks on the push to main, and the
+  others (the title check runs on every pull request anyway; the rest run from main or on a schedule) the gate alone.
+  A script a workflow runs belongs to that workflow too: `ci.ts --check` fails when a change to one would not run the
+  workflow that calls it. Shared setup (the composite actions, anything a workflow or tool reads such as
   `.github/actionlint.yaml`, `mise.toml`, `hk.pkl`, `package.json`, lockfiles, `tsconfig`, lint and format configs,
   git attributes) and this map itself touch `all`, which runs everything. Repo settings GitHub applies and nothing in
   CI reads (rulesets, `CODEOWNERS`, issue forms, the pull request template, `dependabot.yml`) touch `settings`: their

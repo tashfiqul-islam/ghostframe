@@ -39,6 +39,9 @@ outputs:
   site:
     description: The website's job runs.
     value: ${{ steps.plan.outputs.site }}
+  nightly:
+    description: NIGHTLY's benchmarks and drift guard measure (a push to main).
+    value: ${{ steps.plan.outputs.nightly }}
 
 runs:
   using: composite
