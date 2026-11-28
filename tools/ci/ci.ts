@@ -16,7 +16,21 @@ import { tmpdir } from 'node:os'
 import { join, posix, resolve } from 'node:path'
 
 import { MARKER, OLD_MARKERS, ciDataOf, perfDataOf, render, selfTest as commentSelfTest, stateOf, type CiData, type State } from './comment'
-import { DECISION_IDS, DECISIONS, JOBS, RULES, WORKFLOW_TAGS, planOf, ruleOf, runsIn, type Decision, type Job, type Plan, type Step } from './map'
+import {
+  DECISION_IDS,
+  DECISIONS,
+  JOBS,
+  RULES,
+  WORKFLOW_DECISIONS,
+  WORKFLOW_TAGS,
+  planOf,
+  ruleOf,
+  runsIn,
+  type Decision,
+  type Job,
+  type Plan,
+  type Step
+} from './map'
 
 const ROOT = resolve(import.meta.dirname, '..', '..')
 const WORKFLOWS = join(ROOT, '.github', 'workflows')
@@ -424,6 +438,38 @@ function nameProblems(): string[] {
   return problems
 }
 
+/** The repo scripts a command line runs: paths under the code folders, ending in a script's extension. */
+export const scriptsIn = (command: string): string[] =>
+  [...command.matchAll(/\b(?:tools|tests|statusline|hooks|scripts)\/[\w./-]+\.(?:ts|tsx|sh)\b/g)].map(m => m[0])
+
+/**
+ * Every repo script a workflow runs (its run: lines, and for CI the commands map.ts holds for its steps) must turn on
+ * one of the decisions that prove that workflow (WORKFLOW_DECISIONS): else a change to the script would not run the
+ * workflow that depends on it.
+ * @returns the problems
+ */
+function calledProblems(): string[] {
+  const tracked = new Set(lines(git('ls-files')))
+  const problems: string[] = []
+
+  for (const [file, decisions] of Object.entries(WORKFLOW_DECISIONS)) {
+    const runs = entries(field(Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), 'utf8')), 'jobs')).flatMap(([, job]) =>
+      list(field(job, 'steps')).map(s => text(field(s, 'run')))
+    )
+    const mapped = JOBS.flatMap(j => (j.workflow === file ? [...(j.steps ?? []).map(s => s.run), j.local ?? ''] : []))
+
+    for (const script of new Set([...runs, ...mapped].flatMap(scriptsIn))) {
+      if (!tracked.has(script)) continue
+      const plan = planOf([script])
+
+      if (!decisions.some(d => plan.decisions[d]))
+        problems.push(`${file} runs ${script}, but a change to it turns on none of ${decisions.join(', ')} (rule ${ruleOf(script).id})`)
+    }
+  }
+
+  return problems
+}
+
 /** The checks: every workflow job is in the map and every job and step the map names exists, and every tracked file has a rule. */
 function check(): string[] {
   const problems: string[] = []
@@ -464,7 +510,7 @@ function check(): string[] {
   const outputs = field(Bun.YAML.parse(readFileSync(join(ROOT, '.github', 'actions', 'changes', 'action.yml'), 'utf8')), 'outputs')
 
   for (const d of DECISION_IDS) if (field(outputs, d) === undefined) problems.push(`.github/actions/changes: no output ${d}`)
-  problems.push(...sparseProblems(), ...nameProblems())
+  problems.push(...sparseProblems(), ...nameProblems(), ...calledProblems())
   for (const f of lines(git('ls-files')))
     if (ruleOf(f).id === 'unclassified') problems.push(`${f} matches no rule in tools/ci/map.ts (so every pull request that touches it runs everything)`)
 
@@ -483,7 +529,7 @@ const decisionsOn = (files: string[]): Decision[] => {
 
 function selfTest(): void {
   const GATE_TESTS = ['gate', 'tests', 'plugin_tests']
-  const ALL = ['gate', 'tests', 'plugin_tests', 'perf', 'readme', 'site']
+  const ALL = ['gate', 'tests', 'plugin_tests', 'perf', 'readme', 'site', 'nightly']
   // Changed files and the decisions they turn on: every rule at least once.
   const fixtures: [string[], string[]][] = [
     [['docs/development/testing.md'], ['docs']],
@@ -499,12 +545,18 @@ function selfTest(): void {
     [['.github/actionlint.yaml'], ALL],
     [
       ['.github/rulesets/main.json', 'hooks/register.tsx'],
-      [...GATE_TESTS, 'perf']
+      [...GATE_TESTS, 'perf', 'nightly']
     ],
     [['README.md'], ['docs', 'readme']],
     [['docs/assets/readme/hero.svg'], ['docs', 'readme']],
     [['docs/design/brand/ghostframe-wordmark-white.svg'], ['docs', 'readme']],
-    [['.github/workflows/ci.yml'], ALL],
+    // A workflow's own file runs that workflow's jobs and the gate's lint, never another workflow's.
+    [['.github/workflows/ci.yml'], ['gate', 'docs', 'settings', 'tests', 'plugin_tests', 'readme', 'site']],
+    [['.github/workflows/performance.yml'], ['gate', 'perf', 'nightly']],
+    [['.github/workflows/benchmarks.yml'], ['gate', 'nightly']],
+    [['.github/workflows/pr.yml'], ['gate']],
+    [['.github/workflows/release.yml', '.github/workflows/scorecard.yml'], ['gate']],
+    [['.github/actions/setup/action.yml'], ALL],
     [['mise.toml'], ALL],
     [['tools/bun.lock'], ALL],
     [['tools/package.json'], ALL],
@@ -514,25 +566,25 @@ function selfTest(): void {
     [['release-please-config.json'], ALL],
     [['tools/ci/map.ts'], ALL],
     [['a-new-top-level-file.toml'], ALL],
-    [['.claude-plugin/plugin.json'], [...GATE_TESTS, 'perf', 'readme']],
-    [['hooks/shared/range.ts'], [...GATE_TESTS, 'perf', 'readme']],
-    [['hooks/register.ts'], [...GATE_TESTS, 'perf']],
-    [['hooks/cockpit/NOTES.md'], [...GATE_TESTS, 'perf']],
+    [['.claude-plugin/plugin.json'], [...GATE_TESTS, 'perf', 'readme', 'nightly']],
+    [['hooks/shared/range.ts'], [...GATE_TESTS, 'perf', 'readme', 'nightly']],
+    [['hooks/register.ts'], [...GATE_TESTS, 'perf', 'nightly']],
+    [['hooks/cockpit/NOTES.md'], [...GATE_TESTS, 'perf', 'nightly']],
     [['types/claude-code.d.ts'], GATE_TESTS],
-    [['statusline/io.ts'], ['gate', 'tests', 'perf']],
+    [['statusline/io.ts'], ['gate', 'tests', 'perf', 'nightly']],
     [['tests/cockpit/work.test.tsx'], GATE_TESTS],
-    [['tests/bench/session.bench.tsx'], [...GATE_TESTS, 'perf']],
-    [['tools/bench/compare.ts'], ['gate', 'perf']],
+    [['tests/bench/session.bench.tsx'], [...GATE_TESTS, 'perf', 'nightly']],
+    [['tools/bench/compare.ts'], ['gate', 'perf', 'nightly']],
     [
       ['tools/perf/probe/hooks/register.ts', 'tools/live/session.ts'],
-      ['gate', 'perf']
+      ['gate', 'perf', 'nightly']
     ],
     [['tools/scripts/readme-art.ts'], ['gate', 'readme']],
     [['tools/scripts/boundaries.ts'], ['gate']],
     [['site/src/pages/index.astro'], ['gate', 'site']],
     [
       ['docs/a.md', 'statusline/main.ts'],
-      ['gate', 'tests', 'perf']
+      ['gate', 'tests', 'perf', 'nightly']
     ],
     [[], []]
   ]
@@ -588,6 +640,11 @@ function selfTest(): void {
   )
   eq(ciDataOf(ciDataFor(docsOnly, { changes: 'success' })) !== undefined, true, 'ci data: what the CI job writes, the comment reads')
   commentSelfTest(eq)
+  eq(
+    scriptsIn('bun tools/bench/check.ts --main "$m" && bash scripts/x.sh; bun run --cwd tools lint'),
+    ['tools/bench/check.ts', 'scripts/x.sh'],
+    'scripts: the files a command runs'
+  )
   eq(importsOf('tools/ci/ci.ts').includes('tools/bench/budgets.ts'), true, 'imports: followed into tools/bench (comment.ts reads the budgets)')
   eq(sparseHas(['/tools/ci/', '/mise.toml'], 'tools/bench/budgets.ts'), false, 'sparse: a folder left out')
   eq(sparseHas(['/tools/ci/', '/mise.toml'], 'tools/ci/map.ts') && sparseHas(['/mise.toml'], 'mise.toml'), true, 'sparse: a folder and a file kept')

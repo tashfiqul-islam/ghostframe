@@ -5,7 +5,20 @@
 // job or step no workflow has, or when a tracked file matches no rule but the catch-all.
 
 /** What a changed file belongs to. `all` runs everything. */
-export type Area = 'docs' | 'settings' | 'readme' | 'site' | 'plugin' | 'statusline' | 'tests' | 'perf' | 'tools' | 'all'
+export type Area =
+  | 'docs'
+  | 'settings'
+  | 'readme'
+  | 'site'
+  | 'plugin'
+  | 'statusline'
+  | 'tests'
+  | 'perf'
+  | 'tools'
+  | 'ci-workflow'
+  | 'workflows'
+  | 'nightly'
+  | 'all'
 
 /** One rule: the paths it claims (Bun.Glob patterns), the areas they touch, and why. The first rule a path matches decides. */
 export type Rule = { id: string; paths: readonly string[]; areas: readonly Area[]; why: string }
@@ -26,10 +39,35 @@ export const RULES: readonly Rule[] = [
     areas: ['settings', 'docs'],
     why: 'the pull request template: GitHub shows it and nothing in CI reads it; Markdown, so the docs checks too'
   },
+  // A workflow's own file runs that workflow's jobs, to prove it works, and the gate, which lints every workflow;
+  // never another workflow's. A file a workflow runs belongs to that workflow's area too (ci.ts --check holds them).
+  {
+    id: 'ci-workflow',
+    paths: ['.github/workflows/ci.yml'],
+    areas: ['ci-workflow', 'workflows'],
+    why: "CI's own workflow: every CI job runs to prove it, and no benchmark, since nothing it measures changed"
+  },
+  {
+    id: 'perf-workflow',
+    paths: ['.github/workflows/performance.yml'],
+    areas: ['perf', 'workflows'],
+    why: 'the PERF workflow: the benchmark runs to prove it, and the gate lints it; the tests do not, since no source changed'
+  },
+  {
+    id: 'nightly-workflow',
+    paths: ['.github/workflows/benchmarks.yml'],
+    areas: ['nightly', 'workflows'],
+    why: 'the NIGHTLY workflow: its benchmarks run on the push to main that brings it, and the gate lints it'
+  },
+  {
+    id: 'other-workflows',
+    paths: ['.github/workflows/**'],
+    areas: ['workflows'],
+    why: "the other workflows (PR's title check, which runs on every pull request anyway, and COMMENT, RELEASE, CANARY and SCORECARD, which run from main or on a schedule): the gate lints them"
+  },
   {
     id: 'shared-setup',
     paths: [
-      '.github/workflows/**',
       '.github/actions/**',
       '.github/actionlint.yaml',
       'mise.toml',
@@ -47,7 +85,7 @@ export const RULES: readonly Rule[] = [
       '.gitignore'
     ],
     areas: ['all'],
-    why: 'shared setup (workflows, actions, the config actionlint reads, the toolchain mise.toml pins, dependencies, type-check, lint and format configs, git attributes): every job depends on it'
+    why: 'shared setup (the composite actions every workflow uses, the config actionlint reads, the toolchain mise.toml pins, dependencies, type-check, lint and format configs, git attributes): every job depends on it'
   },
   {
     id: 'release-config',
@@ -138,25 +176,26 @@ export const RULES: readonly Rule[] = [
 ]
 
 /** A yes or no CI computes from the areas; the change-detection job outputs each under its id. */
-export const DECISION_IDS = ['gate', 'docs', 'settings', 'tests', 'plugin_tests', 'perf', 'readme', 'site'] as const
+export const DECISION_IDS = ['gate', 'docs', 'settings', 'tests', 'plugin_tests', 'perf', 'readme', 'site', 'nightly'] as const
 export type Decision = (typeof DECISION_IDS)[number]
 
 /** Each decision: the areas that turn it on (`all` turns on every one but `docs`), and what it guards. */
 export const DECISIONS: Readonly<Record<Decision, { areas: readonly Area[]; guards: string }>> = {
   gate: {
-    areas: ['plugin', 'statusline', 'tests', 'perf', 'tools', 'site'],
+    areas: ['plugin', 'statusline', 'tests', 'perf', 'tools', 'site', 'ci-workflow', 'workflows', 'nightly'],
     guards: 'lint, type-check and format of the TypeScript (tools/ and tests/ included), workflow lint, module boundaries, the Markdown'
   },
-  docs: { areas: ['docs'], guards: 'the Markdown and its links, for a change with no code (the Quality gate checks them otherwise)' },
+  docs: { areas: ['docs', 'ci-workflow'], guards: 'the Markdown and its links, for a change with no code (the Quality gate checks them otherwise)' },
   settings: {
-    areas: ['settings'],
+    areas: ['settings', 'ci-workflow'],
     guards: "the repo settings' JSON and YAML: that they parse and are formatted, for a change with no code (the Quality gate formats them otherwise)"
   },
-  tests: { areas: ['plugin', 'statusline', 'tests'], guards: "the plugin's tests and the status line's specs on Ubuntu, Windows and macOS" },
-  plugin_tests: { areas: ['plugin', 'tests'], guards: "the plugin's tests (claude plugin test); the status line alone runs its specs alone" },
+  tests: { areas: ['plugin', 'statusline', 'tests', 'ci-workflow'], guards: "the plugin's tests and the status line's specs on Ubuntu, Windows and macOS" },
+  plugin_tests: { areas: ['plugin', 'tests', 'ci-workflow'], guards: "the plugin's tests (claude plugin test); the status line alone runs its specs alone" },
   perf: { areas: ['perf'], guards: 'the speed of code on a measured path: the plugin runtime, the status line, the benchmarks, the runtime' },
-  readme: { areas: ['readme'], guards: "README.md's boxes, badge and art, and the engine range it repeats" },
-  site: { areas: ['site'], guards: 'the website' }
+  readme: { areas: ['readme', 'ci-workflow'], guards: "README.md's boxes, badge and art, and the engine range it repeats" },
+  site: { areas: ['site', 'ci-workflow'], guards: 'the website' },
+  nightly: { areas: ['perf', 'nightly'], guards: 'the report-only benchmarks and the budget drift guard, on a push to main' }
 }
 
 /** One step CI runs through `bun tools/ci/ci.ts step <job> <id>`, and `mise run ci:run` runs locally: the same command. */
@@ -318,6 +357,16 @@ export const JOBS: readonly Job[] = [
   { workflow: 'scorecard.yml', job: 'analysis', name: 'Scorecard analysis', runs: 'never', why: 'weekly and on pushes to main' }
 ]
 
+/**
+ * The decisions that prove each workflow a change can run before it merges: a file it runs must turn one of them on
+ * (ci.ts --check), so a change to the file runs the workflow. The others run from main or on a schedule.
+ */
+export const WORKFLOW_DECISIONS: Readonly<Record<string, readonly Decision[]>> = {
+  'ci.yml': ['gate', 'tests'],
+  'performance.yml': ['perf'],
+  'benchmarks.yml': ['nightly']
+}
+
 /** Each workflow's tag: its `name:`, short and uppercase, so a check reads `CI / Merge gate`. */
 export const WORKFLOW_TAGS: Readonly<Record<string, string>> = {
   'ci.yml': 'CI',
@@ -363,13 +412,15 @@ export function planOf(files: readonly string[], everything?: string): Plan {
   // Docs runs only where the gate does not, which checks the Markdown too.
   const decisions: Record<Decision, boolean> = {
     gate,
-    docs: !gate && touched.has('docs'),
-    settings: !gate && touched.has('settings'),
+    // Docs and Repo settings stand in for the gate on a change with no code; a change to ci.yml runs them to prove them.
+    docs: (!gate && touched.has('docs')) || touched.has('ci-workflow'),
+    settings: (!gate && touched.has('settings')) || touched.has('ci-workflow'),
     tests: on('tests'),
     plugin_tests: on('plugin_tests'),
     perf: on('perf'),
     readme: on('readme'),
-    site: on('site')
+    site: on('site'),
+    nightly: on('nightly')
   }
 
   return { files: matched, areas: [...touched].toSorted(), decisions, why: everything ?? (all ? 'a file in a rule that runs everything' : 'the files changed') }

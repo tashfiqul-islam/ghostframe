@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: read # check out this repo
     outputs:
-      perf: ${{ steps.changes.outputs.perf }}
+      nightly: ${{ steps.changes.outputs.nightly }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,7 +59,7 @@ jobs:
   bench:
     name: Live benchmarks
     needs: changes
-    if: needs.changes.outputs.perf == 'true'
+    if: needs.changes.outputs.nightly == 'true'
     runs-on: windows-2025
     continue-on-error: true
     # No budget of its own (it never gates); an hour stops a hang.
@@ -107,7 +107,7 @@ jobs:
     name: Budget drift
     needs: changes
     # Main's alone: a run dispatched on another branch neither files the issue nor leaves the list the next run reads.
-    if: github.ref == 'refs/heads/main' && needs.changes.outputs.perf == 'true'
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.nightly == 'true'
     runs-on: ubuntu-24.04
     continue-on-error: true
     # Three runs of main take about 4 minutes; twice that and more, so a hang fails fast.
