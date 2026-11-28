@@ -32,7 +32,7 @@ const SECTIONS = [
   { slug: 'keys', name: 'Keys', caption: 'PANE KEYBOARD ONLY' },
   { slug: 'how-it-works', name: 'How it works', caption: 'EVENTS · LEDGER · RENDER' },
   { slug: 'where-it-runs', name: 'Where it runs', caption: 'TERMINAL CLI ONLY' },
-  { slug: 'faq', name: 'FAQ', caption: 'SEVEN QUESTIONS' },
+  { slug: 'faq', name: 'FAQ', caption: 'EIGHT QUESTIONS' },
   { slug: 'docs', name: 'Docs', caption: 'USE · UNDERSTAND · WORK' },
   { slug: 'contributing', name: 'Contributing', caption: 'SETUP · CHECKS · SHIPPING' }
 ] as const
