@@ -1,4 +1,8 @@
 [install]
-# Same rule as the repo: install nothing published in the last three days, and pin exactly.
+# Same rule as the repo (tools/bunfig.toml): install nothing published in the last three days, in seconds.
 minimumReleaseAge = 259200
+# Same as the repo: `bun add` writes the exact version, never a range.
 exact = true
+# Each package sees only what it declares: an import of an undeclared package (one that hoisting happens to put in
+# node_modules) fails here instead of working by accident. Bun's default for a single package is "hoisted".
+linker = "isolated"
