@@ -248,7 +248,7 @@ copied (COPIED with a tick for 1.2 s), and blocked (the command selected, "SELEC
 ### Navigation
 
 An 80 px band: the lockup, four numbered links in one outlined 40 px track, the version chip, icon links and a quiet
-outlined Install. The nav frame (40 px, Graphite, four `--corner-nav` (6 px) gold corners) slides to the link under the pointer in
+outlined Install. The nav frame (40 px, Graphite, four `--corner-nav` (6 px) gold corners drawn `--corner-nav-weight` (1.5 px) thick) slides to the link under the pointer in
 `--move` (240 ms) and jumps from the keyboard. After 96 px of scroll the docked bar appears: 1088 by 56 px, fixed 12 px from the top, with four `--corner-dock` (12 px) gold corners,
 with a progress line in gold. At 390 a menu button opens the menu sheet.
 

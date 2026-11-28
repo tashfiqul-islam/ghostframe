@@ -111,7 +111,13 @@ const artboardValues = {
   '--blink': '1100ms',
   // The page's overlays, drawn over every page of Page-1440-a/b, Page-390-a/b and Releases-1440/390.
   '--scanline': 'rgba(236, 234, 242, 0.022)',
-  '--vignette': 'rgba(6, 6, 8, 0.8)'
+  '--vignette': 'rgba(6, 6, 8, 0.8)',
+  // The nav (Nav, states 02 and 04; Page-1440-a): the nav frame's corner stroke, the docked bar's fill, outline and
+  // stacking over the page overlay.
+  '--corner-nav-weight': '1.5px',
+  '--docked-fill': 'rgba(11, 11, 14, 0.88)',
+  '--docked-edge': 'rgba(236, 234, 242, 0.14)',
+  '--z-docked-bar': '60'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {

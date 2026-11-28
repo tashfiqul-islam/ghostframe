@@ -9,7 +9,7 @@ import { type Release, readReleases } from '../release-notes/releases'
 export const SITE_INPUTS = ['.claude-plugin/plugin.json', 'README.md', 'CHANGELOG.md', 'docs/design/brand', 'statusline/render.ts'] as const
 
 /** The brand files the site serves, by their path in docs/design/brand. build/brand/copy.ts copies them unchanged. */
-export const BRAND_FILES = ['icons/favicon-32.png', 'icons/apple-touch-icon.png', 'ghostframe-mascot.svg'] as const
+export const BRAND_FILES = ['icons/favicon-32.png', 'icons/apple-touch-icon.png', 'ghostframe-mascot.svg', 'ghostframe-lockup-dark.svg'] as const
 
 export interface SiteData {
   facts: Facts

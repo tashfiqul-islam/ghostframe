@@ -1,0 +1,268 @@
+---
+import { siteData } from '../../build/site-data/site-data'
+import { words, type NavKey } from '../content/words'
+import { icon } from './icons'
+
+interface Props {
+  current?: NavKey | undefined
+}
+const { current } = Astro.props
+const { version, repository } = siteData().facts
+const versionLabel = words.nav.versionLabel.replace('{version}', version)
+const { menu } = words.nav
+---
+
+<!-- Nav, state 05: the menu sheet. A native modal dialog over the whole window (menu-sheet.ts opens it). -->
+<dialog class="menu-sheet" id="menu-sheet" aria-labelledby="menu-sheet-title" data-menu-sheet>
+  <div class="bar">
+    <a class="home" href="/" aria-label={words.nav.home}><img src="/brand/ghostframe-lockup-dark.svg" width="101" height="26" alt="" /></a>
+    <div class="end">
+      <a class="chip" href="/releases/" aria-label={versionLabel}><span class="face"><i aria-hidden="true"></i>v{version}</span></a>
+      <button type="button" class="close" aria-label={menu.close} data-menu-close><Fragment set:html={icon('close', 20)} /></button>
+    </div>
+  </div>
+  <div class="body">
+    <span class="title" id="menu-sheet-title">{menu.title}</span>
+    <div class="rows">
+      {
+        words.nav.links.map(link => (
+          <a class="row" href={link.href} aria-current={link.key === current ? 'page' : undefined} data-menu-row>
+            <span class="n">{link.n}</span>
+            {link.long ?? link.label}
+            {link.key === current && <i class="mark" aria-hidden="true" data-menu-mark />}
+          </a>
+        ))
+      }
+    </div>
+    <div class="pair">
+      <a class="out press" href={`${repository}/tree/main/docs`}><Fragment set:html={icon('docs', 16)} />{words.nav.docs}</a>
+      <a class="out press" href={repository}><Fragment set:html={icon('github', 16)} />{words.nav.sourceShort}</a>
+    </div>
+    <a class="install press" href={words.nav.install.href}>{words.nav.install.label}</a>
+  </div>
+  <div class="foot">
+    <span class="hint">{menu.hint}</span>
+    <a class="version press" href="/releases/" aria-label={versionLabel}><i aria-hidden="true"></i>v{version}</a>
+  </div>
+</dialog>
+
+<style>
+  .menu-sheet {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    /* The cell grid's dots under the bar, in Slate. */
+    background:
+      radial-gradient(circle, var(--surface-2) 0.8px, transparent 1.3px) 0 56px / var(--cell-w) var(--cell-h),
+      var(--bg);
+    color: var(--text);
+  }
+  .menu-sheet::backdrop {
+    background: var(--bg);
+  }
+  .menu-sheet[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  /* The sheet fades in over 240 ms and its rows rise 8 px, 30 ms apart. */
+  @media (prefers-reduced-motion: no-preference) {
+    .menu-sheet[open] {
+      transition: opacity var(--move) var(--ease-out);
+    }
+    .row {
+      transition: transform var(--move) var(--ease-out);
+    }
+    .row:nth-child(2) {
+      transition-delay: var(--stagger);
+    }
+    .row:nth-child(3) {
+      transition-delay: calc(2 * var(--stagger));
+    }
+    .row:nth-child(4) {
+      transition-delay: calc(3 * var(--stagger));
+    }
+    @starting-style {
+      .menu-sheet[open] {
+        opacity: 0;
+      }
+      .menu-sheet[open] .row {
+        transform: translateY(var(--space-2));
+      }
+    }
+  }
+  a,
+  button {
+    color: var(--text);
+    text-decoration: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+    height: 56px;
+    padding: 0 var(--space-2) 0 var(--margin-phone);
+    border-bottom: 1px solid var(--line-1);
+    background: var(--bg);
+  }
+  .home {
+    display: flex;
+    align-items: center;
+    height: 44px;
+  }
+  .home img {
+    height: 26px;
+    width: auto;
+  }
+  .end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding-inline: 6px;
+  }
+  .face {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: var(--space-1) 7px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+    font: var(--weight-mono) var(--type-label) / 1 var(--mono);
+  }
+  .face i {
+    width: 5px;
+    height: 5px;
+    background: var(--calm-eye);
+  }
+  .close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .body {
+    padding: var(--space-5) var(--margin-phone) 0;
+  }
+  .title,
+  .hint {
+    font: var(--weight-label) 10px / 1 var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .rows {
+    margin-top: var(--space-3);
+    border-bottom: 1px solid var(--line-1);
+  }
+  .row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    min-height: 64px;
+    padding-block: 14px;
+    border-top: 1px solid var(--line-1);
+    font: var(--weight-display) 30px / 1.15 var(--sans);
+    letter-spacing: -0.03em;
+  }
+  .n {
+    width: 20px;
+    font: var(--weight-mono) var(--type-label) / 1 var(--mono);
+    letter-spacing: 0.06em;
+    color: var(--text-3);
+  }
+  .row[aria-current='page'] .n {
+    color: var(--gold);
+  }
+  .mark {
+    align-self: center;
+    width: var(--space-2);
+    height: var(--space-2);
+    margin-left: auto;
+    background: var(--gold);
+  }
+  .pair {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  /* The Docs and Source outlines are an unplaced broken colour (stack.md): Border, by default. */
+  .out {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 44px;
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    font: var(--weight-mono) 12px / 1 var(--mono);
+  }
+  .out :global(svg) {
+    color: var(--text-2);
+  }
+  .install {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 52px;
+    margin-top: var(--space-2);
+    border-radius: var(--radius-button);
+    background: var(--gold);
+    color: var(--bg);
+    font: 700 16px / 1 var(--sans);
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: auto var(--margin-phone) var(--margin-phone);
+  }
+  .version {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 28px;
+    padding-inline: 10px;
+    border-radius: var(--radius-chip);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    font: var(--weight-mono) 12px / 1 var(--mono);
+  }
+  .version i {
+    width: 6px;
+    height: 6px;
+    background: var(--calm-eye);
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .press {
+      transition: transform var(--press) var(--ease-out);
+    }
+  }
+</style>
+
+<script>
+  import { wireMenuSheet } from './menu-sheet'
+  const button = document.querySelector<HTMLAnchorElement>('[data-menu-button]')
+  const dialog = document.querySelector<HTMLDialogElement>('[data-menu-sheet]')
+  if (!button || !dialog) throw new Error('the nav renders a [data-menu-button] and a [data-menu-sheet]')
+  wireMenuSheet(button, dialog)
+</script>

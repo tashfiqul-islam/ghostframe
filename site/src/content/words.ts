@@ -5,7 +5,39 @@
 
 export type Wording = string | { text: string; short: string }
 
+/** The nav link of a page: the `current` prop of Page.astro. */
+export type NavKey = 'cockpit' | 'status-line' | 'install' | 'releases'
+
+interface NavLink {
+  key: NavKey
+  n: string
+  label: string
+  /** The menu sheet's longer name, where it has one. */
+  long?: string
+  href: string
+}
+
 export const words = {
+  // From the handoff's content.ts `nav`. Docs and Source link to the repository fact, never to a string here.
+  nav: {
+    label: 'Site',
+    dockedLabel: 'Site, docked',
+    home: 'ghostframe, home',
+    links: [
+      { key: 'cockpit', n: '01', label: 'Cockpit', href: '/#cockpit' },
+      { key: 'status-line', n: '02', label: 'Status line', href: '/#status-line' },
+      { key: 'install', n: '03', label: 'Install', href: '/#install' },
+      { key: 'releases', n: '04', label: 'Releases', long: 'Release notes', href: '/releases/' }
+    ],
+    docs: 'Docs',
+    source: 'Source on GitHub',
+    sourceShort: 'Source',
+    install: { label: 'Install', href: '/#install' },
+    // Label in Name (WCAG 2.5.3): the name starts with the chip's visible text.
+    versionLabel: 'v{version}, release notes',
+    row: 'ROW',
+    menu: { open: 'Open the menu', close: 'Close the menu', title: 'menu · 4 sections', hint: 'esc closes · focus stays inside' }
+  },
   landing: {
     title: 'ghostframe: the cockpit for Claude Code',
     description: 'A Claude Code plugin: a turn timeline, a docked pane and a status line.'
@@ -39,4 +71,4 @@ export const words = {
     description: 'This page is not here.',
     heading: 'Nothing in this frame.'
   }
-} satisfies Record<string, Record<string, Wording>>
+} satisfies Record<string, Record<string, Wording | readonly NavLink[] | Record<string, Wording>>>

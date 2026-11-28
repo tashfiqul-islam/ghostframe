@@ -3,17 +3,18 @@ interface Props {
   title: string
   description: string
   /** The nav link of the page being shown. */
-  current?: 'cockpit' | 'status-line' | 'install' | 'releases'
+  current?: NavKey
 }
 import '../styles/tokens.css'
 import '../styles/fonts.css'
 import '../styles/base.css'
 import Ruler from '../page/Ruler.astro'
+import Nav from '../nav/Nav.astro'
 import MotionSwitch from '../motion/MotionSwitch.astro'
 import { setMotion } from '../motion/head'
-import { words } from '../content/words'
+import { words, type NavKey } from '../content/words'
 import { origin } from '../site'
-const { title, description } = Astro.props
+const { title, description, current } = Astro.props
 ---
 
 <html lang="en">
@@ -33,7 +34,7 @@ const { title, description } = Astro.props
   </head>
   <body>
     <a class="skip" href="#main">{words.page.skip}</a>
-    <header></header>
+    <header><Nav current={current} /></header>
     <Ruler axis="column" />
     <main id="main" tabindex="-1"><slot /></main>
     <footer><MotionSwitch /></footer>

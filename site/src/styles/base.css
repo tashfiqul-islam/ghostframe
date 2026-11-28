@@ -16,6 +16,10 @@
     header {
       min-height: var(--nav-h);
     }
+    /* A section a nav link lands on stops below the docked bar (12 px down, 56 px tall). */
+    main [id] {
+      scroll-margin-top: var(--space-8);
+    }
   }
   /* main's content box is the content column; a title block reaches outside it to the edge lines. */
   main {

@@ -8,7 +8,7 @@ import { words } from '../../content/words'
 const { feed } = releaseNotesPage(siteData().releases)
 ---
 
-<Page title={words.releaseNotes.title} description={words.releaseNotes.description}>
+<Page title={words.releaseNotes.title} description={words.releaseNotes.description} current="releases">
   <link slot="head" rel="alternate" type="application/atom+xml" title="ghostframe release notes" href={feed} />
   <ReleaseNotes />
 </Page>
