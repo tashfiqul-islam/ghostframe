@@ -146,8 +146,9 @@ knows when you rewind. [The spec →](docs/design/cockpit.md)
 
 The three commands at the top install everything. Cockpit is on as soon as the plugin loads. The status line is the
 third command, a step of its own because Claude Code reads its status line only from your settings: it shows the
-change to your `settings.json`, asks first, and keeps a backup. `/ghostframe-statusline uninstall` restores what you
-had.
+change to your `settings.json`, asks first, and keeps a backup. To uninstall, run `/ghostframe-statusline uninstall`
+first, which restores the status line you had, then `/plugin marketplace remove ghostframe`, which also uninstalls
+the plugin.
 
 <details>
 <summary><b>From your shell, updates, and uninstalling</b></summary>
@@ -284,27 +285,21 @@ its look may break on a version it was not tested with. [Compatibility](docs/gui
 <details>
 <summary><b>Can I keep my own status line?</b></summary>
 
-Yes. ghostframe's status line is opt-in (`/ghostframe-statusline install`), and
-`/ghostframe-statusline uninstall` puts yours back ([Install](docs/guide/install.md#the-status-line)).
+Yes: ghostframe's status line is opt-in, and uninstalling it puts yours back ([Install](#install)).
 
 </details>
 
 <details>
 <summary><b>Does ghostframe send anything anywhere?</b></summary>
 
-No. It has no network code: it reads what Claude Code gives it, your project's files and `git`'s answers, and never
-your credentials. It writes only Claude Code's plugin store (Cockpit's turn history), the status line's build and its
-per-user cache folder, and, when you install the status line, `settings.json`'s `statusLine` entry after a backup;
-[SECURITY.md](SECURITY.md#threat-model) has the details.
+No ([Private by design](#private-by-design)); [SECURITY.md](SECURITY.md#threat-model) lists what it reads and writes.
 
 </details>
 
 <details>
 <summary><b>How do I uninstall it?</b></summary>
 
-If you installed the status line, run `/ghostframe-statusline uninstall` first: it restores the status line you had
-before. Then run `/plugin marketplace remove ghostframe`; removing the marketplace also uninstalls ghostframe.
-[Install](docs/guide/install.md#uninstall) has the same steps from your shell.
+Two commands, the status line's first; [Install](#install) has them, from Claude Code and from your shell.
 
 </details>
 
