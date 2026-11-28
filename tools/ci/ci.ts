@@ -651,6 +651,7 @@ function selfTest(): void {
       check: 'failure',
       docs: 'skipped',
       settings: 'skipped',
+      site: 'skipped',
       tests: 'success',
       dependencies: 'success'
     }),
@@ -659,7 +660,7 @@ function selfTest(): void {
       failed: [{ name: 'Lint, types and format', local: 'mise run ci:run -- check' }],
       areas: ['perf', 'statusline'],
       ran: ['Lint, types and format', 'Test suite', 'Dependency review', 'Title format', 'Benchmark budgets'],
-      skipped: ['Docs and links', 'Repo settings'],
+      skipped: ['Docs and links', 'Site', 'Repo settings'],
       shared: []
     },
     'ci data: the failure with its command, the areas, what ran and skipped'
