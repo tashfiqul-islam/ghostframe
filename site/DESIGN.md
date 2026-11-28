@@ -190,14 +190,17 @@ pair to `src/styles/tokens.css`.
 
 ## Layout
 
-The cell grid is `--cell-w` (8 px) by `--cell-h` (16 px). At 1440 the content is 160 columns, 1280 px inside 80 px margins, on 12 columns with `--space-4` (24 px)
-gutters; the page edge lines run at x = 56 and x = 1383. Each section opens with a 36 px title block: its file
-number, name and count on the left, its row range on the right. A column ruler runs under the nav and a row ruler down
-the left edge.
+The cell grid is `--cell-w` (8 px) by `--cell-h` (16 px). At 1440 the content is 160 columns, `--content-w` (1280 px)
+inside 80 px margins, on 12 columns with `--space-4` (24 px) gutters; the page edge lines run at x = 56 and x = 1383,
+24 px outside the content. Each section opens with a title block, 40 px tall at 1440 and 36 px at
+390: its file number, name and count on the left, its row range on the right, and a registration cross where its top
+line meets each edge line. A column ruler runs under the `--nav-h` (80 px) nav band and a row ruler down the left
+edge; the 390 layout has neither, and no edge lines.
 
 Responsive rules (HANDOFF.md section 9): 1440 and up keeps the 1440 design centred; 1024 to 1439 scales the hero stage
-and the demo by `width / 1440` and keeps the layout; 600 to 1023 is the 390 layout capped at 560 px; under 600 is the
-390 design, fluid, with 20 px margins. No sideways page scroll from 320 up.
+(`--stage-w` (1440 px) wide) and the demo by `width / 1440` and keeps the layout, with margins of at least
+`--space-6` (48 px); 600 to 1023 is the 390 layout capped at `--content-w-narrow` (560 px); under 600 is the 390
+design, fluid, with `--margin-phone` (20 px) margins. No sideways page scroll from 320 up.
 
 Three breakpoint tokens record these in `src/styles/tokens.css`, since a media query cannot read a custom property:
 `--bp-narrow` (1023 px) is where the 390 layout starts below, `--bp-fluid` (599 px) is where 20 px margins start below,

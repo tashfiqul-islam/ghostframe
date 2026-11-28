@@ -2,10 +2,14 @@
 interface Props {
   title: string
   description: string
+  /** The nav link of the page being shown. */
+  current?: 'cockpit' | 'status-line' | 'install' | 'releases'
 }
 import '../styles/tokens.css'
 import '../styles/fonts.css'
 import '../styles/base.css'
+import Ruler from '../page/Ruler.astro'
+import { words } from '../content/words'
 import { origin } from '../site'
 const { title, description } = Astro.props
 ---
@@ -24,6 +28,30 @@ const { title, description } = Astro.props
     <slot name="head" />
   </head>
   <body>
-    <main id="main"><slot /></main>
+    <a class="skip" href="#main">{words.page.skip}</a>
+    <header></header>
+    <Ruler axis="column" />
+    <main id="main" tabindex="-1"><slot /></main>
+    <footer></footer>
+    <Ruler axis="row" />
   </body>
 </html>
+
+<style>
+  /* Page-1440-a: the skip link waits above the page and drops in when it takes focus. */
+  .skip {
+    position: absolute;
+    z-index: 2;
+    top: calc(-1 * var(--space-6));
+    left: var(--space-3);
+    padding: 10px 14px;
+    border-radius: var(--radius-button);
+    background: var(--gold);
+    color: var(--bg);
+    font: 600 14px var(--sans);
+    text-decoration: none;
+  }
+  .skip:focus {
+    top: 12px;
+  }
+</style>

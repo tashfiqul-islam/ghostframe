@@ -2,6 +2,7 @@
 import Page from '../layouts/Page.astro'
 import CommandBlock from '../install/CommandBlock.astro'
 import Words from '../content/Words.astro'
+import TitleBlock from '../page/TitleBlock.astro'
 import { siteData } from '../../build/site-data/site-data'
 import { words } from '../content/words'
 
@@ -13,6 +14,7 @@ if (!install) throw new Error('fact "commands": README.md gives no /plugin insta
   <h1 translate="no">ghostframe</h1>
   <CommandBlock command={install} />
   <section id="cockpit" data-demo>
+    <TitleBlock file="02" name={words.demo.name} count={words.demo.count} />
     <p data-demo-lede><Words of={words.demo.lede} /></p>
   </section>
 </Page>

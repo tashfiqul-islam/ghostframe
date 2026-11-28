@@ -10,7 +10,17 @@ export const words = {
     title: 'ghostframe: the cockpit for Claude Code',
     description: 'A Claude Code plugin: a turn timeline, a docked pane and a status line.'
   },
+  page: {
+    skip: 'Skip to content'
+  },
+  titleBlock: {
+    file: 'file',
+    rows: 'rows',
+    to: 'to'
+  },
   demo: {
+    name: 'live session',
+    count: 'scripted',
     lede: { text: 'A scripted session on the real cell grid. The tabs respond.', short: 'Cropped to the conversation. Swipe for the pane.' }
   },
   releaseNotes: {

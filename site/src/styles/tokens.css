@@ -70,6 +70,17 @@
   --space-6: 48px;
   --space-7: 64px;
   --space-8: 96px;
+  /* the page grid (HANDOFF sections 5 and 9): the hero stage's width, the content column at 1440 and in the 390
+     layout, the phone margin, and the nav band the column ruler sits under */
+  --stage-w: 1440px;
+  --content-w: 1280px;
+  --content-w-narrow: 560px;
+  --margin-phone: 20px;
+  --nav-h: 80px;
+  /* The content column, and how far title blocks and edge lines stand outside it. Its 100% is the width of whatever
+     box uses it: 1280 px inside margins of at least 48 px from 1024 up, 560 px at most inside 20 px below. */
+  --column: min(var(--content-w), 100% - 2 * var(--space-6));
+  --outset: var(--space-4);
   --corner-frame: 16px;
   --corner-weight: 2px;
   --corner-nav: 6px;
@@ -87,4 +98,12 @@
   --stagger: 30ms;
   --slide: 380ms;
   --pupil: 520ms;
+  --blink: 1100ms;
+}
+/* --bp-narrow: the 390 layout. */
+@media (max-width: 1023px) {
+  :root {
+    --column: min(var(--content-w-narrow), 100% - 2 * var(--margin-phone));
+    --outset: var(--space-2);
+  }
 }

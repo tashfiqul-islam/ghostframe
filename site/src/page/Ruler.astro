@@ -1,0 +1,119 @@
+---
+// The rulers of Page-1440-a. The column ruler runs under the nav: a tick every column, a longer one and a numeral
+// every 10. The row ruler runs down the left edge line for the whole page: a tick every row, a numeral every 10, between
+// the page's two edge lines. Both are decoration, and the 390 layout has neither.
+interface Props {
+  axis: 'column' | 'row'
+}
+const { axis } = Astro.props
+// 0 to 160: the content column at 1440. Numerals that do not fit a narrower column wrap out of sight.
+const columnNumerals = 17
+// Rows 10 to 1000, past the longest page at 1440 (Page-1440-b ends at row 667); the ruler clips what the page lacks.
+const rowNumerals = 100
+---
+
+{
+  axis === 'column' ? (
+    <div class="column-ruler" data-ruler="column" aria-hidden="true">
+      <div class="ticks">
+        <div class="numerals">
+          {Array.from({ length: columnNumerals }, () => (
+            <i />
+          ))}
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div class="row-ruler" data-ruler="row" data-edge-lines aria-hidden="true">
+      <div class="numerals">
+        {Array.from({ length: rowNumerals }, () => (
+          <i />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+<style>
+  .column-ruler,
+  .row-ruler {
+    position: absolute;
+    top: var(--nav-h);
+    pointer-events: none;
+    font: var(--weight-mono) 9px / 13px var(--mono);
+    color: var(--text-3);
+  }
+  i {
+    font-style: normal;
+  }
+  i::before {
+    content: counter(numeral);
+  }
+
+  /* The nav's bottom line across the page, then the ticks from the content's left edge. */
+  .column-ruler {
+    inset-inline: 0;
+    height: var(--cell-h);
+    overflow: hidden;
+    background: linear-gradient(var(--line-1) 0 0) 0 0 / 100% 1px no-repeat;
+  }
+  .ticks {
+    width: calc(var(--column) + 1px);
+    height: 100%;
+    margin-inline-start: calc((100% - var(--column)) / 2);
+    background:
+      repeating-linear-gradient(90deg, var(--line-3) 0 1px, transparent 1px calc(10 * var(--cell-w))) 0 0 / 100% 12px no-repeat,
+      repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px var(--cell-w)) 0 0 / 100% 4px no-repeat;
+  }
+  /* One numeral 4 px right of every tenth tick, up to the right edge line; one that does not fit wraps out of sight. */
+  .column-ruler .numerals {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: calc(10 * var(--cell-w) - 3ch - var(--space-1));
+    width: calc(100% - 1px + var(--outset));
+    height: 13px;
+    padding-top: 3px;
+    overflow: hidden;
+    counter-reset: numeral -10;
+  }
+  .column-ruler i {
+    flex: none;
+    box-sizing: border-box;
+    width: calc(3ch + var(--space-1));
+    padding-left: var(--space-1);
+    counter-increment: numeral 10;
+  }
+
+  /* The edge lines stand outside the content column by --outset; the row ticks sit just inside the left one. */
+  .row-ruler {
+    bottom: 0;
+    left: calc((100% - var(--column)) / 2 - var(--outset));
+    width: calc(var(--column) + 2 * var(--outset));
+    box-sizing: border-box;
+    overflow-y: clip;
+    border-inline: 1px solid var(--line-1);
+    background: repeating-linear-gradient(180deg, var(--line-2) 0 1px, transparent 1px var(--cell-h)) 0 0 / 4px 100% no-repeat;
+  }
+  /* Numerals end 10 px left of the edge line, each centred on its row: row 10 is 160 px down the page. */
+  .row-ruler .numerals {
+    position: absolute;
+    top: calc(10 * var(--cell-h) - 6px - var(--nav-h));
+    left: -39px;
+    width: 28px;
+    text-align: right;
+    counter-reset: numeral;
+  }
+  .row-ruler i {
+    display: block;
+    height: calc(10 * var(--cell-h));
+    counter-increment: numeral 10;
+  }
+
+  /* --bp-narrow in tokens.css: the 390 layout draws no rulers and no edge lines. */
+  @media (max-width: 1023px) {
+    .column-ruler,
+    .row-ruler {
+      display: none;
+    }
+  }
+</style>

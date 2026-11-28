@@ -99,7 +99,15 @@ const artboardValues = {
   '--track-label': '0.13em',
   '--bp-narrow': '1023px',
   '--bp-fluid': '599px',
-  '--bp-pair': '768px'
+  '--bp-pair': '768px',
+  // The page grid: Page-1440-a (content 1280 at x = 80, the ruler under the 80 px nav), Page-390-a (20 px margins),
+  // HANDOFF section 9 (the 1440 stage, the 560 px column), and the caret's blink in both pages.
+  '--stage-w': '1440px',
+  '--content-w': '1280px',
+  '--content-w-narrow': '560px',
+  '--margin-phone': '20px',
+  '--nav-h': '80px',
+  '--blink': '1100ms'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {
