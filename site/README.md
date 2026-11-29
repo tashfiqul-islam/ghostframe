@@ -7,10 +7,10 @@ for a person.
 
 ## Set up
 
-Run from the repository root, or from `site/` without the `//site:` prefix:
+Run from the repository root with `mise -C site run <task>`, or from `site/` as `mise run <task>`:
 
 ```sh
-mise run //site:setup
+mise -C site run setup
 ```
 
 It installs the packages from the lockfile with lifecycle scripts off, as CI does.
@@ -18,7 +18,7 @@ It installs the packages from the lockfile with lifecycle scripts off, as CI doe
 ## Develop
 
 ```sh
-mise run //site:dev
+mise -C site run dev
 ```
 
 Astro's dev server serves the site at <http://localhost:4321/>.
@@ -26,8 +26,8 @@ Astro's dev server serves the site at <http://localhost:4321/>.
 ## Build and check
 
 ```sh
-mise run //site:build
-mise run //site:check
+mise -C site run build
+mise -C site run check
 ```
 
 `build` writes `dist/`. `check` is the whole gate and what "done" means; it is what CI runs. [AGENTS.md](AGENTS.md) holds
@@ -55,7 +55,7 @@ The subsets in `public/fonts/` and `src/styles/fonts.css` are generated. Rebuild
 the site's words:
 
 ```sh
-mise run //site:fonts
+mise -C site run fonts
 ```
 
 It needs the network and the fontTools that mise installs. Commit the files it changes.

@@ -367,7 +367,7 @@ input (the `site-input` area) or to the workflow turns it on. Its steps, named a
 3. **Install the toolchain**: Bun from `mise.toml`, and `tools/` too, because the site's lint extends
    `tools/oxlint.config.ts`.
 4. **Install site packages**: `bun install --cwd site --frozen-lockfile --ignore-scripts`.
-5. **Check the site**: `mise run //site:check`, the same command a person runs. Chrome is the runner's own; no browser
+5. **Check the site**: `mise -C site run check`, the same command a person runs. Chrome is the runner's own; no browser
    download.
 
 The budget is 4 minutes. Measured on Linux (run 46248286208), the job took 5 min 1 s (4 min 44 s in the check step),

@@ -41,7 +41,7 @@ local nojs = new Step {
 // Its specs run before a push, not here, so a commit stays fast.
 local site = new Step {
   glob = List("site/**")
-  check = "mise run //site:typecheck ::: //site:lint"
+  check = "mise -C site run typecheck ::: lint"
 }
 
 local actionlint = new Step {
@@ -94,7 +94,7 @@ hooks {
       ["check"] { check = "bun run --cwd tools check" }
       ["site"] {
         glob = List("site/**")
-        check = "mise run //site:test"
+        check = "mise -C site run test"
       }
     }
   }
