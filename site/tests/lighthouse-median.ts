@@ -24,6 +24,12 @@ export function agentic(run: Report): Record<string, string> {
   )
 }
 
+/** Whether two records hold the same entries, whatever order their keys came in. */
+export function sameEntries(a: Record<string, string>, b: Record<string, string>): boolean {
+  const sorted = (r: Record<string, string>) => JSON.stringify(Object.entries(r).toSorted(([x], [y]) => x.localeCompare(y)))
+  return sorted(a) === sorted(b)
+}
+
 /** The gzipped transfer size of every script the page loaded. */
 export function scriptBytes(run: Report): number {
   const items = requests.parse(run.audits['network-requests']?.details).items

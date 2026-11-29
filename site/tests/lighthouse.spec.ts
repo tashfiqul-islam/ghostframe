@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { builtPages } from '../build/page-text/pages'
 import { chromeFlags } from './chrome-flags'
-import { agentic, markdownTable, medianIndex, reportSchema, scriptBytes, summarise, type Report, type Row } from './lighthouse-median'
+import { agentic, markdownTable, medianIndex, reportSchema, sameEntries, scriptBytes, summarise, type Report, type Row } from './lighthouse-median'
 
 const site = join(import.meta.dir, '..')
 const port = 4410
@@ -86,7 +86,7 @@ const counted = (run: Report): Record<string, string> => Object.fromEntries(Obje
 /** Whether one run meets every budget below; the report shows it for all three runs, the tests assert it on the median. */
 function passes(run: Report, path: string, preset: 'mobile' | 'desktop'): boolean {
   const clean = Object.values(shortfalls(run, path)).every(ids => ids.length === 0)
-  const agenticOk = JSON.stringify(counted(run)) === JSON.stringify(Object.fromEntries(AGENTIC_COUNTED.map(id => [id, 'pass'])))
+  const agenticOk = sameEntries(counted(run), Object.fromEntries(AGENTIC_COUNTED.map(id => [id, 'pass'])))
   const lcp = run.audits['largest-contentful-paint']?.numericValue
   return (
     clean &&
@@ -102,15 +102,22 @@ interface Runs {
   all: Report[]
   median: number
 }
-const results = new Map<string, Runs>()
+// A crashed page and preset is stored as its error and rethrown, so it is never run a second time: no retry.
+const results = new Map<string, Runs | Error>()
 /** Three Lighthouse runs per page and preset, one after another, shared by that page's budget tests. */
 function runs(path: string, preset: 'mobile' | 'desktop'): Runs {
   const key = `${preset} ${path}`
   if (!results.has(key)) {
-    const all = Array.from({ length: RUNS }, () => lighthouse(path, preset))
-    results.set(key, { all, median: medianIndex(all) })
+    try {
+      const all = Array.from({ length: RUNS }, () => lighthouse(path, preset))
+      results.set(key, { all, median: medianIndex(all) })
+    } catch (error) {
+      results.set(key, error instanceof Error ? error : new Error(String(error)))
+    }
   }
-  return results.get(key)!
+  const stored = results.get(key)!
+  if (stored instanceof Error) throw stored
+  return stored
 }
 /** The median run of a page and preset: what every assertion reads. */
 const report = (path: string, preset: 'mobile' | 'desktop'): Report => {
@@ -122,13 +129,13 @@ const report = (path: string, preset: 'mobile' | 'desktop'): Report => {
 afterAll(() => {
   server.kill()
   const tables = (['mobile', 'desktop'] as const).flatMap(preset => {
-    const done = pages.filter(path => results.has(`${preset} ${path}`))
+    const done = pages.filter(path => !(results.get(`${preset} ${path}`) instanceof Error) && results.has(`${preset} ${path}`))
     if (done.length === 0) return []
     return [
       markdownTable(
         preset,
         done.map(path => {
-          const { all, median } = results.get(`${preset} ${path}`)!
+          const { all, median } = results.get(`${preset} ${path}`) as Runs
           const rows: Row[] = all.map((run, i) => ({ summary: summarise(run), median: i === median, passed: passes(run, path, preset) }))
           return { path, rows }
         })

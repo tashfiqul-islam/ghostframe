@@ -1,6 +1,6 @@
 // The median-run helper, on literal fixtures: small fake reports with only the audits the helper reads.
 import { expect, test } from 'bun:test'
-import { markdownTable, medianIndex, reportSchema, summarise, type Report } from './lighthouse-median'
+import { markdownTable, medianIndex, reportSchema, sameEntries, summarise, type Report } from './lighthouse-median'
 
 const fake = (fcp: number | undefined, tti: number | undefined, extra: Record<string, unknown> = {}): Report =>
   reportSchema.parse({
@@ -76,4 +76,10 @@ test('the table has one row per run, marks the median, and says whether it passe
   expect(lines.filter(l => l.startsWith('| /'))).toHaveLength(3)
   expect(lines.find(l => l.includes('| 2 '))).toContain('median')
   expect(lines.find(l => l.includes('| 3 '))).toContain('FAIL')
+})
+
+test('counted audits compare by entries, not key order', () => {
+  expect(sameEntries({ a: 'pass', b: 'pass' }, { b: 'pass', a: 'pass' })).toBe(true)
+  expect(sameEntries({ a: 'pass', b: 'fail' }, { b: 'pass', a: 'pass' })).toBe(false)
+  expect(sameEntries({ a: 'pass' }, { a: 'pass', b: 'pass' })).toBe(false)
 })
