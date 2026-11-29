@@ -32,7 +32,7 @@ function engine(on: On, clock: { now: number }) {
 
 async function paneRows($: Engine): Promise<string[]> {
   const pane = await $.ui.mount(PANE)
-  const rows = (await pane.findAll({ type: 'Text' })).map(t => t.text).filter(t => /bun -e/.test(t) && !t.includes('\n'))
+  const rows = (await pane.findAll({ type: 'Text' })).map(t => t.text).filter(t => /shell bun/.test(t) && !t.includes('\n'))
   await pane.unmount()
 
   return rows

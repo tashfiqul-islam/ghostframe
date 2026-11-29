@@ -705,12 +705,13 @@ export async function seedTurnNo($: EngineInterface, turnNo: number): Promise<vo
  * @param $ the engine interface
  * @param call the command's tool_use_id
  * @param exit its exit code, or null when the notice gives none
- * @param ms how long it ran
+ * @param ms how long it ran, from the notice; undefined when it says none
  */
-export async function logBackgroundEnd($: EngineInterface, call: string, exit: number | null, ms: number): Promise<void> {
+export async function logBackgroundEnd($: EngineInterface, call: string, exit: number | null, ms: number | undefined): Promise<void> {
   if (!isOn()) return
 
-  await updateLog($, log => endBackground(log, call, exit, ms))
+  const at = await $.clock.now()
+  await updateLog($, log => endBackground(log, call, exit, ms, at))
 }
 
 /**

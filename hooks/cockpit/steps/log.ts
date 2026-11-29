@@ -364,7 +364,7 @@ export function settleStep(log: StepLog, end: StepEnd): StepLog {
   const isShell = end.tool === 'Bash' || end.tool === 'PowerShell'
 
   if (refused === undefined && isShell && end.outcome.isError !== true && typeof rec(end.outcome.result)['backgroundTaskId'] === 'string')
-    return settled({ ...row, result: 'in background', mark: '', isRunning: true, background: true })
+    return settled({ ...row, result: 'in background', mark: '', isRunning: true, background: log.startedAt === null ? end.at : log.startedAt + row.clock })
 
   // Refused before it ran: blocked by a system (13.7) or denied by the person (13.8); neither is a failure.
   if (refused !== undefined)
@@ -470,22 +470,26 @@ export function endLaunched(log: StepLog, call: string, isFailed: boolean, at: n
  * A command run in the background ended, as the engine's notice says (its `<tool-use-id>` names the call): its step
  * settles where it is, this turn's or the turn before's, `exit 0 · 8s`; a nonzero exit is a failure of its key, and a
  * command the engine stopped with no exit code reads `stopped`.
+ * A gate that exits 0 gets its gate flag here (13.1), as `settleStep` gives one that ran in the foreground.
  * @param log the step log
  * @param call the command's tool_use_id
  * @param exit its exit code, or null when the notice gives none
- * @param ms how long it ran
+ * @param ms how long it ran, from the notice; undefined when it says none (Claude Code's often does not)
+ * @param at the wall clock as the notice came, for its time when the notice gives none
  * @returns the log, the same one when no step of it runs
  */
-export function endBackground(log: StepLog, call: string, exit: number | null, ms: number): StepLog {
+export function endBackground(log: StepLog, call: string, exit: number | null, ms: number | undefined, at: number): StepLog {
   const settle = (steps: readonly LogStep[]): LogStep[] | undefined => {
-    const i = steps.findIndex(s => s.id === call && s.background === true && s.isRunning)
+    const i = steps.findIndex(s => s.id === call && s.background !== undefined && s.isRunning)
     const row = steps[i]
 
-    if (row === undefined) return undefined
+    if (row === undefined || row.background === undefined) return undefined
 
-    const result = `${exit === null ? 'stopped' : `exit ${exit}`} · ${duration(ms)}`
+    const took = ms ?? Math.max(0, at - row.background)
+    const result = `${exit === null ? 'stopped' : `exit ${exit}`} · ${duration(took)}`
+    const isGatePass = exit === 0 && ((row.kind === 'shell' && isGateCommand(row.subject)) || (row.kind === 'test' && keyOf(row.key).target === ''))
 
-    return steps.with(i, { ...row, isRunning: false, result, mark: exit === 0 ? '' : '✕' })
+    return steps.with(i, { ...row, isRunning: false, result, mark: exit === 0 ? '' : '✕', ...(isGatePass ? { gate: true as const } : {}) })
   }
   const own = settle(log.steps)
 
@@ -544,7 +548,7 @@ export function endTurn(log: StepLog, engineMs: number, isAborted = false, ended
   const turnEnd = log.startedAt === null ? undefined : endedAt !== undefined ? Math.max(0, endedAt - log.startedAt) : log.workedMs + segmentMs
   // A launch still running when the turn ends ran its agents in the background: it settles when they report.
   // A command in the background runs on past the turn too, interrupted or not: its notice ends it.
-  const isCut = (s: LogStep) => s.isRunning && s.background !== true && (isAborted || s.kind !== 'agent')
+  const isCut = (s: LogStep) => s.isRunning && s.background === undefined && (isAborted || s.kind !== 'agent')
   const steps = log.steps.map(s => (isCut(s) ? { ...s, isRunning: false, result: 'interrupted', mark: '' as const, clock: turnEnd ?? s.clock } : s))
   const workedMs = log.workedMs + segmentMs
   // One clock (13.9): the typed turn's time, its prompt to this end, for its one receipt, the pane head and `/steps`

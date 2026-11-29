@@ -214,7 +214,7 @@ export function registerTurns(on: On): void {
       // A command run in the background ended: its step settles, by the call its notice names.
       const ended = task === undefined ? undefined : backgroundEndOf(e.text)
 
-      if (ended !== undefined && task !== undefined) await logBackgroundEnd($, ended.call, ended.exit, task.durationMs ?? 0)
+      if (ended !== undefined && task !== undefined) await logBackgroundEnd($, ended.call, ended.exit, task.durationMs)
 
       // A slash command at the prompt: held until the turn the engine starts for it, if it starts one (7.14).
       if (isTyped && !e.isMeta && e.command !== undefined && e.turnId === undefined) {

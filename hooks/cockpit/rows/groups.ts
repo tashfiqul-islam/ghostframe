@@ -138,7 +138,7 @@ export function groupsOf(steps: readonly TimedStep[], sentences: readonly Senten
           : 'dim'
     // A group whose only running step is a command in the background says so (its notice ends it).
     const result = running
-      ? own.every(s => !s.step.isRunning || s.step.background === true)
+      ? own.every(s => !s.step.isRunning || s.step.background !== undefined)
         ? 'in background'
         : 'running'
       : launch !== undefined && failed === undefined
