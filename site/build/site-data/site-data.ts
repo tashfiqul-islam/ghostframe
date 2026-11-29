@@ -39,11 +39,13 @@ export function readSiteData(repo: string): SiteData {
 
 /**
  * The committer date (ISO 8601) of the last commit that touches any of `paths` in the repository at `repo`. Throws in a
- * shallow clone, whose dates are not the paths' own, and when no commit touches them.
+ * shallow clone, whose dates are not the paths' own, when a path is missing, and when no commit touches them.
  */
 export function lastChanged(repo: string, paths: readonly string[]): string {
   const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
   if (git('rev-parse', '--is-shallow-repository') === 'true') throw new Error('the repository is a shallow clone: fetch its full history (fetch-depth: 0)')
+  // The same rule as SITE_INPUTS: an input that is not on disk is an error, never skipped.
+  for (const path of paths) if (!existsSync(join(repo, path))) throw new Error(`${path} is not in the repository`)
   const date = git('log', '-1', '--format=%cI', '--', ...paths)
   if (date === '') throw new Error(`no commit touches ${paths.join(', ')}`)
   return date

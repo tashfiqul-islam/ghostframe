@@ -37,7 +37,7 @@ test('sitemap.xml is XML that lists the landing page and the release notes, not 
   const xml = await response.text()
   expect(xml).toContain(`<loc>${origin}/</loc><lastmod>`)
   expect(xml).toContain(`<loc>${origin}/releases/</loc><lastmod>`)
-  expect(xml).not.toContain('404')
+  expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1])).toEqual([`${origin}/`, `${origin}/releases/`])
 })
 
 test('every page names its canonical URL on the site origin', async ({ page }) => {

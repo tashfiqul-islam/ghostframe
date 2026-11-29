@@ -8,8 +8,10 @@ import { origin } from '../site'
 const FACTS = ['.claude-plugin/plugin.json', 'README.md', 'statusline/render.ts']
 const PAGES = [
   { path: '/', inputs: ['site/src', ...FACTS] },
-  // The release notes come from the changelog, parsed and rendered by these folders.
-  { path: '/releases/', inputs: ['CHANGELOG.md', 'site/src/release-notes', 'site/src/pages/releases', 'site/build/release-notes'] }
+  // The release notes come from the changelog, parsed by build/release-notes, in the same layout and styles as the rest.
+  // Before 1.0.0 CHANGELOG.md is untracked (CI writes it from the release branch), so its edits do not move lastmod
+  // until it is tracked.
+  { path: '/releases/', inputs: ['site/src', 'CHANGELOG.md', 'site/build/release-notes'] }
 ]
 
 export const GET: APIRoute = () => {

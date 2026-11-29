@@ -59,8 +59,14 @@ describe('lastChanged', () => {
     expect(lastChanged(repo, ['a.txt', 'b.txt'])).toBe('2026-02-02T11:30:00Z')
   })
 
+  test('fails, naming the path, when any listed path is not in the repository', () => {
+    expect(() => lastChanged(repoWithHistory(), ['a.txt', 'missing.txt'])).toThrow('missing.txt is not in the repository')
+  })
+
   test('fails, naming the paths, when no commit touches them', () => {
-    expect(() => lastChanged(repoWithHistory(), ['missing.txt'])).toThrow('no commit touches missing.txt')
+    const repo = repoWithHistory()
+    writeFileSync(join(repo, 'untracked.txt'), 'x')
+    expect(() => lastChanged(repo, ['untracked.txt'])).toThrow('no commit touches untracked.txt')
   })
 
   test('fails loudly in a shallow clone', () => {
