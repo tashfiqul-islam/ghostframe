@@ -118,7 +118,7 @@ jobs:
       actions: read # the run before's list of measures over budget
     env:
       # Whether the app's key is set: a step's if: cannot read secrets.
-      HAS_BOT_KEY: ${{ secrets.GHOSTFRAME_BOT_PRIVATE_KEY != '' }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
+      HAS_CI_KEY: ${{ secrets.GHOSTFRAME_CI_PRIVATE_KEY != '' }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,15 +146,15 @@ jobs:
           for i in 1 2 3; do bun tools/bench/run.ts --on-only --report "$RUNNER_TEMP/drift/main-$i.json"; done
 
       # The repo's CI app (ghostframe-ci) posts the issue once it is set up: a token for this repo with issues alone.
-      # Until GHOSTFRAME_BOT_CLIENT_ID and GHOSTFRAME_BOT_PRIVATE_KEY exist, Actions' own token posts it. The run
+      # Until GHOSTFRAME_CI_CLIENT_ID and GHOSTFRAME_CI_PRIVATE_KEY exist, Actions' own token posts it. The run
       # before's list is read with Actions' own token, which this job gives `actions: read`: the app has no Actions.
       - name: Mint the bot token
         id: bot
-        if: vars.GHOSTFRAME_BOT_CLIENT_ID != '' && env.HAS_BOT_KEY == 'true'
+        if: vars.GHOSTFRAME_CI_CLIENT_ID != '' && env.HAS_CI_KEY == 'true'
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.GHOSTFRAME_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.GHOSTFRAME_BOT_PRIVATE_KEY }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
+          client-id: ${{ vars.GHOSTFRAME_CI_CLIENT_ID }}
+          private-key: ${{ secrets.GHOSTFRAME_CI_PRIVATE_KEY }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-issues: write
