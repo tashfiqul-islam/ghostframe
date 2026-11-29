@@ -508,7 +508,7 @@ The new name for the first spec's capsule. `◇` and `worked` in dim, a trace, t
 A `paneCard` card with half-block edges:
 
 1. **Pill and range.** A pill (glyph and state word, bold, in its colour, on its pill background from section 2, with `▐` `▌` half-cell ends): `✓ DONE`, `● LIVE`, `× FAILED`, `! NEEDS YOU`, `◇ PLAN`, `◇ AGENT`, `◼ INTERRUPTED` (muted, for a turn the person stopped: a failure in it never makes it FAILED). Then `TURN n` and the time range at the right. A turn whose start is not known has `—` for its range, never a clock read from a stand-in.
-2. **Summary.** One sentence, `textBright`: what the turn did, or what it is doing now.
+2. **Summary.** One sentence, `textBright`: what the turn did, or what it is doing now. It never repeats a count the stats row gives: a turn with failed steps names the first one (`shell head -n 5 notes/missing.md failed`), not `n failed steps`.
 3. **Sparkline.** The turn's activity, one cell per bucket, `machine`; failed buckets in `err`. It always shows the whole turn: steps are bucketed per column (screen 08).
 4. **Stats.** Steps, then the counts that apply (`1 fixed`, `2 still failing`, `3 failed steps`, `1 open`, `1 waiting`, `1 blocked`, `3 agents`, `3 files`), 4 cells apart, in `dim` with the numbers in `text`; the duration at the right. `n failed steps` (13.1), number and words in `warn`, shows once the turn has ended: while it runs a failure may still be fixed. The pill is `× FAILED` by 13.1's verdict, never for failed steps alone.
 

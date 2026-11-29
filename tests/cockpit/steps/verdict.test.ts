@@ -247,3 +247,21 @@ test('test summaries: deno test and go test are read', () => {
   expect(parseTests('FAILED | 10 passed | 2 failed (40ms)')).toEqual({ passed: 10, failed: 2, skipped: 0 })
   expect(parseTests('ok  \texample.com/a\t0.012s\nFAIL\texample.com/b\t0.020s')).toEqual({ passed: 1, failed: 1, skipped: 0 })
 })
+
+test('8.2: the head card`s subtitle names the first failed step, never the `n failed steps` its stats row already counts', () => {
+  const log = endTurn(
+    turn([
+      edit('D:\\Projects\\ghostframe\\src\\width.ts', EDITED),
+      bash('head -n 5 notes/missing.md', exit(1, 'head: cannot open')),
+      bash('cp build/out.txt /tmp/nowhere/', exit(1, 'cp: cannot create'))
+    ]),
+    0,
+    false,
+    9_000
+  )
+  const first = log.steps[1]
+
+  expect(log.last?.state).toBe('done')
+  expect(log.last?.story).not.toMatch(/failed step/)
+  expect(log.last?.story).toBe(`${first?.kind} ${first?.subject} failed`)
+})

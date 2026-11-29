@@ -427,9 +427,11 @@ function verdict(steps: readonly LogStep[], isAborted: boolean, isError = false)
 
   const shipped = steps.findLast(s => s.mark === '↗')
   const committed = steps.findLast(s => s.mark === '±')
+  // The head card's stats already count the failed steps (8.2): the story names the first one instead.
+  const firstStray = steps.find((s, i) => isOpen(steps, i) && counts.stray.includes(s.key))
   const facts = [
     ...(failures.length > 0 ? [`${plural(failures.length, 'failure')} → fixed`] : []),
-    ...(counts.stray.length > 0 ? [plural(counts.stray.length, 'failed step')] : []),
+    ...(firstStray === undefined ? [] : [`${firstStray.kind} ${firstStray.subject} failed`]),
     ...(committed === undefined ? [] : [`↗ ${committed.result}`]),
     ...(shipped === undefined ? [] : [`↗ ${shipped.result}`])
   ]
