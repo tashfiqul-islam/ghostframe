@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { foldGroups, groupsOf, paneResult, titleOf } from '../../../hooks/cockpit/rows/groups'
 import type { TimedStep } from '../../../hooks/cockpit/rows/groups'
-import { columns, rulerRows, tabRows, timelineRows, track } from '../../../hooks/cockpit/rows/pane'
+import { columns, rulerRows, spread, tabRows, timelineRows, track } from '../../../hooks/cockpit/rows/pane'
 import type { Group } from '../../../hooks/cockpit/rows/pane'
 import { TOKEN } from '../../../hooks/shared/look/palette'
 import type { LogStep } from '../../../types'
@@ -172,4 +172,18 @@ test('round 6, 7. the ruler: the start label on the track`s first cell, the end 
   expect(at(60)).toMatchObject({ labels: '10:14    10:31', from: 31 })
   // At 52 the title gives way to the track's and the result's minimums (6.2): the track starts at 25.
   expect(at(52)).toMatchObject({ labels: '10:14  10:31', from: 25 })
+})
+
+test('5.7: a label cut to fit keeps at least one space before the column at its right; one that fits is not moved', () => {
+  const text = (ps: readonly { t: string }[]) => ps.map(p => p.t).join('')
+  const url = { t: 'raw.githubusercontent.com/GoogleChrome/lighthouse/main/readme.md', color: TOKEN.text }
+  const state = { t: 'running', color: TOKEN.accent }
+
+  expect(text(spread([url], [state], 40))).toMatch(/… running$/)
+  expect(text(spread([url], [state], 40))).toHaveLength(40)
+  expect(text(spread([{ t: 'readme.md', color: TOKEN.text }], [state], 40))).toBe(`readme.md${' '.repeat(24)}running`)
+  // A label exactly as wide as its room would touch the right side too: it is cut by one cell instead.
+  expect(text(spread([{ t: 'x'.repeat(33), color: TOKEN.text }], [state], 40))).toBe(`${'x'.repeat(31)}… running`)
+  // A right side that starts with its own padding needs no gap of the left's.
+  expect(text(spread([{ t: 'x'.repeat(33), color: TOKEN.text }], [{ t: ' running', color: TOKEN.accent }], 41))).toBe(`${'x'.repeat(33)} running`)
 })

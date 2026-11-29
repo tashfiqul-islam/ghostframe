@@ -239,6 +239,8 @@ A result is a short noun phrase of at most 14 cells, right-aligned, in `machineD
 
 Never a sentence, never a full command echo, never more than 14 cells.
 
+A label never touches the column at its right: in the pane, a label (a subject, a title, a name) that would reach the result, state or count after it is cut with `…` a cell short, so at least one space stays between them (`raw.githubusercontent.com/Google… running`, never `raw.githubusercontent.com/GoogleC…running`).
+
 ## 6. Grid
 
 Everything is laid out in character cells. The terminal is `C` columns wide; the pane body is `P`; the left region is `L = C − P − 1` (correction A: the dock's chrome is one divider cell).
@@ -632,6 +634,7 @@ A progress bar (ok for done, hairline for the rest), then the items in the order
       × shell npm audit --omit dev                              stopped
 ```
 
+- The second head row says when they launched: `launched together at HH:MM:SS` for agents from one message or started within 2 s of each other, `launched at HH:MM:SS` for one agent, `launched one by one` otherwise.
 - One row per agent: `◇` (or `×` when it ended failing), the name, its open failures `×n` in err, its steps and duration. Under it, its current or last step with its state; nothing before its first step. Once it reports, `✓ reported · n steps` and `done`, never the report's own words. A launch's drawer names its agents' work: the description and the first line of the brief.
 - An agent's failed edit or command shows only here and on its bar, never as a main-loop failure (amendment 13).
 - Every agent the session launched is known as its own for the whole session, whatever the roster and history have dropped since (the roster drops finished agents at each typed turn; history drops old turns under the store's budget): its notices and messages, however late, are this tab's, and the left draws nothing for them (a failure row in fallback only).
