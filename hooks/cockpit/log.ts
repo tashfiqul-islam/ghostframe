@@ -798,7 +798,41 @@ async function changeReceipts($: EngineInterface, fn: (list: Receipt[]) => Recei
 const rewound = new Set<number>()
 let rewindCheckedAt = Number.NEGATIVE_INFINITY
 const REWIND_CHECK_MS = 1_500
+// GHOSTFRAME_REWIND_CHECK_MS, read once at session start, sets the interval: a test sets 0, so it need not wait out the
+// wall clock (the plugin runs in its own realm, where no test can move `Date.now`). Unset, it is REWIND_CHECK_MS.
+let rewindCheckMs = REWIND_CHECK_MS
 const REWIND_DEPTH = 5
+
+/**
+ * Whether the rewind check is due: the interval has passed since the last one.
+ * @param now the wall clock in ms
+ * @param last when the last check ran
+ * @param every the interval in ms
+ * @returns whether it is due
+ */
+export const isRewindCheckDue = (now: number, last: number, every: number): boolean => now - last >= every
+
+/**
+ * The rewind check's interval from a GHOSTFRAME_REWIND_CHECK_MS value: a whole number of ms, 0 or more.
+ * @param value the variable's value; undefined or empty when it is unset
+ * @returns the interval, REWIND_CHECK_MS for anything else
+ */
+export function rewindIntervalOf(value: string | undefined): number {
+  return value !== undefined && /^\d+$/.test(value) ? Number(value) : REWIND_CHECK_MS
+}
+
+/**
+ * Reads GHOSTFRAME_REWIND_CHECK_MS, once at session start, never on a draw. An environment the engine cannot read
+ * leaves the interval at REWIND_CHECK_MS, as GHOSTFRAME_COCKPIT leaves the option in charge (switch.ts).
+ * @param $ the engine interface
+ */
+export async function readRewindInterval($: EngineInterface): Promise<void> {
+  try {
+    rewindCheckMs = rewindIntervalOf(await $.env.get('GHOSTFRAME_REWIND_CHECK_MS'))
+  } catch {
+    rewindCheckMs = REWIND_CHECK_MS
+  }
+}
 
 /**
  * Whether a row has left the main conversation: `$.session.messages` reads on from no row that was rewound.
@@ -817,10 +851,10 @@ async function isGone($: EngineInterface, row: string): Promise<boolean> {
  * @returns the rewound turns' numbers
  */
 export async function noteRewind($: EngineInterface, isForced: boolean = false): Promise<ReadonlySet<number>> {
-  // The wall clock, not the engine's: a throttle, not a time anything is drawn with.
+  // The wall clock, not the engine's: a throttle, not a time anything is drawn with, and no round trip on a draw.
   const now = Date.now()
 
-  if (!isForced && now - rewindCheckedAt < REWIND_CHECK_MS) return rewound
+  if (!isForced && !isRewindCheckDue(now, rewindCheckedAt, rewindCheckMs)) return rewound
   rewindCheckedAt = now
   // A turn the conversation compacted away has no rows left to read after, and was not rewound.
   const list = (await receiptsHeld($)).filter(r => r.isCompacted !== true)

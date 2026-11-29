@@ -7,7 +7,7 @@ import { readVersion } from './version'
 import type { EngineInterface, PluginOptions, SessionStartInput } from 'claude-code'
 import { noteOwnTime } from '../shared/budget'
 
-import { logAgentEnd, logAgentStart, logSessionStart } from './log'
+import { logAgentEnd, logAgentStart, logSessionStart, readRewindInterval } from './log'
 import { flushStore } from './history/store'
 import { PANE, STEPS, markStarted, setDockedFlag } from './mode'
 import { registerBand } from './band'
@@ -29,6 +29,7 @@ export async function startCockpit($: EngineInterface, e: SessionStart): Promise
   await checkEngineOnce($)
   await $.command.register({ name: PANE, description: 'Open or close the Cockpit pane' })
   setEnvSwitch(await envSwitchOf($))
+  if (isOn()) await readRewindInterval($)
   await $.command.register({
     name: STEPS,
     description: 'Pin a past turn into the Cockpit pane: /steps <n>; /steps alone for live; /steps <n> all prints its steps'
