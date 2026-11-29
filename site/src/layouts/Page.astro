@@ -74,12 +74,14 @@ if (!themeColour) throw new Error('tokens.css has no --bg')
   /* Page-1440-a and Page-390-a: scanlines over the whole page, last in paint order, and at 1440 a vignette that
      darkens the 56 px outside each edge line. Clicks pass through. */
   .fx {
+    /* 56 px (7 cells) at 1440, and never past the edge line, which stands --outset outside the column. */
+    --vignette-end: min(7 * var(--cell-w), (100% - var(--column)) / 2 - var(--outset));
     position: absolute;
     inset: 0;
     pointer-events: none;
     background:
       repeating-linear-gradient(0deg, var(--scanline) 0 1px, transparent 1px 3px),
-      linear-gradient(90deg, var(--vignette), transparent calc(7 * var(--cell-w)), transparent calc(100% - 7 * var(--cell-w)), var(--vignette));
+      linear-gradient(90deg, var(--vignette), transparent var(--vignette-end), transparent calc(100% - var(--vignette-end)), var(--vignette));
   }
   /* --bp-narrow in tokens.css: the 390 board has the scanlines only. */
   @media (max-width: 1023px) {

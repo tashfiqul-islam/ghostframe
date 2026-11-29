@@ -97,7 +97,7 @@ test.describe('the page grid', () => {
   test('a control under the scanlines takes the click', async ({ page }) => {
     await page.goto('/')
     // trial: Playwright's actionability check fails when another element would receive the click.
-    await page.getByRole('button', { name: 'Copy the command' }).click({ trial: true, timeout: 2000 })
+    await page.getByRole('button', { name: words.copy.label }).click({ trial: true, timeout: 2000 })
   })
 
   test('the side vignette is drawn at 1440 and absent at 390', async ({ page }) => {
@@ -108,6 +108,24 @@ test.describe('the page grid', () => {
     }
     expect(await gradients(1440)).toEqual(['repeating-linear-gradient', 'linear-gradient'])
     expect(await gradients(390)).toEqual(['repeating-linear-gradient'])
+  })
+
+  test.describe('with the page hidden under its overlay', () => {
+    // The overlay alone over the page's background: an injected style, so the CSP is bypassed for this test only.
+    test.use({ bypassCSP: true })
+
+    test('at 1280 the vignette ends at the edge line, so the space between it and the column is not darkened', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.goto('/')
+      await page.addStyleTag({ content: 'body > :not([data-fx]) { visibility: hidden !important; }' })
+      // The edge line stands --outset (24 px) outside the 1184 px column: at x 24. Between it and the column (x 48), at
+      // x 40, the page must be as dark as in the middle of the column, at x 640, on the same row.
+      const pixel = (x: number) => page.screenshot({ clip: { x, y: 450, width: 1, height: 1 } })
+      expect((await pixel(40)).equals(await pixel(640))).toBe(true)
+      // At 1440 the edge line is 56 px from the page's edge, so the fade still darkens x 40.
+      await page.setViewportSize({ width: 1440, height: 900 })
+      expect((await pixel(40)).equals(await pixel(720))).toBe(false)
+    })
   })
 
   test('the skip link is the first focusable element and moves focus to main', async ({ page }) => {
