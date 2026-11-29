@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 import { checkFacts } from '../facts/facts'
 import { pageText } from '../page-text/page-text'
 import { BRAND_FILES, readSiteData } from '../site-data/site-data'
-import { readTokens, undeclaredBreakpoints, undeclaredTokens } from '../tokens/tokens'
+import { rawValues, readTokens, undeclaredBreakpoints, undeclaredTokens } from '../tokens/tokens'
 
 export interface Inputs {
   /** The site/ folder, holding dist/ after a build. */
@@ -16,6 +16,9 @@ export interface Inputs {
 
 // Names used inside the project that must never reach a page (GLOSSARY: internal name).
 const INTERNAL_NAMES = [/\bv\d+(?![.\d])/g, /\bphase \d+\b/gi, /\(\d+\.\d+\)/g]
+// Where raw values may stand: the token file, and fonts.css, which subset.ts writes (its @font-face descriptors are
+// the font files' own ranges, not styles).
+const VALUE_SOURCES = new Set(['src/styles/tokens.css', 'src/styles/fonts.css'])
 const SKIP = new Set(['dist', 'node_modules', '.astro', 'test-results', 'playwright-report', '.lighthouseci'])
 
 export function checkSite({ site, repo }: Inputs): string[] {
@@ -52,8 +55,14 @@ export function checkSite({ site, repo }: Inputs): string[] {
     const css = readFileSync(file, 'utf8')
     for (const name of undeclaredTokens(css, tokens)) at(file, `undeclared token ${name}`)
     for (const width of undeclaredBreakpoints(css, tokens)) at(file, `breakpoint ${width} is not a --bp-* token in tokens.css`)
+    if (!VALUE_SOURCES.has(relative(site, file).replaceAll('\\', '/'))) for (const finding of rawValues(styleOf(file, css))) at(file, finding)
   }
   return findings
+}
+
+/** The CSS of a stylesheet, or of an .astro file's <style> blocks (its markup and scripts are not styles). */
+function styleOf(file: string, text: string): string {
+  return file.endsWith('.astro') ? [...text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n') : text
 }
 
 function internalNames(html: string): string[] {

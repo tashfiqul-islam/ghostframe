@@ -1,9 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { builtPages } from '../../build/page-text/pages'
+import { builtPages } from '#build/page-text/pages'
+import { readTokens } from '#build/tokens/tokens'
 import { words } from '../content/words'
 
 const pages = builtPages(join(import.meta.dirname, '..', '..', 'dist'))
+const bg = readTokens(readFileSync(join(import.meta.dirname, '..', 'styles', 'tokens.css'), 'utf8')).get('--bg')
+if (!bg) throw new Error('tokens.css has no --bg')
 
 /** The content box of `main`: its border box less its inline padding. */
 async function contentBox(page: Page): Promise<{ x: number; width: number }> {
@@ -81,11 +85,12 @@ test.describe('the page grid', () => {
     })
   }
 
-  // The reference pages carry <meta name="theme-color" content="#0B0B0E">, the page's Obsidian (handoff-vs-export row 29).
+  // The reference pages carry <meta name="theme-color" content="#0B0B0E">, the page's Obsidian, --bg (handoff-vs-export
+  // row 29); tokens.spec.ts holds --bg to the Components artboard.
   for (const path of pages) {
     test(`${path} tells the browser its colour, the page's background`, async ({ page }) => {
       await page.goto(path)
-      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b0b0e')
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', bg)
     })
   }
 

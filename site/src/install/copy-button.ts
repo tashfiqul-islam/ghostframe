@@ -6,18 +6,26 @@ const SAY = {
   copied: 'Copied to the clipboard.',
   blocked: 'The clipboard is blocked. The command is selected; copy it with your keyboard.'
 } as const
-const BACK_TO_IDLE_MS = 1200
 // A press while copied restarts the 1.2 s, so an earlier press never cuts the newer confirmation short.
 const backToIdle = new WeakMap<HTMLButtonElement, number>()
 
 export function wireCopyButtons(root: Document): void {
+  // How long a confirmation stays: the --copied-hold token, in ms (ADR 0015: TypeScript reads tokens, never copies them).
+  const hold = milliseconds(getComputedStyle(root.documentElement).getPropertyValue('--copied-hold'))
   root.addEventListener('click', event => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-copy]') : null
-    if (button) void copy(button)
+    if (button) void copy(button, hold)
   })
 }
 
-async function copy(button: HTMLButtonElement): Promise<void> {
+/** A CSS time in ms: the build's minifier writes 1200ms as 1.2s, so both units are read. Anything else is an error. */
+function milliseconds(time: string): number {
+  const match = /^(\d*\.?\d+)(ms|s)$/.exec(time.trim())
+  if (!match) throw new Error(`--copied-hold is not a CSS time: "${time}"`)
+  return Number(match[1]) * (match[2] === 's' ? 1000 : 1)
+}
+
+async function copy(button: HTMLButtonElement, hold: number): Promise<void> {
   const block = button.closest<HTMLElement>('[data-command-block]')
   const command = block?.querySelector<HTMLElement>('[data-command]')
   const status = block?.querySelector<HTMLElement>('[data-copy-status]')
@@ -41,7 +49,7 @@ async function copy(button: HTMLButtonElement): Promise<void> {
         block.dataset['state'] = 'idle'
         button.textContent = LABEL.idle
         status.textContent = ''
-      }, BACK_TO_IDLE_MS)
+      }, hold)
     )
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { readTokens, undeclaredBreakpoints, undeclaredTokens } from './tokens'
+import { rawValues, readTokens, undeclaredBreakpoints, undeclaredTokens } from './tokens'
 
 const site = join(import.meta.dir, '..', '..')
 const tokensCss = readFileSync(join(site, 'src/styles/tokens.css'), 'utf8')
@@ -72,6 +72,46 @@ describe('undeclaredTokens', () => {
   test('accepts a property declared locally in the same file', () => {
     const tokens = readTokens(':root { --gold: #ffc83d; }')
     expect(undeclaredTokens('.a { --p: 0; transform: scaleX(var(--p)); color: var(--gold); }', tokens)).toEqual([])
+  })
+})
+
+describe('rawValues', () => {
+  test('names a raw px in spacing, offsets and type, a numeric weight and a colour literal', () => {
+    const css = '.a { padding: 10px 14px; top: 12px; font: 600 14px var(--sans); color: #fff; box-shadow: 0 0 2px rgba(0, 0, 0, 0.5); }'
+    expect(rawValues(css)).toEqual([
+      'raw 10px in "padding: 10px 14px"; take it from tokens.css',
+      'raw 14px in "padding: 10px 14px"; take it from tokens.css',
+      'raw 12px in "top: 12px"; take it from tokens.css',
+      'raw 14px in "font: 600 14px var(--sans)"; take it from tokens.css',
+      'raw 600 in "font: 600 14px var(--sans)"; take it from tokens.css',
+      'raw #fff in "color: #fff"; take it from tokens.css',
+      'raw rgba( in "box-shadow: 0 0 2px rgba(0, 0, 0, 0.5)"; take it from tokens.css'
+    ])
+  })
+
+  test('reads the long forms: margin-inline-start, padding-block, inset, gap, font-size and font-weight', () => {
+    const css = '.b { margin-inline-start: 3px; padding-block: 5px; inset: 2px 0 auto; column-gap: 6px; font-size: 13px; font-weight: 700 }'
+    expect(rawValues(css).map(f => f.split(' in ')[0])).toEqual(['raw 3px', 'raw 5px', 'raw 2px', 'raw 6px', 'raw 13px', 'raw 700'])
+  })
+
+  test('passes tokens, cell multiples, hairlines, zero and box sizes', () => {
+    const css = `.c {
+      padding: var(--space-2) calc(7 * var(--cell-w));
+      border: 1px solid var(--line-1);
+      outline-offset: -1px;
+      left: max(0px, 50%);
+      width: 420px;
+      height: 300px;
+      aspect-ratio: 1120 / 1392;
+      font: var(--weight-label) var(--type-label) var(--mono);
+    }
+    .c:hover { color: var(--gold); }
+    @media (max-width: 1023px) { .c { gap: var(--space-1); } }`
+    expect(rawValues(css)).toEqual([])
+  })
+
+  test('reads no comment', () => {
+    expect(rawValues('/* padding: 12px; color: #fff; */ .d { margin: 0; }')).toEqual([])
   })
 })
 
@@ -200,7 +240,56 @@ const artboardValues = {
   '--gap-tile': '6px',
   '--pad-tile': '6px 14px',
   '--gap-tile-name': '12px',
-  '--touch-target': '44px'
+  '--touch-target': '44px',
+  // Values the components set off the 8 px scale, each cited in tokens.css from its artboard: the glyph field's
+  // 13.333px (handoff field-render.ts), the captions' 10px, the rulers' 9px on 13px, the status rail's 13px, the
+  // footer's 16px links (14.5px at 390), its 13px version (12px at 390), the 404's 17px exits at 600, the 404 stage's
+  // off-grid points, the rulers' and title block's offsets, the command block's and filters' padding, the skip link,
+  // the footer's lights, hero copy and gaps, and the copy button's 1.2 s.
+  '--type-field': '13.333px',
+  '--type-caption': '10px',
+  '--type-ruler': '9px',
+  '--leading-ruler': '13px',
+  '--type-rail': '13px',
+  '--type-body-phone': '16px',
+  '--type-footer': '16px',
+  '--type-footer-version': '13px',
+  '--type-footer-phone': '14.5px',
+  '--type-footer-version-phone': '12px',
+  '--type-exit': '17px',
+  '--weight-strong': '600',
+  '--not-found-label-y': '102px',
+  '--not-found-ticks-x': '76px',
+  '--not-found-rows-y': '82px',
+  '--pad-ruler': '3px',
+  '--ruler-lift': '6px',
+  '--ruler-gap': '10px',
+  '--cross-arm': '4px',
+  '--gap-title-label': '12px',
+  '--gap-title-label-phone': '10px',
+  '--gap-command': '12px',
+  '--pad-copy': '5px 8px',
+  '--pad-filter': '12px',
+  '--pad-skip': '10px 14px',
+  '--skip-top': '12px',
+  '--footer-glow-x': '-260px',
+  '--footer-soft-x': '60px',
+  '--footer-soft-y': '502px',
+  '--footer-soft-y-phone': '460px',
+  '--hero-copy-field-y': '-130px',
+  '--hero-copy-frame-x': '102px',
+  '--hero-copy-frame-y': '65px',
+  '--hero-copy-mascot-y': '-195px',
+  '--gap-footer-links': '2px',
+  '--gap-print': '12px',
+  '--gap-print-phone': '10px',
+  '--gap-caption': '20px',
+  '--pad-caption': '14px',
+  '--gap-caption-phone': '14px',
+  '--pad-caption-phone': '12px',
+  '--gap-footer-phone': '20px',
+  '--gap-heading-phone': '6px',
+  '--copied-hold': '1200ms'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {

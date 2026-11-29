@@ -102,6 +102,24 @@
   --type-switch-phone: 10.5px;
   /* the glyph field's glyphs (handoff build/field-render.ts: '500 13.333px "JetBrains Mono"') */
   --type-field: 13.333px;
+  /* The small mono captions (Footer: the caption and, at 390, the headings; NotFound: the frame's label and readout;
+     the title block at 390), the rulers' numerals on their 13 px line (Page-1440-a, NotFound), the status rail's
+     text, and a phone's body text (NotFound at 390). */
+  --type-caption: 10px;
+  --type-ruler: 9px;
+  --leading-ruler: 13px;
+  --type-rail: 13px;
+  --type-body-phone: 16px;
+  /* The footer (Footer artboard, Page-390-b): the links and small print, the version, and their 390 sizes. */
+  --type-footer: 16px;
+  --type-footer-version: 13px;
+  --type-footer-phone: 14.5px;
+  --type-footer-version-phone: 12px;
+  /* The 404's exits (NotFound artboard): 17 px at weight 600. */
+  --type-exit: 17px;
+  /* The strong weight of the outlined Install button, the skip link and the 404's exits (Nav, Page-1440-a,
+     NotFound). The filled buttons use --weight-title. */
+  --weight-strong: 600;
 
   /* breakpoints: media queries cannot read custom properties, so these record each one and build/checks holds every
      @media width to them. narrow: the 390 layout below it. fluid: 20px margins below it. pair: two-column groups from
@@ -172,6 +190,49 @@
   --pad-tile: 6px 14px;
   --gap-tile-name: 12px;
   --touch-target: 44px;
+  /* The 404 stage's off-grid points (NotFound artboard): the frame's label 102 px down, the row ticks at x 76, the
+     first numeral 82 px down. */
+  --not-found-label-y: 102px;
+  --not-found-ticks-x: 76px;
+  --not-found-rows-y: 82px;
+  /* The rulers (Page-1440-a): a column numeral's 3 px drop, a row numeral's 6 px lift onto its row and its 10 px gap
+     to the edge line. The title block's crosses (Page-1440-a): arms of 4 px either side of a 1 px stroke; the gap
+     between its label's parts, 12 px (10 at 390). */
+  --pad-ruler: 3px;
+  --ruler-lift: 6px;
+  --ruler-gap: 10px;
+  --cross-arm: 4px;
+  --gap-title-label: 12px;
+  --gap-title-label-phone: 10px;
+  /* The command block (Components artboard): 12 px between its parts, the copy button's 5 px 8 px padding; the
+     release filters' 12 px side padding (Releases-1440). */
+  --gap-command: 12px;
+  --pad-copy: 5px 8px;
+  --pad-filter: 12px;
+  /* The skip link (Page-1440-a): its padding and where it lands, 12 px down. */
+  --pad-skip: 10px 14px;
+  --skip-top: 12px;
+  /* The footer (Footer artboard, Page-390-b): the glow 260 px left of the page; the soft light 60 px right of the
+     frame's centre and 502 px down the body (460 at 390); the hero copy's field 130 px up, its frame at (102, 65) and
+     the mascot 195 px up in it; 2 px between links; the small print's 12 px gaps (10 at 390); the caption's 20 px
+     above and 14 px inside (14 and 12 at 390); at 390 the 20 px above a moved row and a heading's 6 px. */
+  --footer-glow-x: -260px;
+  --footer-soft-x: 60px;
+  --footer-soft-y: 502px;
+  --footer-soft-y-phone: 460px;
+  --hero-copy-field-y: -130px;
+  --hero-copy-frame-x: 102px;
+  --hero-copy-frame-y: 65px;
+  --hero-copy-mascot-y: -195px;
+  --gap-footer-links: 2px;
+  --gap-print: 12px;
+  --gap-print-phone: 10px;
+  --gap-caption: 20px;
+  --pad-caption: 14px;
+  --gap-caption-phone: 14px;
+  --pad-caption-phone: 12px;
+  --gap-footer-phone: 20px;
+  --gap-heading-phone: 6px;
   /* The docked bar stacks over the page overlay (.fx), which paints last with no z-index (Page-1440-a: 60). */
   --z-docked-bar: 60;
   --radius-frame: 0;
@@ -188,6 +249,8 @@
   --slide: 380ms;
   --pupil: 520ms;
   --blink: 1100ms;
+  /* How long the copy button says COPIED before it is idle again (HANDOFF, the install section: COPIED for 1.2 s; Motion moment 14). */
+  --copied-hold: 1200ms;
 }
 /* --bp-narrow: the 390 layout. */
 @media (max-width: 1023px) {

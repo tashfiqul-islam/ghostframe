@@ -51,7 +51,7 @@ if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in R
     content: '';
     position: absolute;
     z-index: 1;
-    inset: -5px -4px auto;
+    inset: calc(-1 * var(--cross-arm) - 1px) calc(-1 * var(--cross-arm)) auto;
     height: 9px;
     background:
       linear-gradient(var(--text-2) 0 0) 4px 0 / 1px 9px no-repeat,
@@ -62,7 +62,7 @@ if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in R
   .label {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--gap-title-label);
     min-width: 0;
     color: var(--text);
   }
@@ -80,7 +80,7 @@ if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in R
   .caret {
     width: 6px;
     height: 12px;
-    margin-left: -4px;
+    margin-left: calc(-1 * var(--space-1));
     background: var(--text-2);
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -96,7 +96,7 @@ if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in R
   /* The range fills the rest of the band, so a new range never moves its box (no layout shift). */
   .range {
     flex: 1;
-    margin-left: 12px;
+    margin-left: var(--gap-title-label);
     text-align: right;
     color: var(--text-2);
   }
@@ -104,7 +104,7 @@ if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in R
   @media (max-width: 1023px) {
     .title-block {
       height: 36px;
-      font-size: 10px;
+      font-size: var(--type-caption);
     }
     .title-block::after,
     .caret,
@@ -112,7 +112,7 @@ if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in R
       display: none;
     }
     .label {
-      gap: 10px;
+      gap: var(--gap-title-label-phone);
     }
   }
 </style>

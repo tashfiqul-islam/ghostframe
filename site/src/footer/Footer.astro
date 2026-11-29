@@ -106,8 +106,8 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   }
   .glow i {
     position: absolute;
-    left: -260px;
-    top: 120px;
+    left: var(--footer-glow-x);
+    top: calc(15 * var(--cell-w));
     width: 820px;
     height: 520px;
     background: radial-gradient(closest-side, var(--footer-glow), transparent);
@@ -115,7 +115,7 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   }
   .body {
     position: relative;
-    padding-block: var(--space-7) 56px;
+    padding-block: var(--space-7) calc(7 * var(--cell-w));
   }
   .backdrop {
     position: absolute;
@@ -135,8 +135,8 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   /* Parked 780 px across the 1440 frame (60 px right of its centre) and 502 px down the body. */
   .soft {
     --size: min(1040px, 72.2222cqw);
-    left: calc(50% + 60px);
-    top: 502px;
+    left: calc(50% + var(--footer-soft-x));
+    top: var(--footer-soft-y);
     background: radial-gradient(closest-side, var(--light-soft), var(--light-soft-edge) 55%, transparent);
   }
   /* Parked 700 px across and 110 px down the 1280 x 240 wordmark. */
@@ -173,7 +173,7 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   .hero-copy {
     position: absolute;
     right: 0;
-    top: -8px;
+    top: calc(-1 * var(--cell-w));
     width: 420px;
     height: 300px;
     overflow: hidden;
@@ -183,15 +183,15 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   canvas {
     position: absolute;
     left: 0;
-    top: -130px;
+    top: var(--hero-copy-field-y);
     width: 420px;
     aspect-ratio: 1120 / 1392;
     filter: brightness(1.25);
   }
   .frame {
     position: absolute;
-    left: 102px;
-    top: 65px;
+    left: var(--hero-copy-frame-x);
+    top: var(--hero-copy-frame-y);
     width: 216px;
     height: 168px;
     box-sizing: border-box;
@@ -206,8 +206,8 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   }
   .clip img {
     position: absolute;
-    left: -102px;
-    top: -195px;
+    left: calc(-1 * var(--hero-copy-frame-x));
+    top: var(--hero-copy-mascot-y);
     width: 420px;
     height: auto;
   }
@@ -218,23 +218,23 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     border: 0 solid var(--gold);
   }
   .tl {
-    top: -2px;
-    left: -2px;
+    top: calc(-1 * var(--corner-weight));
+    left: calc(-1 * var(--corner-weight));
     border-width: var(--corner-weight) 0 0 var(--corner-weight);
   }
   .tr {
-    top: -2px;
-    right: -2px;
+    top: calc(-1 * var(--corner-weight));
+    right: calc(-1 * var(--corner-weight));
     border-width: var(--corner-weight) var(--corner-weight) 0 0;
   }
   .bl {
-    bottom: -2px;
-    left: -2px;
+    bottom: calc(-1 * var(--corner-weight));
+    left: calc(-1 * var(--corner-weight));
     border-width: 0 0 var(--corner-weight) var(--corner-weight);
   }
   .br {
-    bottom: -2px;
-    right: -2px;
+    bottom: calc(-1 * var(--corner-weight));
+    right: calc(-1 * var(--corner-weight));
     border-width: 0 var(--corner-weight) var(--corner-weight) 0;
   }
 
@@ -256,7 +256,7 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   .group {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--gap-footer-links);
   }
   .heading {
     margin-bottom: var(--space-2);
@@ -269,7 +269,7 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     display: inline-flex;
     align-items: center;
     min-height: 32px;
-    font-size: 16px;
+    font-size: var(--type-footer);
     color: var(--text);
     text-decoration: none;
     touch-action: manipulation;
@@ -283,15 +283,15 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   .print {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    font-size: 16px;
+    gap: var(--gap-print);
+    font-size: var(--type-footer);
     color: var(--text-2);
   }
   .print .heading {
     margin-bottom: 0;
   }
   .version {
-    font: var(--weight-mono) 13px var(--mono);
+    font: var(--weight-mono) var(--type-footer-version) var(--mono);
   }
   /* Under the small print at 1440: the print column's own 12 px gap above it. */
   .switch {
@@ -299,7 +299,7 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     grid-row: 2;
     display: flex;
     align-items: flex-start;
-    margin-top: 12px;
+    margin-top: var(--gap-print);
   }
 
   .wordmark {
@@ -322,14 +322,14 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     position: relative;
     display: flex;
     justify-content: space-between;
-    margin-top: 20px;
-    padding-top: 14px;
+    margin-top: var(--gap-caption);
+    padding-top: var(--pad-caption);
     border-top: 1px solid var(--line-1);
     background: repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px var(--cell-w)) 0 0 / 100% 4px no-repeat;
   }
   /* The boards set the caption's type on its spans; the row keeps the page's type, so its line is the page's. */
   .caption > span {
-    font: var(--weight-label) 10px var(--mono);
+    font: var(--weight-label) var(--type-caption) var(--mono);
     letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--text-2);
@@ -352,12 +352,12 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
       display: none;
     }
     .body {
-      padding-block: 40px;
+      padding-block: calc(5 * var(--cell-w));
     }
     .soft {
       --size: 1040px;
       left: 50%;
-      top: 460px;
+      top: var(--footer-soft-y-phone);
     }
     .mark {
       --size: 480px;
@@ -382,7 +382,7 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
       grid-template-columns: auto;
     }
     .top:has(.links:target) .print {
-      margin-top: 20px;
+      margin-top: var(--gap-footer-phone);
     }
     .top:has(.links:target) .switch {
       grid-row: 3;
@@ -391,22 +391,22 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
       gap: 0;
     }
     .heading {
-      margin-bottom: 6px;
-      font-size: 10px;
+      margin-bottom: var(--gap-heading-phone);
+      font-size: var(--type-caption);
     }
     .link {
       min-height: 44px;
     }
     .print {
-      gap: 10px;
-      font-size: 14.5px;
+      gap: var(--gap-print-phone);
+      font-size: var(--type-footer-phone);
     }
     .version {
-      font-size: 12px;
+      font-size: var(--type-footer-version-phone);
     }
     .switch {
       grid-column: 1 / -1;
-      margin-top: 20px;
+      margin-top: var(--gap-footer-phone);
     }
     .wordmark {
       aspect-ratio: 350 / 66;
@@ -419,8 +419,8 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     /* Page-390-b: a block row, so its 10 px span sits on the page's 16 px line (the row 34 px tall). */
     .caption {
       display: block;
-      margin-top: 14px;
-      padding-top: 12px;
+      margin-top: var(--gap-caption-phone);
+      padding-top: var(--pad-caption-phone);
       background: none;
     }
   }

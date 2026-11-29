@@ -41,7 +41,7 @@ const rowNumerals = 99
     position: absolute;
     top: var(--nav-h);
     pointer-events: none;
-    font: var(--weight-mono) 9px / 13px var(--mono);
+    font: var(--weight-mono) var(--type-ruler) / var(--leading-ruler) var(--mono);
     color: var(--text-3);
   }
   i {
@@ -73,7 +73,7 @@ const rowNumerals = 99
     column-gap: calc(10 * var(--cell-w) - 3ch - var(--space-1));
     width: calc(100% - 1px + var(--outset));
     height: 13px;
-    padding-top: 3px;
+    padding-top: var(--pad-ruler);
     overflow: hidden;
     counter-reset: numeral -10;
   }
@@ -99,8 +99,8 @@ const rowNumerals = 99
      row: row 10 is 160 px down the page. Each box is as wide as a 3-digit numeral. */
   .row-ruler .numerals {
     position: absolute;
-    top: calc(10 * var(--cell-h) - 6px - var(--nav-h));
-    right: calc(100% + 11px);
+    top: calc(10 * var(--cell-h) - var(--ruler-lift) - var(--nav-h));
+    right: calc(100% + 1px + var(--ruler-gap));
     width: 3ch;
     text-align: right;
     counter-reset: numeral;

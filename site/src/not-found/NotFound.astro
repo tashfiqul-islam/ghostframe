@@ -183,8 +183,8 @@ const [first, second] = notFoundLines
     transform: translate(calc((var(--x) - 816) * 1px), calc((var(--y) - 224) * 1px));
   }
   .inner {
-    left: -816px;
-    top: -128px;
+    left: calc(-102 * var(--cell-w));
+    top: calc(-16 * var(--cell-w));
     width: var(--stage-w);
     height: 704px;
     transform: translate(calc((816 - var(--x)) * 1px), calc((224 - var(--y)) * 1px));
@@ -199,31 +199,31 @@ const [first, second] = notFoundLines
     background: var(--line-1);
   }
   .h {
-    left: -2000px;
+    left: calc(-250 * var(--cell-w));
     width: 5000px;
     height: 1px;
   }
   .v {
-    top: -1000px;
+    top: calc(-125 * var(--cell-w));
     width: 1px;
     height: 3000px;
   }
   .top {
-    top: 128px;
+    top: calc(16 * var(--cell-w));
   }
   .bottom {
-    top: 448px;
+    top: calc(56 * var(--cell-w));
   }
   .left {
-    left: 816px;
+    left: calc(102 * var(--cell-w));
   }
   .right {
-    left: 1232px;
+    left: calc(154 * var(--cell-w));
   }
   .frame {
     position: absolute;
-    left: 816px;
-    top: 128px;
+    left: calc(102 * var(--cell-w));
+    top: calc(16 * var(--cell-w));
     width: 416px;
     height: 320px;
     box-shadow: var(--frame-shadow);
@@ -238,8 +238,8 @@ const [first, second] = notFoundLines
   }
   .ghost {
     position: absolute;
-    left: 1240px;
-    top: 184px;
+    left: calc(155 * var(--cell-w));
+    top: calc(23 * var(--cell-w));
   }
   .corner {
     position: absolute;
@@ -248,37 +248,37 @@ const [first, second] = notFoundLines
     border: 0 solid var(--gold);
   }
   .tl {
-    top: -2px;
-    left: -2px;
+    top: calc(-1 * var(--corner-weight));
+    left: calc(-1 * var(--corner-weight));
     border-width: var(--corner-weight) 0 0 var(--corner-weight);
   }
   .tr {
-    top: -2px;
-    right: -2px;
+    top: calc(-1 * var(--corner-weight));
+    right: calc(-1 * var(--corner-weight));
     border-width: var(--corner-weight) var(--corner-weight) 0 0;
   }
   .bl {
-    bottom: -2px;
-    left: -2px;
+    bottom: calc(-1 * var(--corner-weight));
+    left: calc(-1 * var(--corner-weight));
     border-width: 0 0 var(--corner-weight) var(--corner-weight);
   }
   .br {
-    bottom: -2px;
-    right: -2px;
+    bottom: calc(-1 * var(--corner-weight));
+    right: calc(-1 * var(--corner-weight));
     border-width: 0 var(--corner-weight) var(--corner-weight) 0;
   }
   .label,
   .readout {
     position: absolute;
-    left: 816px;
-    font: var(--weight-label) 10px var(--mono);
+    left: calc(102 * var(--cell-w));
+    font: var(--weight-label) var(--type-caption) var(--mono);
     letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--text-2);
     white-space: nowrap;
   }
   .label {
-    top: 102px;
+    top: var(--not-found-label-y);
     width: 416px;
     height: 12px;
     display: flex;
@@ -298,7 +298,7 @@ const [first, second] = notFoundLines
   }
   .readout {
     /* The artboard's 556 sits the 10 px span on a 16 px line, which drops it 4 px. */
-    top: 464px;
+    top: calc(58 * var(--cell-w));
     padding: var(--pad-readout);
     background: var(--bg);
   }
@@ -306,7 +306,7 @@ const [first, second] = notFoundLines
      right-aligned in 16 px at x 56, the first 82 px down (the artboard's 178). Tick patterns take Border (stack.md). */
   .row-ticks {
     position: absolute;
-    left: 76px;
+    left: var(--not-found-ticks-x);
     top: 0;
     width: 4px;
     height: 704px;
@@ -314,13 +314,13 @@ const [first, second] = notFoundLines
   }
   .rows {
     position: absolute;
-    left: 56px;
-    top: 82px;
+    left: calc(7 * var(--cell-w));
+    top: var(--not-found-rows-y);
     display: flex;
     flex-direction: column;
-    gap: calc(5 * var(--cell-h) - 13px);
+    gap: calc(5 * var(--cell-h) - var(--leading-ruler));
     width: 16px;
-    font: var(--weight-mono) 9px / 13px var(--mono);
+    font: var(--weight-mono) var(--type-ruler) / var(--leading-ruler) var(--mono);
     color: var(--text-3);
     text-align: right;
   }
@@ -332,8 +332,8 @@ const [first, second] = notFoundLines
   .found {
     position: absolute;
     z-index: 1;
-    left: calc(max(0px, (100cqw - var(--stage-w)) / 2) + 1248px);
-    top: 240px;
+    left: calc(max(0px, (100cqw - var(--stage-w)) / 2) + calc(156 * var(--cell-w)));
+    top: calc(30 * var(--cell-w));
     transform-origin: 0 0;
     font: var(--weight-mono) var(--type-nav) var(--mono);
     color: var(--text);
@@ -356,8 +356,8 @@ const [first, second] = notFoundLines
   .copy {
     position: absolute;
     z-index: 1;
-    top: 112px;
-    left: calc(max(0px, (100cqw - var(--stage-w)) / 2) + 80px);
+    top: calc(14 * var(--cell-w));
+    left: calc(max(0px, (100cqw - var(--stage-w)) / 2) + calc(10 * var(--cell-w)));
     width: 560px;
     transform-origin: 0 0;
   }
@@ -407,8 +407,8 @@ const [first, second] = notFoundLines
     align-items: center;
     height: var(--space-6);
     border-top: 1px solid var(--line-1);
-    font-size: 17px;
-    font-weight: 600;
+    font-size: var(--type-exit);
+    font-weight: var(--weight-strong);
     color: var(--text);
     text-decoration: none;
     touch-action: manipulation;
@@ -440,12 +440,12 @@ const [first, second] = notFoundLines
       transform: scale(var(--k));
     }
     .copy {
-      top: calc(112px * var(--k));
-      left: calc(80px * var(--k));
+      top: calc(14 * var(--cell-w) * var(--k));
+      left: calc(10 * var(--cell-w) * var(--k));
     }
     .found {
-      top: calc(240px * var(--k));
-      left: calc(1248px * var(--k));
+      top: calc(30 * var(--cell-w) * var(--k));
+      left: calc(156 * var(--cell-w) * var(--k));
     }
   }
   /* --bp-narrow: the copy in the 390 column, then the stage's 1320 px from x = 80 scaled to the column. */
@@ -491,7 +491,7 @@ const [first, second] = notFoundLines
       font-size: var(--type-display-phone);
     }
     .text {
-      font-size: 16px;
+      font-size: var(--type-body-phone);
     }
   }
 </style>

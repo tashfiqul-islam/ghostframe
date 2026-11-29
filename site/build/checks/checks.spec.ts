@@ -23,7 +23,7 @@ const shipped = Object.fromEntries(BRAND_FILES.map(p => [`public/brand/${p}`, br
 const pages = {
   'dist/index.html': '<h1>ghostframe</h1><p>v1.0.0</p><code>/plugin install ghostframe@ghostframe</code>',
   'src/styles/tokens.css': ':root { --gold: #ffc83d; }',
-  'src/parts/a.css': '.a { color: var(--gold); }'
+  'src/page/a.css': '.a { color: var(--gold); }'
 }
 const clean = { ...pages, ...shipped }
 
@@ -75,7 +75,7 @@ describe('checkSite', () => {
   test('names hand-written JavaScript anywhere in site/ except the build output and installed packages', () => {
     const site = siteWith({
       ...clean,
-      'src/parts/old.js': '',
+      'src/page/old.js': '',
       'tests/helper.mjs': '',
       'build/x.cjs': '',
       'src/Island.jsx': '',
@@ -86,23 +86,36 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual([
       'build/x.cjs: hand-written JavaScript; the site is TypeScript only (ADR 0023)',
       'src/Island.jsx: hand-written JavaScript; the site is TypeScript only (ADR 0023)',
-      'src/parts/old.js: hand-written JavaScript; the site is TypeScript only (ADR 0023)',
+      'src/page/old.js: hand-written JavaScript; the site is TypeScript only (ADR 0023)',
       'tests/helper.mjs: hand-written JavaScript; the site is TypeScript only (ADR 0023)'
     ])
   })
 
   test('names a stylesheet that uses a token tokens.css does not declare', () => {
-    const site = siteWith({ ...clean, 'src/parts/b.astro': '<style>.b { color: var(--golden); }</style>' })
-    expect(checkSite({ site, repo })).toEqual(['src/parts/b.astro: undeclared token --golden'])
+    const site = siteWith({ ...clean, 'src/page/b.astro': '<style>.b { color: var(--golden); }</style>' })
+    expect(checkSite({ site, repo })).toEqual(['src/page/b.astro: undeclared token --golden'])
+  })
+
+  test('names a raw design value in a stylesheet or an .astro style, and leaves tokens.css and markup alone', () => {
+    const site = siteWith({
+      ...clean,
+      'src/styles/tokens.css': ':root { --gold: #ffc83d; --space-2: 8px; }',
+      'src/page/d.css': '.d { margin-top: 12px; color: var(--gold); }',
+      'src/page/E.astro': '<p style="x">12px</p><style>.e { padding: var(--space-2); font-weight: 600; }</style>'
+    })
+    expect(checkSite({ site, repo })).toEqual([
+      'src/page/E.astro: raw 600 in "font-weight: 600"; take it from tokens.css',
+      'src/page/d.css: raw 12px in "margin-top: 12px"; take it from tokens.css'
+    ])
   })
 
   test('names a stylesheet whose media width is not a --bp token', () => {
     const site = siteWith({
       ...clean,
       'src/styles/tokens.css': ':root { --gold: #ffc83d; --bp-phone: 767px; }',
-      'src/parts/c.astro': '<style>@media (max-width: 768px) { .c { color: var(--gold); } }</style>'
+      'src/page/c.astro': '<style>@media (max-width: 768px) { .c { color: var(--gold); } }</style>'
     })
-    expect(checkSite({ site, repo })).toEqual(['src/parts/c.astro: breakpoint 768px is not a --bp-* token in tokens.css'])
+    expect(checkSite({ site, repo })).toEqual(['src/page/c.astro: breakpoint 768px is not a --bp-* token in tokens.css'])
   })
 })
 
