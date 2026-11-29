@@ -17,6 +17,8 @@ exclude = ["docs/design/history/**", "docs/development/plans/**", "tools/mockgen
 # Impeccable's DESIGN.md format: a name in the frontmatter and a title, a bold North Star line, and the "Do:" and
 # "Don't:" headings its tools parse.
 "site/DESIGN.md" = ["MD025", "MD036", "MD026"]
+# A CLAUDE.md opens with `@AGENTS.md`, Claude Code's import of the AGENTS.md beside it, not with a heading.
+"**/CLAUDE.md" = ["MD041"]
 
 [MD033]
 # A <picture> switches a diagram between its dark and light versions; nothing else needs HTML.
