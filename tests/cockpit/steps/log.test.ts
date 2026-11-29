@@ -180,3 +180,18 @@ test('a call the person`s Esc cut is `interrupted`, never a failure: the engine`
   expect(log.steps[0]).toMatchObject({ result: 'interrupted', mark: '' })
   expect(isShownFailure(log.steps, 0)).toBe(false)
 })
+
+test('pin: Claude Code 2.1.332`s exact cut-call answer reads `interrupted`; a near miss stays a failure', () => {
+  // The engine's wording, verbatim, as the live step 8 saw it. If an engine update changes it, the live step 8 check
+  // `the cut call draws no failure row` fails: update this sentence and INTERRUPTED in results.ts together.
+  const ENGINE = "The user doesn't want to take this action right now. STOP what you are doing and wait for the user to tell you how to proceed."
+  const settle = (text: string) => {
+    const log = startStep(newTurn(newLog(null, null), 't1', 0), { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, at: 1_000 })
+
+    return settleStep(log, { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, outcome: { isError: true, text }, at: 2_000 }).steps[0]
+  }
+
+  expect(settle(ENGINE)).toMatchObject({ result: 'interrupted', mark: '' })
+  // A shell's own error that only resembles it is a failure, as before.
+  expect(settle('Exit code 1\nerror: the user does not want this action')).toMatchObject({ mark: '✕' })
+})

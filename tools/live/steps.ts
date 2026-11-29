@@ -640,6 +640,11 @@ const interrupted: Suite = {
     await s.key('esc')
     const cap = eight.keep(await s.waitSettled(c => /Interrupted/.test(textOf(c)), 60_000, 'the interrupt').then(async () => s.capture('step8-interrupted')))
     const pill = pillOf(cap)
+    // The pin on the engine's wording (results.ts INTERRUPTED, log.test.ts): a cut call reads `interrupted`, so it draws
+    // no failure row and no failure card. Claude Code changing its words for a cut call brings them back.
+    const misread = rowsMatching(leftRows(cap), /still failing|doesn't want to take this action|×  \w+ .*\bfailed\b/)
+
+    eight.expect('the cut call draws no failure row or card: the engine`s cut-call words still read `interrupted`', misread.length === 0, quote(misread))
 
     if (layoutOf(cap).pane === undefined) {
       // The running step's group carries the engine's interrupt row (7.14): Cockpit draws it on the spine.
