@@ -133,7 +133,8 @@ function timed(steps: readonly LogStep[], details: readonly StepDetail[], starte
   return steps.map(s => {
     const d = details.find(x => x.id === s.id)
     const start = d !== undefined && startedAt !== null ? Math.max(0, d.startAt - startedAt) : s.clock
-    const end = s.isRunning ? undefined : d?.ms === null || d?.ms === undefined ? s.clock : start + d.ms
+    // A command run in the background ends where its notice said, not where its call returned (8.3).
+    const end = s.isRunning ? undefined : s.ranMs !== undefined ? start + s.ranMs : d?.ms === null || d?.ms === undefined ? s.clock : start + d.ms
 
     return { step: s, start, end }
   })

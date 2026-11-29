@@ -36,7 +36,7 @@ test('a background command`s step reads in background, still running, and the tu
 
 test('its notice settles it: exit 0 and how long it ran; exit 1 is a failed step, its key the command`s', () => {
   const ok = endBackground(endTurn(launched(), 0, false, 3_000), 'b1', 0, 8_000, 9_000)
-  expect(ok.steps[0]).toMatchObject({ isRunning: false, result: 'exit 0 · 8s', mark: '' })
+  expect(ok.steps[0]).toMatchObject({ isRunning: false, result: 'exit 0 · 8s', mark: '', ranMs: 8_000 })
 
   const red = endBackground(endTurn(launched(), 0, false, 3_000), 'b1', 1, 8_000, 9_000)
   expect(red.steps[0]).toMatchObject({ isRunning: false, result: 'exit 1 · 8s', mark: '✕' })

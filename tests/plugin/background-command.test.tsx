@@ -59,6 +59,7 @@ for (const exit of [0, 1]) {
     const rows = (await paneRows($)).join('\n')
     expect(rows).toMatch(new RegExp(`exit ${exit} · 8s`))
     expect(rows).not.toMatch(/in background/)
-    expect(rows).toMatch(exit === 0 ? /✓/ : /×/)
+    // Its status: the outcome and how long the command ran, as its result says (8s), not its call's moment.
+    expect(rows).toMatch(exit === 0 ? /✓ +8s/ : /× +8s/)
   })
 }

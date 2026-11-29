@@ -489,7 +489,7 @@ export function endBackground(log: StepLog, call: string, exit: number | null, m
     const result = `${exit === null ? 'stopped' : `exit ${exit}`} · ${duration(took)}`
     const isGatePass = exit === 0 && ((row.kind === 'shell' && isGateCommand(row.subject)) || (row.kind === 'test' && keyOf(row.key).target === ''))
 
-    return steps.with(i, { ...row, isRunning: false, result, mark: exit === 0 ? '' : '✕', ...(isGatePass ? { gate: true as const } : {}) })
+    return steps.with(i, { ...row, isRunning: false, result, mark: exit === 0 ? '' : '✕', ranMs: took, ...(isGatePass ? { gate: true as const } : {}) })
   }
   const own = settle(log.steps)
 
