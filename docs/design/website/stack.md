@@ -370,9 +370,10 @@ input (the `site-input` area) or to the workflow turns it on. Its steps, named a
 5. **Check the site**: `mise run //site:check`, the same command a person runs. Chrome is the runner's own; no browser
    download.
 
-Measured on Linux (run 46248286208): the job took 5 min 1 s, 4 min 44 s of it in the check step. That is over the 4-minute
-budget this section first stated, so the budget is now 5 minutes; the job's `timeout-minutes: 8` stands. The
-`ci.yml` comment still says 4 minutes.
+The budget is 4 minutes. Measured on Linux (run 46248286208), the job took 5 min 1 s (4 min 44 s in the check step),
+over the budget. The cause is the three Lighthouse runs per page and preset (the median of three, at the owner's
+request), which roughly tripled the Lighthouse step. The owner decides whether the budget or the step changes; the
+job's `timeout-minutes: 8` stands.
 
 ## The walking skeleton
 
