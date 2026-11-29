@@ -6,6 +6,7 @@ import { receiptRow } from '../../../hooks/cockpit/rows/left'
 import { receiptCounts } from '../../../hooks/cockpit/rows/receipt'
 import { TOKEN } from '../../../hooks/shared/look/palette'
 import { parseTests } from '../../../hooks/shared/calls/tests'
+import { TEST_CMD } from '../../../hooks/shared/calls/describe'
 import type { Receipt, StepLog } from '../../../types'
 
 // The receipt's verdict (13.1, 7.12): a turn is FAILED only when its work failed: a check still failing (a test, a
@@ -240,6 +241,14 @@ test('13.1: a test run under `timeout` is a test step, and red-then-green ends D
   const r = receipt([bash('timeout 600 bun test tests/a.test.ts', RED), bash('bun test tests/a.test.ts', GREEN)])
 
   expect(r).toMatchObject({ state: 'done', fixed: 1 })
+})
+
+// The backtracking guard for this pattern runs under Bun, in tools/properties/describe.spec.ts: this sandbox's regex
+// engine does not backtrack the way the hooks' runtime does.
+test('13.1: `timeout` and its options before a test runner make a test step', () => {
+  for (const cmd of ['timeout -k 5 60 bun test', 'timeout -s KILL 60 bun test', 'timeout -k5 60 bun test', 'timeout --preserve-status 60 bun test'])
+    expect(TEST_CMD.test(cmd)).toBe(true)
+  expect(TEST_CMD.test('timeout -k 5 60 ls tests')).toBe(false)
 })
 
 test('test summaries: deno test and go test are read', () => {

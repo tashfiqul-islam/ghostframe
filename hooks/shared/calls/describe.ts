@@ -10,10 +10,11 @@ import { obj, s } from './fields'
  * `bash -c "`), a launcher (`npx`, `bunx`, `uvx`, `pnpm exec`, `npm run`, `bun run`,
  * `uv run`, `poetry run`, `pipenv run`, `python -m`…) and a path (`./node_modules/.bin/`).
  * Group 1 is the runner. A name in an argument (`cat vitest.config.ts`, `npm i -D jest`)
- * is not one.
+ * is not one. `timeout`'s options read one way only: `-k`/`-s` then a value that is no
+ * option, or any other option; two readings of ` -k -x` made a failed match exponential.
  */
 export const TEST_CMD: RegExp =
-  /(?:^|&&|\|\||[;|(\n])\s*(?:(?:\w+=\S*|time|env|sudo|exec|nohup)\s+|timeout(?:\s+-[ks]\s+\S+|\s+-\S+)*\s+\d\S*\s+|nice(?:\s+-n\s+\S+)?\s+|(?:ba|z|da)?sh\s+-c\s+["']?)*(?:(?:npx|bunx|uvx|pnpm\s+exec|pnpm|yarn|npm\s+run|bun\s+run|bun|uv\s+run|poetry\s+run|pipenv\s+run|python3?\s+-m)\s+)?(?:[\w.~-]*\/)*(vitest|jest|pytest|playwright\s+test|bun\s+test|claude\s+plugin\s+test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+test|cargo\s+test|go\s+test|dotnet\s+test|deno\s+test|mocha)\b(?![./])/
+  /(?:^|&&|\|\||[;|(\n])\s*(?:(?:\w+=\S*|time|env|sudo|exec|nohup)\s+|timeout(?:\s+-[ks]\s+[^\s-]\S*|\s+-(?![ks]\s)\S+)*\s+\d\S*\s+|nice(?:\s+-n\s+\S+)?\s+|(?:ba|z|da)?sh\s+-c\s+["']?)*(?:(?:npx|bunx|uvx|pnpm\s+exec|pnpm|yarn|npm\s+run|bun\s+run|bun|uv\s+run|poetry\s+run|pipenv\s+run|python3?\s+-m)\s+)?(?:[\w.~-]*\/)*(vitest|jest|pytest|playwright\s+test|bun\s+test|claude\s+plugin\s+test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+test|cargo\s+test|go\s+test|dotnet\s+test|deno\s+test|mocha)\b(?![./])/
 // The engine's own denial messages only; a shell's `Permission denied` is an ordinary error.
 export const DENIED: RegExp = /doesn't want to proceed|user (denied|rejected)|^\s*Permission to use .+ has been denied/im
 

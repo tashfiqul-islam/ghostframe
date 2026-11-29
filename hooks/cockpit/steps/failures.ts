@@ -345,7 +345,8 @@ export function negativeAnswer(
   if (exit !== 1 || (stderr !== undefined && stderr.trim().length > 0)) return undefined
 
   const chain = statementsOf(stripCd(command).command, false)
-  const last = (chain.at(-1) ?? '').replace(shell === 'pwsh' ? PS_ASSIGNMENT : /^$/, '')
+  const tail = chain.at(-1) ?? ''
+  const last = shell === 'pwsh' ? tail.replace(PS_ASSIGNMENT, '') : tail
   const stage = statementsOf(last).at(-1) ?? ''
   const words = unwrapped(withoutRedirects(wordsOf(stage)).filter((w, i, all) => !(isAssignment(w) && all.slice(0, i).every(isAssignment))))
   const program = (words[0] ?? '')
