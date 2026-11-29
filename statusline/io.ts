@@ -4,7 +4,7 @@
 // The caches and the log live in a per-user cache folder, never the shared temp folder (SECURITY.md, T7): another
 // user on the machine can neither plant a file there nor read one, and a file the current user does not own is
 // ignored all the same.
-import { appendFileSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, posix, win32 } from 'node:path'
 
@@ -129,14 +129,40 @@ export function debug(msg: string): void {
   }
 }
 
-// Writes whole files only, so a reader in another session never sees half of one: a new temp file (never an existing
-// one, `wx`), readable only by this user, renamed over the old.
-function writeAtomic(path: string, text: string): void {
+/** How often, and how far apart, a rename refused by a reader is tried again: up to 200 ms in all. Only Windows refuses one. */
+const RENAME_TRIES = 20
+const RENAME_WAIT_MS = 10
+
+/**
+ * Writes a whole file only, so a reader in another session never sees half of one: a new temp file (never an existing
+ * one, `wx`), readable only by this user, renamed over the old. Windows refuses that rename (EPERM, EBUSY or EACCES)
+ * while another process has the old file open, as a render reading it does, so it is tried again for a moment; if it
+ * still fails, the temp file is removed and the error thrown, and the caller's next write tries again.
+ * @param path the file
+ * @param text its new contents
+ */
+export function writeAtomic(path: string, text: string): void {
   const tmp = `${path}.${process.pid}.tmp`
 
   ensureDir(join(path, '..'))
   writeFileSync(tmp, text, { flag: 'wx', mode: 0o600 })
-  renameSync(tmp, path)
+  for (let tries = 1; ; tries++) {
+    try {
+      renameSync(tmp, path)
+
+      return
+    } catch (e) {
+      const code = typeof e === 'object' && e !== null && 'code' in e ? e.code : undefined
+      const isHeld = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
+
+      if (!isHeld || tries >= RENAME_TRIES) {
+        rmSync(tmp, { force: true })
+        throw e
+      }
+      debug(`rename ${path}: ${String(code)}, try ${tries} of ${RENAME_TRIES}`)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS)
+    }
+  }
 }
 
 /**

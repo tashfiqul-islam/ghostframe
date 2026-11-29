@@ -1,12 +1,12 @@
 // The status line's I/O: git's answer, the rate-limit cache across sessions, the icons setting, colour depth.
 import { describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { ansi, depthOf, xterm256 } from './ansi.ts'
 import { factsOf, limitsOf } from './facts.ts'
-import { cacheDir, dirtyOf, gitOf, headOf, iconsOn, isOwnFile, readLimits, refreshGit, spawnRefresh, writeLimits } from './io.ts'
+import { cacheDir, dirtyOf, gitOf, headOf, iconsOn, isOwnFile, readLimits, refreshGit, spawnRefresh, writeAtomic, writeLimits } from './io.ts'
 import { len, render } from './render.ts'
 import { NORMAL, PRESSURE } from './samples.ts'
 import type { Seg } from './render.ts'
@@ -75,6 +75,31 @@ describe('git', () => {
     expect(gitOf(r, Date.now(), cache, spawnRefresh(join(import.meta.dir, 'main.ts')))?.dirty).toBe(false)
     for (let i = 0; i < 100 && gitOf(r, Date.now(), cache, () => undefined)?.dirty !== true; i++) await Bun.sleep(50)
     expect(gitOf(r, Date.now(), cache, () => undefined)).toEqual({ branch: 'main', dirty: true })
+  })
+
+  // Windows refuses to rename over a file another process has open (EPERM): a render reading the cache file, or a
+  // poll, while the refresh writes its answer. The answer was lost, and no refresh was asked for again for 10 s.
+  test('a cache write goes through while another process holds the file open for a moment', async () => {
+    const path = join(fresh(), 'git-0000000a.json')
+
+    writeAtomic(path, '{"asked":1}')
+    // A reader that opens the file, says so at once (an unbuffered write), keeps it open 60 ms, and closes it.
+    const reader = Bun.spawn(
+      [
+        process.execPath,
+        '-e',
+        'const fs = require("node:fs"); const fd = fs.openSync(process.argv[1], "r"); fs.writeSync(1, "open\\n"); Bun.sleepSync(60); fs.closeSync(fd)',
+        path
+      ],
+      { stdout: 'pipe' }
+    )
+    const said = await reader.stdout.getReader().read()
+
+    expect(new TextDecoder().decode(said.value)).toContain('open')
+    writeAtomic(path, '{"at":2}')
+    await reader.exited
+    expect(readFileSync(path, 'utf8')).toBe('{"at":2}')
+    expect(readdirSync(join(path, '..')).filter(f => f.endsWith('.tmp'))).toEqual([])
   })
 
   test('a .git file naming a git folder that is gone is no branch, never the parent repository’s', () => {
