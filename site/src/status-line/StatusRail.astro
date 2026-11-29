@@ -79,8 +79,8 @@ const tiles = [statusRail.context, statusRail.fiveHour, statusRail.week]
   .what {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-inline: 30px var(--space-4);
+    gap: var(--gap-tile);
+    margin-inline: var(--gap-slot) var(--space-4);
     white-space: nowrap;
   }
   .what span,
@@ -97,14 +97,14 @@ const tiles = [statusRail.context, statusRail.fiveHour, statusRail.week]
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 6px 14px;
+    gap: var(--gap-tile);
+    padding: var(--pad-tile);
     border-left: 1px solid var(--tile-edge);
     background: var(--surface-2);
     white-space: nowrap;
   }
   .name {
-    margin-left: 12px;
+    margin-left: var(--gap-tile-name);
     text-transform: uppercase;
   }
   /* An empty meter: the segments, none filled. */
@@ -118,7 +118,7 @@ const tiles = [statusRail.context, statusRail.fiveHour, statusRail.week]
       flex-basis: 100%;
     }
     .tile {
-      padding-inline: 10px;
+      padding-inline: var(--space-2);
     }
     .name {
       margin-left: var(--space-2);

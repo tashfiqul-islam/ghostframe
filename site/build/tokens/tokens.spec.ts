@@ -185,7 +185,20 @@ const artboardValues = {
   // rgba(0,0,0,.9), the heading at 72px.
   '--frame-edge': 'rgba(236, 234, 242, 0.18)',
   '--frame-shadow': '0 32px 64px -24px rgba(0, 0, 0, 0.9)',
-  '--type-not-found': '72px'
+  '--type-not-found': '72px',
+  // NotFound.dc.html spacing: the terminal line's margin-top 28px, the text's 20px, the prompt's "&nbsp; " at 17px,
+  // the readout's padding 2px 6px, the found link's 6px 0 4px; the rail's 30px spacer after the slot, 6px gaps,
+  // a tile's padding 6px 14px and its name's margin-left 12px. HANDOFF section 9: 44 x 44 touch targets below 1024.
+  '--gap-terminal': '28px',
+  '--gap-text': '20px',
+  '--gap-prompt': '0.6em',
+  '--pad-readout': '2px 6px',
+  '--pad-found': '6px 0 4px',
+  '--gap-slot': '30px',
+  '--gap-tile': '6px',
+  '--pad-tile': '6px 14px',
+  '--gap-tile-name': '12px',
+  '--touch-target': '44px'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {

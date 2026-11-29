@@ -58,6 +58,45 @@ test.describe('the search frame', () => {
     await expect(found(page)).toBeHidden()
   })
 
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true })
+    test('at 1280 follows a touch, and a lifting finger leaves the frame where it found the ghost', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.goto('/404.html')
+      await expect(readout(page)).toHaveText(readoutOf(102, 14))
+      const stage = await page.locator('[data-search-stage]').boundingBox()
+      if (!stage) throw new Error('the 404 has no search stage')
+      const k = stage.width / 1440
+      const touch = { pointerType: 'touch', bubbles: true, clientX: stage.x + 1144 * k, clientY: stage.y + (304 - 96) * k }
+      const board = page.locator('[data-search-board]')
+      await board.dispatchEvent('pointermove', touch)
+      await expect(readout(page)).toHaveText(readoutOf(117, 9))
+      await expect(found(page)).toBeVisible()
+      await board.dispatchEvent('pointerleave', touch)
+      await expect(readout(page)).toHaveText(readoutOf(117, 9))
+      await expect(found(page)).toBeVisible()
+    })
+  })
+
+  for (const width of [390, 768]) {
+    test(`at ${width} the found link is a full-size target, focusable once found`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/404.html')
+      await expect(found(page)).toBeHidden()
+      // Scroll first: a scroll under a still mouse moves the frame too, and focus would scroll the link into view.
+      await page.locator('[data-found-link]').evaluate(link => link.scrollIntoView({ block: 'center' }))
+      await pointAt(page, 1144, 304)
+      await expect(found(page)).toBeVisible()
+      await expect(found(page)).toHaveAttribute('tabindex', '0')
+      const box = await found(page).boundingBox()
+      if (!box) throw new Error('the found link has no box')
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      await found(page).focus()
+      await expect(found(page)).toBeFocused()
+    })
+  }
+
   test('under reduced motion starts on the ghost, found, and stays there', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.emulateMedia({ reducedMotion: 'reduce' })

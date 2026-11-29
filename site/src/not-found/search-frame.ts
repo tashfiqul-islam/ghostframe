@@ -17,8 +17,8 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 
 export function wireSearchFrame(stage: HTMLElement): void {
   const board = stage.closest<HTMLElement>('[data-search-board]')
-  const link = stage.querySelector<HTMLAnchorElement>('[data-found-link]')
-  const readout = stage.querySelector<HTMLElement>('[data-frame-readout]')
+  const link = board?.querySelector<HTMLAnchorElement>('[data-found-link]')
+  const readout = board?.querySelector<HTMLElement>('[data-frame-readout]')
   const template = readout?.dataset['frameReadout']
   if (!board || !link || !readout || !template) throw new Error('the search stage needs its board, found link and readout')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -27,7 +27,7 @@ export function wireSearchFrame(stage: HTMLElement): void {
     stage.style.setProperty('--x', String(x))
     stage.style.setProperty('--y', String(y))
     const found = x <= GHOST.left && x + FRAME.width >= GHOST.right && y <= GHOST.top && y + FRAME.height >= GHOST.bottom
-    stage.toggleAttribute('data-found', found)
+    board.toggleAttribute('data-found', found)
     link.tabIndex = found ? 0 : -1
     readout.textContent = template.replace('{col}', String(x / 8)).replace('{row}', String(y / 16))
   }

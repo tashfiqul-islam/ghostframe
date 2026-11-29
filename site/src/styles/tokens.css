@@ -155,6 +155,19 @@
   --corner-nav: 6px;
   --corner-nav-weight: 1.5px;
   --corner-dock: 12px;
+  /* The 404 (NotFound artboard): the gaps above the terminal line and the text, the room after a prompt mark (a no-break
+     space and a space), the readout's and the found link's padding; the status rail's gap after the slot, between a
+     tile's rows, inside a tile and before its name. HANDOFF section 9: a touch target below 1024. */
+  --gap-terminal: 28px;
+  --gap-text: 20px;
+  --gap-prompt: 0.6em;
+  --pad-readout: 2px 6px;
+  --pad-found: 6px 0 4px;
+  --gap-slot: 30px;
+  --gap-tile: 6px;
+  --pad-tile: 6px 14px;
+  --gap-tile-name: 12px;
+  --touch-target: 44px;
   /* The docked bar stacks over the page overlay (.fx), which paints last with no z-index (Page-1440-a: 60). */
   --z-docked-bar: 60;
   --radius-frame: 0;
