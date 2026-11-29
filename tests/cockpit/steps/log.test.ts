@@ -195,3 +195,20 @@ test('pin: Claude Code 2.1.332`s exact cut-call answer reads `interrupted`; a ne
   // A shell's own error that only resembles it is a failure, as before.
   expect(settle('Exit code 1\nerror: the user does not want this action')).toMatchObject({ mark: '✕' })
 })
+
+test('a call Esc cut at its permission dialog is `interrupted`, not denied: the abort decides, not the words (7.14, 13.8)', () => {
+  // Esc while the call waits on its dialog: the engine answers with its rejection, the same words as the person's
+  // `No`. Only the call's aborted signal tells them apart; Cockpit's tool.call hook marks the outcome `isCut`.
+  const rejected =
+    "The user doesn't want to proceed with this tool use. The tool use was rejected. STOP what you are doing and wait for the user to tell you how to proceed."
+  const settle = (outcome: Parameters<typeof settleStep>[1]['outcome']) => {
+    const log = startStep(newTurn(newLog(null, null), 't1', 0), { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, at: 1_000 })
+
+    return settleStep(log, { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, outcome, at: 2_000 }).steps[0]
+  }
+
+  expect(settle({ deny: rejected, isCut: true })).toMatchObject({ result: 'interrupted', mark: '' })
+  expect(settle({ deny: rejected, isCut: true })?.state).toBeUndefined()
+  // The person's own `No`: no abort, a denial as before (13.8).
+  expect(settle({ deny: rejected })).toMatchObject({ result: 'denied', state: 'denied' })
+})
