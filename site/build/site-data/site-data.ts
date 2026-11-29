@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { z } from 'astro/zod'
 import { type Facts, readFacts } from '../facts/facts'
 import { type Release, readReleases } from '../release-notes/releases'
 
@@ -52,6 +53,27 @@ export function lastChanged(repo: string, paths: readonly string[]): string {
 }
 
 let cached: SiteData | undefined
+
+/**
+ * The handoff files whose strings the font subsets must cover (build/fonts): the demo's session and the page's copy,
+ * which later pieces set. Only the fonts task reads them, so it lists them as sources; the build does not.
+ */
+export const GLYPH_INPUTS = ['docs/design/website/handoff/build/session.ts', 'docs/design/website/handoff/build/content.ts'] as const
+
+/** The text of each GLYPH_INPUTS file in the repository at `repo`, in that order. Throws, naming the file, when one is missing. */
+export function readGlyphInputs(repo: string): string[] {
+  return GLYPH_INPUTS.map(input => {
+    if (!existsSync(join(repo, input))) throw new Error(`glyph input ${input} is missing`)
+    return readFileSync(join(repo, input), 'utf8')
+  })
+}
+
+const misePins = z.object({ tools: z.object({ bun: z.string() }) })
+
+/** The Bun version the repository's mise.toml pins, its one pin (package.json's engines.bun repeats it). */
+export function readBunPin(repo: string): string {
+  return misePins.parse(Bun.TOML.parse(readFileSync(join(repo, 'mise.toml'), 'utf8'))).tools.bun
+}
 
 /** The repository root: site/'s parent, since the build runs from site/. */
 export function siteRepo(): string {

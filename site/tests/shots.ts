@@ -1,7 +1,8 @@
 // Screenshots of every state PR 1 built, each beside the same frame of its artboard, for the design review.
 // Usage, after `mise run build`: bun tests/shots.ts [outDir]. It builds nothing: it serves dist/ with tests/serve.ts on a
 // free port (never 4400, the browser tests' port), drives Chrome, and writes <state>-<width>-site.png and
-// <state>-<width>-ref.png. The reference pages are read from the owner's main checkout (GF_REFERENCE overrides it).
+// <state>-<width>-ref.png. GF_REFERENCE names the folder of reference pages (docs/design/website/reference in a
+// checkout that has them); there is no default.
 import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -9,7 +10,9 @@ import { chromium, type Browser, type Page } from '@playwright/test'
 
 const site = join(import.meta.dir, '..')
 const outDir = resolve(site, Bun.argv[2] ?? '../.superpowers/sdd/pr-1/shots/final')
-const referenceDir = Bun.env['GF_REFERENCE'] ?? 'D:/Projects/ghostframe/docs/design/website/reference'
+const referenceEnv = Bun.env['GF_REFERENCE']
+if (!referenceEnv) throw new Error('set GF_REFERENCE to the folder of reference pages (docs/design/website/reference)')
+const referenceDir: string = referenceEnv
 if (!existsSync(join(referenceDir, 'Nav.html'))) throw new Error(`no reference pages in ${referenceDir}: set GF_REFERENCE`)
 if (!existsSync(join(site, 'dist', 'index.html'))) throw new Error('no dist/index.html: run `mise run build` first')
 

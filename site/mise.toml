@@ -107,7 +107,7 @@ env = { CHROME_PATH = "{% if get_env(name='CHROME_PATH', default='') != '' %}{{ 
 sources = ["dist/**/*", "tests/**/*", "package.json", "bun.lock"]
 
 [tasks.shots]
-description = "Screenshot every built state beside its artboard (needs a build and the owner's reference pages)"
+description = "Screenshot every built state beside its artboard (needs a build, and GF_REFERENCE naming the reference pages)"
 # Not part of `check`: the reference pages live in the owner's main checkout, not in the repository. No sources: it
 # writes outside site/ (the folder given as an argument, ../.superpowers/sdd/pr-1/shots/final by default).
 run = "bun tests/shots.ts"
@@ -115,7 +115,14 @@ run = "bun tests/shots.ts"
 [tasks.fonts]
 description = "Rebuild the font subsets, coverage.json and src/styles/fonts.css (needs mise's fontTools and the network)"
 run = "bun build/fonts/subset.ts"
-sources = ["build/fonts/glyphs.ts", "build/fonts/subset.ts", "src/content/words.ts"]
+# The handoff files are GLYPH_INPUTS (build/site-data); build/checks/tasks.spec.ts holds this list to it.
+sources = [
+  "build/fonts/glyphs.ts",
+  "build/fonts/subset.ts",
+  "src/content/words.ts",
+  "../docs/design/website/handoff/build/session.ts",
+  "../docs/design/website/handoff/build/content.ts"
+]
 outputs = ["public/fonts/**/*", "src/styles/fonts.css"]
 
 [tasks.check]

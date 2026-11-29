@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { planOf } from '../../../tools/ci/map'
-import { BRAND_FILES, SITE_INPUTS, lastChanged, readSiteData } from './site-data'
+import { BRAND_FILES, GLYPH_INPUTS, SITE_INPUTS, lastChanged, readBunPin, readGlyphInputs, readSiteData } from './site-data'
 
 const fixture = join(import.meta.dir, 'fixtures', 'repo')
 
@@ -34,6 +34,32 @@ describe('readSiteData, brand files', () => {
     cpSync(fixture, repo, { recursive: true })
     rmSync(join(repo, 'docs/design/brand/icons/apple-touch-icon.png'))
     expect(() => readSiteData(repo)).toThrow('brand file docs/design/brand/icons/apple-touch-icon.png is missing')
+  })
+})
+
+describe('readGlyphInputs', () => {
+  test('reads each handoff file whose strings the font subsets cover, in GLYPH_INPUTS order', () => {
+    expect(readGlyphInputs(fixture)).toEqual(["export const line = '✓ done'\n", "export const boot = 'ghostframe --attach'\n"])
+  })
+
+  test('fails, naming the file, when one is missing', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'site-data-'))
+    cpSync(fixture, repo, { recursive: true })
+    rmSync(join(repo, GLYPH_INPUTS[1]))
+    expect(() => readGlyphInputs(repo)).toThrow(`glyph input ${GLYPH_INPUTS[1]} is missing`)
+  })
+})
+
+describe('readBunPin', () => {
+  test("is the Bun version the repository's mise.toml pins", () => {
+    expect(readBunPin(fixture)).toBe('1.2.3')
+  })
+
+  test('fails when mise.toml pins no Bun', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'site-data-'))
+    cpSync(fixture, repo, { recursive: true })
+    writeFileSync(join(repo, 'mise.toml'), '[tools]\n')
+    expect(() => readBunPin(repo)).toThrow()
   })
 })
 

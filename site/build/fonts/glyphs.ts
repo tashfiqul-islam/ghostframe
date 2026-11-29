@@ -1,10 +1,7 @@
 // The code points the font subsets keep, and which file sets which. subset.ts builds the files from this; the tests hold
 // the built pages to it. Facts (versions, commands) come from the repository and are ASCII, so they need nothing here.
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readGlyphInputs, siteRepo } from '#build/site-data/site-data'
 import { words } from '../../src/content/words'
-
-const handoff = join(import.meta.dirname, '..', '..', '..', 'docs', 'design', 'website', 'handoff', 'build')
 
 function* strings(value: unknown): Generator<string> {
   if (typeof value === 'string') yield value
@@ -23,7 +20,7 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 export const BOX_AND_BLOCKS = range(0x2500, 0x259f)
 const SYMBOLS = pointsOf(['❯→↗←↑↓·×—–●○■□▸▾…’“”'])
 const PRINTABLE_ASCII = range(0x20, 0x7e)
-const HANDOFF = pointsOf(['session.ts', 'content.ts'].map(file => readFileSync(join(handoff, file), 'utf8')))
+const HANDOFF = pointsOf(readGlyphInputs(siteRepo()))
 
 /** Every code point the mono subset keeps. */
 export const GLYPHS = [
