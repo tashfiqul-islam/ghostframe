@@ -190,11 +190,11 @@ function fixesFailure(t: LogStep, failed: LogStep): boolean {
 }
 
 /**
- * Whether a step ran the project's whole check or test suite (13.1): a gate (`mise run check`, `mise run ci:run --
- * check`), or a test run with no target (`bun test`, `claude plugin test .`). Passing, it fixes every earlier failed
- * check, whatever its runner, its pipe or its folder: a mutation check that failed as intended and was reverted.
+ * Whether a step ran the project's whole check or test suite and it passed (13.1), as `settleStep` decided once: it
+ * fixes every earlier failed check, whatever its runner, its pipe or its folder (a mutation check that failed as
+ * intended and was reverted). Read as a flag: `isOpen` asks it of every pair of steps, so nothing here parses.
  */
-const isGate = (s: LogStep): boolean => s.gate === true || (s.kind === 'shell' && isGateCommand(s.subject)) || (s.kind === 'test' && keyOf(s.key).target === '')
+const isGate = (s: LogStep): boolean => s.gate === true
 
 /** Whether a failed step is still open (13.1): a turn failure no later step of the turn fixed. */
 export function isOpen(steps: readonly LogStep[], index: number): boolean {
@@ -389,9 +389,14 @@ export function settleStep(log: StepLog, end: StepEnd): StepLog {
   const { result, mark } = outcomeOf(row.kind, end.tool, end.input, end.outcome, isFix)
 
   // The step is answered; the model is called again: `[ NOW ]` says `waiting` from here.
-  // A gate anywhere in its chain, its summary passing: the step fixes the earlier failed checks as a gate (13.1).
+  // A gate that passed (13.1), decided once here: a task runner's check or test script, a test run with no target
+  // (`bun test`, `claude plugin test .`), or a gate anywhere in a chain whose summary says it passed.
+  const isShellTool = end.tool === 'Bash' || end.tool === 'PowerShell'
   const isGatePass =
-    mark !== '✕' && (end.tool === 'Bash' || end.tool === 'PowerShell') && passesGate(command(end.input), `${said}\n${shellText(end.outcome.result)}`)
+    mark !== '✕' &&
+    ((row.kind === 'shell' && isGateCommand(row.subject)) ||
+      (row.kind === 'test' && keyOf(row.key).target === '') ||
+      (isShellTool && passesGate(command(end.input), `${said}\n${shellText(end.outcome.result)}`)))
 
   return settled({
     ...row,
