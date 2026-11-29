@@ -8,7 +8,7 @@ run-name: 'COMMENT · ${{ github.event.workflow.name }} · ${{ github.event.work
 # upload is read field by field and escaped, and the comment is only posted on the pull request whose head the run
 # ran on. So a fork's pull request gets its comment without ever holding a token that can write.
 #
-# It posts as the repo's app (ghostframe-bot) once GHOSTFRAME_BOT_CLIENT_ID and GHOSTFRAME_BOT_PRIVATE_KEY are set, and
+# It posts as the repo's CI app (ghostframe-ci) once GHOSTFRAME_BOT_CLIENT_ID and GHOSTFRAME_BOT_PRIVATE_KEY are set, and
 # then puts Performance's full report in a check run of the app's own, "Full report"; until then it posts with
 # Actions' own token, and the full report is the Performance run's job summary.
 

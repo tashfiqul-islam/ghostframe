@@ -194,7 +194,9 @@ export function ciDataFor(plan: Plan | undefined, results: Readonly<Record<strin
     failed,
     areas: plan?.areas ?? [],
     ran: plan === undefined ? [] : shown.filter(j => runsIn(j, plan)).map(j => j.name),
-    skipped: plan === undefined ? [] : shown.filter(j => !runsIn(j, plan)).map(j => j.name)
+    skipped: plan === undefined ? [] : shown.filter(j => !runsIn(j, plan)).map(j => j.name),
+    // The files that made everything run: each in a rule whose areas are all of them.
+    shared: plan === undefined ? [] : plan.files.filter(f => RULES.find(r => r.id === f.rule)?.areas.includes('all') === true).map(f => f.path)
   }
 }
 
@@ -635,10 +637,12 @@ function selfTest(): void {
       failed: [{ name: 'Lint, types and format', local: 'mise run ci:run -- check' }],
       areas: ['perf', 'statusline'],
       ran: ['Lint, types and format', 'Test suite', 'Dependency review', 'Title format', 'Benchmark budgets'],
-      skipped: ['Docs and links', 'Repo settings']
+      skipped: ['Docs and links', 'Repo settings'],
+      shared: []
     },
     'ci data: the failure with its command, the areas, what ran and skipped'
   )
+  eq(ciDataFor(planOf(['mise.toml', 'README.md']), { changes: 'success' }).shared, ['mise.toml'], 'ci data: the shared file that ran everything')
   eq(ciDataOf(ciDataFor(docsOnly, { changes: 'success' })) !== undefined, true, 'ci data: what the CI job writes, the comment reads')
   commentSelfTest(eq)
   eq(
