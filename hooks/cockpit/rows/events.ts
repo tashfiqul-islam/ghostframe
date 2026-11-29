@@ -258,6 +258,19 @@ export function capFailures<T>(all: readonly T[]): { shown: T[]; more: number } 
 }
 
 /**
+ * The engine's interrupt row (7.14), `⎿ Interrupted · What should Claude do instead?` in its own muted look, on the
+ * spine: Claude Code 2.1.332 draws it as part of the tool group or call the person's Esc cut (`isInterrupted`), so a
+ * site Cockpit draws itself draws it in its place. One row however many of the site's calls were cut, as the engine.
+ * @param calls the site's calls
+ * @returns the row, or none
+ */
+export function interruptedRows(calls: readonly { isInterrupted?: boolean }[]): Part[][] {
+  return calls.some(c => c.isInterrupted === true)
+    ? [spineRow(NO_LABEL, SPINE, [{ t: '⎿ Interrupted · What should Claude do instead?', color: TOKEN.muted }])]
+    : []
+}
+
+/**
  * Refused steps among a site's calls (13.7, 13.8): ⊘ BLOCKED with what refused them, ▍ DENIED with the command, at
  * the time into the turn at which they settled. Drawn docked and in fallback alike, so a mode switch keeps them.
  * @param steps the turn's steps

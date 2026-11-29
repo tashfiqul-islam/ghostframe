@@ -629,15 +629,23 @@ const interrupted: Suite = {
     const eight = stepOf('8')
 
     await startTurn(s, 'rename src/width.test.ts to width.spec.ts and update imports')
-    const started = Date.now()
 
-    // Docked, the pane shows the first step; with no pane, Esc goes after a few seconds of work.
-    await s.waitFor(c => (layoutOf(c).pane === undefined ? Date.now() - started > 3_000 : timelineRows(c).length > 0), 120_000, 'the first step')
+    // Docked, the pane shows the first step; with no pane, Esc goes once the live area shows a step running. An Esc
+    // before any step (while `Thinking`) takes the prompt back into the composer: no turn is left to interrupt.
+    await s.waitFor(
+      c => (layoutOf(c).pane === undefined ? leftRows(c).some(r => /▸ \w+ .*\brunning\b/.test(r)) : timelineRows(c).length > 0),
+      120_000,
+      'the first step'
+    )
     await s.key('esc')
     const cap = eight.keep(await s.waitSettled(c => /Interrupted/.test(textOf(c)), 60_000, 'the interrupt').then(async () => s.capture('step8-interrupted')))
     const pill = pillOf(cap)
 
     if (layoutOf(cap).pane === undefined) {
+      // The running step's group carries the engine's interrupt row (7.14): Cockpit draws it on the spine.
+      const cut = rowsMatching(leftRows(cap), /^ {13}│ {2}⎿ Interrupted · What should Claude do instead\?/)
+
+      eight.expect('the cut step`s `⎿ Interrupted` row, on the spine', cut.length === 1, quote(rowsMatching(leftRows(cap), /Interrupted/)))
       noPane(eight, 'the pane pill and the interrupted line', 100)
 
       return
@@ -683,8 +691,19 @@ function flood(id: string, width: number, stepId: string): Suite {
       }
 
       if (cols >= 144) {
-        step.expect('one `× 5 still failing` card', rowsMatching(left, /× 5 still failing/).length === 1, quote(rowsMatching(left, /still failing/)))
-        step.expect('the card ends `+ 3 more · /steps n`', rowsMatching(left, /\+ 3 more · \/steps \d+/).length === 1, quote(rowsMatching(left, /more ·/)))
+        // 13.1: an `ls` is no check, so its failures left unfixed are failed steps: `✓ DONE`, counted in warn, no card.
+        const done = receipts(cap).at(-1)
+
+        step.expect(
+          'the receipt is `✓ DONE · … · 5 failed steps` (13.1)',
+          done?.word === 'DONE' && /\b5 failed steps\b/.test(done.text),
+          done?.text ?? '(no receipt)'
+        )
+        step.expect(
+          'no failure card: failed steps draw none (7.8)',
+          rowsMatching(left, /still failing/).length === 0,
+          quote(rowsMatching(left, /still failing/))
+        )
         // The timeline's rows are groups (8.3): one sentence of Claude's holds its steps. Every step (8.11) is one per row.
         await focusPane(s)
         await s.key('s')

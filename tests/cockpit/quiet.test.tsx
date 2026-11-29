@@ -235,3 +235,29 @@ test('on, but no pane docked: the left is quiet too, in fallback: narration leav
   expect(await said.find({ type: 'Text', text: /width tests first/ })).toBeUndefined()
   await said.unmount()
 })
+
+test('docked: a call the person`s Esc cut keeps the engine`s `⎿ Interrupted` row on the spine (7.14)', ON, async ($, on) => {
+  const clock = { now: T0 }
+  engine(on, [], clock)
+  const pane = await $.ui.mount(PANE)
+  await $.prompt.submit({ text: 'rename the tests', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'rename the tests', turnId: 't1' })
+  await $.tool.call({ tool: 'Bash', command: 'git ls-files', tool_use_id: 'x1' } as never)
+
+  const ui = await $.ui.mount(
+    group([
+      {
+        tool_use_id: 'x1',
+        tool: 'Bash',
+        input: { command: 'git ls-files' },
+        isRunning: false,
+        isErrored: true,
+        isInterrupted: true,
+        output: 'User rejected tool use'
+      }
+    ])
+  )
+  expect((await rowsIn(ui)).filter(r => r.includes('Interrupted'))).toEqual(['             │  ⎿ Interrupted · What should Claude do instead?'])
+  await ui.unmount()
+  await pane.unmount()
+})

@@ -195,3 +195,26 @@ test('a failure row drawn while its step settles has its detail: the output is k
   await ui.unmount()
   expect(rows).toEqual([expect.stringMatching(/^ {13}×  shell ls \/nope   exit 2/), "             │  └ ls: cannot access '/nope': No such file or directory"])
 })
+
+// Claude Code 2.1.332 draws `⎿ Interrupted · What should Claude do instead?` as part of the tool group whose call the
+// person's Esc cut (`isInterrupted`); a group Cockpit draws itself must keep that row (7.14), on the spine.
+const cut = (c: { id: string; tool: string; input: Record<string, unknown> }, columns: number) =>
+  site('ToolGroup', `g-${c.id}`, columns, {
+    calls: [{ tool_use_id: c.id, tool: c.tool, input: c.input, isRunning: false, isErrored: true, isInterrupted: true, output: 'User rejected tool use' }],
+    isActive: false,
+    isExpanded: false,
+    isCallsOnly: false
+  })
+
+test('7.14: a call the person`s Esc cut keeps the engine`s `⎿ Interrupted` row, on the spine, once', ON, async ($, on) => {
+  const clock = { now: T0 }
+  fallbackEngine(on, clock)
+  await $.prompt.submit({ text: 'rename the tests', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'rename the tests', turnId: 'cut' })
+  const call = { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' } }
+  await $.session.append(respond([use(call.id, call.tool, call.input)], 'cut-x1'))
+  await $.tool.call({ tool: 'Bash', command: 'git ls-files', tool_use_id: 'x1' } as never)
+
+  const rows = await rowsOf($, cut(call, 100))
+  expect(rows.filter(r => r.includes('Interrupted'))).toEqual(['             │  ⎿ Interrupted · What should Claude do instead?'])
+})

@@ -17,7 +17,7 @@ import type { Source } from '../shared/trace'
 import { readWork } from './work'
 import { stepLineOf, stepsAllLines } from './copy'
 import { beforeStart, docked, seated, setDockedFlag, shownAtTurn } from './mode'
-import { insteadRows, refusalRows } from './rows/events'
+import { insteadRows, interruptedRows, refusalRows } from './rows/events'
 import { failureCard, receiptRow, slashOutputRow, stepsAllRows, workedRow } from './rows/left'
 import { liveArea } from './rows/live'
 import { receiptCounts } from './rows/receipt'
@@ -346,7 +346,7 @@ export async function drawQuietCall($: EngineInterface, e: RenderInput<'ToolUse'
   const ui = $.ui.resolve(e)
   const p = e.props
 
-  const calls = [{ tool_use_id: p.tool_use_id, tool: p.tool, input: p.input, output: p.output, isErrored: p.isErrored }]
+  const calls = [{ tool_use_id: p.tool_use_id, tool: p.tool, input: p.input, output: p.output, isErrored: p.isErrored, isInterrupted: p.isInterrupted }]
   const isFallbackNow = isFallbackRow(e)
   const tail = await noTextReceipt($, ui, [p.tool_use_id], width, isFallbackNow)
 
@@ -363,7 +363,8 @@ export async function drawQuietCall($: EngineInterface, e: RenderInput<'ToolUse'
       width,
       id => steps.find(s => s.id === id)?.commit
     ),
-    ...refusalRows(steps, [p.tool_use_id], width)
+    ...refusalRows(steps, [p.tool_use_id], width),
+    ...interruptedRows(calls)
   ]
 
   return withTail(ui, <ui.Box flexDirection="column">{drawRows(ui, rows)}</ui.Box>, tail)
@@ -494,7 +495,8 @@ export async function drawQuietGroup($: EngineInterface, e: RenderInput<'ToolGro
   const rows = [
     ...insteadRows(turnOf(log, ids), ids, width),
     ...shipEventRows(e.props.calls, clockOf, width, id => steps.find(s => s.id === id)?.commit),
-    ...refusalRows(steps, ids, width)
+    ...refusalRows(steps, ids, width),
+    ...interruptedRows(e.props.calls)
   ]
 
   return withTail(ui, <ui.Box flexDirection="column">{drawRows(ui, rows)}</ui.Box>, tail)
