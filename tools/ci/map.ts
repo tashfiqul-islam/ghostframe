@@ -356,7 +356,9 @@ export const JOBS: readonly Job[] = [
     why: DECISIONS.site.guards,
     steps: [
       { id: 'install', run: 'bun install --cwd site --frozen-lockfile --ignore-scripts' },
-      { id: 'check', run: 'bun run --cwd site check' }
+      // The site's own gate (site/mise.toml), called as a person at the repo root calls it. Git Bash on Windows would
+      // rewrite the leading // into a path (ci:run runs steps in bash); MSYS_NO_PATHCONV stops that and is inert elsewhere.
+      { id: 'check', run: 'MSYS_NO_PATHCONV=1 mise run //site:check' }
     ]
   },
   {
