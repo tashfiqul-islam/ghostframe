@@ -1,5 +1,6 @@
 // Site data: everything the site says about ghostframe, read from the repository once, under one set of rules. Pages,
 // the feed and the post-build checks all read it here; nothing else opens a repository file.
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { type Facts, readFacts } from '../facts/facts'
@@ -36,12 +37,29 @@ export function readSiteData(repo: string): SiteData {
   return { facts: readFacts(repo), releases: readReleases(readFileSync(join(repo, 'CHANGELOG.md'), 'utf8')), brand }
 }
 
+/**
+ * The committer date (ISO 8601) of the last commit that touches any of `paths` in the repository at `repo`. Throws in a
+ * shallow clone, whose dates are not the paths' own, and when no commit touches them.
+ */
+export function lastChanged(repo: string, paths: readonly string[]): string {
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
+  if (git('rev-parse', '--is-shallow-repository') === 'true') throw new Error('the repository is a shallow clone: fetch its full history (fetch-depth: 0)')
+  const date = git('log', '-1', '--format=%cI', '--', ...paths)
+  if (date === '') throw new Error(`no commit touches ${paths.join(', ')}`)
+  return date
+}
+
 let cached: SiteData | undefined
 
-/** The site data for the build: the repository is site/'s parent, and the build runs from site/. */
-export function siteData(): SiteData {
+/** The repository root: site/'s parent, since the build runs from site/. */
+export function siteRepo(): string {
   // The build is bundled, so a module's own path says nothing about where site/ is; the working folder does.
   if (!existsSync(join(process.cwd(), 'astro.config.ts'))) throw new Error(`run the build from site/, not ${process.cwd()}`)
-  cached ??= readSiteData(resolve(process.cwd(), '..'))
+  return resolve(process.cwd(), '..')
+}
+
+/** The site data for the build. */
+export function siteData(): SiteData {
+  cached ??= readSiteData(siteRepo())
   return cached
 }

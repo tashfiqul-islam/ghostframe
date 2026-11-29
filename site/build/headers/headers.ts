@@ -39,6 +39,10 @@ export function siteHeaders(dist: string): string {
     '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
     // Cloudflare joins a header two rules both set, so only hashed files get a Cache-Control; the rest keep the
     // assets default, which revalidates.
+    '/robots.txt',
+    '  Content-Type: text/plain; charset=utf-8',
+    '/sitemap.xml',
+    '  Content-Type: application/xml',
     '/_astro/*',
     '  Cache-Control: public, max-age=31536000, immutable',
     ''

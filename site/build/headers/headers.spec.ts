@@ -53,6 +53,11 @@ describe('siteHeaders', () => {
     }
   })
 
+  test('names the content type of robots.txt and the sitemap', () => {
+    expect(headers).toContain('/robots.txt\n  Content-Type: text/plain; charset=utf-8')
+    expect(headers).toContain('/sitemap.xml\n  Content-Type: application/xml')
+  })
+
   test('fails when the CSP outgrows one _headers line (2,000 characters)', () => {
     const many = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`p${i}.html`, `<script type="module">s${i}</script>`]))
     expect(() => siteHeaders(distWith(many))).toThrow(/the CSP is \d+ characters; a _headers line holds 2,000/)

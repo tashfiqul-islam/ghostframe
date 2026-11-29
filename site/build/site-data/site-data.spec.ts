@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { planOf } from '../../../tools/ci/map'
-import { BRAND_FILES, SITE_INPUTS, readSiteData } from './site-data'
+import { BRAND_FILES, SITE_INPUTS, lastChanged, readSiteData } from './site-data'
 
 const fixture = join(import.meta.dir, 'fixtures', 'repo')
 
@@ -33,6 +34,39 @@ describe('readSiteData, brand files', () => {
     cpSync(fixture, repo, { recursive: true })
     rmSync(join(repo, 'docs/design/brand/icons/apple-touch-icon.png'))
     expect(() => readSiteData(repo)).toThrow('brand file docs/design/brand/icons/apple-touch-icon.png is missing')
+  })
+})
+
+describe('lastChanged', () => {
+  const identity = ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com']
+  const git = (cwd: string, ...args: string[]) => execFileSync('git', [...identity, ...args], { cwd, encoding: 'utf8' })
+  const commit = (repo: string, file: string, date: string) => {
+    writeFileSync(join(repo, file), date)
+    git(repo, 'add', file)
+    execFileSync('git', [...identity, 'commit', '-q', '-m', file], { cwd: repo, env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } })
+  }
+  const repoWithHistory = () => {
+    const repo = mkdtempSync(join(tmpdir(), 'last-changed-'))
+    git(repo, 'init', '-q')
+    commit(repo, 'a.txt', '2026-01-01T10:00:00Z')
+    commit(repo, 'b.txt', '2026-02-02T11:30:00+00:00')
+    return repo
+  }
+
+  test('is the committer date of the last commit touching the paths, not the latest commit', () => {
+    const repo = repoWithHistory()
+    expect(lastChanged(repo, ['a.txt'])).toBe('2026-01-01T10:00:00Z')
+    expect(lastChanged(repo, ['a.txt', 'b.txt'])).toBe('2026-02-02T11:30:00Z')
+  })
+
+  test('fails, naming the paths, when no commit touches them', () => {
+    expect(() => lastChanged(repoWithHistory(), ['missing.txt'])).toThrow('no commit touches missing.txt')
+  })
+
+  test('fails loudly in a shallow clone', () => {
+    const clone = join(mkdtempSync(join(tmpdir(), 'last-changed-')), 'clone')
+    execFileSync('git', ['clone', '-q', '--depth', '1', `file://${repoWithHistory().replaceAll('\\', '/')}`, clone])
+    expect(() => lastChanged(clone, ['a.txt'])).toThrow('shallow')
   })
 })
 
