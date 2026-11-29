@@ -9,5 +9,6 @@ export default defineConfig({
   output: 'static',
   trailingSlash: 'always',
   build: { format: 'directory' },
-  vite: { tsconfig }
+  // The dep scan and optimizer build with optimizeDeps.rolldownOptions, which does not inherit vite.tsconfig.
+  vite: { tsconfig, optimizeDeps: { rolldownOptions: { tsconfig } } }
 })
