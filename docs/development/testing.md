@@ -22,12 +22,14 @@ Claude Code install dependencies on every user's machine.
 | `bun run --cwd tools lint`            | oxlint, type-aware.                                                                  |
 | `bun run --cwd tools fmt:check`       | oxfmt.                                                                               |
 | `bun run --cwd tools boundaries`      | The import rules in `hooks/README.md`, and that the spec's screens match the tests'. |
-| `bun run --cwd tools validate`        | `claude plugin validate .`                                                           |
+| `bun run --cwd tools validate`        | `claude plugin validate .` (CI adds `--strict`, on the pinned oldest Claude Code)    |
 | `mise run check`                      | All of the above, plus workflow lint and audit, no-JavaScript, and the docs' links.  |
 
 The plugin's tests run in Claude Code's own harness, so `claude` must be on your `PATH`. The engine's type
 declarations come from a local session (`.claude-plugin/types/`, never committed), so the plugin's type-check and the
 type-aware lint run locally only; CI runs the syntax lint and type-checks the dev tools.
+CI type-checks the plugin against the oldest supported Claude Code through `claude plugin validate --strict`, because
+local machines usually run newer releases.
 
 ## The bundle
 
