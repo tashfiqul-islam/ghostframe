@@ -71,11 +71,17 @@
 **Install** in a Claude Code session ([every step](#install)). The third command adds the status line; it needs
 [Bun](https://bun.sh), nothing else does:
 
-```text
-/plugin marketplace add tashfiqul-islam/ghostframe
-/plugin install ghostframe@ghostframe
-/ghostframe-statusline install
-```
+1. ```text
+   /plugin marketplace add tashfiqul-islam/ghostframe
+   ```
+
+2. ```text
+   /plugin install ghostframe@ghostframe
+   ```
+
+3. ```text
+   /ghostframe-statusline install
+   ```
 
 <!-- The range ruler is drawn from plugin.json's engines; its alt text says the same range (tools/scripts/engines.ts checks both). -->
 
