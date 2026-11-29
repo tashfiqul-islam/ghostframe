@@ -243,7 +243,11 @@ test('2. no timeline row is wider than the pane, and a result is cut to 14 cells
 test('8.9: one agent is `launched at HH:MM:SS`, never `launched together`; two or more are together', () => {
   const agent = (name: string) => ({ name, isFailed: false, open: 0, steps: 3, ms: 40_000 })
   const head = (n: number) =>
-    agentsView(Array.from({ length: n }, (_, k) => agent(`Agent ${k + 1}`)), '10:25:20', 72)
+    agentsView(
+      Array.from({ length: n }, (_, k) => agent(`Agent ${k + 1}`)),
+      '10:25:20',
+      72
+    )
       .slice(0, 5)
       .map(r => r.map(p => p.t).join(''))
       .join('\n')

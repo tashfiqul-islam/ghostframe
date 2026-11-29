@@ -335,7 +335,9 @@ test('docked: an answer right under a call`s `↗` row keeps one blank row betwe
   await $.turn.start({ text: 'commit it', turnId: 't1' })
   await $.session.append(respond([use('c1', 'Bash', commit.input)], 'r1'))
   await $.tool.call({ tool: 'Bash', ...commit.input, tool_use_id: 'c1' } as never)
-  const row = await $.ui.mount(group([groupCall('c1', 'git commit -m "ci: pin Bun"', { stdout: '[fix/ci 7be09d2] ci: pin Bun\n 1 file changed\n', stderr: '' })]))
+  const row = await $.ui.mount(
+    group([groupCall('c1', 'git commit -m "ci: pin Bun"', { stdout: '[fix/ci 7be09d2] ci: pin Bun\n 1 file changed\n', stderr: '' })])
+  )
   expect((await rowsIn(row)).some(r => /↗ {2}committed/.test(r))).toBe(true)
   await $.session.append(respond([text('Committed it.')], 'r2'))
   clock.now = T0 + 9_000
