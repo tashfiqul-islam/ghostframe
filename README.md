@@ -72,7 +72,7 @@
 [Bun](https://bun.sh), nothing else does:
 
 1. ```text
-   /plugin marketplace add tashfiqul-islam/ghostframe
+   /plugin marketplace add tashfiqul-islam/ghostframe#dist
    ```
 
 2. ```text
@@ -147,7 +147,9 @@ knows when you rewind. [The spec →](docs/design/cockpit.md)
 <a name="install"></a>
 <h3><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/band-install-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/band-install-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/band-install-dark.svg"><img alt="Install" src="docs/assets/readme/band-install-light.svg"></picture></h3>
 
-The three commands at the top install everything. Cockpit is on as soon as the plugin loads. The status line is the
+The three commands at the top install everything. `#dist` is the released plugin alone, about 1 MB, which the Release
+workflow builds on each release; without it Claude Code clones the whole repository and installs the same release.
+Cockpit is on as soon as the plugin loads. The status line is the
 third command, a step of its own because Claude Code reads its status line only from your settings: it shows the
 change to your `settings.json`, asks first, and keeps a backup. To uninstall, run `/ghostframe-statusline uninstall`
 first, which restores the status line you had, then `/plugin marketplace remove ghostframe`, which also uninstalls
@@ -157,9 +159,10 @@ the plugin.
 <summary><b>From your shell, updates, and uninstalling</b></summary>
 
 ```sh
-claude plugin marketplace add tashfiqul-islam/ghostframe
+claude plugin marketplace add tashfiqul-islam/ghostframe#dist
 claude plugin install ghostframe@ghostframe
-claude plugin update ghostframe@ghostframe       # then /ghostframe-statusline install again
+claude plugin marketplace update ghostframe      # fetch the newest release, then:
+claude plugin update ghostframe@ghostframe       # and /ghostframe-statusline install again
 claude plugin uninstall ghostframe@ghostframe    # after /ghostframe-statusline uninstall
 ```
 

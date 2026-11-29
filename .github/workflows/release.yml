@@ -1,14 +1,20 @@
 name: RELEASE
-run-name: 'RELEASE · ${{ github.ref_name }}'
+run-name: "RELEASE · ${{ inputs.dist-branch != '' && format('dry run to {0}', inputs.dist-branch) || github.ref_name }}"
 
 # release-please (release-please-config.json) keeps one release PR open from the conventional commits on
 # main: it bumps .claude-plugin/plugin.json and writes CHANGELOG.md. Merging that PR tags vX.Y.Z and
-# publishes the GitHub Release. docs/development/releasing.md has the whole process.
+# publishes the GitHub Release; the dist job then builds the plugin's runtime set onto the dist branch, which is
+# what users install. docs/development/releasing.md has the whole process.
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      dist-branch:
+        description: 'A dry run: build the dist branch onto this throwaway branch instead (never dist or main). Runs no release-please, no tag, no release.'
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -19,6 +25,7 @@ concurrency:
 jobs:
   release-please:
     name: Release
+    if: ${{ inputs.dist-branch == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # The app's secrets live in this environment, which only main can use (wizard: tools/scripts/release-app-wizard.sh).
@@ -26,6 +33,10 @@ jobs:
     # The job writes nothing with GITHUB_TOKEN. It acts with the release app's token instead: a PR opened
     # with GITHUB_TOKEN starts no workflows, so the release PR would never get main's required checks.
     permissions: {}
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
     steps:
       - name: Mint the release token
         id: app
@@ -45,12 +56,75 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-      # Claude Code resolves a dependency's version range against <plugin>--v<version> tags
-      # (code.claude.com/docs/en/plugins/dependencies), so each release also gets that tag, at the same commit.
-      - name: Tag the plugin release
-        if: ${{ steps.release.outputs.release_created == 'true' }}
+  dist:
+    name: Dist
+    needs: release-please
+    # After a release, or for a dry run (release-please skipped). Never after a failed or cancelled release-please.
+    if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || (inputs.dist-branch != '' && needs.release-please.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions: {}
+    steps:
+      - name: Check the branch name
+        env:
+          DRY_RUN_BRANCH: ${{ inputs.dist-branch }}
+        run: |
+          case "$DRY_RUN_BRANCH" in
+            ''|dist-dry-run-*) ;;
+            *) echo "::error::a dry run's branch must start with dist-dry-run-, not '$DRY_RUN_BRANCH'"; exit 1 ;;
+          esac
+
+      - name: Check out the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Install Bun
+        uses: $/.github/actions/setup
+        with:
+          install: 'false'
+
+      - name: Build the runtime set
+        run: bun tools/dist/build.ts --out "$RUNNER_TEMP/dist"
+
+      # Only what this job writes: the dist commit and branch, and the plugin tag. The token is minted after the build,
+      # so no step that runs repository code holds it except the push itself.
+      - name: Mint the dist token
+        id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write # the dist commit, its branch, and the ghostframe--v tag
+
+      # tools/dist/push.ts commits through the API as the app, so GitHub signs the commit; it moves the branch only to
+      # a commit GitHub marks Verified, and fails otherwise.
+      - name: Push the dist branch
+        id: push
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          VERSION: ${{ steps.release.outputs.version }}
-          SHA: ${{ steps.release.outputs.sha }}
+          BRANCH: ${{ inputs.dist-branch || 'dist' }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+          SOURCE: ${{ needs.release-please.outputs.sha || github.sha }}
+        run: |
+          out=$(bun tools/dist/push.ts "$RUNNER_TEMP/dist" "$BRANCH" "ghostframe ${VERSION:-dry run} from $SOURCE") || status=$?
+          echo "$out" >> "$GITHUB_OUTPUT"
+          {
+            echo "### $BRANCH"
+            echo
+            while IFS= read -r line; do echo "- $line"; done <<< "$out"
+            echo "- files: $(find "$RUNNER_TEMP/dist" -type f | wc -l), bytes: $(du -sb "$RUNNER_TEMP/dist" | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"
+
+      # Claude Code resolves a dependency's version range against <plugin>--v<version> tags on the repository users add
+      # (code.claude.com/docs/en/plugins/dependencies), which is the dist branch's, so the tag marks the dist commit.
+      - name: Tag the plugin release
+        if: ${{ inputs.dist-branch == '' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+          SHA: ${{ steps.push.outputs.sha }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/ghostframe--v$VERSION" -f "sha=$SHA"

@@ -9,8 +9,11 @@ conventional commits on `main`, so the PR title you squash-merge decides what th
 2. release-please keeps one release PR open, titled `chore(release): ghostframe X.Y.Z`. It bumps `version` in
    `.claude-plugin/plugin.json` and adds the new section to `CHANGELOG.md`.
 3. Merging that PR runs the workflow again. It tags the merge commit `vX.Y.Z` and publishes the GitHub Release
-   with the same notes. It also tags the same commit `ghostframe--vX.Y.Z`: Claude Code resolves a dependency's
-   version range against `<plugin>--v<version>` tags, so a plugin that depends on ghostframe can pin a range.
+   with the same notes.
+4. The Dist job then builds the plugin's runtime set from that commit and commits it to the `dist` branch, which is
+   what users install ([The dist branch](#the-dist-branch)). It tags that `dist` commit `ghostframe--vX.Y.Z`: Claude
+   Code resolves a dependency's version range against `<plugin>--v<version>` tags on the repository users add, so a
+   plugin that depends on ghostframe can pin a range.
 
 The version lives in one place, `.claude-plugin/plugin.json`. The Cockpit pane reads it for its wordmark, and Claude
 Code reads it to decide whether an installed copy is out of date. The marketplace entry has no `version` on purpose:
@@ -91,18 +94,50 @@ To do it by hand instead, follow the same steps and, for 5 and 6, use **Settings
 (`release`, **Deployment branches and tags** → **Selected branches and tags** → `main`) and add the two values as
 environment secrets there.
 
+## The dist branch
+
+Users add `tashfiqul-islam/ghostframe#dist`. Claude Code clones a marketplace whole (`git clone --depth 1`) and
+copies the plugin's folder into its cache, so installing `main` would download the whole repository, docs and tests
+included, and keep it twice. `dist` holds only what the plugin loads: about 150 files and 1 MB.
+[plans/install-size.md](plans/install-size.md) has the measurements and the options that were weighed.
+
+- **What goes in.** [`tools/dist/manifest.json`](../../tools/dist/manifest.json) names the runtime set as globs.
+  `bun tools/dist/build.ts --out <dir>` copies it, writes `.claude-plugin/marketplace.json` from `main`'s with the
+  entry's `source` set to `"./"`, copies `plugin.json` as it is (the same `version`), and writes a short `README.md`.
+  The gate's **Check the dist branch** step runs `--check`, which fails when an import from `hooks/register.tsx` or
+  `statusline/main.ts` (value or type) falls outside the manifest, then builds the branch and runs
+  `claude plugin validate` on it.
+- **How it gets there.** The Dist job mints its own app token with `contents: write` only, after the build, and
+  runs `tools/dist/push.ts`: it uploads the files as blobs, makes one commit whose parent is the branch's previous
+  head, and moves the branch only if GitHub marks that commit Verified. A commit the app creates through the API with
+  no author or committer given is signed by GitHub. A release whose files didn't change writes nothing.
+- **`main`'s entry points at it.** `main`'s `marketplace.json` entry is a `github` source for this repository with
+  `"ref": "dist"`, so someone who adds the repository without `#dist` still installs the released build (with the
+  whole repository cloned as the catalog).
+- **Dry run.** Run the Release workflow by hand from `main` with **dist-branch** set to a name starting
+  `dist-dry-run-`. It skips release-please, the tag and the release, builds from `main`'s head, and pushes to that
+  branch; the run's summary shows the commit, whether it is Verified, the file count and the size. Delete the branch
+  afterwards in the GitHub UI (the dist ruleset doesn't cover it).
+
 ## Repository rulesets
 
-`.github/rulesets/` holds the two rulesets as they should be on GitHub, so a change to them is reviewed like code:
+`.github/rulesets/` holds the four rulesets as they should be on GitHub, so a change to them is reviewed like code:
 
 - `main.json`: the default branch takes squash merges through a PR only, signed and linear, with Merge gate, Title
   format, Dependency review and Benchmark budgets required; the admin role may bypass it, and no approval is required
   (one maintainer: see [SECURITY.md](../../SECURITY.md#supply-chain));
-- `tags.json`: release tags, `v*` and `ghostframe--v*`, can be neither moved nor deleted.
+- `tags.json`: release tags, `v*` and `ghostframe--v*`, can be neither moved nor deleted;
+- `dist.json`: `dist` takes signed commits only, and nobody can delete it or force-push it, the release app and
+  admins included (it has no bypass);
+- `dist-push.json`: only the release app (App ID 5944242, its one bypass actor) can create `dist` or push to it. It
+  is a ruleset of its own because a bypass covers every rule in its ruleset, and the app must not escape the rules in
+  `dist.json`.
 
 An admin applies them with the GitHub CLI:
 
 ```sh
 gh api --method PUT repos/tashfiqul-islam/ghostframe/rulesets/27507868 --input .github/rulesets/main.json
 gh api --method PUT repos/tashfiqul-islam/ghostframe/rulesets/27507872 --input .github/rulesets/tags.json
+gh api --method PUT repos/tashfiqul-islam/ghostframe/rulesets/28332595 --input .github/rulesets/dist.json
+gh api --method PUT repos/tashfiqul-islam/ghostframe/rulesets/28332677 --input .github/rulesets/dist-push.json
 ```

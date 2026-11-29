@@ -129,12 +129,17 @@ one function (`statusline/ansi.ts`).
 - **Releases.** release-please opens the release PR and tags the release. It acts through a GitHub App with only the
   contents, pull-request and issue permissions it needs, whose key lives in a `release` environment that only `main`
   can use. Release tags can be neither moved nor deleted.
+- **What you install is the released build.** On each release the same app commits the plugin's runtime files, and
+  nothing else, to the `dist` branch through the GitHub API, so GitHub signs each commit. Only that app may create
+  `dist` or push to it, its commits must be signed, and nobody, the app included, can delete it or force-push it
+  ([.github/rulesets](.github/rulesets)).
+  `main`'s own marketplace entry points at `dist` too, so no install gets unreleased code.
 - **Updates reach you only on a new version.** Claude Code updates an installed plugin when its `version` changes,
   from this repository's marketplace.
 
 ## Hardening
 
-- Install ghostframe from this repository's marketplace only: `/plugin marketplace add tashfiqul-islam/ghostframe`.
+- Install ghostframe from this repository's marketplace only: `/plugin marketplace add tashfiqul-islam/ghostframe#dist`.
 - Read the diff the installer shows before you confirm it.
 - After updating from a version before 1.0.0, run `/ghostframe-statusline install` again, so the status line keeps
   its caches in your own cache folder. Its old files in the system temp folder (`ghostframe-statusline-*`) can be
