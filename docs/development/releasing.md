@@ -10,10 +10,10 @@ conventional commits on `main`, so the PR title you squash-merge decides what th
    `.claude-plugin/plugin.json` and adds the new section to `CHANGELOG.md`.
 3. Merging that PR runs the workflow again. It tags the merge commit `vX.Y.Z` and publishes the GitHub Release
    with the same notes.
-4. The Dist job then builds the plugin's runtime set from that commit and commits it to the `dist` branch, which is
-   what users install ([The dist branch](#the-dist-branch)). It tags that `dist` commit `ghostframe--vX.Y.Z`: Claude
-   Code resolves a dependency's version range against `<plugin>--v<version>` tags on the repository users add, so a
-   plugin that depends on ghostframe can pin a range.
+4. The Dist job then builds the plugin's runtime set from that commit and commits it to the `dist` branch, the
+   released plugin alone ([The dist branch](#the-dist-branch)). It tags that `dist` commit `ghostframe--vX.Y.Z`:
+   Claude Code resolves a dependency's version range against `<plugin>--v<version>` tags on the repository users
+   add, so a plugin that depends on ghostframe can pin a range.
 
 The version lives in one place, `.claude-plugin/plugin.json`. The Cockpit pane reads it for its wordmark, and Claude
 Code reads it to decide whether an installed copy is out of date. The marketplace entry has no `version` on purpose:
@@ -96,9 +96,10 @@ environment secrets there.
 
 ## The dist branch
 
-Users add `tashfiqul-islam/ghostframe#dist`. Claude Code clones a marketplace whole (`git clone --depth 1`) and
-copies the plugin's folder into its cache, so installing `main` would download the whole repository, docs and tests
-included, and keep it twice. `dist` holds only what the plugin loads: about 150 files and 1 MB.
+`dist` is the install source the README is moving to (`tashfiqul-islam/ghostframe#dist`). Claude Code clones a
+marketplace whole (`git clone --depth 1`) and copies the plugin's folder into its cache, so installing `main`
+downloads the whole repository, docs and tests included, and keeps it twice. `dist` holds only what the plugin
+loads: about 150 files and 1 MB.
 [plans/install-size.md](plans/install-size.md) has the measurements and the options that were weighed.
 
 - **What goes in.** [`tools/dist/manifest.json`](../../tools/dist/manifest.json) names the runtime set as globs.
@@ -111,9 +112,6 @@ included, and keep it twice. `dist` holds only what the plugin loads: about 150 
   runs `tools/dist/push.ts`: it uploads the files as blobs, makes one commit whose parent is the branch's previous
   head, and moves the branch only if GitHub marks that commit Verified. A commit the app creates through the API with
   no author or committer given is signed by GitHub. A release whose files didn't change writes nothing.
-- **`main`'s entry points at it.** `main`'s `marketplace.json` entry is a `github` source for this repository with
-  `"ref": "dist"`, so someone who adds the repository without `#dist` still installs the released build (with the
-  whole repository cloned as the catalog).
 - **Dry run.** Run the Release workflow by hand from `main` with **dist-branch** set to a name starting
   `dist-dry-run-`. It skips release-please, the tag and the release, builds from `main`'s head, and pushes to that
   branch; the run's summary shows the commit, whether it is Verified, the file count and the size. Delete the branch

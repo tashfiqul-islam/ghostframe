@@ -2,23 +2,19 @@
 
 ## The plugin
 
-This repository is its own plugin marketplace, and its `dist` branch holds the released plugin alone: the Release
-workflow builds it on each release. In a Claude Code session:
+This repository is its own plugin marketplace. In a Claude Code session:
 
 ```text
-/plugin marketplace add tashfiqul-islam/ghostframe#dist
+/plugin marketplace add tashfiqul-islam/ghostframe
 /plugin install ghostframe@ghostframe
 ```
 
 `/plugin install` opens the plugin's details in the `/plugin` panel, where you install it. From your shell instead:
 
 ```sh
-claude plugin marketplace add tashfiqul-islam/ghostframe#dist
+claude plugin marketplace add tashfiqul-islam/ghostframe
 claude plugin install ghostframe@ghostframe
 ```
-
-`#dist` keeps the download to about 0.4 MB. Without it, Claude Code clones the whole repository (about 10 MB, and
-again each time `main` moves) and installs the same released plugin from `dist`.
 
 Cockpit is on as soon as the plugin loads. [Configuration](configuration.md) says how to turn it off.
 
@@ -52,28 +48,13 @@ status line.
 ## Update
 
 The marketplace does not update by itself unless you turn auto-update on for it under **Marketplaces** in `/plugin`.
-To update by hand, fetch the newest release, then update the plugin:
+To update by hand:
 
 ```sh
-claude plugin marketplace update ghostframe
 claude plugin update ghostframe@ghostframe
 ```
 
-`claude plugin update` alone checks only the copy of the marketplace you already have, so without the first command
-it says ghostframe is up to date. After an update, run `/ghostframe-statusline install` again to rebuild the status
-line from the new version.
-
-If you added the marketplace before `#dist` existed (`tashfiqul-islam/ghostframe`), it keeps working: updates install
-the released build from `dist`. To download less, remove it and add it again with `#dist`. Removing the marketplace
-uninstalls the plugin and its options, so run `/ghostframe-statusline uninstall` first:
-
-```sh
-claude plugin marketplace remove ghostframe
-claude plugin marketplace add tashfiqul-islam/ghostframe#dist
-claude plugin install ghostframe@ghostframe
-```
-
-Then run `/ghostframe-statusline install` again.
+After an update, run `/ghostframe-statusline install` again to rebuild the status line from the new version.
 
 ## Uninstall
 
