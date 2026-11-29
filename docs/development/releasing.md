@@ -95,8 +95,9 @@ environment secrets there.
 
 `.github/rulesets/` holds the two rulesets as they should be on GitHub, so a change to them is reviewed like code:
 
-- `main.json`: the default branch takes squash merges through a PR only, signed and linear, with the gate, the PR title
-  check, dependency review and Tests on all three systems required;
+- `main.json`: the default branch takes squash merges through a PR only, signed and linear, with Merge gate, Title
+  format, Dependency review and Benchmark budgets required; the admin role may bypass it, and no approval is required
+  (one maintainer: see [SECURITY.md](../../SECURITY.md#supply-chain));
 - `tags.json`: release tags, `v*` and `ghostframe--v*`, can be neither moved nor deleted.
 
 An admin applies them with the GitHub CLI:

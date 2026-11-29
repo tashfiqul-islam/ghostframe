@@ -121,6 +121,11 @@ one function (`statusline/ansi.ts`).
   the OpenSSF Scorecard workflow (SCORECARD) weekly.
 - **Protected `main`.** Changes land through pull requests only, as signed squash merges with linear history and the
   required checks passing; force pushes and deletion are refused ([.github/rulesets](.github/rulesets)).
+- **Branch protection stays below Scorecard's 10, on purpose.** ghostframe has one maintainer, so the `main` ruleset
+  requires no approving review (no one else could give it) and keeps the admin role's bypass as the emergency exit, for
+  a broken required check or a ruleset that locks every merge out. Scorecard's Branch-Protection check marks both down
+  (with no code-owner or last-push review, which need a second reviewer too). Revisit both when a second maintainer
+  joins: require one approval and drop the bypass.
 - **Releases.** release-please opens the release PR and tags the release. It acts through a GitHub App with only the
   contents, pull-request and issue permissions it needs, whose key lives in a `release` environment that only `main`
   can use. Release tags can be neither moved nor deleted.
