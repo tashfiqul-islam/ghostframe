@@ -316,7 +316,8 @@ export const JOBS: readonly Job[] = [
     runs: 'tests',
     why: DECISIONS.tests.guards,
     steps: [
-      { id: 'plugin', name: 'Run the plugin tests', when: 'plugin_tests', run: 'claude plugin test .' },
+      // All of them, or TEST_SHARD's share from a copy of the plugin (tools/ci/shard.ts).
+      { id: 'plugin', name: 'Run the plugin tests', when: 'plugin_tests', run: 'bun tools/ci/shard.ts run', repro: 'claude plugin test .' },
       { id: 'statusline', name: 'Run the status line specs', run: 'bun test ./statusline' }
     ]
   },

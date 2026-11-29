@@ -239,6 +239,15 @@ jobs:
           - label: macOS
             os: macos-15
             sha256: DARWIN_ARM64
+          # The plugin's tests in two shares, each on its own runner (tools/ci/shard.ts): measured beside the job above.
+          - label: macOS 1/2
+            os: macos-15
+            sha256: DARWIN_ARM64
+            shard: 1/2
+          - label: macOS 2/2
+            os: macos-15
+            sha256: DARWIN_ARM64
+            shard: 2/2
     runs-on: ${{ matrix.os }}
     # Budget 4 minutes (tools/bench/budgets.ts, ciTests); twice that, so a hang fails fast.
     timeout-minutes: 8
@@ -271,10 +280,13 @@ jobs:
 
       - name: Run the plugin tests
         if: needs.changes.outputs.plugin_tests == 'true'
+        env:
+          TEST_SHARD: ${{ matrix.shard }}
         run: bun tools/ci/ci.ts step tests plugin
 
+      # A second share leaves the status line's specs to the first.
       - name: Run the status line specs
-        if: ${{ !cancelled() && needs.changes.outputs.tests == 'true' }}
+        if: ${{ !cancelled() && needs.changes.outputs.tests == 'true' && matrix.shard != '2/2' }}
         run: bun tools/ci/ci.ts step tests statusline
 
   # The benchmarks run in their own workflows: benchmarks.yml (the live run, on main) and performance.yml (the
