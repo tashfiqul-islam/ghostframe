@@ -10,8 +10,11 @@ import { paneColumns } from '../../hooks/cockpit/seat'
 import { register, type HookSummary } from '../../tools/perf/probe/hooks/register'
 import * as long from '../fixtures/long-session'
 import { PANE } from '../support/cockpit'
+import { use } from '../support/docked'
 import type { Engine } from '../support/engine'
+import { fallbackEngine } from '../support/fallback'
 import { blockRow, liveEngine, liveTurn, type Recorded } from '../support/live'
+import { respond } from '../support/respond'
 import { ONLY } from './only'
 
 // The harness prints a test's console to its output; the engine's own lib leaves `console` undeclared.
@@ -214,6 +217,65 @@ for (const config of CONFIGS.filter(c => ONLY.length === 0 || ONLY.includes(c.na
       await phase($, config, 'keystroke', t, { keys: 100 })
 
       for (const m of [band, hint, ...(paneUi === undefined ? [] : [paneUi])]) await m.unmount()
+    }
+  )
+}
+
+/** The calls of one long turn: 300 steps, cycling a shell step, an edit, a read, a search and a failing shell step. */
+const LONG_CALLS = 300
+/** The calls measured: the last 20, so the p95 is the turn's end, not its start. */
+const LONG_MEASURED = 20
+const longCall = (i: number): { id: string; tool: string; input: Record<string, unknown> } =>
+  [
+    { id: `L${i}`, tool: 'Bash', input: { command: `echo step ${i}` } },
+    { id: `L${i}`, tool: 'Edit', input: { file_path: `src/f${i % 40}.ts`, old_string: 'a', new_string: 'a\nb' } },
+    { id: `L${i}`, tool: 'Read', input: { file_path: `src/f${i % 40}.ts` } },
+    { id: `L${i}`, tool: 'Grep', input: { pattern: `step${i}` } },
+    { id: `L${i}`, tool: 'Bash', input: { command: 'ls /nope' } }
+  ][i % 5] ?? { id: `L${i}`, tool: 'Bash', input: { command: 'true' } }
+
+// One turn of 300 tool calls, Cockpit on and docked, nothing mounted (as `stream`): what a call costs at the end of a
+// long turn, when the turn's own steps, step log and details are at their largest, and what the turn's end costs.
+const LONG_TURN = CONFIGS[0]
+
+if (ONLY.length === 0 || ONLY.includes(LONG_TURN.name)) {
+  test(
+    `bench: one turn of ${LONG_CALLS} calls, ${LONG_TURN.name}`,
+    { options: { cockpit: true }, timeoutMs: 600_000, plugins: [{ name: 'ghostframe-perf', tier: 'prepend', register }] },
+    async ($, on) => {
+      const clock = { now: 0 }
+      mock.env(on, { GHOSTFRAME_PERF: '1' })
+      mock.store(on)
+      fallbackEngine(on, clock, true)
+      on('session.id', () => ({ value: 'bench-long-turn' }))
+      on('session.start', (_, e) => ({ cwd: e.cwd }))
+      on('session.messages', () => ({ value: [] }))
+      on('command.register', (_, e) => ({ value: { command: e.name } }))
+      on('ui.log', () => ({ value: undefined }))
+      on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'not a git repository' } }) as never)
+
+      await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+      await $.command.run({ command: 'cockpit', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: LONG_TURN.columns } })
+      await $.prompt.submit({ text: 'a long job', wait: false, origin: { kind: 'composer' } })
+      await $.turn.start({ text: 'a long job', turnId: 'long' })
+
+      let t = performance.now()
+      for (let i = 1; i <= LONG_CALLS; i++) {
+        if (i === LONG_CALLS - LONG_MEASURED + 1) {
+          await phase($, LONG_TURN, 'long-turn-start', t)
+          t = performance.now()
+        }
+        const c = longCall(i)
+        await $.session.append(respond([use(c.id, c.tool, c.input)], `m-${c.id}`))
+        await $.tool.call({ tool: c.tool, ...c.input, tool_use_id: c.id } as never)
+      }
+      await phase($, LONG_TURN, 'long-turn', t, { calls: LONG_MEASURED })
+
+      t = performance.now()
+      await $.session.append(respond([{ type: 'text', text: 'Done: 300 steps.' }], 'm-answer'))
+      clock.now += 1_000
+      await $.turn.complete({ answer: 'Done: 300 steps.', durationMs: clock.now, isAborted: false, turnId: 'long', reason: 'answer' })
+      await phase($, LONG_TURN, 'long-turn-end', t)
     }
   )
 }

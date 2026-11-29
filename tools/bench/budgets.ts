@@ -11,6 +11,7 @@ export type BudgetName =
   | 'unchangedRow'
   | 'pane'
   | 'eventHook'
+  | 'longTurn'
   | 'firstDraw'
   | 'statusline'
   | 'idleCpu'
@@ -45,6 +46,12 @@ export const BUDGETS: Readonly<Record<BudgetName, Budget>> = {
     limit: 5,
     unit: 'ms',
     why: 'Each turn.step, tool.call and turn.complete hook does at most 5 ms of its own work per call. They run on every streamed piece, every tool call and every turn’s end; 5 ms keeps a burst of 100 calls under half a second, far inside the engine’s 10 s hook budget, and never lets an event queue behind a slow hook.'
+  },
+  longTurn: {
+    label: 'long turn',
+    limit: 5,
+    unit: 'ms',
+    why: 'A tool.call at the end of a 300-call turn, and that turn’s turn.complete, each do at most 5 ms of their own work, as any event hook does: what a call costs must not grow with the turn it is in. A turn of hundreds of steps is ordinary for an agent that reads and edits a codebase, and a cost that grows with the turn makes its end the slowest part of the session.'
   },
   firstDraw: {
     label: 'first draw',
