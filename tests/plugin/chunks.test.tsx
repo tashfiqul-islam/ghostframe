@@ -172,7 +172,7 @@ test('a session whose steps, step log and details were written whole is read, th
   const whole = new Map<string, Stored>()
   on('state.get', async (_, e, next) => {
     if (!isWhole) return next(e)
-    if (whole.has(e.key)) return { value: { value: whole.get(e.key), version: 7 } } as never
+    if (whole.has(e.key)) return { value: { value: whole.get(e.key), version: 7 } }
     // The chunks and their indexes were never written.
     if (/Index$|Chunk$/.test(e.key)) return { value: { version: 0 } } as never
 

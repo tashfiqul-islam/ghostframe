@@ -42,8 +42,10 @@ export const nothingWritten = <T>(base = 0): Written<T> => ({ chunks: new Map(),
  * @returns the items that left the front
  */
 export function frontDrop<T>(was: readonly T[], now: readonly T[]): number {
-  if (now.length === 0) return was.length
-  const at = was.indexOf(now[0] as T)
+  const [first] = now
+
+  if (now.length === 0 || first === undefined) return was.length
+  const at = was.indexOf(first)
 
   return at < 0 ? 0 : at
 }

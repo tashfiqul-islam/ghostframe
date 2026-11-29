@@ -103,9 +103,10 @@ const restOf = (log: StepLog): StepLog => ({ ...log, steps: [], prev: log.prev =
 
 /** Whether two logs are the same but for their lists: each other field the same value or the same object. */
 function isSameRest(a: StepLog, b: StepLog): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof StepLog)[])
+  const others = new Map<string, unknown>(Object.entries(b))
 
-  for (const k of keys) if (k !== 'steps' && k !== 'prev' && a[k] !== b[k]) return false
+  if (Object.keys(a).length !== others.size) return false
+  for (const [k, v] of Object.entries(a)) if (k !== 'steps' && k !== 'prev' && (!others.has(k) || others.get(k) !== v)) return false
   if (a.prev === null || b.prev === null) return a.prev === b.prev
 
   return a.prev.turnNo === b.prev.turnNo && a.prev.dropped === b.prev.dropped

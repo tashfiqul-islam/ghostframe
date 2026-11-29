@@ -148,7 +148,7 @@ export function mergedDetails(main: readonly StepDetail[], agents: readonly Step
   let a = 0
 
   for (const d of main) {
-    while (a < agents.length && endOf(agents[a] as StepDetail) < endOf(d)) out.push(agents[a++] as StepDetail)
+    for (let next = agents[a]; next !== undefined && endOf(next) < endOf(d); next = agents[++a]) out.push(next)
     out.push(d)
   }
 
