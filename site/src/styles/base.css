@@ -5,9 +5,11 @@
     font-family: var(--sans);
   }
   /* The rulers and edge lines are placed against the body, the whole page; flow-root keeps a first child's margin
-     inside it, so the body starts at the page's row 0. */
+     inside it, so the body starts at the page's row 0. It is the query container a stage reads the page's width from
+     (Chrome 158 keeps fixed boxes on the window: container-type no longer implies layout containment). */
   body {
     display: flow-root;
+    container-type: inline-size;
     position: relative;
     margin: 0;
   }

@@ -94,6 +94,27 @@ test.describe('the docked bar at 1440', () => {
     await expect(cockpit).not.toHaveAttribute('aria-current')
   })
 
+  // Ruling: from status line up to cockpit, not from the demo to anatomy: those two share the Cockpit link, so which of
+  // them the bar picks shows nowhere.
+  test('scrolling up names the upper section', async ({ page }) => {
+    await page.goto('/')
+    await lengthen(page)
+    await page.locator('main').evaluate(main => {
+      main.style.paddingTop = '2000px'
+      for (const section of main.querySelectorAll('section')) section.style.minHeight = '600px'
+    })
+    const cockpitBottom = await page.locator('section#cockpit').evaluate(el => el.getBoundingClientRect().bottom + scrollY)
+    const statusTop = await page.locator('section#status-line').evaluate(el => el.getBoundingClientRect().top + scrollY)
+    const link = (n: 0 | 1) => dockedNav(page).getByRole('link', { name: `${words.nav.links[n]!.n} ${words.nav.links[n]!.label}`, exact: true })
+    // From below: the status line alone fills the middle of the window.
+    await scrollTo(page, statusTop - 200)
+    await expect(link(1)).toHaveAttribute('aria-current', 'location')
+    // Up until the band (45 to 50 % of the window) holds the end of cockpit and the start of the status line.
+    await scrollTo(page, Math.round((cockpitBottom + statusTop) / 2 - 0.475 * 900))
+    await expect(link(0)).toHaveAttribute('aria-current', 'location')
+    await expect(link(1)).not.toHaveAttribute('aria-current')
+  })
+
   test.describe('without JavaScript', () => {
     test.use({ javaScriptEnabled: false })
 

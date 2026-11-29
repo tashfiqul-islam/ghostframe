@@ -1,5 +1,5 @@
 // Title blocks: each section's band reports the section's row range on the cell grid, `floor(top / 16)` to
-// `floor(bottom / 16)` (HANDOFF section 5), read from the real layout and divided by the hero stage's scale.
+// `floor(bottom / 16)` (HANDOFF section 5), read from the real layout; inside a scaled stage, divided by its k.
 import { words } from '../content/words'
 
 // The 1440 ranges of Page-1440-a and Page-1440-b, by file number. The build prints them as the text a page keeps
@@ -38,8 +38,13 @@ export function wireTitleBlocks(root: ParentNode): void {
   const write = () => {
     for (const block of blocks) {
       const box = block.section.getBoundingClientRect()
-      // Real rows, as the row ruler draws them. PR 2: a section inside a scaled stage (HANDOFF section 9) divides by its scale.
-      const row = (y: number) => Math.floor((y + scrollY) / cell)
+      // Real rows, as the row ruler draws them. Inside a scaled stage (HANDOFF section 9) the rows below the stage's top
+      // are the stage's own, its drawn pixels divided by k.
+      const stage = block.section.closest<HTMLElement>('[data-stage-scaled]')
+      const frame = stage?.getBoundingClientRect()
+      const k = stage && frame ? frame.width / stage.offsetWidth : 1
+      const top = frame?.top ?? 0
+      const row = (y: number) => Math.floor((top + (y - top) / k + scrollY) / cell)
       const text = rowRange(row(box.top), row(box.bottom))
       block.block.dataset['measured'] = ''
       if (block.range.querySelector('[data-rows]')?.textContent === text) continue

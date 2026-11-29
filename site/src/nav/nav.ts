@@ -13,6 +13,8 @@ export function wireNav(nav: HTMLElement): void {
   if (!track || !frame) throw new Error('a nav needs a [data-nav-track] holding a [data-nav-frame]')
   const current = () => track.querySelector<HTMLAnchorElement>('a[aria-current]')
   let hot = false
+  // The label decode answers a fine pointer only (HANDOFF section 17); a touch never decodes a nav label.
+  const fine = matchMedia('(hover: hover) and (pointer: fine)')
   const moveTo = (link: HTMLAnchorElement | null, jump = false) => {
     if (!link) {
       frame.style.opacity = '0'
@@ -29,7 +31,7 @@ export function wireNav(nav: HTMLElement): void {
     link.addEventListener('pointerenter', () => {
       hot = true
       moveTo(link)
-      decodeLabel(label, 4)
+      if (fine.matches) void decodeLabel(label, 4)
     })
     link.addEventListener('focus', () => moveTo(link, true))
     link.addEventListener('blur', () => moveTo(current(), true))

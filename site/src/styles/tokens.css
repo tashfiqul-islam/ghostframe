@@ -235,8 +235,11 @@
   --pad-caption-phone: 12px;
   --gap-footer-phone: 20px;
   --gap-heading-phone: 6px;
-  /* The docked bar stacks over the page overlay (.fx), which paints last with no z-index (Page-1440-a: 60). */
+  /* The docked bar stacks over the page overlay (.fx), which paints last on --z-stage (Page-1440-a: 60). */
   --z-docked-bar: 60;
+  /* A stage (src/page/Stage.astro) stacks over the row ruler, which paints after main; the page overlay takes the same
+     level and, later in the page, still paints over it. */
+  --z-stage: 1;
   --radius-frame: 0;
   --radius-chip: 4px;
   --radius-button: 6px;
@@ -251,6 +254,10 @@
   --slide: 380ms;
   --pupil: 520ms;
   --blink: 1100ms;
+  /* A section's first time in view (Motion: section enters): its content rises 8 px and fades in, 320 ms, 40 ms apart. */
+  --enter: 320ms;
+  --enter-stagger: 40ms;
+  --enter-rise: 8px;
   /* How long the copy button says COPIED before it is idle again (HANDOFF, the install section: COPIED for 1.2 s; Motion moment 14). */
   --copied-hold: 1200ms;
 }

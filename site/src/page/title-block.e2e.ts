@@ -52,6 +52,27 @@ test.describe('a title block', () => {
     expect(from).toBe(Math.floor(sectionTop / 16))
   })
 
+  test('inside a scaled stage the range divides by k', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/')
+    // The demo section, title block and all, moved onto the hero's stage, 200 stage pixels down.
+    const expected = await block(page).evaluate(element => {
+      const section = element.closest('section')
+      const scaled = document.querySelector<HTMLElement>('[data-stage-scaled]')
+      if (!section || !scaled) throw new Error('no section or no stage')
+      section.style.position = 'absolute'
+      section.style.top = '200px'
+      section.style.width = '600px'
+      scaled.append(section)
+      // The stage's own pixels (layout, before its transform), from the stage's top on the page's rows.
+      const stageTop = scaled.getBoundingClientRect().top + scrollY
+      const k = scaled.getBoundingClientRect().width / scaled.offsetWidth
+      return { k, from: Math.floor((stageTop + section.offsetTop) / 16), to: Math.floor((stageTop + section.offsetTop + section.offsetHeight) / 16) }
+    })
+    expect(expected.k).toBeCloseTo(1280 / 1440, 3)
+    await expect(block(page).locator('[data-rows]')).toHaveText(rowRange(expected.from, expected.to))
+  })
+
   test.describe('without JavaScript', () => {
     test.use({ javaScriptEnabled: false })
 

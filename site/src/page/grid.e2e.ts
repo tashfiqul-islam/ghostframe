@@ -114,6 +114,28 @@ test.describe('the page grid', () => {
     // The overlay alone over the page's background: an injected style, so the CSP is bypassed for this test only.
     test.use({ bypassCSP: true })
 
+    for (const width of [1024, 1280, 1440]) {
+      test(`no row ruler numeral shows inside the hero at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto('/')
+        await page.addStyleTag({ content: '[data-fx] { display: none !important; }' })
+        const hero = await page.locator('section#top').boundingBox()
+        if (!hero) throw new Error('no hero')
+        // The ruler draws outside the content column: its numerals and edge lines, on both sides of the stage.
+        const column = await contentBox(page)
+        const height = Math.min(900 - hero.y, hero.height)
+        const clips = [
+          { x: 0, y: hero.y, width: column.x, height },
+          { x: column.x + column.width, y: hero.y, width: width - column.x - column.width, height }
+        ]
+        const shown = await Promise.all(clips.map(clip => page.screenshot({ clip })))
+        // The same pixels with the row ruler gone: nothing of it shows through the hero's stage.
+        await page.addStyleTag({ content: '[data-ruler="row"] { visibility: hidden !important; }' })
+        const hidden = await Promise.all(clips.map(clip => page.screenshot({ clip })))
+        expect(hidden.map((shot, i) => shot.equals(shown[i]!))).toEqual([true, true])
+      })
+    }
+
     test('at 1280 the vignette ends at the edge line, so the space between it and the column is not darkened', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await page.goto('/')

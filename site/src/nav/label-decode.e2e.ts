@@ -68,6 +68,18 @@ test.describe('the label decode', () => {
     expect(await seen(page)).toEqual([])
   })
 
+  test.describe('with a coarse pointer', () => {
+    test.use({ hasTouch: true, isMobile: true })
+
+    test('never runs on a nav link', async ({ page }) => {
+      await page.goto('/')
+      await record(page)
+      await link(page).dispatchEvent('pointerenter')
+      await page.waitForTimeout(200)
+      expect(await seen(page)).toEqual([])
+    })
+  })
+
   test('never runs from the keyboard', async ({ page }) => {
     await page.goto('/')
     await record(page)

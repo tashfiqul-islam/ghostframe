@@ -3,6 +3,7 @@ import Page from '../layouts/Page.astro'
 import CommandBlock from '../install/CommandBlock.astro'
 import Words from '../content/Words.astro'
 import TitleBlock from '../page/TitleBlock.astro'
+import Stage from '../page/Stage.astro'
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
@@ -12,8 +13,15 @@ const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, p
 ---
 
 <Page title={words.landing.title} description={words.landing.description}>
-  <h1 translate="no">ghostframe</h1>
-  <CommandBlock command={install} />
+  {/* The hero's 1440 x 900 stage, holding a placeholder until the hero itself. */}
+  <section id="top">
+    <Stage width={1440} height={900}>
+      <div class="hero">
+        <h1 translate="no">ghostframe</h1>
+        <CommandBlock command={install} />
+      </div>
+    </Stage>
+  </section>
   <section id="anatomy">
     <h2>{anatomy.heading.join(' ')}</h2>
     <p data-lede>{anatomy.lede}</p>
@@ -51,3 +59,37 @@ const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, p
     <h2>{faq.heading.join(' ')}</h2>
   </section>
 </Page>
+
+<style>
+  /* Under the column ruler's band, as the 404's stage. */
+  #top {
+    margin-top: var(--cell-h);
+  }
+  /* The content column, in the stage's own pixels. */
+  .hero {
+    padding-inline: calc((100% - var(--column)) / 2);
+  }
+  /* Section enters (Motion; design inventory, item 40): a section's content rises 8 px and fades in the first time it
+     is in view, 40 ms apart. section.ts marks every section but the hero and numbers its children; without JavaScript
+     or under reduced motion nothing is ever hidden. */
+  section[data-enter] > :global(*) {
+    --i: 0;
+  }
+  /* The transition only once it enters: hiding at load is instant, never a fade out. */
+  @media (prefers-reduced-motion: no-preference) {
+    section[data-entered] > :global(*) {
+      transition:
+        opacity var(--enter) var(--ease-out) calc(var(--i) * var(--enter-stagger)),
+        transform var(--enter) var(--ease-out) calc(var(--i) * var(--enter-stagger));
+    }
+    section[data-enter]:not([data-entered]) > :global(*) {
+      opacity: 0;
+      transform: translateY(var(--enter-rise));
+    }
+  }
+</style>
+
+<script>
+  import { wireSections } from '../page/section'
+  wireSections(document)
+</script>

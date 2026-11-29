@@ -1,0 +1,69 @@
+---
+// The stage (HANDOFF section 9): a fixed drawing, width x height in its own pixels, as wide as the page. From
+// --bp-wide up it draws at full size, centred; from 1024 to 1439 it is one transform of the whole drawing, scaled by
+// k = page width / 1440 from its top centre, in a box `height * k` tall, so nothing inside reflows; below
+// --bp-narrow it draws its child untransformed, in the 390 layout. Children read k as --k. The stage is opaque and
+// stacks over the row ruler, so no row numeral shows through it. The CSP allows no style attribute, so the size goes
+// in an inline style element, hashed like every other.
+interface Props {
+  width: number
+  height: number
+}
+const { width, height } = Astro.props
+if (!(width > 0 && height > 0)) throw new Error(`a stage needs a positive width and height, not ${width} x ${height}`)
+const size = `${width}x${height}`
+---
+
+<style is:inline set:html={`[data-stage='${size}']{--stage-width:${width}px;--stage-height:${height}px}`}></style>
+<div class="stage" data-stage={size}>
+  <div class="box">
+    <div class="scaled" data-stage-scaled><slot /></div>
+  </div>
+</div>
+
+<style>
+  /* The page's width: the body is the query container, so the stage leaves the content column by the difference, and
+     inside it 100cqw is the stage's own width. */
+  .stage {
+    position: relative;
+    z-index: var(--z-stage);
+    margin-inline: calc((100% - 100cqw) / 2);
+    background: var(--bg);
+  }
+  .box {
+    --k: 1;
+    position: relative;
+    height: var(--stage-height);
+  }
+  .scaled {
+    position: absolute;
+    top: 0;
+    left: calc((100cqw - var(--stage-width)) / 2);
+    width: var(--stage-width);
+    height: var(--stage-height);
+    transform-origin: top center;
+  }
+  /* --bp-wide: below 1440, k = width / 1440. */
+  @media (max-width: 1439px) {
+    .box {
+      --k: tan(atan2(100cqw, var(--stage-width)));
+      height: calc(var(--stage-height) * var(--k));
+    }
+    .scaled {
+      transform: scale(var(--k));
+    }
+  }
+  /* --bp-narrow: the 390 layout, its child in flow at full size. */
+  @media (max-width: 1023px) {
+    .box {
+      --k: 1;
+      height: auto;
+    }
+    .scaled {
+      position: static;
+      width: auto;
+      height: auto;
+      transform: none;
+    }
+  }
+</style>
