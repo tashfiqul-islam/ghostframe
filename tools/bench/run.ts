@@ -8,7 +8,8 @@
 //   bun tools/bench/run.ts --strict            exit 1 when a budget breaks
 //   --harness-log <file>, --live-log <file>      judge the output of runs already made instead of running them
 //   --plugin <dir>    measure the plugin (manifest, hooks, types, statusline) in another checkout with this harness
-//   --on-only         the harness's Cockpit-on configs alone, and the status line's installed form alone
+//   --on-only         the harness's Cockpit-on configs alone, and the status line's installed script alone (Bun, Node)
+//   --bun-only        with --on-only, the status line on Bun alone (the check passes it when main's runs on Bun only)
 //   --report <file>   also write the report's JSON there
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -158,7 +159,11 @@ const bigRepo = process.env['BENCH_REPO']
 if (bigRepo !== undefined && !args.includes('--no-statusline')) buildRepo(bigRepo)
 const statusline = args.includes('--no-statusline')
   ? []
-  : await measureStatusline([REPO, ...(bigRepo === undefined ? [] : [bigRepo])], plugin, isOnOnly ? [BUN_FORM, NODE_FORM] : undefined)
+  : await measureStatusline(
+      [REPO, ...(bigRepo === undefined ? [] : [bigRepo])],
+      plugin,
+      isOnOnly ? [BUN_FORM, ...(args.includes('--bun-only') ? [] : [NODE_FORM])] : undefined
+    )
 // Named by kind, not path, so a comparison of two checkouts lines the same measure up.
 const repoName = (repo: string): string => (repo === bigRepo ? 'the 40,000-file repo' : 'this repo')
 const formBudgets: [string, BudgetName][] = [

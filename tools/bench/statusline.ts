@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path'
 
 import { buildStatusline } from '../dist/build.ts'
 import { cacheEnv } from '../dist/runtimes.ts'
+import { waitForRefreshes } from './procs.ts'
 import { BUDGETS } from './budgets.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..')
@@ -117,20 +118,37 @@ async function build(dir: string, plugin: string, only?: readonly string[]): Pro
  * @param only the forms to time, every one when not given
  * @returns each form's numbers per repo
  */
+/**
+ * Whether a checkout's status line draws on Node. One from before it ran on Node (main, until #125 lands) calls Bun's
+ * own API: on Node it exits 0 with its fallback line, which says why in the debug log. The Benchmark budgets check
+ * asks this of main, and gives both sides the Node row only when main's draws (tools/bench/check.ts).
+ * shortcut: drop once main's status line runs on Node.
+ * @param plugin the checkout
+ * @returns true when it draws its real line on Node
+ */
+export async function runsOnNode(plugin: string): Promise<boolean> {
+  if (NODE === null) return false
+  const dir = mkdtempSync(join(tmpdir(), 'gf-statusline-node-'))
+  const script = join(dir, 'statusline.js')
+
+  await buildStatusline(plugin, script)
+  const r = spawnSync(NODE, [script], {
+    input: JSON.stringify({ workspace: { current_dir: REPO } }),
+    env: { ...process.env, ...cacheEnv(dir), GF_DEBUG: '1', COLUMNS: '200' },
+    encoding: 'utf8'
+  })
+  const log = readdirSync(dir, { recursive: true, encoding: 'utf8' }).find(f => f.endsWith('debug.log'))
+  const fellBack = log !== undefined && readFileSync(join(dir, log), 'utf8').includes('fallback:')
+
+  waitForRefreshes(dir)
+
+  return r.status === 0 && !fellBack
+}
+
 export async function measureStatusline(repos: readonly string[], plugin: string = REPO, only?: readonly string[]): Promise<FormTimes[]> {
   const dir = mkdtempSync(join(tmpdir(), 'gf-statusline-'))
   const out: FormTimes[] = []
-  const forms = (await build(dir, plugin, only)).filter(f => {
-    // A checkout from before the status line ran on Node (main, until this lands): its script calls Bun's own API.
-    // shortcut: drop once main's status line runs on Node.
-    if (f.form !== NODE_FORM) return true
-    const r = spawnSync(f.run[0] ?? '', f.run.slice(1), { input: '{}', encoding: 'utf8' })
-    const isBunOnly = r.status !== 0 && r.stderr.includes('Bun is not defined')
-
-    if (isBunOnly) console.log(`status line: ${plugin}'s runs on Bun only, so it has no Node row`)
-
-    return !isBunOnly
-  })
+  const forms = await build(dir, plugin, only)
 
   for (const repo of repos) {
     const stdin = JSON.stringify({ workspace: { current_dir: repo }, context_window: { used_percentage: 41 }, model: { display_name: 'Opus' } })
@@ -172,6 +190,11 @@ export async function measureStatusline(repos: readonly string[], plugin: string
       })
     }
   }
+  // A refresh that has written its answer may still be ending, and whatever runs next would be timed with it: the
+  // phase ends only when every refresh it started (each names a cache folder under `dir`) has, 10 s at most.
+  const waited = waitForRefreshes(dir)
+
+  console.log(`status line: its refreshes ended ${waited.toFixed(0)} ms after its last run`)
 
   return out
 }
