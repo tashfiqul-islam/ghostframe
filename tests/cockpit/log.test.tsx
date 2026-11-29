@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
-import { PANE } from '../support/cockpit'
+import { isRewindCheckDue, rewindIntervalOf } from '../../hooks/cockpit/log'
+import { PANE, VIEW } from '../support/cockpit'
 import { holdTimers } from '../support/clock'
 
 // Cockpit is on by default; this test says so with ON.
@@ -33,4 +34,60 @@ test('from tool.call to the pane: the main loop`s calls are the turn`s [ STEPS ]
   expect(await fresh.find({ type: 'Text', text: /read a\.ts/ })).toBeUndefined()
   expect(await fresh.find({ type: 'Text', text: /Steps, files, sources and agents appear here as Claude works\./ })).toBeDefined()
   await fresh.unmount()
+})
+
+test('the rewind check runs at most every 1.5 s, or as often as GHOSTFRAME_REWIND_CHECK_MS says, never under 50 ms', () => {
+  expect(isRewindCheckDue(10_000, Number.NEGATIVE_INFINITY, 1_500)).toBe(true)
+  expect(isRewindCheckDue(11_499, 10_000, 1_500)).toBe(false)
+  expect(isRewindCheckDue(11_500, 10_000, 1_500)).toBe(true)
+  expect(isRewindCheckDue(10_049, 10_000, 50)).toBe(false)
+  // Unset or empty: 1.5 s.
+  expect(rewindIntervalOf(undefined)).toBe(1_500)
+  expect(rewindIntervalOf('')).toBe(1_500)
+  // Under 50 ms: raised to 50, so no draw ever checks on every frame.
+  expect([rewindIntervalOf('0'), rewindIntervalOf('1'), rewindIntervalOf('49')]).toEqual([50, 50, 50])
+  // 50 ms or more: as set.
+  expect([rewindIntervalOf('50'), rewindIntervalOf('250'), rewindIntervalOf('60000')]).toEqual([50, 250, 60_000])
+  // Not a whole number of milliseconds: 1.5 s.
+  const invalid = ['-1', '1.5', 'soon', ' 50', '50ms'].map(rewindIntervalOf)
+  expect(invalid).toEqual([1_500, 1_500, 1_500, 1_500, 1_500])
+})
+
+test('an idle prompt-hint draw asks the engine for neither the clock nor the environment', { options: { cockpit: true } }, async ($, on) => {
+  const asked = { clock: 0, env: 0 }
+  let isDrawing = false
+  on('clock.now', () => {
+    if (isDrawing) asked.clock++
+
+    return { value: 1_000_000 }
+  })
+  on('env.get', () => {
+    if (isDrawing) asked.env++
+
+    return { value: undefined }
+  })
+  holdTimers(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.panes', () => ({ value: [{ id: 'cockpit', title: 'cockpit', isShown: true, isFocused: false, isPlaced: true }] }))
+  on('ui.log', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.messages', () => ({ value: [] }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('agent.list', () => ({ value: [] as never }))
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await (await $.ui.mount(PANE)).unmount()
+
+  const hint = await $.ui.mount({
+    plugin: 'ghostframe',
+    surface: 'terminal',
+    component: 'PromptHint',
+    viewport: VIEW,
+    props: { isDraft: true, isWorking: false, hint: '? for shortcuts' }
+  } as never)
+  isDrawing = true
+  for (let i = 0; i < 10; i++) await hint.redraw()
+  isDrawing = false
+  await hint.unmount()
+
+  expect(asked).toEqual({ clock: 0, env: 0 })
 })

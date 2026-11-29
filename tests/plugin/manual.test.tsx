@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
+import { pastRewindInterval, quickRewindChecks } from '../support/clock'
 import { ON, PANE, T0 } from '../support/cockpit'
 import type { Engine } from '../support/engine'
 import { groupOf, rowsOf, site } from '../support/fallback'
@@ -158,6 +159,8 @@ test(
 
 test('18. a rewind took turn 10 out: the pane shows turn 9, turn 10 leaves history, and the next turn is TURN 10 again', LONG, async ($, on) => {
   const gone = new Set<string>()
+  // The pane's rewind check at most every 50 ms, not 1.5 s.
+  quickRewindChecks(on)
   const clock = await manualSession($, on, true, gone)
   await turns($, clock, 10)
   expect((await paneRows($)).some(r => /TURN 10 /.test(r))).toBe(true)
@@ -166,10 +169,7 @@ test('18. a rewind took turn 10 out: the pane shows turn 9, turn 10 leaves histo
   const t10 = MANUAL.turns[10]
   gone.add(t10?.row ?? '')
   for (const [i, e] of (t10?.events ?? []).entries()) if (e.k === 'text') gone.add(`t10-b${i}`)
-  // The pane looks for a rewind at most every 1.5 s (wall clock).
-  const until = Date.now() + 1_600
-
-  while (Date.now() < until) await Promise.resolve()
+  await pastRewindInterval()
   const rows = await paneRows($)
 
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}▐ . [A-Z ]+ ▌ {2}TURN 9 /))

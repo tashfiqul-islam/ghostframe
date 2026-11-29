@@ -4,7 +4,7 @@ import { ON, PANE, T0 } from '../support/cockpit'
 import type { Engine, On } from '../support/engine'
 import { aTurn } from '../support/history'
 import { liveEngine, liveTurn, MANUAL } from '../support/live'
-import { holdTimers } from '../support/clock'
+import { holdTimers, pastRewindInterval, quickRewindChecks } from '../support/clock'
 
 // A compaction takes the rows before its summary out of the conversation: `$.session.messages({ after })` finds none
 // of them, as it finds none after a rewind. The pane must tell the two apart, and keep the session it has drawn.
@@ -26,12 +26,10 @@ async function paneRows($: Engine): Promise<string[]> {
   return texts
 }
 
-/** Waits past the pane's rewind check (every 1.5 s, wall clock), drawing the pane each time so the check runs. */
+/** Draws the pane `checks` times, each past the rewind check's interval (`quickRewindChecks`), so each runs it. */
 async function pastRewindChecks($: Engine, checks: number): Promise<void> {
   for (let k = 0; k < checks; k++) {
-    const until = Date.now() + 1_600
-
-    while (Date.now() < until) await Promise.resolve()
+    await pastRewindInterval()
     await paneRows($)
   }
 }
@@ -52,8 +50,13 @@ function storeIn(on: On, store: Map<string, unknown>): void {
   })
 }
 
-async function compactedSession($: Engine, on: On, store = new Map<string, unknown>()): Promise<{ clock: { now: number }; gone: Set<string> }> {
+async function compactedSession(
+  $: Engine,
+  on: On,
+  store = new Map<string, unknown>()
+): Promise<{ clock: { now: number }; gone: Set<string>; before: string[] }> {
   const gone = new Set<string>()
+  quickRewindChecks(on)
   storeIn(on, store)
   on('session.id', () => ({ value: 'compacted' }))
   const clock = { now: T0 }
@@ -65,17 +68,18 @@ async function compactedSession($: Engine, on: On, store = new Map<string, unkno
   await $.session.start({ cwd: String.raw`D:\Projects\cockpit-live`, surface: 'terminal', isInteractive: true } as never)
   await (await $.ui.mount(PANE)).unmount()
   for (let n = 1; n <= 6; n++) await liveTurn($, clock, n, 200, MANUAL)
+  // The pane as it was before the compaction: what it must still show after it.
+  const before = await paneRows($)
 
   // Compacted while idle: the summary replaces every row before it.
   for (const row of rowsUpTo(6)) gone.add(row)
   await $.session.compact({ trigger: 'auto', messages: [summary] } as never)
 
-  return { clock, gone }
+  return { clock, gone, before }
 }
 
 test('compacted while idle: the pane keeps the last turn, its number, its time and its counts', LONG, async ($, on) => {
-  await compactedSession($, on)
-  const before = await paneRows($)
+  const { before } = await compactedSession($, on)
   await pastRewindChecks($, 3)
   const after = await paneRows($)
 
@@ -125,6 +129,7 @@ test('/resume after a compaction: the kept turns stay, though none of their rows
     isCompacted: true as const
   })
   store.set('history:resumed', { savedAt: T0, turns: [1, 2, 3].map(n => ({ ...aTurn(n, T0 + n * 100_000), receipts: [receipt(n)] })) })
+  quickRewindChecks(on)
   on('clock.now', () => ({ value: T0 + 999_000 }))
   holdTimers(on)
   on('ui.open', () => ({ value: { isPlaced: true } }))
