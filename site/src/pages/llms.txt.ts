@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
-import { llmsTxt } from '../../build/llms/llms'
-import { siteData } from '../../build/site-data/site-data'
+import { llmsTxt } from '#build/llms/llms'
+import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 import { origin } from '../site'
 

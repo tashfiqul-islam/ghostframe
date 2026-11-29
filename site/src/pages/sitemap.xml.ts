@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
-import { sitemapXml } from '../../build/seo/sitemap'
-import { lastChanged, siteRepo } from '../../build/site-data/site-data'
+import { sitemapXml } from '#build/seo/sitemap'
+import { lastChanged, siteRepo } from '#build/site-data/site-data'
 import { origin } from '../site'
 
 // The files each page is built from; its lastmod is the last commit touching any of them (never the build time).

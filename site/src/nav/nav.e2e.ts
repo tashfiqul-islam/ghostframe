@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { siteData } from '../../build/site-data/site-data'
+import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
 const { version, repository } = siteData().facts

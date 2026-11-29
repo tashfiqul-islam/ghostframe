@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { builtPages } from '../build/page-text/pages'
-import { FONT_FILES, GLYPH_FACE_POINTS } from '../build/fonts/glyphs'
+import { builtPages } from '#build/page-text/pages'
+import { FONT_FILES, GLYPH_FACE_POINTS } from '#build/fonts/glyphs'
 
 const site = join(import.meta.dirname, '..')
 const coverage: Record<string, { codePoints: number[] }> = JSON.parse(readFileSync(join(site, 'public', 'fonts', 'coverage.json'), 'utf8'))

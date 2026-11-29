@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { releaseNotesPage } from '../../build/release-notes/releases'
-import { siteData } from '../../build/site-data/site-data'
+import { releaseNotesPage } from '#build/release-notes/releases'
+import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
 const { releases } = siteData()
