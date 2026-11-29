@@ -358,7 +358,7 @@ Every piece of logic is built test-first, and tested at the cheapest level that 
 
 ## The CI job
 
-One job, `Site`, in `ci.yml` (ADR 0021). It is the `site` decision in `tools/ci/map.ts`: a change under `site/`, to a site
+One job, `Site`, in `ci.yml` (ADR 0029, which supersedes 0021). It is the `site` decision in `tools/ci/map.ts`: a change under `site/`, to a site
 input (the `site-input` area) or to the workflow turns it on. Its steps, named as CI's conventions name them:
 
 1. **Check out code**, with `fetch-depth: 0` (the sitemap and the road to 1.0.0 read git history),
