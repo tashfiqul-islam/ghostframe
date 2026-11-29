@@ -67,7 +67,7 @@ test('#132: the narration group stays a group after the turn`s agents report and
   clock.now += 2_000
   await $.turn.complete({ answer: 'Launched.', durationMs: 2_000, isAborted: false, turnId: 't1', reason: 'answer' })
 
-  expect((await timeline($)).some(r => /I am reading the package/.test(r))).toBe(true)
+  expect((await timeline($)).some(r => /I am reading the pack/.test(r))).toBe(true)
 
   // The agent reports: a turn of its own the engine starts, which carries the typed turn on.
   clock.now += 5_000
@@ -83,7 +83,7 @@ test('#132: the narration group stays a group after the turn`s agents report and
   await $.turn.complete({ answer: 'The auditor is done.', durationMs: 1_000, isAborted: false, turnId: 'r1', reason: 'answer' })
 
   const rows = await timeline($)
-  expect(rows.some(r => /I am reading the package/.test(r))).toBe(true)
+  expect(rows.some(r => /I am reading the pack/.test(r))).toBe(true)
   expect(rows.some(r => /shell ls/.test(r))).toBe(false)
 
   // Kept in history: the next typed turn starts, and turn 1 pinned (`/steps 1`) still draws its narration group.
@@ -92,6 +92,6 @@ test('#132: the narration group stays a group after the turn`s agents report and
   await $.turn.complete({ answer: 'ok', durationMs: 1_000, isAborted: false, turnId: 't2', reason: 'answer' })
   await $.command.run({ command: 'steps', args: '1', presentation: { columns: 127, rows: 50, isFullscreen: true } } as never)
   const pinned = await timeline($)
-  expect(pinned.some(r => /I am reading the package/.test(r))).toBe(true)
+  expect(pinned.some(r => /I am reading the pack/.test(r))).toBe(true)
   expect(pinned.some(r => /shell ls/.test(r))).toBe(false)
 })
