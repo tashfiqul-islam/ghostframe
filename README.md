@@ -20,7 +20,7 @@
   and a status line that shows what your session is costing you.
 </p>
 
-<!-- tools/scripts/engines.ts --check fails if the Claude Code badge's or the SPEC box's range disagrees with plugin.json's engines. -->
+<!-- tools/scripts/engines.ts --check fails if the Claude Code badge's or the range ruler's range disagrees with plugin.json's engines. -->
 <!-- release-please rewrites the first version on each line of the block below: the release badge's alt text and its address (tools/scripts/readme.ts checks). -->
 <p align="center">
   <a href="https://github.com/tashfiqul-islam/ghostframe/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/tashfiqul-islam/ghostframe/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -68,39 +68,37 @@
   </picture>
 </p>
 
-**Install**, in a Claude Code session ([every step](#install)):
+**Install** in a Claude Code session ([every step](#install)). The third command adds the status line; it needs
+[Bun](https://bun.sh), nothing else does:
 
-```text
-/plugin marketplace add tashfiqul-islam/ghostframe
-/plugin install ghostframe@ghostframe
-```
+1. ```text
+   /plugin marketplace add tashfiqul-islam/ghostframe
+   ```
+
+2. ```text
+   /plugin install ghostframe@ghostframe
+   ```
+
+3. ```text
+   /ghostframe-statusline install
+   ```
+
+<!-- The range ruler is drawn from plugin.json's engines; its alt text says the same range (tools/scripts/engines.ts checks both). -->
+
+<a name="claude-code-range"></a>
+<p><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/range-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/range-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/range-dark.svg"><img alt="ghostframe is tested with Claude Code 2.1.329 to 2.1.x and goes dormant outside that range" src="docs/assets/readme/range-light.svg"></picture><br>
+Outside that range, ghostframe hands everything back to Claude Code and says&nbsp;so&nbsp;once.</p>
+
+<a name="private-by-design"></a>
 
 > [!NOTE]
-> **Private by design.** ghostframe runs inside your own Claude Code session. It makes no network requests and never
-> reads, stores or sends your credentials. The [security policy](SECURITY.md) has the threat model.
-
-<!-- tools/scripts/readme.ts --check fails if a line of a box here is not as wide as its top rule. -->
-
-```text
-+-------------------------- [ SPEC ] --------------------------+
-|                                                              |
-| plugin       a Claude Code hooks module, nothing to install  |
-| cockpit      the conversation left, the turn's work right    |
-| status line  model, repo, context, 5-hour and weekly budgets |
-| network      none: no requests, no telemetry, no credentials |
-| engine       Claude Code 2.1.329 to 2.1.x, dormant outside   |
-| systems      Windows, Linux, macOS                           |
-| license      MIT                                             |
-|                                                              |
-+--------------------------------------------------------------+
-```
+> **Private by design.** ghostframe runs inside your own Claude Code session, makes no network requests, and never
+> reads, stores or sends your credentials. [The threat model →](SECURITY.md#threat-model)
 
 <a name="features"></a>
 <h3><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/band-features-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/band-features-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/band-features-dark.svg"><img alt="Features" src="docs/assets/readme/band-features-light.svg"></picture></h3>
 
-**Cockpit** keeps the conversation on the left and puts the work on the right: each step of the turn on a timeline, the
-files it changed, the pages it read, its to-do list and its agents. **The status line** gives you the model, the
-repository, your context and your 5-hour and weekly budgets in two rows.
+The conversation stays on the left; the work of the turn opens in a pane on the right.
 
 <table>
 <tr>
@@ -149,21 +147,11 @@ knows when you rewind. [The spec →](docs/design/cockpit.md)
 <a name="install"></a>
 <h3><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/band-install-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/band-install-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/band-install-dark.svg"><img alt="Install" src="docs/assets/readme/band-install-light.svg"></picture></h3>
 
-In a Claude Code session:
-
-```text
-/plugin marketplace add tashfiqul-islam/ghostframe
-/plugin install ghostframe@ghostframe
-```
-
-Cockpit is on as soon as the plugin loads. The status line is a one-time step of its own, because Claude Code reads its
-status line only from your settings:
-
-```text
-/ghostframe-statusline install
-```
-
-It shows the change to your `settings.json`, asks first, and keeps a backup. `uninstall` restores what you had.
+The three commands at the top install everything. Cockpit is on as soon as the plugin loads. The status line is the
+third command, a step of its own because Claude Code reads its status line only from your settings: it shows the
+change to your `settings.json`, asks first, and keeps a backup. To uninstall, run `/ghostframe-statusline uninstall`
+first, which restores the status line you had, then `/plugin marketplace remove ghostframe`, which also uninstalls
+the plugin.
 
 <details>
 <summary><b>From your shell, updates, and uninstalling</b></summary>
@@ -181,11 +169,9 @@ The [install guide](docs/guide/install.md) has every step.
 
 | Requirement | Detail                                                                                                    |
 | ----------- | --------------------------------------------------------------------------------------------------------- |
-| Claude Code | The terminal CLI, 2.1.329 up to (not including) 2.2.0. On any other version ghostframe stays dormant.     |
 | Terminal    | True colour is best; the status line falls back to 256 colours and honours `NO_COLOR`.                    |
 | Width       | The pane docks from 144 columns, or from 110 after `/cockpit`. The status line draws two rows from 90.    |
 | Font        | A [Nerd Font](https://www.nerdfonts.com/) for the status line's icons, or turn **Status line icons** off. |
-| Bun         | [Bun](https://bun.sh), for the status line only.                                                          |
 
 <a name="keys"></a>
 <h3><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/band-keys-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/band-keys-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/band-keys-dark.svg"><img alt="Keys" src="docs/assets/readme/band-keys-light.svg"></picture></h3>
@@ -221,7 +207,6 @@ Code's back.
   </picture>
 </p>
 
-Outside the Claude Code versions it is tested with, ghostframe goes dormant and hands every row back to Claude Code.
 [Architecture →](docs/architecture.md) · [Decisions →](docs/decisions/README.md)
 
 <a name="where-it-runs"></a>
@@ -293,36 +278,29 @@ off in `/config`; the layout stays the same.
 <details>
 <summary><b>My Claude Code version is newer than the supported range.</b></summary>
 
-On a Claude Code outside its tested range, ghostframe goes dormant: it draws nothing, Claude Code draws everything
-itself, and the session says so once; the status line keeps working. `GHOSTFRAME_ENGINE_CHECK=0` runs it anyway, but
-its look may break on a version it was not tested with. [Compatibility](docs/guide/compatibility.md) has the range.
+ghostframe stays dormant there ([the range](#claude-code-range)); the status line keeps working. `GHOSTFRAME_ENGINE_CHECK=0`
+runs it anyway, but its look may break on a version it was not tested with.
 
 </details>
 
 <details>
 <summary><b>Can I keep my own status line?</b></summary>
 
-Yes. ghostframe's status line is opt-in (`/ghostframe-statusline install`), and
-`/ghostframe-statusline uninstall` puts yours back ([Install](docs/guide/install.md#the-status-line)).
+Yes: ghostframe's status line is opt-in, and uninstalling it puts yours back ([Install](#install)).
 
 </details>
 
 <details>
 <summary><b>Does ghostframe send anything anywhere?</b></summary>
 
-No. It has no network code: it reads what Claude Code gives it, your project's files and `git`'s answers, and never
-your credentials. It writes only Claude Code's plugin store (Cockpit's turn history), the status line's build and its
-per-user cache folder, and, when you install the status line, `settings.json`'s `statusLine` entry after a backup;
-[SECURITY.md](SECURITY.md#threat-model) has the details.
+No ([Private by design](#private-by-design)); [SECURITY.md](SECURITY.md#threat-model) lists what it reads and writes.
 
 </details>
 
 <details>
 <summary><b>How do I uninstall it?</b></summary>
 
-If you installed the status line, run `/ghostframe-statusline uninstall` first: it restores the status line you had
-before. Then run `/plugin marketplace remove ghostframe`; removing the marketplace also uninstalls ghostframe.
-[Install](docs/guide/install.md#uninstall) has the same steps from your shell.
+Two commands, the status line's first; [Install](#install) has them, from Claude Code and from your shell.
 
 </details>
 
@@ -360,5 +338,5 @@ mise run check                    # types, lint, format, tests, workflows, docs
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/footer-dark.svg"><img alt="ghostframe haunts your terminal, never your code." src="docs/assets/readme/footer-light.svg"></picture>
   <br>
-  <sub><a href="LICENSE">MIT</a> · Made for Claude Code. Not affiliated with or endorsed by Anthropic.</sub>
+  <sub>Made for Claude Code. Not affiliated with or endorsed by Anthropic.</sub>
 </p>

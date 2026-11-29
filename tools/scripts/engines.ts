@@ -1,6 +1,7 @@
 // The engine range's checks (docs/decisions/0012-engine-range.md). The range lives in one place, plugin.json's
 // `engines["claude-code"]`; the Claude Code version CI pins (ci.yml's CLAUDE_CODE_VERSION) must be inside it, and the
-// README's Claude Code badge (its message and its alt text) and its SPEC box's engine row must write the same range.
+// README's Claude Code badge (its message and its alt text), its range ruler's alt text and each drawn ruler's aria-label
+// must write the same range.
 //
 //   bun tools/scripts/engines.ts --check          the pin is inside the range and the README agrees (the gate runs this)
 //   bun tools/scripts/engines.ts --report <ver>   says whether <ver> is inside, for the weekly canary's summary
@@ -72,6 +73,18 @@ export function factsRange(range: Range): string {
 }
 
 /**
+ * The range ruler's sentence: the README's <img> alt text and each ruler SVG's aria-label.
+ * @param range the manifest's range
+ * @returns `ghostframe is tested with Claude Code 2.1.329 to 2.1.x and goes dormant outside that range`
+ */
+export function rangeAlt(range: Range): string {
+  return `ghostframe is tested with Claude Code ${factsRange(range)} and goes dormant outside that range`
+}
+
+/** The ruler's sentence with its range captured, as the README's alt text and the SVGs' aria-label write it. */
+const RULER = /ghostframe is tested with Claude Code (\d+\.\d+\.\d+ to \d+\.\d+\.x) and goes dormant outside that range/g
+
+/**
  * Where the README's Claude Code range disagrees with the manifest's.
  * @param readme README.md's text
  * @param manifest plugin.json's text
@@ -82,14 +95,37 @@ export function readmeDrift(readme: string, manifest: string): string | undefine
   // The badge's message is `<floor> → <top>`, URL-encoded in a shields.io static badge path.
   const badges = [...readme.matchAll(/badge\/Claude_Code-(\d+\.\d+\.\d+)_%E2%86%92_(\d+\.\d+\.x)-/g)]
   const alts = [...readme.matchAll(/Claude Code versions (\d+\.\d+\.\d+ to \d+\.\d+\.x)/g)]
-  const specs = [...readme.matchAll(/^\| engine +Claude Code (\d+\.\d+\.\d+ to \d+\.\d+\.x), dormant outside/gm)]
+  const rulers = [...readme.matchAll(RULER)]
 
   if (badges.length === 0 || alts.length === 0) return `README.md has no Claude Code badge saying ${expected}`
-  if (specs.length === 0) return `README.md's SPEC box has no "engine  Claude Code ${expected}, dormant outside" row`
-  const written = [...badges.map(m => `${m[1]} to ${m[2]}`), ...alts.map(m => m[1]), ...specs.map(m => m[1])]
+  if (rulers.length === 0) return `README.md has no range ruler whose alt text says "${rangeAlt(rangeOf(manifest).range)}"`
+  const written = [...badges.map(m => `${m[1]} to ${m[2]}`), ...alts.map(m => m[1]), ...rulers.map(m => m[1])]
   const wrong = written.find(w => w !== expected)
 
   return wrong === undefined ? undefined : `README.md says "Claude Code ${wrong}", plugin.json's range is "${expected}"`
+}
+
+/**
+ * Where a drawn range ruler disagrees with the manifest's range. tools/scripts/readme-art.ts draws each ruler from
+ * plugin.json and writes the range into its aria-label, so a ruler not drawn again after the range moves fails here.
+ * @param svgs each ruler image's file name and text
+ * @param manifest plugin.json's text
+ * @returns the problem, or undefined when every ruler says the manifest's range
+ */
+export function svgDrift(svgs: readonly { name: string; text: string }[], manifest: string): string | undefined {
+  const expected = factsRange(rangeOf(manifest).range)
+
+  if (svgs.length === 0) return 'docs/assets/readme has no range ruler images'
+  for (const { name, text } of svgs) {
+    const said = [...text.matchAll(RULER)].map(m => m[1])
+
+    if (said.length === 0) return `${name} has no aria-label with the tested range; draw it again with tools/scripts/readme-art.ts`
+    const wrong = said.find(s => s !== expected)
+
+    if (wrong !== undefined) return `${name} says "Claude Code ${wrong}", plugin.json's range is "${expected}"; draw it again with tools/scripts/readme-art.ts`
+  }
+
+  return undefined
 }
 
 const fail = (what: string): never => {
@@ -99,27 +135,36 @@ const fail = (what: string): never => {
 const badge = (floor: string, top: string, alt = `${floor} to ${top}`): string =>
   `<img alt="Supported Claude Code versions ${alt}" src="https://img.shields.io/badge/Claude_Code-${floor}_%E2%86%92_${top}-D97757">`
 
-const specRow = (range: string): string => `| engine       Claude Code ${range}, dormant outside   |`
+const rulerImg = (range: string): string =>
+  `<img alt="ghostframe is tested with Claude Code ${range} and goes dormant outside that range" src="docs/assets/readme/range-light.svg">`
 
-/** A README with the badge and the SPEC box's engine row, each overridable. */
-const readmeWith = (b: string = badge('2.1.329', '2.1.x'), spec: string = specRow('2.1.329 to 2.1.x')): string => `${b}
-${spec}
+/** A README with the badge and the range ruler's image, each overridable. */
+const readmeWith = (b: string = badge('2.1.329', '2.1.x'), ruler: string = rulerImg('2.1.329 to 2.1.x')): string => `${b}
+${ruler}
 `
+
+const rulerSvg = (range: string): string =>
+  `<svg role="img" aria-label="ghostframe is tested with Claude Code ${range} and goes dormant outside that range"></svg>`
 
 function selfTest(): void {
   const manifest = JSON.stringify({ engines: { 'claude-code': '>=2.1.329 <2.2.0' } })
+  const { range } = rangeOf(manifest)
 
   if (!report('2.1.329', manifest).isInside || report('2.2.0', manifest).isInside) fail('the range is read wrong')
   if (pinnedOf('env:\n  CLAUDE_CODE_VERSION: 2.1.329\n') !== '2.1.329') fail('the pin is read wrong')
+  if (rangeAlt(range) !== 'ghostframe is tested with Claude Code 2.1.329 to 2.1.x and goes dormant outside that range')
+    fail('the ruler sentence is worded wrong')
   if (readmeDrift(readmeWith(), manifest) !== undefined) fail('a matching README failed')
   if (readmeDrift(readmeWith(badge('2.1.300', '2.1.x')), manifest) === undefined) fail('a stale badge floor passed')
   if (readmeDrift(readmeWith(badge('2.1.329', '2.2.x')), manifest) === undefined) fail('a stale badge ceiling passed')
   if (readmeDrift(readmeWith(badge('2.1.329', '2.1.x', '2.1.300 to 2.1.x')), manifest) === undefined) fail('a stale alt text passed')
-  if (readmeDrift(readmeWith(undefined, specRow('2.1.300 to 2.1.x')), manifest) === undefined) fail('a stale SPEC row passed')
+  if (readmeDrift(readmeWith(undefined, rulerImg('2.1.300 to 2.1.x')), manifest) === undefined) fail("a stale ruler's alt text passed")
   if (readmeDrift(readmeWith('Claude Code 2.1.329 to 2.1.x'), manifest) === undefined) fail('a README without the badge passed')
-  if (readmeDrift(readmeWith(undefined, '| engine       Claude Code, dormant outside |'), manifest) === undefined) {
-    fail('a README without the SPEC row passed')
-  }
+  if (readmeDrift(readmeWith(undefined, '<img alt="Claude Code 2.1.329 to 2.1.x">'), manifest) === undefined) fail('a README without the ruler passed')
+  if (svgDrift([{ name: 'range-dark.svg', text: rulerSvg('2.1.329 to 2.1.x') }], manifest) !== undefined) fail('a matching ruler image failed')
+  if (svgDrift([{ name: 'range-dark.svg', text: rulerSvg('2.1.300 to 2.1.x') }], manifest) === undefined) fail('a ruler image drawn from a stale range passed')
+  if (svgDrift([{ name: 'range-dark.svg', text: '<svg aria-hidden="true"></svg>' }], manifest) === undefined) fail('a ruler image with no range passed')
+  if (svgDrift([], manifest) === undefined) fail('no ruler images passed')
   for (const broken of [JSON.stringify({}), JSON.stringify({ engines: { 'claude-code': '^2.1.0' } })]) {
     try {
       rangeOf(broken)
@@ -142,7 +187,9 @@ const sumsOf = (workflow: string): Map<string, string> =>
 const [mode, version] = process.argv.slice(2)
 const manifest = (): string => readFileSync(join(root, '.claude-plugin', 'plugin.json'), 'utf8')
 
-if (mode === '--self-test') {
+if (!import.meta.main) {
+  // Imported: tools/scripts/readme-art.ts draws the range ruler from rangeOf and rangeAlt, and runs no command here.
+} else if (mode === '--self-test') {
   selfTest()
 } else if (mode === '--check') {
   const workflows = join(root, '.github', 'workflows')
@@ -169,13 +216,17 @@ if (mode === '--self-test') {
     console.error(`engines: CI pins Claude Code ${pinned}, outside plugin.json's range. ${line}`)
     process.exit(1)
   }
-  const drift = readmeDrift(readFileSync(join(root, 'README.md'), 'utf8'), manifest())
+  const art = join(root, 'docs', 'assets', 'readme')
+  const rulers = readdirSync(art)
+    .filter(f => /^range-.*\.svg$/.test(f))
+    .map(name => ({ name, text: readFileSync(join(art, name), 'utf8') }))
+  const drift = readmeDrift(readFileSync(join(root, 'README.md'), 'utf8'), manifest()) ?? svgDrift(rulers, manifest())
 
   if (drift !== undefined) {
     console.error(`engines: ${drift}`)
     process.exit(1)
   }
-  console.log(`engines: ${line} README.md agrees.`)
+  console.log(`engines: ${line} README.md and its range ruler agree.`)
 } else if (mode === '--report' && version !== undefined) {
   console.log(report(version, manifest()).line)
 } else {
