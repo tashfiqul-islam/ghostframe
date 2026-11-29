@@ -2,27 +2,11 @@
 // A checker that silently stops checking (an option ignored, an extension skipped) fails this test instead of
 // letting real errors through. ADR 0023.
 import { describe, expect, test } from 'bun:test'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
+import { check as checkIn, type checkers } from './checker'
 
-const site = join(import.meta.dir, '..', '..')
 const planted = join(import.meta.dir, 'fixtures', 'planted')
-const bin = (name: string) => join(site, 'node_modules', '.bin', process.platform === 'win32' ? `${name}.exe` : name)
-
-const checkers = {
-  tsc: (config: string) => [bin('tsc'), '-p', config],
-  tsrs: (config: string) => [bin('tsrs'), '-p', config, '--runExternalCode']
-}
-
-/** Runs `checker` over `file` alone, with the site's own compiler options; returns its exit code and output. */
-function check(checker: keyof typeof checkers, file: string): { code: number; out: string } {
-  const dir = mkdtempSync(join(planted, '.run-'))
-  const config = join(dir, 'tsconfig.json')
-  const base = relative(dir, join(site, 'tsconfig.json')).replaceAll('\\', '/')
-  writeFileSync(config, JSON.stringify({ extends: base, include: [`../${file}`, '../../../../../.astro/types.d.ts'], exclude: [] }))
-  const run = Bun.spawnSync(checkers[checker](config), { cwd: site })
-  return { code: run.exitCode, out: `${run.stdout.toString()}${run.stderr.toString()}` }
-}
+const check = (checker: keyof typeof checkers, file: string) => checkIn(checker, planted, file)
 
 describe.each(['tsc', 'tsrs'] as const)('%s', checker => {
   test('passes a clean file', () => {

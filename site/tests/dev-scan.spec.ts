@@ -33,7 +33,7 @@ test('the dev server starts with a cold cache and its dependency scan finds no t
     await server?.stop()
     out.mockRestore()
     err.mockRestore()
-    rmSync(cacheDir, { recursive: true, force: true })
+    rmSync(cacheDir, { recursive: true, force: true, maxRetries: 3 })
   }
   expect(logged).not.toContain('Tsconfig not found')
   expect(logged).not.toContain('Failed to run dependency scan')

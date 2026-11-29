@@ -4,7 +4,7 @@
 // guidance recommends (its own computeMedianRun picks it). A run that errors fails the test: no retry, no replacement.
 // Run against the built site served with real status codes: `bun test ./tests/lighthouse.spec.ts` after a build.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { builtFile, builtPages } from '#build/page-text/pages'
@@ -55,11 +55,14 @@ async function serverUp(left: number): Promise<void> {
   return serverUp(left - 1)
 }
 
+// The lockfile's Lighthouse, called as the checker specs call their binaries: nothing is fetched outside the lockfile.
+const lighthouseBin = join(site, 'node_modules', '.bin', process.platform === 'win32' ? 'lighthouse.exe' : 'lighthouse')
+
 function lighthouse(path: string, preset: 'mobile' | 'desktop'): Report {
-  const out = join(mkdtempSync(join(tmpdir(), 'lh-')), 'report.json')
+  const dir = mkdtempSync(join(tmpdir(), 'lh-'))
+  const out = join(dir, 'report.json')
   const args = [
-    'x',
-    'lighthouse',
+    lighthouseBin,
     `http://localhost:${port}${path}`,
     '--quiet',
     '--output=json',
@@ -70,9 +73,13 @@ function lighthouse(path: string, preset: 'mobile' | 'desktop'): Report {
     `--chrome-flags=${chromeFlags()}`
   ]
   if (preset === 'desktop') args.push('--preset=desktop')
-  const run = Bun.spawnSync(['bun', ...args], { cwd: site })
-  if (run.exitCode !== 0) throw new Error(`lighthouse failed on ${path} (${preset}): ${run.stderr.toString()}`)
-  return reportSchema.parse(JSON.parse(readFileSync(out, 'utf8')))
+  try {
+    const run = Bun.spawnSync(args, { cwd: site })
+    if (run.exitCode !== 0) throw new Error(`lighthouse failed on ${path} (${preset}): ${run.stderr.toString()}`)
+    return reportSchema.parse(JSON.parse(readFileSync(out, 'utf8')))
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+  }
 }
 
 // Agentic Browsing is scored as a fraction: an audit counts unless Lighthouse marks it not applicable, informative or
