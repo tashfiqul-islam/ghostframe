@@ -20,6 +20,21 @@ test('inlineScripts returns the body of every script without a src, in page orde
   expect(inlineScripts(html)).toEqual(['a()', '\nb()\n'])
 })
 
+describe('JSON-LD is not an inline script', () => {
+  const ld = '{"@context":"https://schema.org","@type":"SoftwareApplication"}'
+  const page = `<script type="application/ld+json">${ld}</script><script type="module">a()</script>`
+
+  test('inlineScripts leaves it out, so the script budget counts no bytes of it', () => {
+    expect(inlineScripts(page)).toEqual(['a()'])
+  })
+
+  test('the CSP adds no hash for it', () => {
+    const csp = /Content-Security-Policy: (.+)/.exec(siteHeaders(distWith({ 'index.html': page })))?.[1] ?? ''
+    expect(csp).toContain(`script-src 'self' ${sha('a()')};`)
+    expect(csp).not.toContain(sha(ld))
+  })
+})
+
 describe('siteHeaders', () => {
   const dist = distWith({
     'index.html': '<style>a{color:red}</style><script type="module">import "./x"</script><script src="/_astro/a.js"></script>',

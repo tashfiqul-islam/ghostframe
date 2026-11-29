@@ -7,9 +7,14 @@ import { builtFile, builtPages } from '#build/page-text/pages'
 
 const LINE_LIMIT = 2000
 
+// The script types a browser runs; no type at all is JavaScript too. Any other (JSON-LD) is a data block.
+const JS_TYPE = /^(?:|module|text\/javascript)$/
+
 /** The body of every inline script (one without `src`) in a page: what the CSP hashes and the script budget counts. */
 export function inlineScripts(html: string): string[] {
-  return [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]!)
+  return [...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)]
+    .filter(m => JS_TYPE.test(/\btype="([^"]*)"/.exec(m[1]!)?.[1] ?? ''))
+    .map(m => m[2]!)
 }
 
 export function siteHeaders(dist: string): string {

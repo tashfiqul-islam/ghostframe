@@ -111,14 +111,20 @@ export const RULES: readonly Rule[] = [
   {
     id: 'readme-imports',
     paths: ['hooks/shared/look/width.ts', 'hooks/shared/range.ts'],
-    areas: ['plugin', 'perf', 'readme'],
-    why: "plugin code README's checks import: the cell width its boxes are measured by, and the range parser"
+    areas: ['plugin', 'perf', 'readme', 'site'],
+    why: "plugin code README's checks import: the cell width its boxes are measured by, and the range parser; the site's privacy fact scans it"
   },
   {
     id: 'runtime',
-    paths: ['hooks/**', '.claude-plugin/**'],
+    paths: ['hooks/**'],
+    areas: ['plugin', 'perf', 'site'],
+    why: "the plugin runtime: its tests on three systems, the Performance check, which measures it, and the site's privacy fact, which scans it for network calls"
+  },
+  {
+    id: 'plugin-files',
+    paths: ['.claude-plugin/**'],
     areas: ['plugin', 'perf'],
-    why: 'the plugin runtime: its tests on three systems, and the Performance check, which measures it'
+    why: "the plugin's other files (the marketplace entry, the icon): what loads with the runtime, so its tests and the Performance check"
   },
   {
     id: 'engine-types',
@@ -127,16 +133,10 @@ export const RULES: readonly Rule[] = [
     why: "the engine's types: the tests and the gate check against them; nothing measures them"
   },
   {
-    id: 'site-render',
-    paths: ['statusline/render.ts'],
-    areas: ['statusline', 'perf', 'site'],
-    why: "the status line's renderer: its specs and benchmark rows, and the eye thresholds the site's facts read from it"
-  },
-  {
     id: 'statusline',
     paths: ['statusline/**'],
-    areas: ['statusline', 'perf'],
-    why: 'the status line: its specs (beside it) on three systems, and its rows in the benchmark'
+    areas: ['statusline', 'perf', 'site'],
+    why: "the status line: its specs (beside it) on three systems, its rows in the benchmark, and the site's facts (the eye thresholds and widths render.ts holds, the privacy scan)"
   },
   {
     id: 'bench-tests',
@@ -192,6 +192,12 @@ export const RULES: readonly Rule[] = [
     paths: ['README.md', 'docs/design/brand/**'],
     areas: ['docs', 'readme', 'site-input'],
     why: "README and the brand art it shows: the docs checks and README's own, and the site reads both (site/build/site-data)"
+  },
+  {
+    id: 'site-guide',
+    paths: ['docs/guide/compatibility.md'],
+    areas: ['docs', 'site-input'],
+    why: "the compatibility guide: the Markdown checks, and the site's compatibility marks read it (site/build/site-data)"
   },
   {
     id: 'readme-assets',

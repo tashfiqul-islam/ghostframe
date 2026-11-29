@@ -76,6 +76,11 @@ describe('checkSite', () => {
     ])
   })
 
+  test('`@v2` in an action ref is not an internal name', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': '<section data-demo><pre>uses: oven-sh/setup-bun@v2</pre></section><p>Cockpit v8</p>' })
+    expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])
+  })
+
   test('names an internal name inside the demo too: the demo is a story, but its words still ship', () => {
     const site = siteWith({ ...clean, 'dist/index.html': '<section data-demo><pre>Cockpit v8 plays</pre></section>' })
     expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])

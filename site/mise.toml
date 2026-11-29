@@ -72,7 +72,9 @@ sources = [
   "../README.md",
   "../CHANGELOG.md",
   "../docs/design/brand/**/*",
-  "../statusline/render.ts"
+  "../docs/guide/compatibility.md",
+  "../hooks/**/*",
+  "../statusline/**/*"
 ]
 outputs = ["dist/**/*", "public/brand/**/*"]
 

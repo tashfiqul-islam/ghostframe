@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { JOBS, planOf, runsIn } from '../../../tools/ci/map'
@@ -28,6 +28,18 @@ describe('readSiteData', () => {
     rmSync(join(repo, 'CHANGELOG.md'))
     const data = readSiteData(repo, {})
     expect({ version: data.facts.version, releases: data.releases }).toEqual({ version: '1.0.0', releases: [] })
+  })
+
+  test('lists the code the privacy fact scans and the guide the compatibility marks come from', () => {
+    expect([...SITE_INPUTS]).toEqual([
+      '.claude-plugin/plugin.json',
+      'README.md',
+      'CHANGELOG.md',
+      'docs/design/brand',
+      'docs/guide/compatibility.md',
+      'hooks',
+      'statusline'
+    ])
   })
 })
 
@@ -115,7 +127,7 @@ describe('lastChanged', () => {
 })
 
 // A folder input stands for any file in it.
-const changed = (input: string): string => (input === 'docs/design/brand' ? `${input}/ghostframe-mascot.svg` : input)
+const changed = (input: string): string => (statSync(join(import.meta.dir, '..', '..', '..', input)).isDirectory() ? `${input}/a-file.ts` : input)
 
 describe("the website's CI jobs", () => {
   const website = JOBS.filter(j => j.runs === 'site')

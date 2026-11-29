@@ -688,7 +688,7 @@ function selfTest(): void {
     [['.github/actionlint.yaml'], ALL],
     [
       ['.github/rulesets/main.json', 'hooks/register.tsx'],
-      [...GATE_TESTS, 'perf', 'nightly']
+      [...GATE_TESTS, 'perf', 'site', 'nightly']
     ],
     [['README.md'], ['docs', 'readme', 'site']],
     [['CHANGELOG.md'], ['docs', 'site']],
@@ -712,11 +712,13 @@ function selfTest(): void {
     [['tools/ci/map.ts'], ALL],
     [['a-new-top-level-file.toml'], ALL],
     [['.claude-plugin/plugin.json'], [...GATE_TESTS, 'perf', 'readme', 'site', 'nightly']],
-    [['hooks/shared/range.ts'], [...GATE_TESTS, 'perf', 'readme', 'nightly']],
-    [['hooks/register.ts'], [...GATE_TESTS, 'perf', 'nightly']],
-    [['hooks/cockpit/NOTES.md'], [...GATE_TESTS, 'perf', 'nightly']],
+    [['hooks/shared/range.ts'], [...GATE_TESTS, 'perf', 'readme', 'site', 'nightly']],
+    [['hooks/register.ts'], [...GATE_TESTS, 'perf', 'site', 'nightly']],
+    [['hooks/cockpit/NOTES.md'], [...GATE_TESTS, 'perf', 'site', 'nightly']],
+    [['.claude-plugin/marketplace.json'], [...GATE_TESTS, 'perf', 'nightly']],
+    [['docs/guide/compatibility.md'], ['docs', 'site']],
     [['types/claude-code.d.ts'], GATE_TESTS],
-    [['statusline/io.ts'], ['gate', 'tests', 'perf', 'nightly']],
+    [['statusline/io.ts'], ['gate', 'tests', 'perf', 'site', 'nightly']],
     [['tests/cockpit/work.test.tsx'], GATE_TESTS],
     [['tests/bench/session.bench.tsx'], [...GATE_TESTS, 'perf', 'nightly']],
     [['tools/bench/compare.ts'], ['gate', 'perf', 'nightly']],
@@ -730,7 +732,7 @@ function selfTest(): void {
     [['site/src/pages/index.astro'], ['gate', 'site']],
     [
       ['docs/a.md', 'statusline/main.ts'],
-      ['gate', 'tests', 'perf', 'nightly']
+      ['gate', 'tests', 'perf', 'site', 'nightly']
     ],
     [[], []]
   ]
@@ -782,17 +784,18 @@ function selfTest(): void {
       check: 'failure',
       docs: 'skipped',
       settings: 'skipped',
-      site: 'skipped',
-      'site-lighthouse': 'skipped',
+      site: 'success',
+      'site-lighthouse': 'success',
       tests: 'success',
       dependencies: 'success'
     }),
     {
       passed: false,
       failed: [{ name: 'Lint, types and format', local: 'mise run ci:run -- check' }],
-      areas: ['perf', 'statusline'],
-      ran: ['Lint, types and format', 'Test suite', 'Dependency review', 'Title format', 'Benchmark budgets'],
-      skipped: ['Docs and links', 'Website build', 'Website Lighthouse', 'Repo settings'],
+      // The site's privacy fact scans statusline/, so the website's jobs run too.
+      areas: ['perf', 'site', 'statusline'],
+      ran: ['Lint, types and format', 'Test suite', 'Website build', 'Website Lighthouse', 'Dependency review', 'Title format', 'Benchmark budgets'],
+      skipped: ['Docs and links', 'Repo settings'],
       shared: []
     },
     'ci data: the failure with its command, the areas, what ran and skipped'
