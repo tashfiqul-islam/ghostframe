@@ -1,6 +1,5 @@
 # Single source of truth for tool versions: local dev and CI (jdx/mise-action).
 # The Claude Code CLI is pinned in .github/workflows/ci.yml with its checksum.
-
 [tools]
 bun = "1.4.4"
 hk = "2.12.0"
