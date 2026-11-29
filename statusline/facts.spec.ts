@@ -104,13 +104,63 @@ describe('rate limits', () => {
     expect(limit({ used_percentage: 34 }, 5 * 3600e3, NOW)).toEqual({ pct: 34, reset: null, pace: null })
   })
 
-  test('live limits win; else the cache, without windows whose reset has passed', () => {
+  test('each live window wins; a window Claude Code did not send comes from the cache, one past its reset too', () => {
     const live = { five_hour: { used_percentage: 5, resets_at: sec(NOW + 60e3) } }
     const cached = { five_hour: { used_percentage: 50, resets_at: sec(NOW + 60e3) }, seven_day: { used_percentage: 20, resets_at: sec(NOW - 1) } }
 
-    expect(limitsOf(live, cached, NOW).five_hour?.used_percentage).toBe(5)
-    expect(limitsOf(undefined, cached, NOW)).toEqual({ five_hour: cached.five_hour, seven_day: null })
-    expect(limitsOf(undefined, null, NOW)).toEqual({})
+    expect(limitsOf(live, cached).five_hour?.used_percentage).toBe(5)
+    expect(limitsOf(live, cached).seven_day).toEqual(cached.seven_day)
+    expect(limitsOf(undefined, cached)).toEqual(cached)
+    expect(limitsOf(undefined, null)).toEqual({})
+  })
+})
+
+// The limit states (docs/design/statusline.md): Claude Code sends no limit-reached signal (its status line docs,
+// 2.1.332: `rate_limits.five_hour` and `seven_day` hold `used_percentage` and `resets_at` only), so the state is read
+// from the unrounded percentage, and from the reset time.
+describe('limit states, both windows', () => {
+  const FIVE = 5 * 3600e3
+  const WEEK = 7 * 24 * 3600e3
+  const soon = sec(NOW + 72 * 60e3)
+
+  for (const [name, windowMs] of [
+    ['5-hour', FIVE],
+    ['week', WEEK]
+  ] as const) {
+    test(`${name}: normal under 85%, as before`, () => {
+      expect(limit({ used_percentage: 84.4, resets_at: soon }, windowMs, NOW)).toEqual({ pct: 84, reset: '1h 12m', pace: expect.any(Number) })
+    })
+
+    test(`${name}: almost out from 85%: what is left, from the unrounded reading; 99.6% is 99%, never the limit`, () => {
+      expect(limit({ used_percentage: 85, resets_at: soon }, windowMs, NOW)).toMatchObject({ pct: 85, left: 15 })
+      expect(limit({ used_percentage: 97, resets_at: soon }, windowMs, NOW)).toMatchObject({ pct: 97, left: 3 })
+      const nearly = limit({ used_percentage: 99.6, resets_at: soon }, windowMs, NOW)
+
+      expect(nearly.pct).toBe(99)
+      expect(nearly.state).toBeUndefined()
+      expect(nearly.left).toBeCloseTo(0.4)
+    })
+
+    test(`${name}: reached at 100%, with when it resets`, () => {
+      expect(limit({ used_percentage: 100, resets_at: soon }, windowMs, NOW)).toMatchObject({ pct: 100, reset: '1h 12m', state: 'reached' })
+      expect(limit({ used_percentage: 100, resets_at: soon }, windowMs, NOW).left).toBeUndefined()
+    })
+
+    test(`${name}: after the reset, a new window with no reading until one comes, never the old 100%`, () => {
+      expect(limit({ used_percentage: 100, resets_at: sec(NOW - 1000) }, windowMs, NOW)).toEqual({ pct: null, reset: null, pace: null, state: 'new' })
+      expect(limit({ used_percentage: 2, resets_at: sec(NOW + windowMs - 60e3) }, windowMs, NOW)).toMatchObject({ pct: 2 })
+    })
+  }
+
+  test('a limit reached, then its reset: the cache keeps the window Claude Code dropped, and it reads as new', () => {
+    const cached = {
+      five_hour: { used_percentage: 100, resets_at: sec(NOW - 1000) },
+      seven_day: { used_percentage: 40, resets_at: sec(NOW + 2 * 24 * 3600e3) }
+    }
+    const f = factsOf({ rate_limits: { seven_day: cached.seven_day } }, null, limitsOf({ seven_day: cached.seven_day }, cached), NOW)
+
+    expect(f.five).toEqual({ pct: null, reset: null, pace: null, state: 'new' })
+    expect(f.week.pct).toBe(40)
   })
 })
 

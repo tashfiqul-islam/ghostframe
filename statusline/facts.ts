@@ -3,6 +3,7 @@
 // The fields are documented at https://code.claude.com/docs/en/statusline (checked against 2.1.332).
 import { isRecord } from '../hooks/shared/calls/fields.ts'
 import { cutTitle, headOf } from '../hooks/shared/look/paths.ts'
+import { HOT } from './render.ts'
 import type { Facts, Pr, Reading } from './render.ts'
 
 /** Branch and uncommitted state, from git or its cache. */
@@ -69,23 +70,33 @@ export const dur = (ms: number): string => {
 
 /**
  * One rate-limit tile: the percentage, the reset (a duration within a day, else the weekday), and the pace, the share
- * of the window that has elapsed. Pace and reset need a known reset time.
+ * of the window that has elapsed. Pace and reset need a known reset time. Its state is read from the unrounded
+ * percentage, since Claude Code sends no limit-reached signal (statusline docs, 2.1.332): reached at 100; almost out
+ * from 85, shown as at most 99% with what is left, so 99.6% never reads as the limit; and `new` once the reset time
+ * has passed, with no reading until the new window's first one comes, never the old window's 100%.
  * @param l the window
  * @param windowMs the window's length
  * @param now the time now, epoch ms
  * @returns the tile's reading
  */
 export function limit(l: Window | null | undefined, windowMs: number, now: number): Reading {
-  const used = pct(l?.used_percentage)
+  const raw = num(l?.used_percentage)
   const at = toMs(l?.resets_at)
 
-  if (used === null || at === null) return { pct: used, reset: null, pace: null }
+  if (raw !== null && at !== null && at <= now) return { pct: null, reset: null, pace: null, state: 'new' }
+  if (raw === null) return { pct: null, reset: null, pace: null }
+
+  const isReached = raw >= 100
+  const used = isReached ? 100 : raw >= HOT ? Math.min(99, Math.round(raw)) : (pct(raw) ?? 0)
+  const told = isReached ? { state: 'reached' as const } : raw >= HOT ? { left: 100 - raw } : {}
+
+  if (at === null) return { pct: used, reset: null, pace: null, ...told }
 
   const left = at - now
   const reset = left > 24 * 3600e3 ? (DAYS[new Date(at).getDay()] ?? null) : dur(left)
   const pace = Math.max(0, Math.min(100, ((windowMs - left) / windowMs) * 100))
 
-  return { pct: used, reset, pace }
+  return { pct: used, reset, pace, ...told }
 }
 
 /**
@@ -125,22 +136,20 @@ export function prOf(pr: unknown): Pr | null {
 }
 
 /**
- * The live rate limits when Claude Code sent any, else the cached ones whose reset time has not passed. The cache is
- * written by the caller from `live` (see limits.ts).
+ * Each window as Claude Code sent it, else as the cache kept it. Claude Code drops a window once its reset time passes,
+ * so a cached window past its reset is kept: `limit` reads it as a new window with no reading yet, never its old
+ * percentage. The caller writes these back to the cache (main.ts).
  * @param live `rate_limits` from the JSON
  * @param cached what the cache file held, or null
- * @param now the time now, epoch ms
  * @returns the windows to show
  */
-export function limitsOf(live: unknown, cached: Limits | null, now: number): Limits {
+export function limitsOf(live: unknown, cached: Limits | null): Limits {
   const l = obj(live)
+  const one = (key: 'five_hour' | 'seven_day'): Window | null => windowOf(l[key]) ?? cached?.[key] ?? null
 
-  if (isRecord(l['five_hour']) || isRecord(l['seven_day'])) return { five_hour: windowOf(l['five_hour']), seven_day: windowOf(l['seven_day']) }
-  if (cached === null) return {}
+  if (!isRecord(l['five_hour']) && !isRecord(l['seven_day']) && cached === null) return {}
 
-  const fresh = (w: Window | null | undefined): Window | null => (w !== null && w !== undefined && (toMs(w.resets_at) ?? 0) > now ? w : null)
-
-  return { five_hour: fresh(cached.five_hour), seven_day: fresh(cached.seven_day) }
+  return { five_hour: one('five_hour'), seven_day: one('seven_day') }
 }
 
 const windowOf = (v: unknown): Window | null => (isRecord(v) ? { used_percentage: v['used_percentage'], resets_at: v['resets_at'] } : null)

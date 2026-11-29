@@ -7,7 +7,7 @@ import { STATUS, TOKEN } from '../hooks/shared/look/palette.ts'
 import { widthOf as cellsOf } from '../hooks/shared/look/width.ts'
 import { factsOf } from './facts.ts'
 import { widthOf } from './io.ts'
-import { MIN_W, len, mark, meter, render } from './render.ts'
+import { MIN_W, fallback, len, mark, meter, render } from './render.ts'
 import type { Facts, Options, Seg } from './render.ts'
 import { EMPTY, NORMAL, PRESSURE } from './samples.ts'
 
@@ -236,11 +236,12 @@ describe('states and notes', () => {
     expect(text(render(EMPTY, 200, ON)[1])).not.toContain('session')
   })
 
-  test('pressure notes at 200: compacts at 95%, ahead of pace with the reset', () => {
+  test('pressure notes at 200: compacts at 95%; the 5-hour window almost out, what is left with the reset', () => {
     const row = text(render(PRESSURE, 200, ON)[0])
 
     expect(row).toContain('compacts at 95%')
-    expect(row).toContain('ahead of pace  ↻ 38m')
+    expect(row).toContain('9% left ↻ 38m')
+    expect(row).not.toContain('ahead')
   })
 
   test('notes shorten step by step as the tiles narrow, labels first', () => {
@@ -249,13 +250,13 @@ describe('states and notes', () => {
     for (let w = 210; w >= MIN_W; w--) {
       const row = text(render(PRESSURE, w, ON)[0])
 
-      if (row.includes('ahead of pace  ↻ 38m')) seen.add('full')
-      if (row.includes('ahead ↻38m')) seen.add('ahead')
-      if (row.includes('↻ 38m') && !row.includes('ahead')) seen.add('reset')
+      if (row.includes('9% left ↻ 38m')) seen.add('full')
+      if (row.includes('9% left ↻38m')) seen.add('short reset')
+      if (row.includes('9% left') && !row.includes('↻')) seen.add('left')
       if (row.includes(' at 95%') && !row.includes('compacts')) seen.add('at 95%')
       if (row.includes('5H') || row.includes('CTX')) seen.add('short label')
     }
-    expect([...seen].toSorted()).toEqual(['ahead', 'at 95%', 'full', 'reset', 'short label'])
+    expect([...seen].toSorted()).toEqual(['at 95%', 'full', 'left', 'short label', 'short reset'])
   })
 
   test('narrow: no rules, no effort word, short labels, the reset only on a red budget', () => {
@@ -278,6 +279,109 @@ describe('states and notes', () => {
     expect(red[1]?.find(s => s.t === 'changes requested')?.fg).toBe(TOKEN.err)
     expect(amber[1]?.find(s => s.t === 'pending')?.fg).toBe(TOKEN.warn)
     expect(text(red[0])).not.toContain('+9.3k')
+  })
+})
+
+// The limit states (docs/design/statusline.md, Limit states), for the 5-hour and the week tile alike.
+describe('limit states', () => {
+  // A tile's two rows of cells (0 context, 1 the 5-hour window, 2 the week), from its ▏ edge to the next.
+  const tileAt = (f: Facts, n: number, w = 200): [Cell[], Cell[]] => {
+    const [r1 = [], r2 = []] = at(f, w)
+    const from = edges(r1)
+    const [start, end] = [from[n] ?? 0, from[n + 1] ?? r1.length]
+
+    return [r1.slice(start, end), r2.slice(start, end)]
+  }
+  const chars = (cs: readonly Cell[]): string => cs.map(c => c.ch).join('')
+  const bar = (cs: readonly Cell[]): Cell[] => cs.filter(c => c.ch === '▮')
+
+  for (const [key, n, label, reset] of [
+    ['five', 1, '5-HOUR', '1h 12m'],
+    ['week', 2, 'WEEK', 'Wed']
+  ] as const) {
+    const withReading = (r: Facts['five']): Facts => ({
+      ...NORMAL,
+      ctx: { pct: 41, reset: null, pace: null },
+      five: { pct: 30, reset: '3h', pace: 40 },
+      week: { pct: 20, reset: 'Mon', pace: 30 },
+      [key]: r
+    })
+
+    test(`${label} normal: the percentage, the label and the pace block, as before`, () => {
+      const [top, bottom] = tileAt(withReading({ pct: 40, reset, pace: 50 }), n)
+
+      expect(chars(top)).toContain(`40%  ${label}`)
+      expect(bar(bottom).filter(c => c.fg === TOKEN.textBright)).toHaveLength(1)
+    })
+
+    test(`${label} almost out: red, what is left in place of the pace, no pace block`, () => {
+      const f = withReading({ pct: 97, reset, pace: 50, left: 3 })
+      const [top, bottom] = tileAt(f, n)
+
+      expect(chars(top)).toContain(`97%  ${label}`)
+      expect(chars(top)).toContain(`3% left ↻ ${reset}`)
+      expect(chars(top)).not.toContain('ahead')
+      expect(top.find(c => c.ch === 'l')?.fg).toBe(TOKEN.err)
+      expect(bar(bottom).some(c => c.fg === TOKEN.textBright)).toBe(false)
+      expect(chars(tileAt(withReading({ pct: 99, reset, pace: 50, left: 0.4 }), n)[0])).toContain('<1% left')
+    })
+
+    test(`${label} limit reached: LIMIT REACHED with the reset, no percentage, a full red bar, red eyes`, () => {
+      const f = withReading({ pct: 100, reset, pace: 50, state: 'reached' })
+      const [top, bottom] = tileAt(f, n)
+
+      expect(chars(top)).toMatch(new RegExp(`LIMIT REACHED · (resets (in )?|↻ )${reset}`))
+      expect(chars(top)).not.toContain('%')
+      expect(chars(top)).not.toContain(label)
+      expect(bar(bottom).length).toBeGreaterThan(10)
+      expect(bar(bottom).every(c => c.fg === TOKEN.err)).toBe(true)
+      expect(at(f)[0]?.[1]?.bg).toBe(STATUS.eyeHot)
+    })
+
+    test(`${label} limit reached: the form shortens with the tile, the reset kept to the last`, () => {
+      const f = withReading({ pct: 100, reset, pace: null, state: 'reached' })
+      const seen = new Set<string>()
+
+      for (let w = 220; w >= MIN_W; w--) {
+        const row = text(render(f, w, ON)[0])
+
+        if (row.includes(`LIMIT REACHED · resets`)) seen.add('resets')
+        if (row.includes(`LIMIT REACHED · ↻ ${reset}`)) seen.add('reached ↻')
+        if (row.includes(`LIMIT ↻`)) seen.add('limit ↻')
+      }
+      expect(seen.has('reached ↻') || seen.has('resets')).toBe(true)
+      expect(seen.has('limit ↻')).toBe(true)
+      expect(fallback(f, 200)).toContain(key === 'five' ? '5h LIMIT' : 'wk LIMIT')
+    })
+
+    test(`${label} after the reset: no reading, \`new window\`, an unlit bar; never 0% or the old 100%`, () => {
+      const f = withReading({ pct: null, reset: null, pace: null, state: 'new' })
+      const [top, bottom] = tileAt(f, n)
+
+      expect(chars(top)).toContain(`—    ${label}`)
+      expect(chars(top)).toContain('new window')
+      expect(chars(top)).not.toContain('%')
+      expect(bar(bottom).every(c => c.fg !== TOKEN.err && c.fg !== TOKEN.textBright)).toBe(true)
+      expect(fallback(f, 200)).toContain(key === 'five' ? '5h —' : 'wk —')
+    })
+  }
+
+  test('99.6% from Claude Code reads 99% and almost out at every width, never 100% or LIMIT', () => {
+    const now = Date.UTC(2026, 10, 26, 12, 0, 0)
+    const f = factsOf(
+      { rate_limits: { five_hour: { used_percentage: 99.6, resets_at: Math.floor(now / 1000) + 3600 } } },
+      null,
+      { five_hour: { used_percentage: 99.6, resets_at: Math.floor(now / 1000) + 3600 } },
+      now
+    )
+
+    for (let w = 220; w >= MIN_W; w -= 7) {
+      const row = text(render(f, w, ON)[0])
+
+      expect(row).not.toContain('100%')
+      expect(row).not.toContain('LIMIT')
+    }
+    expect(text(render(f, 200, ON)[0])).toContain('<1% left')
   })
 })
 

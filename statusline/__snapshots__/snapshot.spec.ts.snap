@@ -6,7 +6,7 @@ exports[`normal at 260 columns 1`] = `
 `;
 
 exports[`pressure at 260 columns 1`] = `
-"▄▀▀▀▀▄    Opus 5.5       │   ghostframe   │   PR #23              ▏  88%  CONTEXT                compacts at 95%   ▏  91%  5-HOUR           ahead of pace  ↻ 38m   ▏  76%  WEEK                            ↻ Mon  
+"▄▀▀▀▀▄    Opus 5.5       │   ghostframe   │   PR #23              ▏  88%  CONTEXT                compacts at 95%   ▏  91%  5-HOUR                  9% left ↻ 38m   ▏  76%  WEEK                            ↻ Mon  
 ▀▀▀▀▀▀    ▮▮▮▮▮ medium   │   main ●       │   changes requested   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮  "
 `;
 
@@ -16,7 +16,7 @@ exports[`normal at 200 columns 1`] = `
 `;
 
 exports[`pressure at 200 columns 1`] = `
-"▄▀▀▀▀▄    Opus 5.5       │   ghostframe   │   PR #23              ▏  88%  CONTEXT           compacts at 95%   ▏  91%  5-HOUR       ahead of pace  ↻ 38m   ▏  76%  WEEK                       ↻ Mon  
+"▄▀▀▀▀▄    Opus 5.5       │   ghostframe   │   PR #23              ▏  88%  CONTEXT           compacts at 95%   ▏  91%  5-HOUR              9% left ↻ 38m   ▏  76%  WEEK                       ↻ Mon  
 ▀▀▀▀▀▀    ▮▮▮▮▮ medium   │   main ●       │   changes requested   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮  "
 `;
 
@@ -26,7 +26,7 @@ exports[`normal at 160 columns 1`] = `
 `;
 
 exports[`pressure at 160 columns 1`] = `
-"▄▀▀▀▀▄    Opus 5.5       │   ghostframe   │   PR #23              ▏  88%  CONTEXT       at 95%   ▏  91%  5-HOUR   ahead ↻38m   ▏  76%  WEEK          ↻ Mon  
+"▄▀▀▀▀▄    Opus 5.5       │   ghostframe   │   PR #23              ▏  88%  CONTEXT       at 95%   ▏  91%  5-HOUR 9% left ↻38m   ▏  76%  WEEK          ↻ Mon  
 ▀▀▀▀▀▀    ▮▮▮▮▮ medium   │   main ●       │   changes requested   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮  "
 `;
 
@@ -36,7 +36,7 @@ exports[`normal at 140 columns 1`] = `
 `;
 
 exports[`pressure at 140 columns 1`] = `
-"▄▀▀▀▀▄  Opus 5.5  ghostframe  PR #23    ▏  88%  CTX    compacts at 95%   ▏  91%  5H         ahead ↻38m   ▏  76%  WK                     
+"▄▀▀▀▀▄  Opus 5.5  ghostframe  PR #23    ▏  88%  CTX    compacts at 95%   ▏  91%  5H      9% left ↻ 38m   ▏  76%  WK                     
 ▀▀▀▀▀▀  ▮▮▮▮▮     main ●      changes   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮  "
 `;
 
@@ -46,7 +46,7 @@ exports[`normal at 120 columns 1`] = `
 `;
 
 exports[`pressure at 120 columns 1`] = `
-"▄▀▀▀▀▄  Opus 5.5  ghostframe  PR #23    ▏  88%  CTX      at 95%   ▏  91%  5H   ahead ↻38m   ▏  76%  WK              
+"▄▀▀▀▀▄  Opus 5.5  ghostframe  PR #23    ▏  88%  CTX      at 95%   ▏  91%  5H 9% left ↻38m   ▏  76%  WK              
 ▀▀▀▀▀▀  ▮▮▮▮▮     main ●      changes   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮   ▏  ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮  "
 `;
 
