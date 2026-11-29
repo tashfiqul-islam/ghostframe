@@ -1,0 +1,7 @@
+{
+  "name": "ghostframe",
+  "version": "1.0.0",
+  "repository": "https://github.com/tashfiqul-islam/ghostframe",
+  "license": "MIT",
+  "engines": { "claude-code": ">=2.1.329 <2.2.0" }
+}

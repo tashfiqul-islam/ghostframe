@@ -1,0 +1,123 @@
+---
+import { words } from '../content/words'
+import { ROWS_AT_1440, rowRange } from './title-block'
+
+/** A section's block says `file 02 · name · count`; the footer's says its `label` alone (Footer artboard: colophon). */
+type Props = { file: string; name: string; count: string } | { file: string; label: string }
+const props = Astro.props
+const { file } = props
+const label = 'label' in props ? props.label : `${words.titleBlock.file} ${file} · ${props.name} · ${props.count}`
+const rows = ROWS_AT_1440[file]
+if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in ROWS_AT_1440 (src/page/title-block.ts)`)
+---
+
+<div class="title-block" data-title-block>
+  <span class="label">
+    <i class="mark" aria-hidden="true"></i>
+    <span>{label}</span>
+    <i class="caret" aria-hidden="true"></i>
+  </span>
+  <span class="range" data-range><span class="rows">{`${words.titleBlock.rows} `}</span><span data-rows>{rowRange(...rows)}</span></span>
+</div>
+
+<style>
+  /* Page-1440-a and Page-390-a: the band that opens a section, from edge line to edge line, with the section's top
+     line across the page and a registration cross where it meets each edge line. */
+  .title-block {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 40px;
+    margin-inline: calc(-1 * var(--outset));
+    padding-inline: var(--outset);
+    border-block: 1px solid var(--line-1);
+    background: repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px var(--cell-w)) 0 0 / 100% 4px no-repeat;
+    font: var(--weight-label) var(--type-label) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  /* The section's top line runs the full width of the page; a spread shadow reaches the sides without overflow. */
+  .title-block::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 1px;
+    background: var(--line-1);
+    box-shadow: 0 0 0 100vmax var(--line-1);
+    clip-path: inset(0 -100vmax);
+  }
+  .title-block::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: calc(-1 * var(--cross-arm) - 1px) calc(-1 * var(--cross-arm)) auto;
+    height: 9px;
+    background:
+      linear-gradient(var(--text-2) 0 0) 4px 0 / 1px 9px no-repeat,
+      linear-gradient(var(--text-2) 0 0) 0 4px / 9px 1px no-repeat,
+      linear-gradient(var(--text-2) 0 0) right 4px top 0 / 1px 9px no-repeat,
+      linear-gradient(var(--text-2) 0 0) right 0 top 4px / 9px 1px no-repeat;
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-title-label);
+    min-width: 0;
+    color: var(--text);
+  }
+  /* Below 390 a long label gives way to the range rather than push the page sideways. */
+  .label span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mark {
+    width: 8px;
+    height: 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--text-2);
+  }
+  .caret {
+    width: 6px;
+    height: 12px;
+    margin-left: calc(-1 * var(--space-1));
+    background: var(--text-2);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .caret {
+      animation: blink var(--blink) steps(1) infinite;
+    }
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  /* The range fills the rest of the band, so a new range never moves its box (no layout shift). */
+  .range {
+    flex: 1;
+    margin-left: var(--gap-title-label);
+    text-align: right;
+    color: var(--text-2);
+  }
+  /* --bp-narrow in tokens.css: the 390 layout's band is shorter, smaller, without the caret, crosses or "rows". */
+  @media (max-width: 1023px) {
+    .title-block {
+      height: 36px;
+      font-size: var(--type-caption);
+    }
+    .title-block::after,
+    .caret,
+    .rows {
+      display: none;
+    }
+    .label {
+      gap: var(--gap-title-label-phone);
+    }
+  }
+</style>
+
+<script>
+  import { wireTitleBlocks } from './title-block'
+  wireTitleBlocks(document)
+</script>

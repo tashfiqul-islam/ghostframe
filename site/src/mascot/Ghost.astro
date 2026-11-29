@@ -1,0 +1,36 @@
+---
+// The ghost, as the NotFound artboard draws it: six cells of 8 x 11 px across, four rows down, crown to hem, the eyes
+// calm. Decoration wherever it appears here, so it carries no name.
+const _ = ''
+const C = 'crown'
+const F = 'face'
+const E = 'eye'
+const B = 'body'
+const H = 'hem'
+const cells = [_, C, C, C, C, _, F, E, F, F, E, F, B, B, B, B, B, B, H, _, H, H, _, H]
+---
+
+<span class="ghost" aria-hidden="true">{cells.map(cell => <i class={cell || undefined} />)}</span>
+
+<style>
+  .ghost {
+    display: grid;
+    grid-template-columns: repeat(6, var(--cell-w));
+    grid-auto-rows: 11px;
+  }
+  .crown {
+    background: var(--ghost-crown);
+  }
+  .face {
+    background: var(--ghost-face);
+  }
+  .eye {
+    background: var(--calm-eye);
+  }
+  .body {
+    background: var(--ghost-body);
+  }
+  .hem {
+    background: var(--ghost-hem);
+  }
+</style>

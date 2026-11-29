@@ -135,11 +135,12 @@ export function planText(plan: Plan): string {
     ...(byRule.size > 0 ? [''] : []),
     '| Job | Runs | Why | Locally |',
     '| --- | --- | --- | --- |',
-    ...PR_JOBS.map(j => {
+    ...PR_JOBS.flatMap(j => {
       const runs = runsIn(j, plan)
       const local = runs ? localOf(j, plan) : undefined
+      const row = (name: string): string => `| ${name} | ${runs ? 'yes' : 'skipped'} | ${reasonOf(j, plan)} | ${local === undefined ? '' : `\`${local}\``} |`
 
-      return `| ${j.name} | ${runs ? 'yes' : 'skipped'} | ${reasonOf(j, plan)} | ${local === undefined ? '' : `\`${local}\``} |`
+      return j.matrix === undefined ? [row(j.name)] : j.matrix.map(label => row(`${j.name} · ${label}`))
     })
   ].join('\n')
 }
@@ -441,9 +442,13 @@ function nameProblems(): string[] {
     for (const [id, job] of entries(field(wf, 'jobs'))) {
       const mapped = JOBS.find(j => j.workflow === file && j.job === id)
       const name = text(field(job, 'name'))
+      // A matrix job's name is the map's plus its label, and its labels are the map's, in order.
+      const want = mapped?.matrix === undefined ? mapped?.name : `${mapped.name} · \${{ matrix.label }}`
+      const labels = list(field(field(field(job, 'strategy'), 'matrix'), 'include')).map(i => text(field(i, 'label')))
 
-      if (mapped !== undefined && name !== mapped.name && name !== `${mapped.name} · \${{ matrix.label }}`)
-        problems.push(`${file}: job ${id} is named "${name}", not the map's "${mapped.name}"`)
+      if (mapped !== undefined && name !== want) problems.push(`${file}: job ${id} is named "${name}", not the map's "${want}"`)
+      if (mapped !== undefined && JSON.stringify(labels) !== JSON.stringify(mapped.matrix ?? []))
+        problems.push(`${file}: job ${id} has the matrix labels [${labels.join(', ')}], not the map's [${(mapped.matrix ?? []).join(', ')}]`)
       stepsIn(`${file} job ${id}`, list(field(job, 'steps')))
     }
   }
@@ -569,9 +574,11 @@ function selfTest(): void {
       ['.github/rulesets/main.json', 'hooks/register.tsx'],
       [...GATE_TESTS, 'perf', 'nightly']
     ],
-    [['README.md'], ['docs', 'readme']],
+    [['README.md'], ['docs', 'readme', 'site']],
+    [['CHANGELOG.md'], ['docs', 'site']],
+    [['statusline/render.ts'], ['gate', 'tests', 'perf', 'site', 'nightly']],
     [['docs/assets/readme/hero.svg'], ['docs', 'readme']],
-    [['docs/design/brand/ghostframe-wordmark-white.svg'], ['docs', 'readme']],
+    [['docs/design/brand/ghostframe-wordmark-white.svg'], ['docs', 'readme', 'site']],
     // A workflow's own file runs that workflow's jobs and the gate's lint, never another workflow's.
     [['.github/workflows/ci.yml'], ['gate', 'docs', 'settings', 'tests', 'plugin_tests', 'readme', 'site']],
     [['.github/workflows/performance.yml'], ['gate', 'perf', 'nightly']],
@@ -588,7 +595,7 @@ function selfTest(): void {
     [['release-please-config.json'], ALL],
     [['tools/ci/map.ts'], ALL],
     [['a-new-top-level-file.toml'], ALL],
-    [['.claude-plugin/plugin.json'], [...GATE_TESTS, 'perf', 'readme', 'nightly']],
+    [['.claude-plugin/plugin.json'], [...GATE_TESTS, 'perf', 'readme', 'site', 'nightly']],
     [['hooks/shared/range.ts'], [...GATE_TESTS, 'perf', 'readme', 'nightly']],
     [['hooks/register.ts'], [...GATE_TESTS, 'perf', 'nightly']],
     [['hooks/cockpit/NOTES.md'], [...GATE_TESTS, 'perf', 'nightly']],
@@ -634,6 +641,16 @@ function selfTest(): void {
   eq(localOf(jobOf('docs'), docsOnly), 'mise run ci:run -- docs', 'docs only: the Docs job runs here as ci:run')
   eq(localOf(jobOf('tests'), planOf(['statusline/io.ts'])), 'mise run ci:run -- tests', 'the status line alone: its specs run')
 
+  // A matrix job is a row per label, as GitHub shows a check per label; the site's three jobs run on a site change.
+  const siteRows = lines(planText(planOf(['site/src/pages/index.astro']))).filter(l => l.startsWith('| Website '))
+
+  eq(
+    siteRows.map(l => l.split(' | ').slice(0, 2).join(' | ')),
+    ['| Website build | yes', '| Website Lighthouse · Mobile | yes', '| Website Lighthouse · Desktop | yes'],
+    'plan: the website build and a Lighthouse row per preset'
+  )
+  eq(siteRows[2]?.endsWith('`mise run ci:run -- site-lighthouse` |'), true, 'plan: a matrix row runs its job here')
+
   const report = reportOf(docsOnly, { changes: 'success', check: 'skipped', docs: 'failure', tests: 'skipped', dependencies: 'success' }, 'https://x/runs/42')
 
   eq(report.startsWith('## CI'), true, 'report: its heading first')
@@ -649,6 +666,8 @@ function selfTest(): void {
       check: 'failure',
       docs: 'skipped',
       settings: 'skipped',
+      site: 'skipped',
+      'site-lighthouse': 'skipped',
       tests: 'success',
       dependencies: 'success'
     }),
@@ -657,7 +676,7 @@ function selfTest(): void {
       failed: [{ name: 'Lint, types and format', local: 'mise run ci:run -- check' }],
       areas: ['perf', 'statusline'],
       ran: ['Lint, types and format', 'Test suite', 'Dependency review', 'Title format', 'Benchmark budgets'],
-      skipped: ['Docs and links', 'Repo settings'],
+      skipped: ['Docs and links', 'Website build', 'Website Lighthouse', 'Repo settings'],
       shared: []
     },
     'ci data: the failure with its command, the areas, what ran and skipped'

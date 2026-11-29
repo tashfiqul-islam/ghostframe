@@ -10,6 +10,7 @@ export const AREAS = [
   'settings',
   'readme',
   'site',
+  'site-input',
   'plugin',
   'statusline',
   'tests',
@@ -104,8 +105,8 @@ export const RULES: readonly Rule[] = [
   {
     id: 'manifest',
     paths: ['.claude-plugin/plugin.json'],
-    areas: ['plugin', 'perf', 'readme'],
-    why: "the plugin's manifest: what loads (its runtime), and the engine range README's badge repeats"
+    areas: ['plugin', 'perf', 'readme', 'site'],
+    why: "the plugin's manifest: what loads (its runtime), the engine range README's badge repeats, and the facts the site reads"
   },
   {
     id: 'readme-imports',
@@ -124,6 +125,12 @@ export const RULES: readonly Rule[] = [
     paths: ['types/**'],
     areas: ['plugin'],
     why: "the engine's types: the tests and the gate check against them; nothing measures them"
+  },
+  {
+    id: 'site-render',
+    paths: ['statusline/render.ts'],
+    areas: ['statusline', 'perf', 'site'],
+    why: "the status line's renderer: its specs and benchmark rows, and the eye thresholds the site's facts read from it"
   },
   {
     id: 'statusline',
@@ -173,12 +180,24 @@ export const RULES: readonly Rule[] = [
     areas: ['tools'],
     why: 'the other dev tools (scripts, mockgen, commitlint): the gate lints, type-checks and runs them'
   },
-  { id: 'site', paths: ['site/**'], areas: ['site'], why: 'the website: its job, once it exists' },
+  { id: 'site', paths: ['site/**'], areas: ['site'], why: 'the website: its job' },
+  {
+    id: 'site-changelog',
+    paths: ['CHANGELOG.md'],
+    areas: ['docs', 'site-input'],
+    why: "the release notes: the Markdown checks, and the site's release pages read them (site/build/site-data)"
+  },
   {
     id: 'readme',
-    paths: ['README.md', 'docs/assets/**', 'docs/design/brand/**'],
+    paths: ['README.md', 'docs/design/brand/**'],
+    areas: ['docs', 'readme', 'site-input'],
+    why: "README and the brand art it shows: the docs checks and README's own, and the site reads both (site/build/site-data)"
+  },
+  {
+    id: 'readme-assets',
+    paths: ['docs/assets/**'],
     areas: ['docs', 'readme'],
-    why: "README and the art it shows: the docs checks and README's own"
+    why: "the art README shows: the docs checks and README's own"
   },
   {
     id: 'words',
@@ -208,7 +227,7 @@ export const DECISIONS: Readonly<Record<Decision, { areas: readonly Area[]; guar
   plugin_tests: { areas: ['plugin', 'tests', 'ci-workflow'], guards: "the plugin's tests (claude plugin test); the status line alone runs its specs alone" },
   perf: { areas: ['perf'], guards: 'the speed of code on a measured path: the plugin runtime, the status line, the benchmarks, the runtime' },
   readme: { areas: ['readme', 'ci-workflow'], guards: "README.md's boxes, badge and art, and the engine range it repeats" },
-  site: { areas: ['site', 'ci-workflow'], guards: 'the website' },
+  site: { areas: ['site', 'site-input', 'ci-workflow'], guards: 'the website' },
   nightly: { areas: ['perf', 'nightly'], guards: 'the report-only benchmarks and the budget drift guard, on a push to main' }
 }
 
@@ -232,6 +251,8 @@ export type Job = {
   workflow: string
   job: string
   name: string
+  /** A matrix job's labels, one check each (`Test suite · Ubuntu`); ci.ts --check holds them to the workflow's matrix. */
+  matrix?: readonly string[]
   runs: Decision | 'always' | 'never'
   why: string
   reports?: true
@@ -249,6 +270,8 @@ const README_CHECKS = [
   'bun tools/scripts/readme-art.ts --self-test',
   'bun tools/scripts/readme-art.ts --check'
 ].join(' && ')
+
+const SITE_INSTALL: Step = { id: 'install', name: 'Install site packages', run: 'bun install --cwd site --frozen-lockfile --ignore-scripts' }
 
 const GATE_STEPS: readonly Step[] = [
   { id: 'lint-js', name: 'Forbid tracked JavaScript', run: 'mise run lint-js' },
@@ -321,12 +344,43 @@ export const JOBS: readonly Job[] = [
     workflow: 'ci.yml',
     job: 'tests',
     name: 'Test suite',
+    matrix: ['Ubuntu', 'Windows', 'macOS'],
     runs: 'tests',
     why: DECISIONS.tests.guards,
     steps: [
       { id: 'plugin', name: 'Run the plugin tests', when: 'plugin_tests', run: 'bun tools/dist/build.ts --test' },
       { id: 'statusline', name: 'Run the status line specs', run: 'bun test ./statusline' },
       { id: 'runtimes', name: 'Test the Node status line', run: 'bun tools/dist/runtimes.ts --self-test && bun tools/dist/runtimes.ts' }
+    ]
+  },
+  // The site's own gate, `mise -C site run check` (site/mise.toml), split over two jobs so each fits its budget: its
+  // tasks, called as a person at the repo root calls them. site/build/checks/tasks.spec.ts holds the two together.
+  {
+    workflow: 'ci.yml',
+    job: 'site',
+    name: 'Website build',
+    runs: 'site',
+    why: `${DECISIONS.site.guards}: its code checks, one build, the built site's checks and the browser tests`,
+    steps: [
+      SITE_INSTALL,
+      { id: 'code', name: 'Check the site code', run: 'mise -C site run typecheck ::: lint ::: fmt-check ::: test' },
+      { id: 'build', name: 'Build the site', run: 'mise -C site run build' },
+      { id: 'built', name: 'Check the built site', run: 'mise -C site run checks ::: links' },
+      { id: 'e2e', name: 'Run the browser tests', run: 'mise -C site run e2e' }
+    ]
+  },
+  {
+    workflow: 'ci.yml',
+    job: 'site-lighthouse',
+    name: 'Website Lighthouse',
+    matrix: ['Mobile', 'Desktop'],
+    runs: 'site',
+    why: `${DECISIONS.site.guards}: the Lighthouse budgets on the build job's site, one preset per job`,
+    // CI runs the step of its matrix preset; here, both.
+    steps: [
+      SITE_INSTALL,
+      { id: 'mobile', name: 'Run Lighthouse on mobile', run: 'mise -C site run lighthouse-mobile' },
+      { id: 'desktop', name: 'Run Lighthouse on desktop', run: 'mise -C site run lighthouse-desktop' }
     ]
   },
   {
@@ -373,7 +427,14 @@ export const JOBS: readonly Job[] = [
   { workflow: 'benchmarks.yml', job: 'changes', name: 'Change detection', runs: 'never', why: "main's pushes and the nightly run: sorts a push's files" },
   { workflow: 'benchmarks.yml', job: 'bench', name: 'Live benchmarks', runs: 'never', why: "main's pushes on a measured path, and nightly" },
   { workflow: 'benchmarks.yml', job: 'drift', name: 'Budget drift', runs: 'never', why: 'main held to the budgets, on pushes on a measured path and nightly' },
-  { workflow: 'canary.yml', job: 'canary', name: 'Engine canary', runs: 'never', why: 'weekly, against the latest engine' },
+  {
+    workflow: 'canary.yml',
+    job: 'canary',
+    name: 'Engine canary',
+    matrix: ['Ubuntu', 'Windows', 'macOS'],
+    runs: 'never',
+    why: 'weekly, against the latest engine'
+  },
   { workflow: 'release.yml', job: 'release-please', name: 'Release', runs: 'never', why: 'pushes to main' },
   { workflow: 'release.yml', job: 'dist', name: 'Dist', runs: 'never', why: 'after a release, or a dry run dispatched from main' },
   { workflow: 'scorecard.yml', job: 'analysis', name: 'Scorecard analysis', runs: 'never', why: 'weekly and on pushes to main' },

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+test-results/
+# The Lighthouse report of all three runs (Playwright wipes test-results/)
+test-results-lighthouse/
+playwright-report/
+# The checker proofs' scratch projects
+.run-*/
+# Copied from docs/design/brand at build time
+public/brand/

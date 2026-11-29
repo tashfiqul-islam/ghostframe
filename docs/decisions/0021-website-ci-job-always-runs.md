@@ -1,6 +1,6 @@
 # 0021. One website CI job that always runs, and skips its work when site/ is untouched
 
-Status: accepted.
+Status: superseded by [0029](0029-website-ci-job-gated-by-the-map.md).
 
 ## Context
 

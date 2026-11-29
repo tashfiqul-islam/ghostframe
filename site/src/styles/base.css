@@ -1,0 +1,57 @@
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+  }
+  /* The rulers and edge lines are placed against the body, the whole page; flow-root keeps a first child's margin
+     inside it, so the body starts at the page's row 0. */
+  body {
+    display: flow-root;
+    position: relative;
+    margin: 0;
+  }
+  /* The column ruler sits under the nav band. */
+  @media (width > 1023px) {
+    header {
+      min-height: var(--nav-h);
+    }
+    /* A section a nav link lands on stops below the docked bar (12 px down, 56 px tall). */
+    main [id] {
+      scroll-margin-top: var(--space-8);
+    }
+  }
+  /* main's content box is the content column; a title block reaches outside it to the edge lines. */
+  main {
+    padding-inline: calc((100% - var(--column)) / 2);
+  }
+  /* The skip link lands focus here; main is not a control, so it draws no focus ring. */
+  main:focus {
+    outline: none;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+  }
+  /* Ambient motion off: whatever loops on its own carries data-ambient and stops. !important because a component's
+     own unlayered animation would otherwise beat this layer; other transitions (the nav frame) keep moving. */
+  [data-motion='off'] [data-ambient] {
+    animation: none !important;
+    transition: none !important;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

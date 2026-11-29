@@ -1,0 +1,64 @@
+---
+import { words } from '../content/words'
+---
+
+<!-- Hidden until the script shows it: without JavaScript the switch would do nothing. -->
+<button type="button" class="motion-switch press" aria-pressed="true" data-motion-switch data-on={words.footer.motionOn} data-off={words.footer.motionOff} hidden>
+  <i aria-hidden="true"></i>{words.footer.motionSwitch} · <b data-motion-state>{words.footer.motionOn}</b>
+</button>
+
+<style>
+  .motion-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 32px;
+    padding-inline: var(--pad-chip);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+    font: var(--weight-label) var(--type-label) / 1 var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Hidden, it keeps its box, so the script showing it never moves what follows (CLS 0); invisible, it takes no focus. */
+  .motion-switch[hidden] {
+    display: inline-flex;
+    visibility: hidden;
+  }
+  /* The boards' button:hover (Footer, Page-1440-b): the border in --line-3, the text in --text. */
+  @media (hover: hover) and (pointer: fine) {
+    .motion-switch:hover {
+      border-color: var(--line-3);
+      color: var(--text);
+    }
+  }
+  .motion-switch i {
+    width: 6px;
+    height: 6px;
+    background: var(--calm-eye);
+  }
+  .motion-switch[aria-pressed='false'] i {
+    background: var(--text-3);
+  }
+  b {
+    font-weight: var(--weight-mono-medium);
+    color: var(--text);
+  }
+  /* Below 1024 a touch target is at least 44 px (HANDOFF section 9), in Page-390-b's 10.5 px type. */
+  @media (max-width: 1023px) {
+    .motion-switch {
+      min-height: 44px;
+      font-size: var(--type-switch-phone);
+    }
+  }
+</style>
+
+<script>
+  import { wireAmbientMotion } from './ambient-motion'
+  const button = document.querySelector<HTMLButtonElement>('[data-motion-switch]')
+  if (!button) throw new Error('the page has no [data-motion-switch]')
+  wireAmbientMotion(button)
+</script>

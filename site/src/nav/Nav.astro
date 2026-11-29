@@ -1,0 +1,446 @@
+---
+import { siteData } from '#build/site-data/site-data'
+import { words, type NavKey } from '../content/words'
+import MenuSheet from './MenuSheet.astro'
+import { icon } from './icons'
+
+interface Props {
+  current?: NavKey | undefined
+}
+const { current } = Astro.props
+const { version, repository } = siteData().facts
+const docs = `${repository}/tree/main/docs`
+const versionLabel = words.nav.versionLabel.replace('{version}', version)
+const { links } = words.nav
+// The link the nav frame rests on without JavaScript (-1: none).
+const rest = links.findIndex(link => link.key === current)
+const lockup = '/brand/ghostframe-lockup-dark.svg'
+---
+
+<nav class="nav" aria-label={words.nav.label} data-nav>
+  <div class="start">
+    <a class="home" href="/" aria-label={words.nav.home}><img src={lockup} width="124" height="32" alt="" /></a>
+    <div class="track" data-nav-track data-rest={rest}>
+      <i class="frame" data-nav-frame aria-hidden="true"><i class="corner tl" data-corner></i><i class="corner tr" data-corner></i><i class="corner bl" data-corner></i><i class="corner br" data-corner></i></i>
+      {
+        links.map(link => (
+          <a class="link" href={link.href} aria-label={`${link.n} ${link.label}`} aria-current={link.key === current ? 'page' : undefined} data-nav-link data-key={link.key}>
+            <span class="n" aria-hidden="true">
+              {link.n}
+            </span>{' '}
+            <span data-label>{link.label.toUpperCase()}</span>
+          </a>
+        ))
+      }
+    </div>
+  </div>
+  <div class="end">
+    <a class="chip press" href="/releases/" aria-label={versionLabel}><span class="face"><i aria-hidden="true"></i>v{version}</span></a>
+    <span class="icons">
+      <a class="icon-link press" href={docs} aria-label={words.nav.docs}><Fragment set:html={icon('docs', 18)} /></a>
+      <a class="icon-link press" href={repository} aria-label={words.nav.source}><Fragment set:html={icon('github', 18)} /></a>
+    </span>
+    <a class="install press" href={words.nav.install.href}>{words.nav.install.label}<Fragment set:html={icon('arrow', 16)} /></a>
+    <a class="menu-button" href="#site-menu" aria-label={words.nav.menu.open} data-menu-button><i></i><i></i></a>
+  </div>
+</nav>
+
+<i class="sentinel" data-docked-sentinel aria-hidden="true"></i>
+<div class="docked-bar" data-docked-bar inert>
+  <nav class="nav docked" aria-label={words.nav.dockedLabel} data-nav>
+    <div class="start">
+      <a class="home" href="/" aria-label={words.nav.home}><img src={lockup} width="93" height="24" alt="" /></a>
+      <div class="track" data-nav-track data-rest={rest}>
+        <i class="frame" data-nav-frame aria-hidden="true"><i class="corner tl" data-corner></i><i class="corner tr" data-corner></i><i class="corner bl" data-corner></i><i class="corner br" data-corner></i></i>
+        {
+          links.map(link => (
+            <a class="link" href={link.href} aria-label={`${link.n} ${link.label}`} aria-current={link.key === current ? 'page' : undefined} data-nav-link data-key={link.key}>
+              <span class="n" aria-hidden="true">
+                {link.n}
+              </span>{' '}
+              <span data-label>{link.label.toUpperCase()}</span>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+    <div class="end">
+      <span class="readout" aria-hidden="true" data-readout>{words.nav.row} <b data-row>0000</b> / <span data-rows>0000</span></span>
+      <a class="icon-link press" href={repository} aria-label={words.nav.source}><Fragment set:html={icon('github', 18)} /></a>
+      <a class="primary press" href={words.nav.install.href}>{words.nav.install.label}</a>
+    </div>
+  </nav>
+  <i class="progress-line" data-progress-line aria-hidden="true"></i>
+  <i class="corner tl" data-corner aria-hidden="true"></i><i class="corner tr" data-corner aria-hidden="true"></i><i class="corner bl" data-corner aria-hidden="true"></i><i
+    class="corner br"
+    data-corner
+    aria-hidden="true"></i>
+</div>
+
+<MenuSheet current={current} />
+
+<style>
+  /* Nav, state 01 (and Page-1440-a): an 80 px band on the content column, the lockup and the link track on the left,
+     the version chip, Docs and Source joined, and a quiet Install on the right. */
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: var(--column);
+    height: var(--nav-h);
+    margin-inline: auto;
+  }
+  .start {
+    display: flex;
+    align-items: center;
+    gap: var(--nav-gap);
+  }
+  .end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  a {
+    color: var(--text);
+    text-decoration: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .home {
+    display: flex;
+  }
+  .track {
+    position: relative;
+    display: flex;
+    height: 40px;
+    box-shadow: inset 0 0 0 1px var(--line-1);
+  }
+  .link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    width: 112px;
+    height: 40px;
+    font: var(--weight-label) var(--type-nav) / 1 var(--mono);
+    letter-spacing: var(--track-label);
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .link:nth-of-type(2) {
+    width: 144px;
+  }
+  .link:nth-of-type(4) {
+    width: 120px;
+  }
+  .n {
+    font-size: var(--type-nav-number);
+    letter-spacing: var(--track-nav-number);
+    color: var(--text-3);
+  }
+  .link[aria-current] {
+    color: var(--text);
+  }
+  .link[aria-current='page'] .n {
+    color: var(--gold);
+  }
+  /* Nav, state 02: the nav frame, 40 px of Graphite in a Border outline with four gold corners. It moves by
+     transform only; nav.ts sets its place, and without JavaScript data-rest puts it on the current link. */
+  .frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 112px;
+    height: 40px;
+    opacity: 0;
+    background: var(--surface-1);
+    outline: 1px solid var(--line-2);
+    outline-offset: -1px;
+    pointer-events: none;
+  }
+  /* The frame's and the docked bar's corners as the artboards draw them: a square box with two borders, standing out
+     by the outline it caps (1 px) or by its own stroke (2 px). Chrome draws a 1.5 px border as a crisp 1 px. */
+  .corner {
+    position: absolute;
+    width: var(--s);
+    height: var(--s);
+    border: 0 solid var(--gold);
+    pointer-events: none;
+  }
+  .frame .corner {
+    --s: var(--corner-nav);
+    --w: var(--corner-nav-weight);
+    --o: -1px;
+  }
+  .tl {
+    top: var(--o);
+    left: var(--o);
+    border-width: var(--w) 0 0 var(--w);
+  }
+  .tr {
+    top: var(--o);
+    right: var(--o);
+    border-width: var(--w) var(--w) 0 0;
+  }
+  .bl {
+    bottom: var(--o);
+    left: var(--o);
+    border-width: 0 0 var(--w) var(--w);
+  }
+  .br {
+    right: var(--o);
+    bottom: var(--o);
+    border-width: 0 var(--w) var(--w) 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .frame {
+      transition:
+        transform var(--move) var(--ease-out),
+        opacity var(--press) linear;
+    }
+  }
+  [data-rest='0'] .frame,
+  [data-rest='2'] .frame {
+    opacity: 1;
+  }
+  [data-rest='1'] .frame {
+    opacity: 1;
+    width: 144px;
+    transform: translateX(112px);
+  }
+  [data-rest='2'] .frame {
+    transform: translateX(256px);
+  }
+  [data-rest='3'] .frame {
+    opacity: 1;
+    width: 120px;
+    transform: translateX(368px);
+  }
+  /* The version chip: a Border outline, a calm dot, the version. */
+  .chip {
+    display: inline-flex;
+    height: 32px;
+  }
+  .face {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-inline: var(--pad-chip);
+    border-radius: var(--radius-chip);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    font: var(--weight-mono) var(--type-nav) / 1 var(--mono);
+  }
+  .face i {
+    width: 6px;
+    height: 6px;
+    background: var(--calm-eye);
+  }
+  .icons {
+    display: flex;
+  }
+  .icon-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    color: var(--text-2);
+    box-shadow: inset 0 0 0 1px var(--line-1);
+  }
+  .icons .icon-link + .icon-link {
+    margin-left: -1px;
+  }
+  .install {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-icon);
+    height: 40px;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-button);
+    background: var(--bg);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    font: var(--weight-strong) var(--type-mono) / 1 var(--sans);
+  }
+  .install :global(svg) {
+    color: var(--gold);
+  }
+  .menu-button {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .icon-link:hover {
+      color: var(--text);
+      background: var(--surface-1);
+    }
+    .install:hover {
+      box-shadow: inset 0 0 0 1px var(--line-3);
+    }
+  }
+
+  /* Nav, state 04: the docked bar, a 96 px sentinel's worth of scroll later. Fixed over the page overlay, it enters
+     by opacity and transform, so it never shifts the layout. */
+  .sentinel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: var(--space-8);
+    pointer-events: none;
+  }
+  .docked-bar {
+    position: fixed;
+    z-index: var(--z-docked-bar);
+    top: var(--docked-top);
+    right: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: min(var(--docked-w), 100% - 2 * var(--space-6));
+    height: var(--docked-h);
+    margin-inline: auto;
+    background: var(--docked-fill);
+    backdrop-filter: var(--docked-blur);
+    outline: 1px solid var(--docked-edge);
+    outline-offset: -1px;
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--docked-top)));
+    pointer-events: none;
+  }
+  .docked-bar[data-shown] {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .docked-bar {
+      transition:
+        opacity var(--move) var(--ease-out),
+        transform var(--move) var(--ease-out);
+    }
+  }
+  .docked-bar > .corner {
+    --s: var(--corner-dock);
+    --w: var(--corner-weight);
+    --o: calc(-1 * var(--corner-weight));
+  }
+  .docked {
+    width: auto;
+    height: 100%;
+    padding: 0 var(--space-2) 0 var(--space-3);
+  }
+  .docked .start {
+    gap: var(--space-4);
+  }
+  .docked .end {
+    gap: var(--docked-gap);
+  }
+  .readout {
+    font: var(--weight-mono) var(--type-label) / 1 var(--mono);
+    letter-spacing: var(--track-readout);
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .readout b {
+    font-weight: var(--weight-mono-medium);
+    color: var(--text);
+  }
+  .primary {
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-button);
+    background: var(--gold);
+    color: var(--bg);
+    font: var(--weight-title) var(--type-mono) / 1 var(--sans);
+  }
+  /* The progress line: 1 px of gold along the bottom edge, scaled by the scroll (docked-bar.ts), with no easing. */
+  .progress-line {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: var(--gold);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+
+  /* --bp-wide in tokens.css: between 1024 and 1439 the column is narrower, so the lockup sits closer to the links. */
+  @media (max-width: 1439px) {
+    .start {
+      gap: var(--space-4);
+    }
+  }
+  /* --bp-narrow in tokens.css: the 390 layout. A 56 px bar with the lockup, the version chip and the menu button; the
+     links, Docs, Source and Install are in the menu sheet, and there is no docked bar. */
+  @media (max-width: 1023px) {
+    .nav {
+      box-sizing: border-box;
+      width: auto;
+      height: var(--nav-h-phone);
+      padding: 0 var(--space-2) 0 var(--margin-phone);
+      border-bottom: 1px solid var(--line-1);
+    }
+    .track,
+    .icons,
+    .install,
+    .docked-bar {
+      display: none;
+    }
+    .home {
+      align-items: center;
+      height: 44px;
+    }
+    /* Page-390-a: the lockup 101 x 26, the size the menu sheet's bar draws it too. */
+    .home img {
+      width: 101px;
+      height: 26px;
+    }
+    .end {
+      gap: var(--space-1);
+    }
+    .chip {
+      align-items: center;
+      height: 44px;
+      padding-inline: var(--pad-chip-hit);
+    }
+    /* Page-390-a: a 1 px border, not the desktop inset ring, around type on its normal line: 24 px tall. */
+    .face {
+      gap: var(--gap-chip-phone);
+      padding: var(--space-1) var(--pad-chip-phone);
+      border: 1px solid var(--line-2);
+      box-shadow: none;
+      font-size: var(--type-label);
+      line-height: normal;
+    }
+    .face i {
+      width: 5px;
+      height: 5px;
+    }
+    .menu-button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--gap-menu-bars);
+      width: 44px;
+      height: 44px;
+    }
+    .menu-button i {
+      width: 18px;
+      height: 1.5px;
+      background: var(--text);
+    }
+  }
+</style>
+
+<script>
+  import { wireNav } from './nav'
+  import { wireDockedBar } from './docked-bar'
+  for (const nav of document.querySelectorAll<HTMLElement>('[data-nav]')) wireNav(nav)
+  const bar = document.querySelector<HTMLElement>('[data-docked-bar]')
+  const sentinel = document.querySelector<HTMLElement>('[data-docked-sentinel]')
+  if (!bar || !sentinel) throw new Error('the nav renders a [data-docked-bar] and a [data-docked-sentinel]')
+  wireDockedBar(bar, sentinel)
+</script>

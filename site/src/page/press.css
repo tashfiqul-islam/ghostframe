@@ -1,0 +1,10 @@
+/* The press every area shares (HANDOFF section 10): a press scales to 0.97 in 140 ms (rule 6), and nothing animates
+   on an action started from the keyboard (rule 4), which wins over the boards' `.press:active`. */
+.press:active:not(:focus-visible) {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .press {
+    transition: transform var(--press) var(--ease-out);
+  }
+}

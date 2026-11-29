@@ -1,0 +1,261 @@
+/* The only source of design tokens: the Components artboard (docs/design/website/Components.dc.html), files 11 to 13.
+   build/tokens/tokens.spec.ts holds this file to the artboard. */
+:root {
+  color-scheme: dark;
+
+  /* colour */
+  --bg: #0b0b0e;
+  --bg-deep: #060608;
+  --surface-1: #111117;
+  --surface-2: #17171f;
+  --line-1: #1e1d24;
+  --line-2: #2a2a34;
+  --line-3: #3a3a47;
+  --text: #eceaf2;
+  --text-2: #8c8899;
+  --text-3: #7f7b8b;
+  --gold: #ffc83d;
+  --gold-hi: #fff3c9;
+  --gold-lo: #ffa21a;
+  --calm: #7ec8be;
+  --calm-eye: #5beba6;
+  --busy: #e8b98a;
+  --busy-eye: #fab387;
+  --hot: #ec84a0;
+  --hot-eye: #d7263d;
+  /* the page's overlays (Page-1440-a, Page-390-a): scanlines of Bone at 2.2%, a side vignette of Abyss at 80% */
+  --scanline: rgba(236, 234, 242, 0.022);
+  --vignette: rgba(6, 6, 8, 0.8);
+  /* the docked bar (Nav, state 04): Obsidian at 88% over the blurred page, inside a 1 px outline of Bone at 14% */
+  --docked-fill: rgba(11, 11, 14, 0.88);
+  --docked-edge: rgba(236, 234, 242, 0.14);
+  /* the footer (Footer artboard): the soft light behind the lattice (Bone at 13%, then 4%), the wordmark light's two
+     outer stops (Bone at 42% and 12%), the wordmark's grey fill top to bottom (two colours outside the Components palette,
+     cited in tokens.spec.ts), the lattice of Obsidian over the body
+     (90%), over the wordmark (62%; 60% at 390) and the wordmark's scanlines (18%), the small hero copy's outline (Bone
+     at 18%) and the teal glow at the footer's left (Fog at 6%) */
+  --light-soft: rgba(236, 234, 242, 0.13);
+  --light-soft-edge: rgba(236, 234, 242, 0.04);
+  --light-mark-mid: rgba(236, 234, 242, 0.42);
+  --light-mark-edge: rgba(236, 234, 242, 0.12);
+  --wordmark-top: #56525f;
+  --wordmark-bottom: #2b2932;
+  --lattice-body: rgba(11, 11, 14, 0.9);
+  --lattice-mark: rgba(11, 11, 14, 0.62);
+  --lattice-mark-phone: rgba(11, 11, 14, 0.6);
+  --mark-scanline: rgba(11, 11, 14, 0.18);
+  --hero-copy-edge: rgba(236, 234, 242, 0.18);
+  --footer-glow: rgba(126, 200, 190, 0.06);
+  /* the 404 (NotFound artboard): the dim grid outside the search frame (a colour outside the Components palette, cited
+     in tokens.spec.ts), the frame's outline (Bone at 18%) and its one shadow; the ghost's four greys, crown to hem
+     (cited too); the status rail's text and a tile's left edge (cited too) */
+  --grid-dot-dim: #17171d;
+  --frame-edge: rgba(236, 234, 242, 0.18);
+  --frame-shadow: 0 32px 64px -24px rgba(0, 0, 0, 0.9);
+  --ghost-crown: #a29db0;
+  --ghost-face: #4f4b59;
+  --ghost-body: #403d49;
+  --ghost-hem: #35323d;
+  --rail-text: #ececf1;
+  --tile-edge: #2e5a55;
+
+  /* type */
+  --sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', 'Julia Glyphs', 'Mono Fallback', ui-monospace, monospace;
+  --type-display: 64px;
+  --type-display-phone: 40px;
+  /* the 404's heading (NotFound artboard) */
+  --type-not-found: 72px;
+  --type-hero: 60px;
+  --type-hero-phone: 44px;
+  --type-title: 24px;
+  --type-lead: 22px;
+  --type-body: 18px;
+  --type-mono: 14px;
+  --type-label: 11px;
+  --weight-display: 800;
+  --weight-title: 700;
+  --weight-lead: 400;
+  --weight-body: 400;
+  --weight-mono: 400;
+  --weight-mono-medium: 500;
+  --weight-label: 400;
+  --leading-display: 0.98;
+  --leading-title: 1.15;
+  --leading-lead: 1.55;
+  --leading-body: 1.55;
+  --leading-mono: 1.6;
+  --track-display: -0.04em;
+  --track-title: -0.015em;
+  --track-label: 0.13em;
+  /* the nav (Nav artboard): its mono size (links, chip, the sheet's buttons), the link numbers, the menu sheet's title
+     and hint, its rows and its Install button; the numbers' and the readout's tracking, and the rows' */
+  --type-nav: 12px;
+  --type-nav-number: 9px;
+  --type-sheet-label: 10px;
+  --type-sheet-row: 30px;
+  --type-sheet-button: 16px;
+  --track-nav-number: 0.06em;
+  --track-readout: 0.08em;
+  --track-sheet-row: -0.03em;
+  /* the ambient motion switch at 390 (Page-390-b) */
+  --type-switch-phone: 10.5px;
+  /* the glyph field's glyphs (handoff build/field-render.ts: '500 13.333px "JetBrains Mono"') */
+  --type-field: 13.333px;
+  /* The small mono captions (Footer: the caption and, at 390, the headings; NotFound: the frame's label and readout;
+     the title block at 390), the rulers' numerals on their 13 px line (Page-1440-a, NotFound), the status rail's
+     text, and a phone's body text (NotFound at 390). */
+  --type-caption: 10px;
+  --type-ruler: 9px;
+  --leading-ruler: 13px;
+  --type-rail: 13px;
+  --type-body-phone: 16px;
+  /* The footer (Footer artboard, Page-390-b): the links and small print, the version, and their 390 sizes. */
+  --type-footer: 16px;
+  --type-footer-version: 13px;
+  --type-footer-phone: 14.5px;
+  --type-footer-version-phone: 12px;
+  /* The 404's exits (NotFound artboard): 17 px at weight 600. */
+  --type-exit: 17px;
+  /* The strong weight of the outlined Install button, the skip link and the 404's exits (Nav, Page-1440-a,
+     NotFound). The filled buttons use --weight-title. */
+  --weight-strong: 600;
+
+  /* breakpoints: media queries cannot read custom properties, so these record each one and build/checks holds every
+     @media width to them. narrow: the 390 layout below it. fluid: 20px margins below it. pair: two-column groups from
+     it. */
+  --bp-narrow: 1023px;
+  --bp-fluid: 599px;
+  --bp-pair: 768px;
+  /* wide: the 1440 design from above it (below, the row numerals close up to the edge line). */
+  --bp-wide: 1439px;
+
+  /* space, radius */
+  --cell-w: 8px;
+  --cell-h: 16px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+  --space-7: 64px;
+  --space-8: 96px;
+  /* the page grid (HANDOFF sections 5 and 9): the hero stage's width, the content column at 1440 and in the 390
+     layout, the phone margin, and the nav band the column ruler sits under */
+  --stage-w: 1440px;
+  --content-w: 1280px;
+  --content-w-narrow: 560px;
+  --margin-phone: 20px;
+  --nav-h: 80px;
+  /* The nav (Nav artboard): the gap from the lockup to the link track at 1440, the phone bar's height (the menu
+     sheet's bar too), a chip's side padding and the gap between an icon and its label. */
+  --nav-gap: 56px;
+  --nav-h-phone: 56px;
+  --pad-chip: 10px;
+  --gap-icon: 10px;
+  /* At 390: the side padding that makes the chip a 44 px target, the chip's own side padding and gap, the gap
+     between the menu button's two bars, and a menu sheet row's padding above and below. */
+  --pad-chip-hit: 6px;
+  --pad-chip-phone: 7px;
+  --gap-chip-phone: 6px;
+  --gap-menu-bars: 6px;
+  --pad-sheet-row: 14px;
+  /* The docked bar (Nav, state 04): its size, its distance from the top (it enters from that far above), the gap
+     between its right-hand controls, and the blur behind it. */
+  --docked-w: 1088px;
+  --docked-h: 56px;
+  --docked-top: 12px;
+  --docked-gap: 12px;
+  --docked-blur: blur(14px) saturate(1.4);
+  /* The content column, and how far title blocks and edge lines stand outside it. Its 100% is the width of whatever
+     box uses it: 1280 px inside margins of at least 48 px from 1024 up, 560 px at most inside 20 px below. */
+  --column: min(var(--content-w), 100% - 2 * var(--space-6));
+  --outset: var(--space-4);
+  --corner-frame: 16px;
+  --corner-weight: 2px;
+  --corner-nav: 6px;
+  --corner-nav-weight: 1.5px;
+  --corner-dock: 12px;
+  /* The 404 (NotFound artboard): the gaps above the terminal line and the text, the room after a prompt mark (a no-break
+     space and a space), the readout's and the found link's padding; the status rail's gap after the slot, between a
+     tile's rows, inside a tile and before its name. HANDOFF section 9: a touch target below 1024. */
+  --gap-terminal: 28px;
+  --gap-text: 20px;
+  --gap-prompt: 0.6em;
+  --pad-readout: 2px 6px;
+  --pad-found: 6px 0 4px;
+  --gap-slot: 30px;
+  --gap-tile: 6px;
+  --pad-tile: 6px 14px;
+  --gap-tile-name: 12px;
+  --touch-target: 44px;
+  /* The 404 stage's off-grid points (NotFound artboard): the frame's label 102 px down, the row ticks at x 76, the
+     first numeral 82 px down. */
+  --not-found-label-y: 102px;
+  --not-found-ticks-x: 76px;
+  --not-found-rows-y: 82px;
+  /* The rulers (Page-1440-a): a column numeral's 3 px drop, a row numeral's 6 px lift onto its row and its 10 px gap
+     to the edge line. The title block's crosses (Page-1440-a): arms of 4 px either side of a 1 px stroke; the gap
+     between its label's parts, 12 px (10 at 390). */
+  --pad-ruler: 3px;
+  --ruler-lift: 6px;
+  --ruler-gap: 10px;
+  --cross-arm: 4px;
+  --gap-title-label: 12px;
+  --gap-title-label-phone: 10px;
+  /* The command block (Components artboard): 12 px between its parts, the copy button's 5 px 8 px padding; the
+     release filters' 12 px side padding (Releases-1440). */
+  --gap-command: 12px;
+  --pad-copy: 5px 8px;
+  --pad-filter: 12px;
+  /* The skip link (Page-1440-a): its padding and where it lands, 12 px down. */
+  --pad-skip: 10px 14px;
+  --skip-top: 12px;
+  /* The footer (Footer artboard, Page-390-b): the glow 260 px left of the page; the soft light 60 px right of the
+     frame's centre and 502 px down the body (460 at 390); the hero copy's field 130 px up, its frame at (102, 65) and
+     the mascot 195 px up in it; 2 px between links; the small print's 12 px gaps (10 at 390); the caption's 20 px
+     above and 14 px inside (14 and 12 at 390); at 390 the 20 px above a moved row and a heading's 6 px. */
+  --footer-glow-x: -260px;
+  --footer-soft-x: 60px;
+  --footer-soft-y: 502px;
+  --footer-soft-y-phone: 460px;
+  --hero-copy-field-y: -130px;
+  --hero-copy-frame-x: 102px;
+  --hero-copy-frame-y: 65px;
+  --hero-copy-mascot-y: -195px;
+  --gap-footer-links: 2px;
+  --gap-print: 12px;
+  --gap-print-phone: 10px;
+  --gap-caption: 20px;
+  --pad-caption: 14px;
+  --gap-caption-phone: 14px;
+  --pad-caption-phone: 12px;
+  --gap-footer-phone: 20px;
+  --gap-heading-phone: 6px;
+  /* The docked bar stacks over the page overlay (.fx), which paints last with no z-index (Page-1440-a: 60). */
+  --z-docked-bar: 60;
+  --radius-frame: 0;
+  --radius-chip: 4px;
+  --radius-button: 6px;
+
+  /* motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-weight: cubic-bezier(0.16, 1, 0.3, 1);
+  --press: 140ms;
+  --move: 240ms;
+  --light: 320ms;
+  --stagger: 30ms;
+  --slide: 380ms;
+  --pupil: 520ms;
+  --blink: 1100ms;
+  /* How long the copy button says COPIED before it is idle again (HANDOFF, the install section: COPIED for 1.2 s; Motion moment 14). */
+  --copied-hold: 1200ms;
+}
+/* --bp-narrow: the 390 layout. */
+@media (max-width: 1023px) {
+  :root {
+    --column: min(var(--content-w-narrow), 100% - 2 * var(--margin-phone));
+    --outset: var(--space-2);
+  }
+}

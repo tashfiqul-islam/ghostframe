@@ -1,0 +1,139 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { builtPages } from '#build/page-text/pages'
+import { readTokens } from '#build/tokens/tokens'
+import { words } from '../content/words'
+
+const pages = builtPages(join(import.meta.dirname, '..', '..', 'dist'))
+const bg = readTokens(readFileSync(join(import.meta.dirname, '..', 'styles', 'tokens.css'), 'utf8')).get('--bg')
+if (!bg) throw new Error('tokens.css has no --bg')
+
+/** The content box of `main`: its border box less its inline padding. */
+async function contentBox(page: Page): Promise<{ x: number; width: number }> {
+  return page.locator('main').evaluate(main => {
+    const box = main.getBoundingClientRect()
+    const style = getComputedStyle(main)
+    const left = parseFloat(style.paddingLeft)
+    const right = parseFloat(style.paddingRight)
+    return { x: box.left + left, width: box.width - left - right }
+  })
+}
+
+test.describe('the page grid', () => {
+  test('at 1440 the content box is 1280 px wide at x = 80, inside edge lines at x = 56 and 1383', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    expect(await contentBox(page)).toEqual({ x: 80, width: 1280 })
+    const edges = await page.locator('[data-edge-lines]').evaluate(element => {
+      const box = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return { left: box.left, right: box.right - 1, widths: [style.borderLeftWidth, style.borderRightWidth] }
+    })
+    expect(edges).toEqual({ left: 56, right: 1383, widths: ['1px', '1px'] })
+  })
+
+  test('at 390 the margins are 20 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    expect(await contentBox(page)).toEqual({ x: 20, width: 350 })
+  })
+
+  for (const width of [320, 390, 768, 1024, 1280, 1440, 1920]) {
+    for (const path of pages) {
+      test(`${path} does not scroll sideways at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(path)
+        const { scrollWidth, clientWidth } = await page.evaluate(() => {
+          const root = document.documentElement
+          return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth }
+        })
+        expect(scrollWidth).toBe(clientWidth)
+      })
+    }
+  }
+
+  for (const width of [1024, 1100, 1280]) {
+    test(`every row numeral is whole and inside the page at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      const cut = await page
+        .locator('[data-ruler="row"] i')
+        .evaluateAll(numerals =>
+          numerals
+            .map(i => ({ text: getComputedStyle(i, '::before').content, left: i.getBoundingClientRect().left, fits: i.scrollWidth <= i.clientWidth }))
+            .filter(n => n.left < 0 || !n.fits)
+        )
+      expect(cut).toEqual([])
+    })
+  }
+
+  // The NotFound artboard draws no overlay; src/not-found/search-frame.e2e.ts holds the 404 to that.
+  for (const path of pages.filter(built => built !== '/404.html')) {
+    test(`${path} lays its scanlines over the page as decoration that clicks pass through`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto(path)
+      const fx = page.locator('[data-fx]')
+      await expect(fx).toHaveAttribute('aria-hidden', 'true')
+      // The h1 under the layer is what the pointer reaches at its centre.
+      const hit = await page.locator('h1').evaluate(h1 => {
+        const box = h1.getBoundingClientRect()
+        return h1.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+      })
+      expect(hit).toBe(true)
+      expect(await fx.evaluate(element => getComputedStyle(element).backgroundImage)).toContain('repeating-linear-gradient')
+    })
+  }
+
+  // The reference pages carry <meta name="theme-color" content="#0B0B0E">, the page's Obsidian, --bg (handoff-vs-export
+  // row 29); tokens.spec.ts holds --bg to the Components artboard.
+  for (const path of pages) {
+    test(`${path} tells the browser its colour, the page's background`, async ({ page }) => {
+      await page.goto(path)
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', bg)
+    })
+  }
+
+  test('a control under the scanlines takes the click', async ({ page }) => {
+    await page.goto('/')
+    // trial: Playwright's actionability check fails when another element would receive the click.
+    await page.getByRole('button', { name: words.copy.label }).click({ trial: true, timeout: 2000 })
+  })
+
+  test('the side vignette is drawn at 1440 and absent at 390', async ({ page }) => {
+    const gradients = async (width: number) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      return page.locator('[data-fx]').evaluate(element => getComputedStyle(element).backgroundImage.match(/(?:repeating-)?linear-gradient/g))
+    }
+    expect(await gradients(1440)).toEqual(['repeating-linear-gradient', 'linear-gradient'])
+    expect(await gradients(390)).toEqual(['repeating-linear-gradient'])
+  })
+
+  test.describe('with the page hidden under its overlay', () => {
+    // The overlay alone over the page's background: an injected style, so the CSP is bypassed for this test only.
+    test.use({ bypassCSP: true })
+
+    test('at 1280 the vignette ends at the edge line, so the space between it and the column is not darkened', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.goto('/')
+      await page.addStyleTag({ content: 'body > :not([data-fx]) { visibility: hidden !important; }' })
+      // The edge line stands --outset (24 px) outside the 1184 px column: at x 24. Between it and the column (x 48), at
+      // x 40, the page must be as dark as in the middle of the column, at x 640, on the same row.
+      const pixel = (x: number) => page.screenshot({ clip: { x, y: 450, width: 1, height: 1 } })
+      expect((await pixel(40)).equals(await pixel(640))).toBe(true)
+      // At 1440 the edge line is 56 px from the page's edge, so the fade still darkens x 40.
+      await page.setViewportSize({ width: 1440, height: 900 })
+      expect((await pixel(40)).equals(await pixel(720))).toBe(false)
+    })
+  })
+
+  test('the skip link is the first focusable element and moves focus to main', async ({ page }) => {
+    await page.goto('/')
+    await page.keyboard.press('Tab')
+    const skip = page.getByRole('link', { name: words.page.skip })
+    await expect(skip).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('main')).toBeFocused()
+  })
+})
