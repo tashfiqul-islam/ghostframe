@@ -59,7 +59,7 @@ test('7.11: a running step that can go to the background says so on its live row
   // With no hint, docked keeps its one live line; fallback its step row as before.
   expect(text(liveArea(log, [], [], 14_000, 0, 200, false, null, () => undefined))).toEqual(text(liveArea(log, [], [], 14_000, 0, 200, false, null)))
   expect(text(liveArea(log, [], [], 14_000, 0, 200, false, null)).some(r => /▸/.test(r))).toBe(false)
-  expect(text(liveArea(log, [], [], 14_000, 0, 200, true, null, () => undefined)).some(r => /running$/.test(r))).toBe(true)
+  expect(text(liveArea(log, [], [], 14_000, 0, 200, true, null, () => undefined)).some(r => r.endsWith('running'))).toBe(true)
 })
 
 test('7.11: the key is read from the engine`s pill, the person`s own binding too', () => {

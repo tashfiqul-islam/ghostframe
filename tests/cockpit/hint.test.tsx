@@ -30,7 +30,7 @@ test('7.11: with Cockpit on, the pill draws nothing, and the live row says the r
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('prompt.submit', (_, e) => ({ text: e.text }))
   // The engine draws the pill as its props say: its hint, or nothing for an empty one.
-  on('ui.render', ($$, e) => $$.ui.resolve(e).Text({ children: e.component === 'ToolProgress' ? String((e.props as { hint?: string }).hint ?? '') : 'engine' }))
+  on('ui.render', ($$, e) => $$.ui.resolve(e).Text({ children: e.component === 'ToolProgress' ? ((e.props as { hint?: string }).hint ?? '') : 'engine' }))
   // The command runs on: its call has not returned while the live row is drawn.
   on('tool.call', () => new Promise(done => (release = done)) as never)
 
@@ -55,7 +55,7 @@ test('7.11: with Cockpit on, the pill draws nothing, and the live row says the r
 })
 
 test('7.11: with Cockpit off, the engine draws the pill as it does', OFF, async ($, on) => {
-  on('ui.render', ($$, e) => $$.ui.resolve(e).Text({ children: String((e.props as { hint?: string }).hint ?? '') }))
+  on('ui.render', ($$, e) => $$.ui.resolve(e).Text({ children: (e.props as { hint?: string }).hint ?? '' }))
 
   const pill = await $.ui.mount(PILL)
   expect((await pill.findAll({ type: 'Text' })).map(t => t.text).join('')).toBe('(ctrl+b to run in background)')
