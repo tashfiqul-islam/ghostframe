@@ -54,15 +54,22 @@ describe('readFacts, repository and licence', () => {
     expect(() => readFacts(root)).toThrow('fact "repository": .claude-plugin/plugin.json has no "repository"')
   })
 
-  test('fails when the repository is not an https://github.com/ URL', () => {
+  test.each([
+    'git@github.com:tashfiqul-islam/ghostframe.git',
+    'https://github.com/tashfiqul-islam/ghostframe.git',
+    'https://github.com/tashfiqul-islam',
+    'https://github.com/tashfiqul-islam/ghostframe/',
+    'https://github.com/tashfiqul-islam/ghostframe/tree/main',
+    'https://github.com.evil.example/a/b'
+  ])('fails when the repository is %s, not https://github.com/<owner>/<repo>', repository => {
     const root = repoWith(r =>
       writeFileSync(
         join(r, '.claude-plugin/plugin.json'),
-        '{ "version": "1.0.0", "repository": "git@github.com:tashfiqul-islam/ghostframe.git", "license": "MIT", "engines": { "claude-code": ">=2.1.329 <2.2.0" } }'
+        JSON.stringify({ version: '1.0.0', repository, license: 'MIT', engines: { 'claude-code': '>=2.1.329 <2.2.0' } })
       )
     )
     expect(() => readFacts(root)).toThrow(
-      'fact "repository": .claude-plugin/plugin.json "repository" is "git@github.com:tashfiqul-islam/ghostframe.git", not an https://github.com/ URL'
+      `fact "repository": .claude-plugin/plugin.json "repository" is ${JSON.stringify(repository)}, not https://github.com/<owner>/<repo>`
     )
   })
 

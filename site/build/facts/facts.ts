@@ -39,8 +39,9 @@ export function readFacts(root: string): Facts {
   const bounds = typeof declared === 'string' ? range.exec(declared) : null
   if (!bounds) throw new Error(`fact "claudeCode": ${PLUGIN_JSON} engines["claude-code"] is ${JSON.stringify(declared)}, not ">=x.y.z <x.y.z"`)
   if (typeof plugin.repository !== 'string') throw new Error(`fact "repository": ${PLUGIN_JSON} has no "repository"`)
-  if (!plugin.repository.startsWith('https://github.com/'))
-    throw new Error(`fact "repository": ${PLUGIN_JSON} "repository" is ${JSON.stringify(plugin.repository)}, not an https://github.com/ URL`)
+  // The repository page itself: the site builds its Docs and release links on it, so no .git, path or slash after it.
+  if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(plugin.repository) || plugin.repository.endsWith('.git'))
+    throw new Error(`fact "repository": ${PLUGIN_JSON} "repository" is ${JSON.stringify(plugin.repository)}, not https://github.com/<owner>/<repo>`)
   if (typeof plugin.license !== 'string') throw new Error(`fact "licence": ${PLUGIN_JSON} has no "license"`)
   const readme = readFileSync(join(root, 'README.md'), 'utf8')
   const commands = [...new Set([...readme.matchAll(command)].map(m => m[1]!))]
