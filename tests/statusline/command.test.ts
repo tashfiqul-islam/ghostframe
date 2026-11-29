@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
-import { runStatusline } from '../../hooks/statusline/command'
+import { REMOVE, runStatusline } from '../../hooks/statusline/command'
 
 // `/ghostframe-statusline` on an in-memory disk (the dialog itself is checked live, tools/live): it never writes without a yes, always keeps
 // a backup, changes only the statusLine entry, and uninstall gives back the entry that was there before.
@@ -20,17 +20,17 @@ const PREBUILT = new Map([
 ])
 
 /** What is on PATH: Bun's version, Node's (`v24.22.3`), or null for not there; and whether the plugin has its script. */
-type Machine = { bun?: string | null; node?: string | null; prebuilt?: boolean }
+type Machine = { bun?: string | null; node?: string | null; prebuilt?: boolean; home?: string }
 
 // The engine interface as the command uses it, on an in-memory disk: env, fs, process.run and ui.log.
 function machine(disk: Disk, m: Machine = {}): { $: EngineInterface; runs: string[][]; logs: string[] } {
-  const { bun = '1.4.4', node = 'v24.22.3', prebuilt = true } = m
+  const { bun = '1.4.4', node = 'v24.22.3', prebuilt = true, home = HOME } = m
   const runs: string[][] = []
   const logs: string[] = []
   const plugin = (path: string): string | undefined => (prebuilt ? PREBUILT.get(path) : undefined)
   const $ = {
     plugin: { root: ROOT },
-    env: { get: async (name: string) => (name === 'USERPROFILE' ? HOME : undefined) },
+    env: { get: async (name: string) => (name === 'USERPROFILE' ? home : undefined) },
     fs: {
       exists: async (path: string) => disk.has(path) || plugin(path) !== undefined,
       read: async (path: string) => {
@@ -315,6 +315,45 @@ test('a package.json in the folder that ghostframe did not write stops install, 
   disk.set(`${DIR}statusline.js`, '// older')
   expect(await runStatusline($, 'uninstall', yes)).toContain(`Removed ${DIR}statusline.js.`)
   expect(disk.get(`${DIR}package.json`)).toBe(theirs)
+})
+
+test('uninstall passes the files to remove as arguments, never in the code, even with a quote and a space in the path', async () => {
+  const home = "C:/Users/Jo O'Neil"
+  const dir = `${home}/.claude/ghostframe`
+  const disk: Disk = new Map([[`${home}/.claude/settings.json`, settings(PERSONAL)]])
+  const { $, runs } = machine(disk, { home })
+
+  await runStatusline($, 'install', yes)
+  expect(await runStatusline($, 'uninstall', yes)).toContain('Removed')
+
+  const removal = runs.at(-1) ?? []
+
+  expect(removal).toEqual(['bun', '-e', REMOVE, `${dir}/statusline.js`, `${dir}/statusline.js.map`, `${dir}/package.json`])
+  // The code is the same fixed text whatever the folder is called: no path, quote or space of the user's in it.
+  expect(REMOVE.includes('Users')).toBe(false)
+  expect([...disk.keys()].filter(k => k.startsWith(dir) && /statusline\.js|package\.json/.test(k))).toEqual([])
+})
+
+test('a package.json is ghostframe’s only when it is {"type":"commonjs"} and nothing else', async () => {
+  const cases: [string, boolean][] = [
+    ['{"type":"commonjs"}\n', true],
+    ['{ "type": "commonjs" }\r\n', true],
+    ['{"type":"commonjs","name":"x"}', false],
+    ['{"type":"module"}', false],
+    ['not json', false],
+    ['[]', false]
+  ]
+
+  for (const [text, isOurs] of cases) {
+    const disk: Disk = new Map([
+      [SETTINGS, settings(PERSONAL)],
+      [`${DIR}package.json`, text]
+    ])
+    const out = await runStatusline(machine(disk).$, 'install', yes)
+
+    expect(out.includes('is not one ghostframe wrote')).toBe(!isOurs)
+    if (!isOurs) expect(disk.get(SETTINGS)).toBe(settings(PERSONAL))
+  }
 })
 
 test('uninstall, cancelled: the folder and settings.json are unchanged', async () => {

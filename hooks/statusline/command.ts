@@ -127,7 +127,14 @@ async function writeSettings($: EngineInterface, p: Paths, text: string, next: s
   return `Wrote ${p.settings} (backup: ${backup}).`
 }
 
-/** Whether a package.json's text is the one install copies: `{"type":"commonjs"}` and nothing else. */
+/**
+ * Whether a package.json is the one install copies (tools/dist/build.ts, STATUS_LINE_PACKAGE). It is recognised by
+ * what it holds, not its bytes: it parses as JSON to an object whose only key is `type`, set to `"commonjs"`, so the
+ * same object written with other spacing or line endings still counts. Anything else (another key, another type, a
+ * file that is not JSON) is someone else's: install stops and changes nothing, and uninstall leaves it.
+ * @param text the file's text
+ * @returns true for ghostframe's own
+ */
 const isOurPackage = (text: string): boolean => {
   try {
     const pkg: unknown = JSON.parse(text)
@@ -220,7 +227,7 @@ async function uninstall($: EngineInterface, confirm: Confirm): Promise<string> 
 }
 
 // Removes each file it is given, run by the status line's own runtime: the engine's $.fs writes but cannot delete.
-const REMOVE = 'for (const f of process.argv.slice(1)) require("node:fs").rmSync(f, { force: true })'
+export const REMOVE: string = 'for (const f of process.argv.slice(1)) require("node:fs").rmSync(f, { force: true })'
 
 /**
  * Takes out what install put in <config>/ghostframe/ for the status line to run: the script, its source map, and the
