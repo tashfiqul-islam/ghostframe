@@ -581,6 +581,7 @@ function selfTest(): void {
     ],
     [['tools/scripts/readme-art.ts'], ['gate', 'readme']],
     [['tools/scripts/boundaries.ts'], ['gate']],
+    [['tools/dist/manifest.json'], ['gate']],
     [['site/src/pages/index.astro'], ['gate', 'site']],
     [
       ['docs/a.md', 'statusline/main.ts'],

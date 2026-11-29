@@ -119,6 +119,11 @@ jobs:
         if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check validate
 
+      # What the Release workflow pushes to dist: the runtime set covers every import, and the built branch validates.
+      - name: Check the dist branch
+        if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
+        run: bun tools/ci/ci.ts step check dist
+
       - name: Check the rating rules
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check rating-rules

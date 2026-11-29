@@ -1,0 +1,17 @@
+{
+  "about": "The plugin's runtime set: every file Claude Code loads or the plugin reads at run time, as globs from the repository root. tools/dist/build.ts copies them to the dist branch; its --check fails when a runtime import falls outside them. docs/development/releasing.md.",
+  "include": [
+    ".claude-plugin/plugin.json",
+    "hooks/hooks.json",
+    "hooks/**/*.ts",
+    "hooks/**/*.tsx",
+    "statusline/ansi.ts",
+    "statusline/facts.ts",
+    "statusline/io.ts",
+    "statusline/main.ts",
+    "statusline/render.ts",
+    "types/index.d.ts",
+    "LICENSE"
+  ],
+  "exclude": ["**/*.spec.ts", "**/*.spec.tsx", "**/*.test.ts", "**/*.test.tsx"]
+}

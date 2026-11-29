@@ -1,6 +1,11 @@
 # How big a ghostframe install is, and how to make it small before 1.0.0
 
-Status: research and a recommendation. Nothing in the repository changes until the owner picks an option.
+Status: the owner picked option (d), with the names `ghostframe`, `ghostframe` and `dist`. It is built as
+[releasing.md, "The dist branch"](../releasing.md#the-dist-branch) describes; where the build differs from section 8
+below, releasing.md is right (the dist rules are two rulesets, `dist.json` and `dist-push.json`, because a bypass
+covers every rule in its ruleset). It lands in two steps: the build, the Dist job and the rulesets first; the
+switch of the install commands and `main`'s entry to `dist` merges immediately before the first release that builds
+`dist`, so nobody is ever pointed at a branch that doesn't exist yet.
 
 Measured on 2026-11-29 with Claude Code 2.1.332 (the current release) and 2.1.329 (the oldest in `engines`,
 `>=2.1.329 <2.2.0`), git 2.54.0 on Windows 11, against `main` at `521171e`.

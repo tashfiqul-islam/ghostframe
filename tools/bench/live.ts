@@ -9,10 +9,11 @@
 //   bun tools/bench/live.ts --memory        also the ten-minute memory run
 //   bun tools/bench/live.ts --sizes 120x40  one size
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { build } from '../dist/build.ts'
 import { buildRepo, SESSION_ID, writeSession } from './fixtures.ts'
 import { REPLY, startMockApi } from './mockapi.ts'
 import { Pty, sleep } from './pty.ts'
@@ -57,7 +58,7 @@ function usage(pid: number): { cpuMs: number; rssMb: number } {
 
 /**
  * Installs this checkout's plugin into a config folder as a person's install is: copied by `claude plugin install` from
- * a local marketplace holding only the plugin's files. A plugin loaded with --plugin-dir is a mod being written: the
+ * a local marketplace holding the dist branch's files, built from this checkout (tools/dist/build.ts). A plugin loaded with --plugin-dir is a mod being written: the
  * session watches its whole folder to reload it, node_modules and .git included, which cost 2.5 points of a core while
  * idle here and an install never pays.
  * @param dir the config folder
@@ -66,7 +67,7 @@ function install(dir: string): void {
   const market = mkdtempSync(join(tmpdir(), 'gf-bench-market-'))
 
   mkdirSync(join(market, '.claude-plugin'), { recursive: true })
-  for (const part of [join('.claude-plugin', 'plugin.json'), 'hooks', 'types']) cpSync(join(REPO, part), join(market, 'ghostframe', part), { recursive: true })
+  build(REPO, join(market, 'ghostframe'))
   writeFileSync(
     join(market, '.claude-plugin', 'marketplace.json'),
     JSON.stringify({ name: 'gf-bench', owner: { name: 'bench' }, plugins: [{ name: 'ghostframe', source: './ghostframe', description: 'this checkout' }] })

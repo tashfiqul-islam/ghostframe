@@ -154,6 +154,12 @@ export const RULES: readonly Rule[] = [
     why: 'this map and its runner: a change to them changes what every job does'
   },
   {
+    id: 'dist-build',
+    paths: ['tools/dist/**'],
+    areas: ['tools'],
+    why: "the dist branch's runtime set and its build: the gate checks the set covers every import and validates the build; the Release workflow pushes it"
+  },
+  {
     id: 'dev-tools',
     paths: ['tools/**'],
     areas: ['tools'],
@@ -251,6 +257,11 @@ const GATE_STEPS: readonly Step[] = [
     run: 'bun tools/mockgen/gen/build.ts "$CI_TMP/cockpit-v7.md" && cmp docs/design/history/cockpit-v7.md "$CI_TMP/cockpit-v7.md"'
   },
   { id: 'validate', name: 'Validate the plugin', run: 'claude plugin validate .' },
+  {
+    id: 'dist',
+    name: 'Check the dist branch',
+    run: 'bun tools/dist/build.ts --self-test && bun tools/dist/build.ts --check && bun tools/dist/build.ts --out "$CI_TMP/dist" && claude plugin validate "$CI_TMP/dist"'
+  },
   { id: 'rating-rules', name: 'Check the rating rules', run: 'bun tools/bench/compare.ts --self-test' },
   { id: 'drift-guard', name: 'Check the drift guard', run: 'bun tools/bench/drift.ts --self-test' },
   { id: 'properties', name: 'Run the property tests', run: 'bun run --cwd tools test:properties' },
@@ -355,6 +366,7 @@ export const JOBS: readonly Job[] = [
   { workflow: 'benchmarks.yml', job: 'drift', name: 'Budget drift', runs: 'never', why: 'main held to the budgets, on pushes on a measured path and nightly' },
   { workflow: 'canary.yml', job: 'canary', name: 'Engine canary', runs: 'never', why: 'weekly, against the latest engine' },
   { workflow: 'release.yml', job: 'release-please', name: 'Release', runs: 'never', why: 'pushes to main' },
+  { workflow: 'release.yml', job: 'dist', name: 'Dist', runs: 'never', why: 'after a release, or a dry run dispatched from main' },
   { workflow: 'scorecard.yml', job: 'analysis', name: 'Scorecard analysis', runs: 'never', why: 'weekly and on pushes to main' }
 ]
 
