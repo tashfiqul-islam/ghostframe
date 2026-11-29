@@ -49,7 +49,14 @@ function machine(disk: Disk, m: Machine = {}): { $: EngineInterface; runs: strin
         runs.push([...argv])
         const version = argv[0] === 'bun' ? bun : argv[0] === 'node' ? node : null
 
-        if (version === null || argv[1] !== '--version') throw new Error(`spawn ${argv[0]} ENOENT`)
+        if (version === null) throw new Error(`spawn ${argv[0]} ENOENT`)
+        // Uninstall's removal: `<runtime> -e <script> <file>…` deletes each file named after the script.
+        if (argv[1] === '-e') {
+          for (const f of argv.slice(3)) disk.delete(f)
+
+          return { exitCode: 0, stdout: '', stderr: '' }
+        }
+        if (argv[1] !== '--version') throw new Error(`unexpected run: ${argv.join(' ')}`)
 
         return { exitCode: 0, stdout: `${version}\n`, stderr: '' }
       }
@@ -252,7 +259,7 @@ test('install, cancelled, over an earlier install and uninstall: the folder keep
 
   await runStatusline($, 'install', yes)
   await runStatusline($, 'uninstall', yes)
-  // The folder now holds the script, the previous entry and backups; mark the script to see a copy.
+  // The folder now holds the previous entry and backups; an older script there shows whether Cancel copies.
   disk.set(`${DIR}statusline.js`, '// an older script')
   const before = folder(disk)
   const text = disk.get(SETTINGS)
@@ -260,6 +267,54 @@ test('install, cancelled, over an earlier install and uninstall: the folder keep
   expect(await runStatusline($, 'install', no)).toBe('Cancelled. Nothing was changed.')
   expect(folder(disk)).toEqual(before)
   expect(disk.get(SETTINGS)).toBe(text)
+})
+
+test('uninstall takes out the script, its map and its package.json, and leaves the rest of the folder as it was', async () => {
+  const disk: Disk = new Map([
+    [SETTINGS, settings(PERSONAL)],
+    [`${DIR}notes.txt`, 'a file of the user’s own']
+  ])
+  const { $, runs } = machine(disk)
+
+  await runStatusline($, 'install', yes)
+  const before = folder(disk).filter(([k]) => !/statusline\.js(\.map)?$|package\.json$/.test(k))
+  const out = await runStatusline($, 'uninstall', yes)
+
+  expect(out).toContain(`Removed ${DIR}statusline.js, ${DIR}statusline.js.map, ${DIR}package.json.`)
+  // Removed with the runtime the command ran on, which install found.
+  expect(runs.at(-1)?.slice(0, 2)).toEqual(['bun', '-e'])
+  expect(folder(disk).filter(([k]) => !k.includes('settings.json.bak-'))).toEqual(before.filter(([k]) => !k.includes('settings.json.bak-')))
+  expect(disk.get(`${DIR}notes.txt`)).toBe('a file of the user’s own')
+  expect([...disk.keys()].some(k => /statusline\.js|package\.json/.test(k))).toBe(false)
+})
+
+test('install over an older Bun-only install (a script, no package.json) writes the package.json too', async () => {
+  const older = { type: 'command', command: `bun '${HOME}/.claude/ghostframe/statusline.js'`, padding: 0, refreshInterval: 10 }
+  const disk: Disk = new Map([
+    [SETTINGS, settings(older)],
+    [`${DIR}statusline.js`, '// built by bun build --target=bun']
+  ])
+
+  expect(await runStatusline(machine(disk).$, 'install', yes)).toContain('Copied')
+  expect(disk.get(`${DIR}statusline.js`)).toBe('// prebuilt')
+  expect(disk.get(`${DIR}package.json`)).toBe('{"type":"commonjs"}\n')
+})
+
+test('a package.json in the folder that ghostframe did not write stops install, and uninstall leaves it', async () => {
+  const theirs = '{"type":"module","name":"mine"}\n'
+  const disk: Disk = new Map([
+    [SETTINGS, settings(PERSONAL)],
+    [`${DIR}package.json`, theirs]
+  ])
+  const { $ } = machine(disk)
+
+  expect(await runStatusline($, 'install', yes)).toContain('is not one ghostframe wrote, so nothing was changed')
+  expect(disk.get(SETTINGS)).toBe(settings(PERSONAL))
+  // Installed by an older ghostframe, before it wrote a package.json: uninstall takes the script and keeps theirs.
+  disk.set(SETTINGS, settings({ type: 'command', command: `bun '${HOME}/.claude/ghostframe/statusline.js'`, padding: 0, refreshInterval: 10 }))
+  disk.set(`${DIR}statusline.js`, '// older')
+  expect(await runStatusline($, 'uninstall', yes)).toContain(`Removed ${DIR}statusline.js.`)
+  expect(disk.get(`${DIR}package.json`)).toBe(theirs)
 })
 
 test('uninstall, cancelled: the folder and settings.json are unchanged', async () => {

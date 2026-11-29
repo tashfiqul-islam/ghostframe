@@ -127,6 +127,17 @@ async function writeSettings($: EngineInterface, p: Paths, text: string, next: s
   return `Wrote ${p.settings} (backup: ${backup}).`
 }
 
+/** Whether a package.json's text is the one install copies: `{"type":"commonjs"}` and nothing else. */
+const isOurPackage = (text: string): boolean => {
+  try {
+    const pkg: unknown = JSON.parse(text)
+
+    return isRecord(pkg) && pkg['type'] === 'commonjs' && Object.keys(pkg).length === 1
+  } catch {
+    return false
+  }
+}
+
 // Install asks first, from the target path alone, and writes nothing before "Write it": the bundle, the previous entry
 // and settings.json all come after it.
 async function install($: EngineInterface, confirm: Confirm): Promise<string> {
@@ -142,6 +153,12 @@ async function install($: EngineInterface, confirm: Confirm): Promise<string> {
   }
 
   const p = await pathsOf($)
+  const pkg = `${p.dir}/package.json`
+
+  // A package.json there that install did not write is someone's: never overwritten, and uninstall never removes it.
+  if ((await $.fs.exists(pkg)) && !isOurPackage(await $.fs.read(pkg))) {
+    return `${pkg} is not one ghostframe wrote, so nothing was changed: move it, then install again.`
+  }
   const text = await readSettings($, p)
   const current = currentOf(text)
   const plan = planOf(text, entryOf(p.script, found.runtime))
@@ -196,7 +213,44 @@ async function uninstall($: EngineInterface, confirm: Confirm): Promise<string> 
   say($, `${what} changes ${p.settings}:\n${plan.diff}`)
   if (!(await confirm(`${what}: write this change to your user settings? A backup is kept.`))) return CANCELLED
 
-  return await writeSettings($, p, text, plan.text)
+  const current = currentOf(text)
+  const wrote = await writeSettings($, p, text, plan.text)
+
+  return `${wrote} ${await removeInstalled($, p, isEntry(current) ? current.command : '')}`.trim()
+}
+
+// Removes each file it is given, run by the status line's own runtime: the engine's $.fs writes but cannot delete.
+const REMOVE = 'for (const f of process.argv.slice(1)) require("node:fs").rmSync(f, { force: true })'
+
+/**
+ * Takes out what install put in <config>/ghostframe/ for the status line to run: the script, its source map, and the
+ * package.json beside it when it is still the one install wrote. The settings backups and the previous entry stay.
+ * @param $ the engine interface
+ * @param p the paths
+ * @param command the status line command uninstall replaced, whose first word is the runtime that ran it
+ * @returns what it removed, or why it left the files
+ */
+async function removeInstalled($: EngineInterface, p: Paths, command: string): Promise<string> {
+  const pkg = `${p.dir}/package.json`
+  const files = [p.script, `${p.script}.map`]
+  const found: string[] = []
+
+  for (const f of files) if (await $.fs.exists(f)) found.push(f)
+  if ((await $.fs.exists(pkg)) && isOurPackage(await $.fs.read(pkg))) found.push(pkg)
+  if (found.length === 0) return ''
+
+  const named = command.split(' ')[0]
+  const rt = named === 'bun' || named === 'node' ? { runtime: named } : await runtimeOf($)
+  const leave = `It left ${found.join(', ')} in place: remove them by hand.`
+
+  if ('missing' in rt) return `${leave} (${rt.missing})`
+  try {
+    const r = await $.process.run([rt.runtime, '-e', REMOVE, ...found])
+
+    return r.exitCode === 0 ? `Removed ${found.join(', ')}.` : `${leave} (${rt.runtime} exited ${r.exitCode}: ${r.stderr.trim()})`
+  } catch (error: unknown) {
+    return `${leave} (${String(error)})`
+  }
 }
 
 async function status($: EngineInterface): Promise<string> {

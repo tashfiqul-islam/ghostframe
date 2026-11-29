@@ -39,11 +39,11 @@ nothing. Otherwise it:
 
 If you had a status line before, it keeps that entry so you can go back to it.
 
-| Command                            | Does                                                                           |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
-| `/ghostframe-statusline install`   | Installs it, or builds it again when it is already installed.                  |
-| `/ghostframe-statusline uninstall` | Restores the status line you had before, or removes the entry if you had none. |
-| `/ghostframe-statusline status`    | Says which status line your user settings run.                                 |
+| Command                            | Does                                                                                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/ghostframe-statusline install`   | Installs it, or copies it again when it is already installed.                                                                                           |
+| `/ghostframe-statusline uninstall` | Restores the status line you had before, or removes the entry if you had none, and takes out the three files install copied; the settings backups stay. |
+| `/ghostframe-statusline status`    | Says which status line your user settings run.                                                                                                          |
 
 A `statusLine` in a project's `.claude/settings.json` wins over your user settings, so a project can show another
 status line.
