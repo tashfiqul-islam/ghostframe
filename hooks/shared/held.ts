@@ -1,3 +1,4 @@
+// Throwaway probe: a measured change for the PR comment (never merged).
 // ─── Held: bounded in-memory stores ─────────────────────────────────────────
 
 // A value this plugin alone writes, changed without reading it back. What a hook moves through `$.state` is copied
