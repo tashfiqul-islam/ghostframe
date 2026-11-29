@@ -24,7 +24,8 @@ export function processes(match: (command: string) => boolean): Proc[] {
   return r.stdout
     .split('\n')
     .map(line => {
-      const m = /^\s*(\d+)\s+(.*)$/.exec(line.replace('\t', ' ').trim())
+      // `<pid><tab><command>` on Windows, `<pid> <command>` from ps: \s+ takes either.
+      const m = /^\s*(\d+)\s+(.*)$/.exec(line.trim())
 
       return m === null ? null : { pid: Number(m[1]), command: (m[2] ?? '').trim() }
     })
