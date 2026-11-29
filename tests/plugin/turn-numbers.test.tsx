@@ -368,3 +368,56 @@ test('`/steps n all` for a kept turn with no steps says so; `no step log` is onl
   expect(await all('2 all')).toBe('turn 2 had no steps')
   expect(await all('9 all')).toBe('no step log for turn 9 · kept: turns 1 to 2')
 })
+
+/** A slash command that asks the model (a skill, a prompt command): its prompt, then a turn of its own, the engine's wrapper as its text. */
+async function commanded($: Engine, clock: Clock, n: number) {
+  await $.prompt.submit({ text: '/greet Ada', wait: false, origin: { kind: 'composer' }, command: { name: 'greet', args: 'Ada' } } as never)
+  await $.turn.start({
+    text: '<command-message>greet</command-message>\n<command-name>/greet</command-name>\n<command-args>Ada</command-args>',
+    turnId: `e${n}`
+  })
+  await $.session.append(respond([use(`g${n}`, 'Bash', { command: `echo greet ${n}` })], `m${n}`))
+  await $.tool.call({ tool: 'Bash', command: `echo greet ${n}`, tool_use_id: `g${n}` } as never)
+  await $.session.append(respond([text(`hello ${n}`)], `a${n}`))
+  clock.now += 1_000
+  await $.turn.complete({ answer: `hello ${n}`, durationMs: 2_000, isAborted: false, turnId: `e${n}`, reason: 'answer' })
+  clock.now += 60_000
+}
+
+test('7.14: a slash command`s turn is its own: it takes the next number, and its steps are its, not the turn before`s', ON, async ($, on) => {
+  const clock = { now: T0 }
+  engine(on, clock, new Map())
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await (await $.ui.mount(PANE)).unmount()
+
+  await typed($, clock, 1)
+  await commanded($, clock, 2)
+  await typed($, clock, 3)
+
+  // Turn 2 is the command's: its own call only; turn 1 keeps its own.
+  const two = ((await $.command.run(steps('2 all') as never)) as { text?: string }).text ?? ''
+  expect(two).toContain('echo greet 2')
+  expect(two).not.toMatch(/echo [13]\b/)
+  const one = ((await $.command.run(steps('1 all') as never)) as { text?: string }).text ?? ''
+  expect(one).not.toContain('echo greet')
+
+  // The typed prompt after it takes the number after it.
+  const rule = (await rowsOf($, promptRow('u3', 'prompt 3')))[0] ?? ''
+  expect(rule).toMatch(/◆  TURN 3\b/)
+})
+
+test('7.14: a local command that starts no turn claims no number: an agent`s report after it still carries on the typed turn', ON, async ($, on) => {
+  const clock = { now: T0 }
+  engine(on, clock, new Map())
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await (await $.ui.mount(PANE)).unmount()
+
+  await typed($, clock, 1)
+  // `/config` runs in the engine: a prompt, no turn.
+  await $.prompt.submit({ text: '/config', wait: false, origin: { kind: 'composer' }, command: { name: 'config', args: '' } } as never)
+  await reported($, clock)
+  await typed($, clock, 2)
+
+  const rule = (await rowsOf($, promptRow('u2', 'prompt 2')))[0] ?? ''
+  expect(rule).toMatch(/◆  TURN 2\b/)
+})
