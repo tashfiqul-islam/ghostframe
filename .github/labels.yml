@@ -39,7 +39,6 @@ groups:
       - { name: 'scope: docs', color: '9d7bd8', description: 'Documentation' }
       - { name: 'scope: release', color: 'a371f7', description: 'Releasing' }
       - { name: 'scope: tooling', color: 'b392f0', description: 'Developer tools' }
-      - { name: 'scope: site', color: 'bba9f0', description: 'The website' }
       - { name: 'scope: cockpit', color: 'c5a3f5', description: 'Cockpit, the pane and the transcript' }
       - { name: 'scope: statusline', color: 'd8c6fb', description: 'The status line' }
       - { name: 'scope: site', color: 'e6dcfd', description: 'The website' }
