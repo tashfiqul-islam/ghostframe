@@ -4,7 +4,7 @@ import field from './field.json' with { type: 'json' }
 
 declare global {
   interface Window {
-    longTasks: { start: number; duration: number }[]
+    longTasks: { type: string; start: number; duration: number; blocking: number }[]
   }
 }
 
@@ -37,8 +37,16 @@ test.describe('the glyph field waits only for its own font', () => {
   })
 
   test('paints in the browser fallback face when the JetBrains Mono download fails', async ({ page }) => {
-    await page.route('**/fonts/jetbrains-mono.woff2', route => route.abort())
+    // page.route sees the dedicated worker's own requests too: the font fetch after the worker starts is the worker's
+    // FontFace load, so this fails the download inside the worker, not only the page's.
+    const seen: string[] = []
+    page.on('worker', () => seen.push('worker'))
+    await page.route('**/fonts/jetbrains-mono.woff2', route => {
+      seen.push('font aborted')
+      return route.abort()
+    })
     expect(await paintFooterField(page)).toEqual([])
+    expect(seen.slice(seen.indexOf('worker'))).toContain('font aborted')
   })
 
   test('raises a font-load failure other than a failed download, instead of painting anyway', async ({ page }) => {
@@ -63,65 +71,84 @@ test.describe('the glyph field waits only for its own font', () => {
   })
 })
 
+/** Paints the footer field, then the handoff renderer's field in its place, and compares the two crops' bytes. */
+async function sameAsHandoff(page: Page): Promise<void> {
+  await paintFooterField(page)
+  const canvas = page.getByRole('contentinfo').locator('canvas[data-field]')
+  const painted = await canvas.screenshot()
+  // The reference: docs/design/website/handoff/build/field-render.ts, run on the main thread into a fresh canvas in
+  // the same place, with the handoff's own cell, face and colour maths.
+  await canvas.evaluate((el, f) => {
+    const CELL_W = 8
+    const CELL_H = 16
+    const dpr = Math.min(2, devicePixelRatio)
+    const off = document.createElement('canvas')
+    off.width = f.cols * CELL_W * dpr
+    off.height = f.rows * CELL_H * dpr
+    const c = off.getContext('2d')!
+    c.scale(dpr, dpr)
+    c.font = '500 13.333px "JetBrains Mono", ui-monospace, monospace'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    const v = atob(f.v)
+    let i = 0
+    for (let y = 0; y < f.rows; y++) {
+      const row = f.chars[y]!
+      for (let x = 0; x < f.cols; x++, i++) {
+        const ch = row[x]!
+        if (ch === ' ') continue
+        // The handoff's tint(), inline: warm within about 300 px of the eyes, cold phosphor everywhere else.
+        const b = v.charCodeAt(i)
+        const warm = 0.2 * Math.exp(-((Math.hypot((x - f.ex) * CELL_W, (y - f.ey) * CELL_H) / 300) ** 2))
+        const cold = 1 - Math.min(1, warm * 5)
+        const r = Math.trunc(b * (0.97 + warm - 0.17 * cold))
+        const g = Math.trunc(b * (0.95 + warm * 0.5 + 0.06 * cold))
+        const bl = Math.min(255, Math.trunc(b * (1.07 - warm + 0.03 * cold)))
+        c.fillStyle = `rgb(${r},${g},${bl})`
+        c.fillText(ch, x * CELL_W + CELL_W / 2, y * CELL_H + CELL_H / 2)
+      }
+    }
+    const fresh = document.createElement('canvas')
+    for (const { name, value } of el.attributes) fresh.setAttribute(name, value)
+    fresh.width = off.width
+    fresh.height = off.height
+    fresh.getContext('2d')!.drawImage(off, 0, 0)
+    el.replaceWith(fresh)
+  }, field)
+  const reference = await canvas.screenshot()
+  expect(Buffer.compare(painted, reference), 'the footer field crop differs from the handoff renderer').toBe(0)
+}
+
+for (const deviceScaleFactor of [1, 2])
+  test.describe(`at 1440, dpr ${deviceScaleFactor}`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor })
+
+    test('paints the field pixel for pixel as the handoff renderer does', async ({ page }) => sameAsHandoff(page))
+  })
+
 test.describe('at 1440', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
-
-  test('paints the field pixel for pixel as the handoff renderer does', async ({ page }) => {
-    await paintFooterField(page)
-    const canvas = page.getByRole('contentinfo').locator('canvas[data-field]')
-    const painted = await canvas.screenshot()
-    // The reference: docs/design/website/handoff/build/field-render.ts, run on the main thread into a fresh canvas in
-    // the same place, with the handoff's own cell, face and colour maths.
-    await canvas.evaluate((el, f) => {
-      const CELL_W = 8
-      const CELL_H = 16
-      const dpr = Math.min(2, devicePixelRatio)
-      const off = document.createElement('canvas')
-      off.width = f.cols * CELL_W * dpr
-      off.height = f.rows * CELL_H * dpr
-      const c = off.getContext('2d')!
-      c.scale(dpr, dpr)
-      c.font = '500 13.333px "JetBrains Mono", ui-monospace, monospace'
-      c.textAlign = 'center'
-      c.textBaseline = 'middle'
-      const v = atob(f.v)
-      let i = 0
-      for (let y = 0; y < f.rows; y++) {
-        const row = f.chars[y]!
-        for (let x = 0; x < f.cols; x++, i++) {
-          const ch = row[x]!
-          if (ch === ' ') continue
-          // The handoff's tint(), inline: warm within about 300 px of the eyes, cold phosphor everywhere else.
-          const b = v.charCodeAt(i)
-          const warm = 0.2 * Math.exp(-((Math.hypot((x - f.ex) * CELL_W, (y - f.ey) * CELL_H) / 300) ** 2))
-          const cold = 1 - Math.min(1, warm * 5)
-          const r = Math.trunc(b * (0.97 + warm - 0.17 * cold))
-          const g = Math.trunc(b * (0.95 + warm * 0.5 + 0.06 * cold))
-          const bl = Math.min(255, Math.trunc(b * (1.07 - warm + 0.03 * cold)))
-          c.fillStyle = `rgb(${r},${g},${bl})`
-          c.fillText(ch, x * CELL_W + CELL_W / 2, y * CELL_H + CELL_H / 2)
-        }
-      }
-      const fresh = document.createElement('canvas')
-      for (const { name, value } of el.attributes) fresh.setAttribute(name, value)
-      fresh.width = off.width
-      fresh.height = off.height
-      fresh.getContext('2d')!.drawImage(off, 0, 0)
-      el.replaceWith(fresh)
-    }, field)
-    const reference = await canvas.screenshot()
-    expect(Buffer.compare(painted, reference), 'the footer field crop differs from the handoff renderer').toBe(0)
-  })
 
   test('paints the field without a main-thread task over 50 ms, on a CPU slowed 4x', async ({ page }) => {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
     await page.addInitScript(() => {
       window.longTasks = []
-      new PerformanceObserver(list => {
-        for (const e of list.getEntries()) window.longTasks.push({ start: e.startTime, duration: e.duration })
-      }).observe({ type: 'longtask', buffered: true })
+      // Long tasks, and long animation frames that the main thread blocked: a task the page cannot attribute to itself
+      // (a worker's teardown) still blocks a frame. A frame that is only late (blockingDuration 0: headless Chrome
+      // rasterising the large footer in software at 4x CPU) holds no input back, so it is not counted.
+      for (const type of ['longtask', 'long-animation-frame'])
+        new PerformanceObserver(list => {
+          for (const e of list.getEntries()) {
+            const blocking = 'blockingDuration' in e && typeof e.blockingDuration === 'number' ? e.blockingDuration : e.duration
+            if (blocking > 0) window.longTasks.push({ type, start: e.startTime, duration: e.duration, blocking })
+          }
+        }).observe({ type, buffered: true })
     })
+    // The worker must outlive its paint: terminate() puts a teardown task on the main thread (traced at 227 to 293 ms
+    // with tracing on; under this test often under 50 ms, so the observers alone catch it only some of the time).
+    let terminated = false
+    page.on('worker', worker => worker.on('close', () => (terminated = true)))
     // The footer starts far below the window, so the field paints only once the test scrolls to it.
     await page.route(
       url => url.pathname === '/',
@@ -140,9 +167,10 @@ test.describe('at 1440', () => {
     // The window stays open 1 s past the paint: the work that follows it (a worker's teardown, traced at 230 to 290 ms
     // on the main thread when the page terminated it) counts too.
     const tasks = await page.evaluate(
-      at => new Promise<{ start: number; duration: number }[]>(done => setTimeout(() => done(window.longTasks.filter(t => t.start >= at)), 1000)),
+      at => new Promise<typeof window.longTasks>(done => setTimeout(() => done(window.longTasks.filter(t => t.start >= at)), 1000)),
       from
     )
     expect(tasks).toEqual([])
+    expect(terminated, 'the glyph field worker was terminated after painting').toBe(false)
   })
 })

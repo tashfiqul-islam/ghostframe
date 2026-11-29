@@ -58,10 +58,14 @@ function context(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
   return c
 }
 
-/** Draws the field once into an offscreen canvas the size of the targets, then copies it into each. */
+/**
+ * Draws the field once into the first target, then copies it into the others. No buffer of its own: the worker stays
+ * alive once done, and a spare canvas would hold about 25 MB at dpr 2 for the page's life.
+ */
 function paint({ field, cellW, cellH, dpr, face, canvases }: Job): void {
-  const off = new OffscreenCanvas(canvases[0]!.width, canvases[0]!.height)
-  const c = context(off)
+  const [first, ...rest] = canvases
+  if (first === undefined) throw new Error('the glyph field job has no canvas to paint')
+  const c = context(first)
 
   c.scale(dpr, dpr)
   c.font = face
@@ -86,7 +90,7 @@ function paint({ field, cellW, cellH, dpr, face, canvases }: Job): void {
     }
   }
 
-  for (const target of canvases) context(target).drawImage(off, 0, 0)
+  for (const target of rest) context(target).drawImage(first, 0, 0)
 }
 
 /** The worker's one job: the page's mono faces, then the field's own face, then the paint. */
