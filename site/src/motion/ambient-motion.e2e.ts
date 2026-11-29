@@ -7,6 +7,20 @@ const label = (state: string) => `${motionSwitch} · ${state}`
 
 const switchButton = (page: Page) => page.locator('[data-motion-switch]')
 
+/** Opens / with its HTML changed by `edit`, and returns the first uncaught error the page throws. */
+async function firstError(page: Page, edit: (html: string) => string): Promise<string> {
+  await page.route(
+    url => url.pathname === '/',
+    async route => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: edit(await response.text()) })
+    }
+  )
+  const error = page.waitForEvent('pageerror')
+  await page.goto('/')
+  return (await error).message
+}
+
 test.describe('the ambient motion switch', () => {
   test('starts on, and turning it off sets the attribute, the state and the label', async ({ page }) => {
     await page.goto('/')
@@ -106,20 +120,6 @@ test.describe('the ambient motion switch', () => {
     expect(styles.ambient).toEqual({ animationName: 'none', transitionProperty: 'none' })
     expect(styles.plain).toEqual({ animationName: 'k', transitionProperty: 'opacity' })
   })
-
-  /** Opens / with its HTML changed by `edit`, and returns the first uncaught error the page throws. */
-  const firstError = async (page: Page, edit: (html: string) => string): Promise<string> => {
-    await page.route(
-      url => url.pathname === '/',
-      async route => {
-        const response = await route.fetch()
-        await route.fulfill({ response, body: edit(await response.text()) })
-      }
-    )
-    const error = page.waitForEvent('pageerror')
-    await page.goto('/')
-    return (await error).message
-  }
 
   test('fails loudly when the switch lacks its off word, instead of showing an empty state', async ({ page }) => {
     expect(await firstError(page, html => html.replace(/ data-off="[^"]*"/, ''))).toContain('data-off')

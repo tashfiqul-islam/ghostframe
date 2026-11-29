@@ -22,12 +22,14 @@ test.describe('a press', () => {
     await page.goto('/')
     const button = page.locator('[data-motion-switch]')
     await expect(button).toBeVisible()
-    const focused = () => button.evaluate(el => el === document.activeElement)
     // Tab through the page to the switch, as a keyboard user reaches it.
-    for (let tabs = 0; !(await focused()); tabs++) {
-      if (tabs > 80) throw new Error('the motion switch was not reached in 80 tabs')
+    const tabTo = async (left: number): Promise<void> => {
+      if (await button.evaluate(el => el === document.activeElement)) return
+      if (left === 0) throw new Error('the motion switch was not reached in 80 tabs')
       await page.keyboard.press('Tab')
+      return tabTo(left - 1)
     }
+    await tabTo(80)
     await page.keyboard.down('Space')
     expect(await button.evaluate(el => el.matches(':active'))).toBe(true)
     await expect(button).toHaveCSS('transform', 'none')
