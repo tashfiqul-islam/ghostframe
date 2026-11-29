@@ -59,11 +59,11 @@ stays dormant ([ADR 0012](docs/decisions/0012-engine-range.md)).
 
 ### What runs, and where
 
-| Part                  | Where it runs                                                                                  | Runs as |
-| --------------------- | ---------------------------------------------------------------------------------------------- | ------- |
-| The hooks module      | Inside your Claude Code session, through the engine's plugin API (`hooks/register.tsx`)        | You     |
-| The status line       | A separate process Claude Code starts on each refresh: `bun <config>/ghostframe/statusline.js` | You     |
-| The installer command | `/ghostframe-statusline install \| uninstall \| status`, inside the session, when you run it   | You     |
+| Part                  | Where it runs                                                                                                           | Runs as |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------- |
+| The hooks module      | Inside your Claude Code session, through the engine's plugin API (`hooks/register.tsx`)                                 | You     |
+| The status line       | A separate process Claude Code starts on each refresh: `bun <config>/ghostframe/statusline.js` (or `node`, without Bun) | You     |
+| The installer command | `/ghostframe-statusline install \| uninstall \| status`, inside the session, when you run it                            | You     |
 
 ghostframe has no server, no background service and no network code. It never writes to the terminal directly from the
 session: Cockpit returns element trees and Claude Code draws them. Only the status line writes terminal text, through

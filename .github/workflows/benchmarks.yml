@@ -76,7 +76,14 @@ jobs:
         uses: $/.github/actions/setup
         with:
           tools: bun
-          install: 'false'
+          install: 'true' # rolldown: the benchmark builds the status line as the dist branch ships it
+
+      # The status line's Node row (statuslineNode): the oldest Node it supports.
+      - name: Install Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.22.2
+          package-manager-cache: false
 
       - name: Install Claude Code
         uses: $/.github/actions/claude
@@ -129,7 +136,14 @@ jobs:
         uses: $/.github/actions/setup
         with:
           tools: bun
-          install: 'false'
+          install: 'true' # rolldown: the benchmark builds the status line as the dist branch ships it
+
+      # The status line's Node row (statuslineNode): the oldest Node it supports.
+      - name: Install Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.22.2
+          package-manager-cache: false
 
       - name: Install Claude Code
         uses: $/.github/actions/claude

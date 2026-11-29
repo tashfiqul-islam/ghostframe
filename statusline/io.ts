@@ -4,7 +4,7 @@
 // The caches and the log live in a per-user cache folder, never the shared temp folder (SECURITY.md, T7): another
 // user on the machine can neither plant a file there nor read one, and a file the current user does not own is
 // ignored all the same.
-import { appendFileSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, posix, win32 } from 'node:path'
 
@@ -129,14 +129,54 @@ export function debug(msg: string): void {
   }
 }
 
-// Writes whole files only, so a reader in another session never sees half of one: a new temp file (never an existing
-// one, `wx`), readable only by this user, renamed over the old.
-function writeAtomic(path: string, text: string): void {
+/**
+ * How often the background refresh tries a rename a reader refuses, and how far apart: up to 200 ms in all. Only
+ * Windows refuses one. A render never waits: it tries once (writeAtomic's default).
+ */
+export const REFRESH_TRIES = 20
+const RENAME_WAIT_MS = 10
+
+/**
+ * Whether a write failed only because another process held the file open: Windows refuses a rename over an open file
+ * with EPERM, EBUSY or EACCES.
+ * @param e what the write threw
+ * @returns true for those three
+ */
+export const isHeld = (e: unknown): boolean => {
+  const code = typeof e === 'object' && e !== null && 'code' in e ? e.code : undefined
+
+  return code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
+}
+
+/**
+ * Writes a whole file only, so a reader in another session never sees half of one: a new temp file (never an existing
+ * one, `wx`), readable only by this user, renamed over the old. A rename refused because another process holds the
+ * file open (isHeld) is tried again, 10 ms apart, as many times as the caller allows: the background refresh allows
+ * REFRESH_TRIES, a render one, so a render never waits. When the last try fails, the temp file is removed and the
+ * error thrown, for the caller to log.
+ * @param path the file
+ * @param text its new contents
+ * @param tries how many times to try the rename, from 1
+ */
+export function writeAtomic(path: string, text: string, tries = 1): void {
   const tmp = `${path}.${process.pid}.tmp`
 
   ensureDir(join(path, '..'))
   writeFileSync(tmp, text, { flag: 'wx', mode: 0o600 })
-  renameSync(tmp, path)
+  for (let n = 1; ; n++) {
+    try {
+      renameSync(tmp, path)
+
+      return
+    } catch (e) {
+      if (!isHeld(e) || n >= tries) {
+        rmSync(tmp, { force: true })
+        throw e
+      }
+      debug(`rename ${path} refused (${String(e)}), try ${n} of ${tries}`)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS)
+    }
+  }
 }
 
 /**
@@ -189,10 +229,17 @@ export function headOf(dir: string): string | null {
  * @returns true when something is uncommitted, false when nothing is, null when git failed
  */
 export function dirtyOf(dir: string): boolean | null {
+  // Loaded here, not at the top: node:child_process costs a render 1.5 ms to load, and only a refresh runs git.
+  const { spawnSync } = process.getBuiltinModule('node:child_process')
   const git = (...args: string[]): { code: number | null; out: string } => {
-    const r = Bun.spawnSync(['git', '-C', dir, '--no-optional-locks', ...args], { stdout: 'pipe', stderr: 'ignore', timeout: GIT_TIMEOUT_MS })
+    const r = spawnSync('git', ['-C', dir, '--no-optional-locks', ...args], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      encoding: 'utf8',
+      timeout: GIT_TIMEOUT_MS,
+      windowsHide: true
+    })
 
-    return { code: r.exitCode, out: r.stdout.toString() }
+    return { code: r.status, out: r.stdout ?? '' }
   }
   const tracked = git('diff-index', '--quiet', 'HEAD', '--')
 
@@ -206,7 +253,20 @@ export function dirtyOf(dir: string): boolean | null {
   return rest.code === 0 ? rest.out.trim().length > 0 : null
 }
 
-const hash = (s: string): string => Bun.hash(s).toString(16)
+/**
+ * FNV-1a, 32 bits, of a string's UTF-16 code units: a cache file's name, run on every render, so no module is loaded
+ * for it (node:crypto costs Bun 5 ms on Windows). Two folders that share a name are told apart by the `dir` the file
+ * holds (gitOf).
+ * @param s the string
+ * @returns eight hex digits
+ */
+export function hash(s: string): string {
+  let h = 0x811c9dc5
+
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
+
+  return (h >>> 0).toString(16).padStart(8, '0')
+}
 /** A folder's git answer's cache file name. */
 const gitName = (dir: string): string => `git-${hash(dir)}.json`
 
@@ -217,9 +277,9 @@ const REFRESH_WAIT_MS = 10_000
 export type Refresh = (dir: string, cacheDir: string) => void
 
 /**
- * A refresh in a process of its own, so the render that asks for it never waits on git: `bun <entry> --git-refresh
- * <dir> <cache>`, detached, its output ignored.
- * @param entry the status line's entry point (the bundle the installed command runs, or main.ts)
+ * A refresh in a process of its own, so the render that asks for it never waits on git: this same runtime, with the
+ * flags it was started with, on `<entry> --git-refresh <dir> <cache>`, detached, its output ignored.
+ * @param entry the status line's entry point (the script the installed command runs, or main.ts)
  * @returns the refresh
  */
 export function spawnRefresh(entry: string): Refresh {
@@ -228,7 +288,7 @@ export function spawnRefresh(entry: string): Refresh {
       // Loaded here, not at the top: node:child_process costs a render 1.5 ms to load, and few renders start a refresh.
       const { spawn } = process.getBuiltinModule('node:child_process')
 
-      spawn(process.execPath, [entry, '--git-refresh', dir, cache], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+      spawn(process.execPath, [...process.execArgv, entry, '--git-refresh', dir, cache], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
     } catch (e) {
       debug(`git refresh not started: ${String(e)}`)
     }
@@ -245,7 +305,8 @@ export function refreshGit(dir: string, now: number, cache?: string): void {
   const dirty = dirtyOf(dir)
 
   try {
-    writeAtomic(cacheFile(gitName(dir), cache), JSON.stringify({ at: now, dir, dirty }))
+    // A process of its own, off the render: it may wait for a render that holds the file to let go.
+    writeAtomic(cacheFile(gitName(dir), cache), JSON.stringify({ at: now, dir, dirty }), REFRESH_TRIES)
   } catch (e) {
     debug(`git cache not written: ${String(e)}`)
   }
@@ -298,8 +359,15 @@ export function gitOf(dir: string, now: number, cache: string | undefined, refre
       writeAtomic(file, JSON.stringify({ ...c, dir, asked: now }))
       refresh(dir, folder)
     } catch (e) {
-      // A cache that cannot be written takes no answer either: a refresh would only start again at every render.
-      debug(`git refresh not asked, the cache is not written: ${String(e)}`)
+      if (isHeld(e)) {
+        // Another process has the file open for a moment (Windows): the render does not wait, skips its mark and leaves
+        // the answer to the refresh, which waits for the file itself.
+        debug(`git refresh asked, its mark not written (the cache file is held): ${String(e)}`)
+        refresh(dir, folder)
+      } else {
+        // A cache that cannot be written takes no answer either: a refresh would only start again at every render.
+        debug(`git refresh not asked, the cache is not written: ${String(e)}`)
+      }
     }
   }
 
@@ -322,7 +390,8 @@ export function readLimits(file?: string): Limits | null {
 }
 
 /**
- * Keeps the live rate limits for the next session's first frame.
+ * Keeps the live rate limits for the next session's first frame. A render writes it, so it tries once (writeAtomic): a
+ * file another process holds is skipped and written by a later render.
  * @param limits the windows Claude Code just sent
  * @param file the cache file, `limits.json` in this user's cache folder when not given
  */

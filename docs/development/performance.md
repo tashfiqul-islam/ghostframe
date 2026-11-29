@@ -15,18 +15,19 @@ holds the budgets it is held to, how to run the benchmarks that check them, and 
 Every number lives in [`tools/bench/budgets.ts`](../../tools/bench/budgets.ts), each with the reason for it; change it
 there and nowhere else.
 
-| Budget         | Limit                                                        | Measured by                                                             |
-| -------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `keystroke`    | one key costs ghostframe under 2 ms of its own work          | harness: `AbovePrompt` + `PromptHint` own time per key                  |
-| `unchangedRow` | a row drawn again unchanged in under 0.5 ms (cached)         | harness: every row drawn a second time, same id, width and text         |
-| `pane`         | the whole pane under 8 ms                                    | harness: `Pane` own time per draw                                       |
-| `eventHook`    | each `turn.step`, `tool.call` and `turn.complete` under 5 ms | harness: own time per call while the session streams                    |
-| `longTurn`     | at the end of a 300-call turn, the same 5 ms                 | harness: the last 20 calls' `tool.call`, and the turn's `turn.complete` |
-| `firstDraw`    | session start to the pane's first draw under 300 ms          | live: `session.start: raised` to the first `Pane` draw in the debug log |
-| `statusline`   | one status line run under 50 ms on Windows                   | `tools/bench/statusline.ts`: process start to its last byte             |
-| `idleCpu`      | idle CPU under 0.5% of a core over ghostframe off            | live: 30 s with nothing typed or streaming                              |
-| `memoryGrowth` | under 20 MB more growth than off, minute 1 to 10             | live, `--memory`: working set every 30 s                                |
-| `session`      | the whole session within 1.2× of ghostframe off              | live: CPU of the scripted session, and a streamed turn's wall time      |
+| Budget           | Limit                                                        | Measured by                                                             |
+| ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `keystroke`      | one key costs ghostframe under 2 ms of its own work          | harness: `AbovePrompt` + `PromptHint` own time per key                  |
+| `unchangedRow`   | a row drawn again unchanged in under 0.5 ms (cached)         | harness: every row drawn a second time, same id, width and text         |
+| `pane`           | the whole pane under 8 ms                                    | harness: `Pane` own time per draw                                       |
+| `eventHook`      | each `turn.step`, `tool.call` and `turn.complete` under 5 ms | harness: own time per call while the session streams                    |
+| `longTurn`       | at the end of a 300-call turn, the same 5 ms                 | harness: the last 20 calls' `tool.call`, and the turn's `turn.complete` |
+| `firstDraw`      | session start to the pane's first draw under 300 ms          | live: `session.start: raised` to the first `Pane` draw in the debug log |
+| `statusline`     | one status line run on Bun under 50 ms on Windows (CI: 150)  | `tools/bench/statusline.ts`: process start to its last byte             |
+| `statuslineNode` | one status line run on Node under 150 ms (CI: 450)           | the same, the same script on Node (on CI, Node 22 by setup-node)        |
+| `idleCpu`        | idle CPU under 0.5% of a core over ghostframe off            | live: 30 s with nothing typed or streaming                              |
+| `memoryGrowth`   | under 20 MB more growth than off, minute 1 to 10             | live, `--memory`: working set every 30 s                                |
+| `session`        | the whole session within 1.2× of ghostframe off              | live: CPU of the scripted session, and a streamed turn's wall time      |
 
 Own time is a hook's code alone: the time it waits on `next(e)` or on any `$` call is not its own. It does include
 copying: every value a hook reads through `$.state` is copied into ghostframe's worker, and every value it writes is
@@ -88,7 +89,7 @@ with `tools/node_modules/.bin/tsrs -p tools/bench`. The parts run on their own t
 | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
 | `bun tools/bench/root.ts tests/bench/session.bench.tsx`      | The harness benchmark alone: `BENCH {…}` lines, one per phase and config. |
 | `bun tools/bench/root.ts tests/bench/probe.bench.tsx`        | The profiler's own tests.                                                 |
-| `bun tools/bench/statusline.ts [repo …]`                     | The status line in its three forms, cold and warm.                        |
+| `bun tools/bench/statusline.ts [repo …]`                     | The status line: the source, and the installed script on Bun and on Node. |
 | `bun tools/bench/live.ts [--sizes 280x70,120x40] [--memory]` | The real session alone.                                                   |
 | `bun tools/bench/live.ts --probe`                            | One session with the profiler: own time per hook in each scenario.        |
 | `bun tools/bench/live.ts --memory-only`                      | The two ten-minute memory runs alone.                                     |
@@ -191,7 +192,9 @@ slow and how often it runs, and measure the session's total cost without it (the
 
 Time budgets get 3× on a shared runner (`CI_HEADROOM`): the plugin's own suite takes 51 s on the desktop the budgets
 were set on and 104 to 144 s on GitHub's runners. Ratios, CPU share and memory are measured against the same runner's
-ghostframe-off run, so they are not scaled.
+ghostframe-off run, so they are not scaled. So the Benchmark budgets check, on `ubuntu-24.04`, holds the status line to
+150 ms on Bun and 450 ms on Node: its rows show those limits. The 50 ms and 150 ms are the limits on a desktop, and
+the ones to read a Windows runner's numbers against by hand.
 
 - **Benchmarks** ([`benchmarks.yml`](../../.github/workflows/benchmarks.yml)): the whole suite, live session included,
   `bun tools/bench/run.ts --live` on `windows-2025`, on every push to `main` and nightly. It reports only (the job

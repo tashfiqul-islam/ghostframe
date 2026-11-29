@@ -173,23 +173,27 @@ export function planOf(text: string, entry: StatusLineEntry | null): Plan {
   return { text: next, diff: diffOf(text, next), isChange: next !== text }
 }
 
+/** The programs that run the status line, the faster first: install takes the first it finds (command.ts). */
+export type Runtime = 'bun' | 'node'
+
 /**
- * The command the status line runs: Bun on the bundled script, by an absolute path with forward slashes (Git Bash
+ * The command the status line runs: the runtime install found, on the prebuilt script, by an absolute path with forward slashes (Git Bash
  * eats backslashes). On Windows Claude Code runs it through Git Bash, or through PowerShell when Git Bash is absent
  * (docs: statusline, Windows configuration), so the quoting must hold in both:
  * - no `'` in the path: single quotes, in which neither shell expands anything;
  * - a `'` but none of `$`, backtick, `"` or `!`: double quotes, which then expand nothing in either shell;
  * - otherwise single quotes with each `'` written `'\''`, which only bash reads (see `needsBash`).
- * @param script the bundled script's absolute path
+ * @param script the prebuilt script's absolute path
+ * @param runtime the program that runs it
  * @returns the command line
  */
-export function commandOf(script: string): string {
+export function commandOf(script: string, runtime: Runtime): string {
   const path = script.replaceAll('\\', '/')
 
-  if (!path.includes("'")) return `bun '${path}'`
-  if (!/[$`"!]/.test(path)) return `bun "${path}"`
+  if (!path.includes("'")) return `${runtime} '${path}'`
+  if (!/[$`"!]/.test(path)) return `${runtime} "${path}"`
 
-  return `bun '${path.replaceAll("'", "'\\''")}'`
+  return `${runtime} '${path.replaceAll("'", "'\\''")}'`
 }
 
 /** Whether a command line uses the bash-only `'\''` form, which PowerShell cannot run. */
@@ -198,7 +202,13 @@ export const needsBash = (command: string): boolean => command.includes("'\\''")
 /**
  * The entry ghostframe installs: refreshed every 10 s so the cache timer stays current while idle, no padding so the
  * mark lines up with Claude Code's footer.
- * @param script the bundled script's absolute path
+ * @param script the prebuilt script's absolute path
+ * @param runtime the program that runs it
  * @returns the entry
  */
-export const entryOf = (script: string): StatusLineEntry => ({ type: 'command', command: commandOf(script), padding: 0, refreshInterval: 10 })
+export const entryOf = (script: string, runtime: Runtime): StatusLineEntry => ({
+  type: 'command',
+  command: commandOf(script, runtime),
+  padding: 0,
+  refreshInterval: 10
+})

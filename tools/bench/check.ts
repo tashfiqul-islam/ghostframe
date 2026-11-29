@@ -10,6 +10,9 @@ import { existsSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { isLeftover, processes } from './procs.ts'
+import { runsOnNode } from './statusline.ts'
+
 const REPO = resolve(import.meta.dirname, '..', '..')
 const args = process.argv.slice(2)
 const argOf = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
@@ -22,16 +25,32 @@ const started = performance.now()
 
 mkdirSync(out, { recursive: true })
 const reports: Record<'main' | 'pr', string[]> = { main: [], pr: [] }
+// Both sides time the same rows: the status line's Node row only when main's status line draws on Node.
+const isBunOnly = !(await runsOnNode(resolve(main)))
+
+if (isBunOnly) console.log("status line: main's runs on Bun only, so neither side times the Node row")
 
 for (let i = 0; i < runs; i++) {
   const order = i % 2 === 0 ? (['main', 'pr'] as const) : (['pr', 'main'] as const)
 
   for (const side of order) {
     const report = join(out, `${side}-${i + 1}.json`)
+    // Anything the last run left running is timed with this one: say so.
+    const left = processes(isLeftover)
+
+    console.log(`before run ${i + 1} ${side}: ${left.length === 0 ? 'no refresh or git left running' : left.map(p => `${p.pid} ${p.command}`).join('; ')}`)
     const t = performance.now()
     const r = spawnSync(
       process.execPath,
-      [join(import.meta.dirname, 'run.ts'), '--on-only', '--plugin', side === 'main' ? resolve(main) : REPO, '--report', report],
+      [
+        join(import.meta.dirname, 'run.ts'),
+        '--on-only',
+        ...(isBunOnly ? ['--bun-only'] : []),
+        '--plugin',
+        side === 'main' ? resolve(main) : REPO,
+        '--report',
+        report
+      ],
       // Without the job summary: six runs of raw rows would bury the full report the workflow writes there.
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GITHUB_STEP_SUMMARY: '' } }
     )

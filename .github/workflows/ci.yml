@@ -262,6 +262,33 @@ jobs:
           tools: bun
           install: 'true' # rolldown, which builds the bundle the plugin tests run against
 
+      # The status line runs on Node from 22.3 when Bun is absent: 22.3.0, the floor (the first with
+      # process.getBuiltinModule), and the latest 24. Each one's path goes into GF_NODES, split like PATH, for
+      # tools/dist/runtimes.ts; the second install shadows the first.
+      - name: Install Node 22
+        if: needs.changes.outputs.tests == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.3.0
+          package-manager-cache: false
+
+      - name: Note Node 22
+        if: needs.changes.outputs.tests == 'true'
+        shell: bash
+        run: echo "GF_NODES=$(node -p process.execPath)" >> "$GITHUB_ENV"
+
+      - name: Install Node 24
+        if: needs.changes.outputs.tests == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+
+      - name: Note Node 24
+        if: needs.changes.outputs.tests == 'true'
+        shell: bash
+        run: echo "GF_NODES=$GF_NODES$(node -p 'require("node:path").delimiter')$(node -p process.execPath)" >> "$GITHUB_ENV"
+
       - name: Install Claude Code
         if: needs.changes.outputs.plugin_tests == 'true'
         uses: $/.github/actions/claude
@@ -276,6 +303,10 @@ jobs:
       - name: Run the status line specs
         if: ${{ !cancelled() && needs.changes.outputs.tests == 'true' }}
         run: bun tools/ci/ci.ts step tests statusline
+
+      - name: Test the Node status line
+        if: ${{ !cancelled() && needs.changes.outputs.tests == 'true' }}
+        run: bun tools/ci/ci.ts step tests runtimes
 
   # The benchmarks run in their own workflows: benchmarks.yml (the live run, on main) and performance.yml (the
   # Performance check, on pull requests).

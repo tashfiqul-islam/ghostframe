@@ -40,7 +40,7 @@ claude --plugin-dir .              # try your copy in a real session
 | │  ├─ transcript    the conversation's sites and rows        |
 | │  ├─ shared        palette, glyphs, formats, engine check   |
 | │  └─ statusline    /ghostframe-statusline                   |
-| ├─ statusline       the status line program, on bun          |
+| ├─ statusline       the status line program, bun or node     |
 | ├─ tests            mirrors hooks/, claude plugin test       |
 | ├─ tools            the gate; live/ drives a real session    |
 | └─ docs             guide, architecture, decisions, design   |
@@ -50,10 +50,10 @@ claude --plugin-dir .              # try your copy in a real session
 
 `hooks/README.md` has the full layout and the import rules the gate enforces.
 
-On each release the Release workflow builds the `dist` branch, the released plugin alone: the hooks module bundled
-into one file, and the files [`tools/dist/manifest.json`](tools/dist/manifest.json) names. A file the plugin loads
-from outside `hooks/`, such as a new status line module, goes in that manifest too; the gate's **Check the dist
-branch** step names any import it misses.
+On each release the Release workflow builds the `dist` branch, the released plugin alone: the hooks module and the
+status line each bundled into one file, and the files [`tools/dist/manifest.json`](tools/dist/manifest.json) names.
+A file the plugin loads by path rather than by import goes in that manifest too; the gate's **Check the dist
+branch** step names one it misses.
 
 ## Make a change
 
