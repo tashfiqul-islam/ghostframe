@@ -81,16 +81,21 @@ both run the same command. `mise run check` is still the whole local gate.
 
 The change-detection job writes the plan to its job summary, and the CI job the result with each job's reason. The
 pull request's one comment ([`tools/ci/comment.ts`](../../tools/ci/comment.ts), posted by
-[`performance-comment.yml`](../../.github/workflows/performance-comment.yml)) stays small:
+[`performance-comment.yml`](../../.github/workflows/performance-comment.yml)) stays small, each block apart:
 
-- one line: CI's result (a failed job with its local command) and Performance's counts, or `not measured`;
-- one line: the areas touched, the jobs that ran and the jobs that skipped;
-- **Biggest moves**: the three measures whose pooled mean changed most, and every yellow or red one, each by its short
-  name (`tools/bench/budgets.ts`, `shortName`), main → PR, the change in whole percent, and the limit;
-- a link to the full report, the check's time and runs, and a link to how a measure is rated.
+- a heading with the verdicts: the Merge gate (a failed job with its local command), then the Benchmark budgets'
+  counts, the worst rating's mark first (`### ✅ Merge gate passed · 🟡 1 yellow, 33 green`), or `not measured`;
+- **Changed:** the areas touched, in plain words (plugin, performance, tools, workflows, docs, README, settings, and
+  `shared setup` for a file that runs everything);
+- **Ran:** `everything, because a shared file changed` and the file, when one did; else the jobs that ran, and a
+  **Skipped:** line when any job skipped;
+- **Biggest moves**, a table: the three measures whose pooled mean changed most, and every yellow or red one, red and
+  yellow first, then by the size of the change, each with its rating's mark in a column of its own (blank when green),
+  its short name (`tools/bench/budgets.ts`, `shortName`), main → PR, the change in whole percent, and the limit;
+- a small last line: the full report, the check's time, its runs, and how a measure is rated.
 
 Each run that finishes replaces its own part, and the comment is edited in place, never posted twice. It posts as
-the repo's app, ghostframe-bot, once its Client ID (`GHOSTFRAME_BOT_CLIENT_ID`, a repo variable) and private key
+the repo's CI app, ghostframe-ci, once its Client ID (`GHOSTFRAME_BOT_CLIENT_ID`, a repo variable) and private key
 (`GHOSTFRAME_BOT_PRIVATE_KEY`, a repo secret) are set: each job that posts mints a token for this repo alone, with
 only the permissions it uses (`actions/create-github-app-token`). Until then it posts with Actions' own token. The
 budget drift issue does the same.
