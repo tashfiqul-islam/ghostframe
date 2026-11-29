@@ -34,9 +34,6 @@ export type StepEnd = StepStart & { outcome: Outcome; blockedBy?: string | undef
 // Move the log to $.store when history lands (phase 8).
 const STEPS_MAX = 5_000
 
-// The kinds whose steps change a file.
-const FILE_KINDS = new Set(['edit', 'write', 'notebook'])
-
 /** An empty log for a turn that started at `startedAt`; unknown (null), the turn's first step starts its clock. */
 export function newLog(turn: string | null, startedAt: number | null): StepLog {
   return {
@@ -62,15 +59,15 @@ export function newLog(turn: string | null, startedAt: number | null): StepLog {
 /**
  * A main-loop turn starts: the next number, an empty log, and the last turn that had steps kept for
  * `[ STEPS · TURN n ]` until this one has its own.
+ * @param files how many files the turn before changed, as its FILES lists them (8.5): its interrupted line's count
  */
-export function newTurn(log: StepLog, turn: string, startedAt: number | null): StepLog {
+export function newTurn(log: StepLog, turn: string, startedAt: number | null, files = 0): StepLog {
   const prev = log.steps.length > 0 ? { turnNo: log.turnNo, steps: log.steps, dropped: log.dropped } : log.prev
   // The turn before was interrupted (screen 06): it ended aborted, or it never ended before this prompt came.
   const isCut = log.turnNo > 0 && (log.last?.state === 'interrupted' || log.isTurnRunning)
-  const files = new Set(log.steps.filter(s => FILE_KINDS.has(s.kind) && s.mark !== '✕' && s.state === undefined).map(s => s.subject))
-  const cut = isCut ? { cut: { turnNo: log.turnNo, steps: log.steps.length + log.dropped, files: files.size, startedAt: log.startedAt } } : {}
+  const cut = isCut ? { cut: { turnNo: log.turnNo, steps: log.steps.length + log.dropped, files, startedAt: log.startedAt } } : {}
 
-  // Agents' work no receipt has counted yet (a background agent's, between turns) goes to this turn's first receipt.
+  // Agents' pages no receipt has counted yet (a background agent's, between turns) go to this turn's first receipt.
   return {
     ...newLog(turn, startedAt),
     turnNo: log.turnNo + 1,
@@ -475,41 +472,36 @@ export function endTurn(log: StepLog, engineMs: number, isAborted = false, ended
 const pageOf = (subject: string) => subject.toLowerCase().replace(/^www\./, '')
 
 /**
- * An agent's own call ended (B3): a file it changed (an edit that did not fail) or a page it fetched joins what the
- * next receipt counts, by the same subject a main-loop step of it would have. Its step counts nothing.
+ * An agent's own call ended (B3): a page it fetched joins what the next receipt counts, by the same subject a
+ * main-loop step of it would have. Its step counts nothing; the files it changed are FILES' (8.5).
  */
-export function noteAgentWork(log: StepLog, tool: string, input: unknown, outcome: Outcome, cwd?: string): StepLog {
-  const kind = kindOf(tool, input)
-  const isFile = FILE_KINDS.has(kind) && outcome.isError !== true && outcome.deny === undefined
+export function noteAgentWork(log: StepLog, tool: string, input: unknown, cwd?: string): StepLog {
+  if (kindOf(tool, input) !== 'fetch') return log
 
-  if (!isFile && kind !== 'fetch') return log
+  const had = log.agentWork?.pages ?? []
 
-  const subject = subjectOf(tool, input, cwd)
-  const had = log.agentWork ?? { files: [], pages: [] }
-  const agentWork = isFile ? { ...had, files: [...new Set([...had.files, subject])] } : { ...had, pages: [...new Set([...had.pages, pageOf(subject)])] }
-
-  return { ...log, agentWork }
+  return { ...log, agentWork: { pages: [...new Set([...had, pageOf(subjectOf(tool, input, cwd))])] } }
 }
 
-/** A receipt was written: the agents' work it counted clears; what came after it waits for the next receipt. */
+/** A receipt was written: the agents' pages it counted clear; what came after it waits for the next receipt. */
 export function clearAgentWork(log: StepLog, counted: StepLog['agentWork']): StepLog {
   const had = log.agentWork
 
   if (had === undefined || counted === undefined) return log
 
-  const files = had.files.filter(f => !counted.files.includes(f))
   const pages = had.pages.filter(p => !counted.pages.includes(p))
   const { agentWork: _, ...rest } = log
 
-  return files.length === 0 && pages.length === 0 ? rest : { ...rest, agentWork: { files, pages } }
+  return pages.length === 0 ? rest : { ...rest, agentWork: { pages } }
 }
 
 /**
  * A typed turn's one receipt (7.12): written when its last engine turn ends with no agent running, it counts the
  * whole turn from its header: every step (the report turns' too), the agents its launches started, failures and how
  * many were fixed, files changed, the last commit, the failures left open, and the turn's time.
+ * @param files how many files the turn changed: the count FILES lists (8.5), the one the pane head shows
  */
-export function receiptOf(log: StepLog): Receipt {
+export function receiptOf(log: StepLog, files: number): Receipt {
   const from = 0
   const all = log.steps
   const counts = failureCounts(all, from)
@@ -520,8 +512,7 @@ export function receiptOf(log: StepLog): Receipt {
     return s === undefined ? [] : [{ kind: s.kind, subject: s.subject, result: s.result, clock: s.clock }]
   })
   const steps = all.slice(from)
-  // Agents' files and pages count too, once each beside the main loop's (B3); their steps do not.
-  const files = new Set([...steps.filter(s => FILE_KINDS.has(s.kind) && s.mark !== '✕' && !s.isRunning).map(s => s.subject), ...(log.agentWork?.files ?? [])])
+  // Agents' pages count too, once each beside the main loop's (B3); their steps do not.
   const pages = new Set([...steps.filter(s => s.kind === 'fetch').map(s => pageOf(s.subject)), ...(log.agentWork?.pages ?? [])])
   const launched = steps.filter(s => s.kind === 'agent').reduce((n, s) => n + (s.calls?.length ?? 1), 0)
   const kinds: Record<string, number> = {}
@@ -553,7 +544,7 @@ export function receiptOf(log: StepLog): Receipt {
     stray: counts.stray.length,
     ...(isError ? { isError: true as const } : {}),
     blocked: steps.filter(s => s.state === 'blocked').length,
-    files: files.size,
+    files,
     launched,
     sources: pages.size,
     commit: steps.findLast(s => s.mark === '±')?.result ?? '',

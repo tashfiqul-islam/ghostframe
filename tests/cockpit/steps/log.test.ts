@@ -83,14 +83,14 @@ test('a failed fetch or search is a source problem: ✕ in [ STEPS ], but no ope
 
   expect(log.steps.map(s => s.mark)).toEqual(['✕', '✕'])
   expect(log.last?.state).toBe('done')
-  expect(receiptOf(log)).toMatchObject({ state: 'done', failures: 0, open: [] })
+  expect(receiptOf(log, 0)).toMatchObject({ state: 'done', failures: 0, open: [] })
 
   // A failing check is still the turn's failure (13.1).
   let shell = newTurn(newLog(null, null), 't2', 0)
   shell = startStep(shell, { id: 'b1', tool: 'Bash', input: { command: 'bun run check' }, at: 1_000 })
   shell = settleStep(shell, { id: 'b1', tool: 'Bash', input: { command: 'bun run check' }, outcome: { isError: true, text: 'Exit code 3' }, at: 2_000 })
   shell = endTurn(shell, 2_000, false, 2_000)
-  expect(receiptOf(shell)).toMatchObject({ state: 'failed', failures: 1 })
+  expect(receiptOf(shell, 0)).toMatchObject({ state: 'failed', failures: 1 })
 })
 
 test('to-do calls and the engine`s own plumbing draw no [ STEPS ] row: [ TODO ] shows the list', () => {
@@ -111,30 +111,28 @@ test('to-do calls and the engine`s own plumbing draw no [ STEPS ] row: [ TODO ] 
   }
 
   expect(log.steps.map(s => s.kind)).toEqual(['read'])
-  expect(receiptOf(endTurn(log, 2_000, false, 2_000)).steps).toBe(1)
+  expect(receiptOf(endTurn(log, 2_000, false, 2_000), 0).steps).toBe(1)
 })
 
-test('a receipt counts the files and pages agents touched since the last receipt, beside the main loop`s; its steps stay the main loop`s (B3)', () => {
+test('a receipt counts the pages agents read since the last receipt, beside the main loop`s; its files are the count FILES lists (8.5); its steps stay the main loop`s (B3)', () => {
   let log = newTurn(newLog(null, null), 't1', 0)
   log = startStep(log, { id: 'e1', tool: 'Edit', input: { file_path: '/repo/a.ts' }, at: 1_000 }, '/repo')
   log = settleStep(log, { id: 'e1', tool: 'Edit', input: { file_path: '/repo/a.ts' }, at: 2_000, outcome: { result: { structuredPatch: [] }, text: 'ok' } })
-  const patch = { result: { structuredPatch: [{ lines: ['+x'] }] }, text: 'ok' }
-  log = noteAgentWork(log, 'Edit', { file_path: '/repo/a.ts' }, patch, '/repo')
-  log = noteAgentWork(log, 'Write', { file_path: '/repo/b.ts' }, patch, '/repo')
-  log = noteAgentWork(log, 'Edit', { file_path: '/repo/c.ts' }, { isError: true, text: 'no match' }, '/repo')
-  log = noteAgentWork(log, 'WebFetch', { url: 'https://www.Example.com/docs/' }, { isError: true, text: '404' }, '/repo')
-  log = noteAgentWork(log, 'Read', { file_path: '/repo/d.ts' }, { text: 'ok' }, '/repo')
+  log = noteAgentWork(log, 'Edit', { file_path: '/repo/b.ts' }, '/repo')
+  log = noteAgentWork(log, 'WebFetch', { url: 'https://www.Example.com/docs/' }, '/repo')
+  log = noteAgentWork(log, 'Read', { file_path: '/repo/d.ts' }, '/repo')
 
-  expect(receiptOf(log)).toMatchObject({ steps: 1, files: 2, sources: 1 })
+  expect(log.agentWork).toEqual({ pages: ['example.com/docs'] })
+  expect(receiptOf(log, 3)).toMatchObject({ steps: 1, files: 3, sources: 1 })
 
-  // A new typed turn carries what no receipt has counted yet.
-  expect(receiptOf(newTurn(log, 't2', 9_000))).toMatchObject({ steps: 0, files: 2, sources: 1 })
+  // A new typed turn carries the pages no receipt has counted yet; its files are its own FILES'.
+  expect(receiptOf(newTurn(log, 't2', 9_000), 0)).toMatchObject({ steps: 0, files: 0, sources: 1 })
 })
 
-test('a receipt clears only the agents` work it counted: what ended after it waits for the next one', () => {
-  const counted = { files: ['a.ts'], pages: ['example.com'] }
-  const log = { ...newLog(null, null), agentWork: { files: ['a.ts', 'b.ts'], pages: ['example.com'] } }
-  expect(clearAgentWork(log, counted).agentWork).toEqual({ files: ['b.ts'], pages: [] })
+test('a receipt clears only the agents` pages it counted: what ended after it waits for the next one', () => {
+  const counted = { pages: ['example.com'] }
+  const log = { ...newLog(null, null), agentWork: { pages: ['example.com', 'bun.sh'] } }
+  expect(clearAgentWork(log, counted).agentWork).toEqual({ pages: ['bun.sh'] })
   expect(clearAgentWork({ ...log, agentWork: counted }, counted).agentWork).toBeUndefined()
 })
 

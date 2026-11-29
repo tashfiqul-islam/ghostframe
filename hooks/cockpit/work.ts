@@ -7,7 +7,8 @@ import type { EngineInterface } from 'claude-code'
 import type { FileChange, TurnRecord, TurnWork } from '../../types'
 import { filesFromCommand, filesFromDiff, noteFiles } from './sections/files'
 import type { Counted } from './sections/files'
-import { isAtHome, onDisk } from '../shared/url'
+import { isAtHome, isOffProject, onDisk } from '../shared/url'
+import { stripCd } from '../shared/look/command'
 import { noteSources, sameUrl } from './sections/sources'
 import type { SourcePage } from '../../types'
 import { noteTodo, startTodo } from './sections/todo'
@@ -366,6 +367,124 @@ async function shellFiles(
     : { apply: files => filesFromCommand(files, command, cwd, isAgent), more }
 }
 
+// A shell step in another Git work tree (another worktree of the repo, a sibling project) changes files the session's
+// diff never sees. Where the command names that folder (`cd <dir> && …`, `git -C <dir> …`), its tree's diff is read
+// before and after the step, and the files that moved are rows, outside: no counts, never read (8.5).
+/** Each other work tree a shell step named: its diff (paths from its root, new files with no count) at its last read. */
+let elsewhere = new Map<string, Counted[]>()
+
+/**
+ * The folder outside the session's a shell command names to work in, absolute: its `cd` prefix, else git's `-C`.
+ * One inside the session's folder (`cd hooks && …`) is the session's own diff's, and is not asked about.
+ */
+function namedDir(command: string, cwd: string, isCaseless: boolean): string | undefined {
+  const named = stripCd(command).dir ?? /\bgit\s+-C\s+("[^"]+"|'[^']+'|\S+)/.exec(command)?.[1]?.replace(/^["']|["']$/g, '')
+
+  // shortcut: a `~` folder is not expanded, so it is not followed; upgrade if sessions are seen to work through one.
+  if (named === undefined || named.length === 0 || named.startsWith('~')) return undefined
+
+  const isAbsolute = /^(?:[A-Za-z]:)?[\\/]/.test(named)
+  const here = compared(cwd, isCaseless)
+  const there = compared(named, isCaseless)
+
+  if (isAbsolute ? there === here || there.startsWith(`${here}/`) : !/^\.\.(?:\/|$)/.test(there)) return undefined
+
+  return isAbsolute ? slashed(named) : `${slashed(cwd)}/${slashed(named)}`
+}
+
+/**
+ * Another Git work tree's diff against its HEAD, when a shell command names a folder in one: its root and files, the
+ * new ones listed with no count (nothing outside the project is read).
+ * @param $ the engine interface
+ * @param command the shell command
+ * @param cwd the session's folder
+ * @returns the tree's root and diff, or undefined where the command names none, or names the session's own
+ */
+async function otherTree($: EngineInterface, command: string, cwd: string | undefined): Promise<{ root: string; files: Counted[] } | undefined> {
+  if (cwd === undefined) return undefined
+
+  const isCaseless = await ignoresCase($)
+  const dir = namedDir(command, cwd, isCaseless)
+
+  if (dir === undefined) return undefined
+
+  try {
+    const top = await git($, ['rev-parse', '--show-toplevel'], dir)
+
+    if (top.exitCode !== 0 || top.stdout.trim().length === 0) return undefined
+
+    const root = asFolder(slashed(top.stdout.trim()))
+
+    if (copy !== undefined && copy !== null && isSame(root, copy.root, isCaseless)) return undefined
+
+    const tracked = await git($, ['diff', '--numstat', '-z', '--no-renames', 'HEAD', '--'], root)
+    const others = await git($, ['ls-files', '--others', '--exclude-standard', '-z'], root)
+
+    if (tracked.exitCode !== 0 || others.exitCode !== 0) return undefined
+
+    const untracked = untrackedIn(others.stdout, '', others.isStdoutTruncated).paths.map(path => ({ path, added: 0, removed: 0, isUntracked: true }))
+
+    return { root, files: [...numstat(tracked.stdout), ...untracked] }
+  } catch (error: unknown) {
+    $.ui.log(`cockpit: another work tree's diff unreadable: ${String(error)}`, { to: 'debug' })
+
+    return undefined
+  }
+}
+
+/**
+ * A shell call is about to run: a work tree it names other than the session's has its diff read, so the files the
+ * call changes there are seen when it ends.
+ * @param $ the engine interface
+ * @param tool the call's tool
+ * @param input the call's input
+ * @param cwd the session's folder
+ */
+export async function noteShellStart($: EngineInterface, tool: string, input: unknown, cwd: string | undefined): Promise<void> {
+  if (tool !== 'Bash' && tool !== 'PowerShell') return
+
+  // In line with the calls being noted: a call that ended before this one started has its diff there read first.
+  const run = noting.then(async () => {
+    const tree = await otherTree($, commandOf(input), cwd)
+
+    if (tree !== undefined) elsewhere.set(tree.root, tree.files)
+
+    return undefined
+  })
+  noting = run.catch(() => undefined)
+
+  return run
+}
+
+/** A shell call's command, '' where it has none. */
+const commandOf = (input: unknown): string =>
+  typeof input === 'object' && input !== null && 'command' in input && typeof input.command === 'string' ? input.command : ''
+
+/**
+ * What a shell step changed in another work tree it names: the files whose counts moved since its diff was last read,
+ * as rows outside the project, with no counts (8.5).
+ * @param $ the engine interface
+ * @param command the shell command
+ * @param cwd the session's folder
+ * @param isAgent whether an agent's step changed them
+ * @returns how it changes the files list, or undefined where the command names no other tree
+ */
+async function elsewhereFiles(
+  $: EngineInterface,
+  command: string,
+  cwd: string | undefined,
+  isAgent: boolean
+): Promise<((files: readonly FileChange[]) => FileChange[]) | undefined> {
+  const tree = await otherTree($, command, cwd)
+  const before = tree === undefined ? undefined : elsewhere.get(tree.root)
+
+  if (tree === undefined || before === undefined) return undefined
+
+  elsewhere.set(tree.root, tree.files)
+
+  return files => filesFromDiff(files, before, tree.files, tree.root, cwd, isAgent).map(f => (isOffProject(f.path) ? { ...f, adds: 0, dels: 0 } : f))
+}
+
 /** Each page's place in the order its fetch started this turn (8.7), by `sameUrl`: fetches in parallel end out of order. */
 let fetchOrder = new Map<string, number>()
 
@@ -393,6 +512,7 @@ const inFetchOrder = (pages: readonly SourcePage[]): SourcePage[] =>
 export async function startWork($: EngineInterface, cwd?: string): Promise<void> {
   lastCwd = cwd ?? lastCwd
   fetchOrder = new Map()
+  elsewhere = new Map()
   // FILES says it is reading while the work tree's diff is worked out; the pane draws meanwhile.
   await update($, work, w => {
     const todo = startTodo({ items: w.todo, isRevised: w.isRevised })
@@ -452,9 +572,10 @@ async function noteWorkNow($: EngineInterface, tool: string, input: unknown, out
   lastCwd = cwd ?? lastCwd
   const isOk = outcome.isError !== true && outcome.deny === undefined
   const isShell = tool === 'Bash' || tool === 'PowerShell'
-  const command = typeof input === 'object' && input !== null && 'command' in input && typeof input.command === 'string' ? input.command : ''
+  const command = commandOf(input)
   // A shell step that failed may still have written: its diff counts. Its own `rm` targets come last, so `del` stands.
   const shell = isShell && outcome.deny === undefined ? await shellFiles($, command, cwd, isAgent) : undefined
+  const other = isShell && outcome.deny === undefined ? await elsewhereFiles($, command, cwd, isAgent) : undefined
 
   // A Write may add a file; an Edit changes one that is there: the new files' listing is reused.
   if (isOk && EDITS.has(tool)) lastDiff = (await diffNow($, cwd, tool === 'Write'))?.files
@@ -463,7 +584,8 @@ async function noteWorkNow($: EngineInterface, tool: string, input: unknown, out
 
   await update($, work, w => {
     const todo = isOk && !isAgent ? noteTodo({ items: w.todo, isRevised: w.isRevised }, tool, input, outcome.result) : { items: w.todo, isRevised: w.isRevised }
-    const files = shell === undefined ? w.files : shell.apply(w.files)
+    const here = shell === undefined ? w.files : shell.apply(w.files)
+    const files = other === undefined ? here : other(here)
     const more = shell?.more === undefined ? {} : shell.more === 0 ? { moreUntracked: undefined } : { moreUntracked: shell.more }
     const was = new Map(w.files.map(f => [f.path, f]))
 
