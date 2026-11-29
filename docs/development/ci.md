@@ -106,23 +106,37 @@ Every pull request is labelled from its title and its files by LABELS
 ([`labels.yml`](../../.github/workflows/labels.yml), the logic in [`tools/ci/labels.ts`](../../tools/ci/labels.ts)),
 with at most four labels, each answering a different question:
 
-| Group          | Labels                                                    | Answers                              | From                                                                                                                                     |
-| -------------- | --------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| type (blue)    | `type: feat`, `type: fix`, … one per commitlint type      | what kind of change                  | the title's type, read by commitlint's own parser and config                                                                             |
-| scope (purple) | `scope: cockpit`, `scope: ci`, … one per commitlint scope | where                                | the title's scope (the first, when it names several)                                                                                     |
-| size (grey)    | `size: XS` to `size: XL`                                  | how big                              | the lines added and removed, lockfiles and generated files left out; under 10, 50, 200 and 500                                           |
-| risk (red)     | `breaking`, `needs: maintainer`                           | what to watch, only when one applies | a `!` in the title; a change to visuals, security, releases, workflows, rulesets or agent settings (the areas and paths are in the file) |
+| Group          | Labels                                                    | Answers                              | From                                                                                              |
+| -------------- | --------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| type (blue)    | `type: feat`, `type: fix`, … one per commitlint type      | what kind of change                  | the title's type, read by commitlint's own parser and config                                      |
+| scope (purple) | `scope: cockpit`, `scope: ci`, … one per commitlint scope | where                                | the title's scope (the first, when it names several)                                              |
+| size (grey)    | `size: XS` to `size: XL`                                  | how big                              | the lines added and removed, lockfiles and generated files left out; under 10, 50, 200 and 500    |
+| risk (red)     | `breaking`, `needs: maintainer`                           | what to watch, only when one applies | a `!` in the title; for `needs: maintainer`, the paths below, or a Merge Danger that says one-way |
 
 A pull request that is both breaking and needs a maintainer carries both risk labels: the one case of five. The areas a
 change touches stay CI's own (`map.ts`) and the PR comment already says what changed, so no label repeats them.
+
+`needs: maintainer` marks only what is costly to get wrong, so it is rare. It goes on a pull request that touches:
+
+- releases: the release-please files, the released manifests in `.claude-plugin/`, and the Dist build (`tools/dist/`;
+  the Dist job is a workflow);
+- workflows or rulesets: `.github/workflows/`, `.github/actions/`, `.github/rulesets/`, `CODEOWNERS`;
+- agent settings or hooks: `.claude/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`;
+- security-sensitive code: the path guards (`hooks/shared/url.ts`, `hooks/cockpit/work.ts`, `statusline/io.ts`), the
+  shell quoting of the status line's settings entry (`hooks/statusline/settings.ts`) and the secret detector
+  (`hooks/transcript/rows/secret.ts`);
+
+or one whose body's Merge Danger says `**Door:** one-way`. A visual change alone does not get it: the pull request
+already has to carry its screenshots. The paths are in the file, under `maintainer`.
 
 The label set is one file, [`.github/labels.yml`](../../.github/labels.yml): each label's name, colour and description,
 one colour family per group. The labeller adds and removes only the labels of its groups, and those of a retired group
 (`area: `, `door: `), so a label set by hand (`needs-spec`, `ready`, `agent-feedback`, `perf-accepted`) or by a bot
 (`dependencies`, `autorelease: *`) stays. It runs when a pull request is opened, edited, reopened, pushed to or marked
-ready, and assigns the author when it opens, never a bot.
+ready, and assigns the author when it opens. A bot's pull request (release-please, Dependabot) is skipped: it gets no
+labeller label (any it has come off) and no assignee; the bot's own labels stay.
 
-A push to main that changes `.github/labels.yml` syncs the repo's labels to it: each listed label created or updated, a
+A push to main that changes `.github/labels.yml`, the labeller or the commitlint config syncs the repo's labels to it: each listed label created or updated, a
 label of a managed group (by its prefix, such as `type: `) the file no longer lists deleted, and every label of a
 retired group deleted. It then labels every open pull request again, so none keeps a label the file dropped. GitHub's
 default labels and the hand-set and bot labels belong to no group and are never touched. `bun tools/ci/ci.ts --check`
