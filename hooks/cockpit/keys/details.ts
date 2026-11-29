@@ -4,16 +4,20 @@ import { exitOf as exitCodeIn } from '../../shared/look/words'
 import { atom, read } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { StepDetail } from '../../../types'
+import type { ChunkIndex, StepDetail } from '../../../types'
 import { changeHeld, type Held, heldValue, loadHeld, nextTick } from '../../shared/held'
+import { chunksOf, chunkWrites, frontDrop, joinChunks, nothingWritten, type Written } from '../../shared/chunks'
 import { noteRead } from '../../shared/trace'
 import { num, obj, s } from '../../shared/calls/fields'
 import { shellText } from '../../shared/calls/ships'
 import { clean } from '../../shared/calls/tests'
 import type { Outcome } from '../steps/log'
 
-// The newest steps' details. Change the tag when its fields change.
+// The newest steps' details, in chunks (shared/chunks.ts): the index, and each chunk by its number. `details` is the
+// list as written whole before, read once to carry it over. Change the tags when the fields change.
 const details = atom({ plugin: 'ghostframe', key: 'details' } as const, [] as StepDetail[], { shape: 'details-1' })
+const detailsIndex = atom({ plugin: 'ghostframe', key: 'detailsIndex' } as const, null as ChunkIndex | null, { shape: 'detailsIndex-1' })
+const DETAILS_CHUNK = { plugin: 'ghostframe', key: 'detailsChunk' } as const
 
 const DETAILS_MAX = 300 // steps kept: an older step's detail view says it is gone
 const EXCERPT = 10 // output rows a detail shows
@@ -118,17 +122,71 @@ export async function noteStart($: EngineInterface, id: string, tool: string, in
 const running = new Map<string, StepDetail>()
 const held: Held<StepDetail[]> = {}
 const detailsTick = atom({ plugin: 'ghostframe', key: 'detailsTick' } as const, 0, { shape: 'detailsTick-1' })
+// What is written of the list, and where its first detail stands among all it has held.
+let written: Written<StepDetail> = nothingWritten()
+let base = 0
+// The list read from `details`, written whole before the chunks: the next write puts it in chunks and clears `details`.
+let isWholeLeft = false
 
 /**
- * Writes the details, changed and capped, with no read of the list.
+ * The details as `$.state` holds them: the chunks the index names, put back together. A session written before the
+ * chunks has the whole list under `details`: nothing is written of it yet, so the next write writes every chunk. A
+ * load only reads: it may come in a draw, where a write is refused.
+ * @param $ the engine interface
+ * @returns the details
+ */
+async function loadDetails($: EngineInterface): Promise<StepDetail[]> {
+  const index = await read($, detailsIndex)
+
+  if (index === null) {
+    const whole = await read($, details)
+
+    written = nothingWritten()
+    base = 0
+    isWholeLeft = whole.length > 0
+
+    return whole
+  }
+  const got = await Promise.all(
+    chunksOf(index).map(async c => read($, atom({ ...DETAILS_CHUNK, id: String(c) }, [] as StepDetail[], { shape: 'detailsChunk-1' })))
+  )
+  const joined = joinChunks(index, got)
+
+  written = joined.written
+  base = index.base
+
+  return joined.list
+}
+
+/**
+ * Writes the chunks of the details a change touched, then the index when it moved.
+ * @param $ the engine interface
+ * @param was the details as last written
+ * @param now the details now
+ */
+async function writeChunks($: EngineInterface, was: readonly StepDetail[], now: readonly StepDetail[]): Promise<void> {
+  base += frontDrop(was, now)
+  const writes = chunkWrites(written, now, base)
+
+  await Promise.all(writes.chunks.map(async ([c, items]) => $.state.set({ ...DETAILS_CHUNK, id: String(c) }, { shape: 'detailsChunk-1', value: [...items] })))
+  if (writes.index !== undefined) await $.state.set({ plugin: 'ghostframe', key: 'detailsIndex' }, { shape: 'detailsIndex-1', value: writes.index })
+  if (isWholeLeft) {
+    isWholeLeft = false
+    await $.state.set({ plugin: 'ghostframe', key: 'details' }, { shape: 'details-1', value: [] })
+  }
+}
+
+/**
+ * Writes the details, changed and capped, with no read of the list: only the chunks the change touched.
  * @param $ the engine interface
  * @param change the list's change
  */
 async function writeDetails($: EngineInterface, change: (list: readonly StepDetail[]) => StepDetail[]): Promise<void> {
-  if (held.value === undefined) await loadHeld(held, read($, details))
+  if (held.value === undefined) await loadHeld(held, loadDetails($))
+  const was = heldValue(held)
   const value = changeHeld(held, list => capped(change(list)))
 
-  await $.state.set({ plugin: 'ghostframe', key: 'details' }, { shape: 'details-1', value })
+  await writeChunks($, was, value)
   await $.state.set({ plugin: 'ghostframe', key: 'detailsTick' }, { shape: 'detailsTick-1', value: nextTick(held) })
 }
 
@@ -203,7 +261,7 @@ export async function restoreDetails($: EngineInterface, saved: readonly StepDet
  * @returns the details, oldest first
  */
 export async function detailsNow($: EngineInterface): Promise<StepDetail[]> {
-  if (held.value === undefined) await loadHeld(held, read($, details))
+  if (held.value === undefined) await loadHeld(held, loadDetails($))
   // The held list's tick moves at every change of it or of the running calls'.
   noteRead('details', held.tick ?? heldValue(held))
 

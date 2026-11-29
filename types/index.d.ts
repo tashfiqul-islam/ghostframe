@@ -340,13 +340,22 @@ export type TurnRecord = {
   narration?: string[]
 }
 
+/**
+ * Where a list kept in chunks stands (hooks/shared/chunks.ts): the place of its first item among all it has held, and
+ * how many items it holds. Its chunks are the members of a StateFamily key, by chunk number.
+ */
+export type ChunkIndex = { base: number; length: number }
+
 declare module 'claude-code' {
   interface PluginState {
     ghostframe: {
       prompts: Shaped<PromptStamp[]>
       pendingAfter: Shaped<TurnAfter | null>
       closes: Shaped<TurnClose[]>
+      /** The step stamps written whole, before they were kept in chunks: read once, to carry a session over. */
       steps: Shaped<StepStamp[]>
+      stepsIndex: Shaped<ChunkIndex | null>
+      stepsChunk: StateFamily<Shaped<StepStamp[]>>
       turn: Shaped<string | null>
       firstTexts: Shaped<FirstText[]>
       awaitingFirst: Shaped<boolean>
@@ -369,14 +378,22 @@ declare module 'claude-code' {
       ships: Shaped<ShipStamp[]>
       second: Shaped<number>
       frame: Shaped<number>
-      stepLog: Shaped<StepLog>
+      /** The step log without its steps and the turn before's (in `logSteps` and `prevSteps`); whole before `stepLog-5`. */
+      stepLog: Shaped<StepLog | null>
+      logStepsIndex: Shaped<ChunkIndex | null>
+      logStepsChunk: StateFamily<Shaped<LogStep[]>>
+      prevStepsIndex: Shaped<ChunkIndex | null>
+      prevStepsChunk: StateFamily<Shaped<LogStep[]>>
       running: Shaped<string | null>
       receipts: Shaped<Receipt[]>
       roster: Shaped<RosterAgent[]>
       launched: Shaped<LaunchedAgent[]>
       taskNotices: Shaped<TaskNotice[]>
       work: Shaped<TurnWork>
+      /** The details written whole, before they were kept in chunks: read once, to carry a session over. */
       details: Shaped<StepDetail[]>
+      detailsIndex: Shaped<ChunkIndex | null>
+      detailsChunk: StateFamily<Shaped<StepDetail[]>>
       viewTick: Shaped<number>
       history: Shaped<TurnRecord[]>
       keptNarration: Shaped<string[]>

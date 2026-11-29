@@ -12,10 +12,11 @@ import { holdTimers } from '../support/clock'
 // five times a 2 kB one per write). The budget counts those bytes, which are the same on every runner, unlike a clock.
 const LONG = { ...ON, timeoutMs: 300_000 }
 const TURNS = 30
-// Bytes one call may move through `$.state`, read and written, once the session is long: its step stamps and its
-// details written once each at its end, and the step log's two small writes, 42 kB at most here. Before this budget a
-// call read and wrote the whole step stamps, details and log twice each, never reading what it had just written: 158 kB.
-const CALL_BYTES = 48_000
+// Bytes one call may move through `$.state`, read and written, once the session is long: the chunk of its step stamps,
+// of its step log and of its details that the call changed (hooks/shared/chunks.ts), the step log's other fields, the
+// indexes and ticks, 7.6 kB at most here. Written whole, the stamps, details and log took 42 kB a call; before that a
+// call read and wrote each of them twice, never reading what it had just written: 158 kB.
+const CALL_BYTES = 10_000
 
 test('a long session: one tool call moves at most its budget of bytes through $.state', LONG, async ($, on) => {
   const clock = { now: new Date(2026, 10, 21, 10, 0, 0).getTime() }

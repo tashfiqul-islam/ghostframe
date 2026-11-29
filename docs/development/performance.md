@@ -34,6 +34,12 @@ copied out, whole. So a list ghostframe alone writes is held in the module as la
 (`hooks/shared/held.ts`), and a hook that is not drawing reads it from there; a draw reads `$.state`, which is what
 draws it again when the value changes. `tests/plugin/hook-cost.test.tsx` holds a tool call to the bytes it moves.
 
+The lists a tool call changes grow with the turn: its step stamps, the step log's steps (and the turn before's) and
+the steps' details. Written whole, the 300th call of a turn moved about 200 kB and took 19 ms of its own time. So each
+is kept in `$.state` in chunks of 20 items under a StateFamily key, with a small index beside it
+(`hooks/shared/chunks.ts`): a call writes the chunk it changed, and a module loaded again reads the index, then each
+chunk it names. The `longTurn` budget holds the end of a 300-call turn to the same 5 ms as any event hook.
+
 Own time also counts what each `$` call costs ghostframe's side of the round trip, about 0.07 ms on a desktop and
 twice that on a runner, so a hook pays for the calls it makes one after another. Three rules follow:
 

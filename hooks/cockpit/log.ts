@@ -23,7 +23,8 @@ import {
   startStep
 } from './steps/log'
 import type { Outcome } from './steps/log'
-import type { LaunchedAgent, Receipt, RosterAgent, StepLog } from '../../types'
+import type { ChunkIndex, LaunchedAgent, LogStep, Receipt, RosterAgent, StepLog } from '../../types'
+import { chunksOf, chunkWrites, frontDrop, joinChunks, nothingWritten, type Written } from '../shared/chunks'
 import { fileDiff, resetSnapshots, snapshotBefore } from './history/snapshots'
 import { restoredLog } from './history/record'
 import { compacted, dropTurns, loadHistory, markCompacted, saveTurn, setPin } from './history/store'
@@ -39,8 +40,15 @@ import { parseShip, shellText } from '../shared/calls/ships'
 import { isOn, noticeSink } from './switch'
 import { noteCited, noteFetchStart, noteWork, readWork, restoreWork, startWork, workSettled } from './work'
 
-// The current (or last) main-loop turn's log. Change the tag when its fields change.
-const stepLog = atom({ plugin: 'ghostframe', key: 'stepLog' } as const, newLog(null, null), { shape: 'stepLog-4' })
+// The current (or last) main-loop turn's log, kept in three parts so a call writes only what it changed: the log
+// without its lists (`stepLog`), and in chunks (shared/chunks.ts) its steps and the turn before's. The log written
+// whole before (`stepLog-4`, the same key) is read once to carry a session over. Change the tags when fields change.
+const stepLog = atom({ plugin: 'ghostframe', key: 'stepLog' } as const, null as StepLog | null, { shape: 'stepLog-5' })
+const wholeLog = atom({ plugin: 'ghostframe', key: 'stepLog' } as const, newLog(null, null), { shape: 'stepLog-4' })
+const logStepsIndex = atom({ plugin: 'ghostframe', key: 'logStepsIndex' } as const, null as ChunkIndex | null, { shape: 'logStepsIndex-1' })
+const prevStepsIndex = atom({ plugin: 'ghostframe', key: 'prevStepsIndex' } as const, null as ChunkIndex | null, { shape: 'prevStepsIndex-1' })
+const LOG_STEPS_CHUNK = { plugin: 'ghostframe', key: 'logStepsChunk' } as const
+const PREV_STEPS_CHUNK = { plugin: 'ghostframe', key: 'prevStepsChunk' } as const
 const heldLog: Held<StepLog> = {}
 const stepLogTick = atom({ plugin: 'ghostframe', key: 'stepLogTick' } as const, 0, { shape: 'stepLogTick-1' })
 // The main-loop turn running now (null when none runs), written beside the step log whenever that changes: a
@@ -80,9 +88,101 @@ let lastCwd: string | undefined
  * @returns the log
  */
 async function logNow($: EngineInterface): Promise<StepLog> {
-  if (heldLog.value === undefined) await loadHeld(heldLog, read($, stepLog))
+  if (heldLog.value === undefined) await loadHeld(heldLog, loadLog($))
 
   return heldValue(heldLog)
+}
+
+// What is written of the log: each list's chunks and where its first step stands among all it has held, and the log
+// as its other fields were last written.
+let logWritten: Written<LogStep> = nothingWritten()
+let logBase = 0
+let prevWritten: Written<LogStep> = nothingWritten()
+let prevBase = 0
+let restWritten: StepLog | undefined
+
+/** The log's lists left out, as `stepLog` holds it. */
+const restOf = (log: StepLog): StepLog => ({ ...log, steps: [], prev: log.prev === null ? null : { ...log.prev, steps: [] } })
+
+/** Whether two logs differ in anything but their lists: each other field the same value or the same object. */
+function sameRest(a: StepLog, b: StepLog): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof StepLog)[])
+
+  for (const k of keys) if (k !== 'steps' && k !== 'prev' && a[k] !== b[k]) return false
+  if (a.prev === null || b.prev === null) return a.prev === b.prev
+
+  return a.prev.turnNo === b.prev.turnNo && a.prev.dropped === b.prev.dropped
+}
+
+/**
+ * The log as `$.state` holds it: its other fields, then its two lists from the chunks their indexes name. A session
+ * written before the chunks has the whole log under `stepLog` (`stepLog-4`): nothing is written of it yet, so the next
+ * write writes every part, its other fields over the whole log. A load only reads: it may come in a draw.
+ * @param $ the engine interface
+ * @returns the log
+ */
+async function loadLog($: EngineInterface): Promise<StepLog> {
+  const rest = await read($, stepLog)
+
+  logWritten = nothingWritten()
+  prevWritten = nothingWritten()
+  logBase = 0
+  prevBase = 0
+  restWritten = undefined
+  if (rest === null) {
+    return (await read($, wholeLog)) ?? newLog(null, null)
+  }
+  const [stepsIndex, prevIndex] = await Promise.all([read($, logStepsIndex), read($, prevStepsIndex)])
+  const [steps, prev] = await Promise.all([
+    stepsIndex === null
+      ? undefined
+      : Promise.all(chunksOf(stepsIndex).map(async c => read($, atom({ ...LOG_STEPS_CHUNK, id: String(c) }, [] as LogStep[], { shape: 'logStepsChunk-1' })))),
+    prevIndex === null
+      ? undefined
+      : Promise.all(chunksOf(prevIndex).map(async c => read($, atom({ ...PREV_STEPS_CHUNK, id: String(c) }, [] as LogStep[], { shape: 'prevStepsChunk-1' }))))
+  ])
+  const own = stepsIndex === null || steps === undefined ? undefined : joinChunks(stepsIndex, steps)
+  const before = prevIndex === null || prev === undefined ? undefined : joinChunks(prevIndex, prev)
+
+  if (own !== undefined && stepsIndex !== null) {
+    logWritten = own.written
+    logBase = stepsIndex.base
+  }
+  if (before !== undefined && prevIndex !== null) {
+    prevWritten = before.written
+    prevBase = prevIndex.base
+  }
+  const log: StepLog = { ...rest, steps: own?.list ?? [], prev: rest.prev === null ? null : { ...rest.prev, steps: before?.list ?? [] } }
+
+  restWritten = log
+
+  return log
+}
+
+/**
+ * Writes what a change of the log touched: the chunks of its steps and of the turn before's, its other fields when
+ * any moved, then the indexes that moved.
+ * @param $ the engine interface
+ * @param was the log as last written
+ * @param now the log now
+ */
+async function writeLog($: EngineInterface, was: StepLog, now: StepLog): Promise<void> {
+  logBase += frontDrop(was.steps, now.steps)
+  prevBase += frontDrop(was.prev?.steps ?? [], now.prev?.steps ?? [])
+  const own = chunkWrites(logWritten, now.steps, logBase)
+  const before = chunkWrites(prevWritten, now.prev?.steps ?? [], prevBase)
+  const isRestMoved = restWritten === undefined || !sameRest(restWritten, now)
+
+  await Promise.all([
+    ...own.chunks.map(async ([c, items]) => $.state.set({ ...LOG_STEPS_CHUNK, id: String(c) }, { shape: 'logStepsChunk-1', value: [...items] })),
+    ...before.chunks.map(async ([c, items]) => $.state.set({ ...PREV_STEPS_CHUNK, id: String(c) }, { shape: 'prevStepsChunk-1', value: [...items] })),
+    ...(isRestMoved ? [$.state.set({ plugin: 'ghostframe', key: 'stepLog' }, { shape: 'stepLog-5', value: restOf(now) })] : [])
+  ])
+  restWritten = now
+  await Promise.all([
+    ...(own.index === undefined ? [] : [$.state.set({ plugin: 'ghostframe', key: 'logStepsIndex' }, { shape: 'logStepsIndex-1', value: own.index })]),
+    ...(before.index === undefined ? [] : [$.state.set({ plugin: 'ghostframe', key: 'prevStepsIndex' }, { shape: 'prevStepsIndex-1', value: before.index })])
+  ])
 }
 
 /**
@@ -93,10 +193,11 @@ async function logNow($: EngineInterface): Promise<StepLog> {
  */
 async function updateLog($: EngineInterface, change: (log: StepLog) => StepLog): Promise<StepLog> {
   // Written twice per tool call: changed without being read back (shared/held.ts). This is its only writer.
-  if (heldLog.value === undefined) await loadHeld(heldLog, read($, stepLog))
+  if (heldLog.value === undefined) await loadHeld(heldLog, loadLog($))
+  const was = heldValue(heldLog)
   const log = changeHeld(heldLog, change)
 
-  await $.state.set({ plugin: 'ghostframe', key: 'stepLog' }, { shape: 'stepLog-4', value: log })
+  await writeLog($, was, log)
   await $.state.set({ plugin: 'ghostframe', key: 'stepLogTick' }, { shape: 'stepLogTick-1', value: nextTick(heldLog) })
   const now = log.isTurnRunning ? log.turn : null
 
@@ -471,7 +572,7 @@ async function keepTurn($: EngineInterface): Promise<void> {
 
     await saveTurn($, { log, work, roster: agents, receipts: mine, details: await detailsNow($), diffs, narration })
   } catch (error: unknown) {
-    $.ui.log(`cockpit: turn ${String((await read($, stepLog)).turnNo)} not kept in history: ${String(error)}`, noticeSink())
+    $.ui.log(`cockpit: turn ${String((await logNow($)).turnNo)} not kept in history: ${String(error)}`, noticeSink())
   }
 }
 
@@ -486,7 +587,7 @@ export async function logSessionStart($: EngineInterface): Promise<void> {
   const records = await loadHistory($)
   const last = records.at(-1)
 
-  if (last === undefined || (await read($, stepLog)).turnNo > 0) return
+  if (last === undefined || (await logNow($)).turnNo > 0) return
 
   await updateLog($, log => restoredLog(log, last))
   await changeReceipts($, list => (list.length > 0 ? list : records.flatMap(r => r.receipts).slice(-RECEIPTS_MAX)))
@@ -606,7 +707,7 @@ export async function logAgentEnd($: EngineInterface, end: Omit<AgentEnd, 'at'>)
     await update($, roster, list => agentLaunchEnd(list, parent, agent.call, end.status !== 'completed', at))
   }
 
-  const log = await read($, stepLog)
+  const log = await logNow($)
 
   if (!log.isTurnRunning && !anyRunning(await read($, roster))) stopTimers()
 }
