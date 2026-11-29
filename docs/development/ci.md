@@ -95,8 +95,8 @@ pull request's one comment ([`tools/ci/comment.ts`](../../tools/ci/comment.ts), 
 - a small last line: the full report, the check's time, its runs, and how a measure is rated.
 
 Each run that finishes replaces its own part, and the comment is edited in place, never posted twice. It posts as
-the repo's CI app, ghostframe-ci, once its Client ID (`GHOSTFRAME_BOT_CLIENT_ID`, a repo variable) and private key
-(`GHOSTFRAME_BOT_PRIVATE_KEY`, a repo secret) are set: each job that posts mints a token for this repo alone, with
+the repo's CI app, ghostframe-ci, once its Client ID (`GHOSTFRAME_CI_CLIENT_ID`, a repo variable) and private key
+(`GHOSTFRAME_CI_PRIVATE_KEY`, a repo secret) are set: each job that posts mints a token for this repo alone, with
 only the permissions it uses (`actions/create-github-app-token`). Until then it posts with Actions' own token. The
 budget drift issue does the same.
 
