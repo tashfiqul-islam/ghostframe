@@ -6,8 +6,7 @@ import TitleBlock from '../page/TitleBlock.astro'
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
-const install = siteData().facts.commands.find(c => c.startsWith('/plugin install'))
-if (!install) throw new Error('fact "commands": README.md gives no /plugin install command')
+const install = siteData().facts.installCommand
 ---
 
 <Page title={words.landing.title} description={words.landing.description}>

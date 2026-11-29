@@ -27,6 +27,15 @@ describe('readFacts', () => {
     ])
   })
 
+  test('names the plugin install command, the one the landing page shows', () => {
+    expect(readFacts(fixture).installCommand).toBe('/plugin install ghostframe@ghostframe')
+  })
+
+  test('fails when the README gives no /plugin install command', () => {
+    const root = repoWith(r => writeFileSync(join(r, 'README.md'), '# ghostframe\n\nRun `/ghostframe-statusline install`.\n'))
+    expect(() => readFacts(root)).toThrow('fact "installCommand": README.md gives no /plugin install command')
+  })
+
   test('fails, naming the fact and its source, when plugin.json has no version', () => {
     const root = repoWith(r => writeFileSync(join(r, '.claude-plugin/plugin.json'), '{ "engines": { "claude-code": ">=2.1.329 <2.2.0" } }'))
     expect(() => readFacts(root)).toThrow('fact "version": .claude-plugin/plugin.json has no "version"')

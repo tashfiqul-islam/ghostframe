@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { sitemapXml } from './sitemap'
+import { SITE_INPUTS } from '#build/site-data/site-data'
+import { SITEMAP_PAGES, sitemapXml } from './sitemap'
 
 describe('sitemapXml', () => {
   test('lists each page on the origin with its lastmod', () => {
@@ -17,5 +18,17 @@ describe('sitemapXml', () => {
         ''
       ].join('\n')
     )
+  })
+})
+
+describe('SITEMAP_PAGES', () => {
+  test('lists the landing page and the release notes, not the 404', () => {
+    expect(SITEMAP_PAGES.map(p => p.path)).toEqual(['/', '/releases/'])
+  })
+
+  test('dates the landing page by site/src and every site input but the changelog, which only the release notes show', () => {
+    const [landing, releases] = SITEMAP_PAGES
+    expect(landing?.inputs).toEqual(['site/src', ...SITE_INPUTS.filter(input => input !== 'CHANGELOG.md')])
+    expect(releases?.inputs).toEqual(['site/src', 'CHANGELOG.md', 'site/build/release-notes'])
   })
 })

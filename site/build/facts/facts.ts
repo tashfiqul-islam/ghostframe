@@ -12,6 +12,8 @@ export interface Facts {
   licence: string
   claudeCode: { from: string; below: string }
   commands: string[]
+  /** The README's /plugin install command: the one the landing page shows. */
+  installCommand: string
   /** The usages (percent) where the eyes turn busy and hot. */
   eyeThresholds: { busy: number; hot: number }
 }
@@ -46,6 +48,8 @@ export function readFacts(root: string): Facts {
   const readme = readFileSync(join(root, 'README.md'), 'utf8')
   const commands = [...new Set([...readme.matchAll(command)].map(m => m[1]!))]
   if (commands.length === 0) throw new Error('fact "commands": README.md gives no install command')
+  const installCommand = commands.find(c => c.startsWith('/plugin install '))
+  if (!installCommand) throw new Error('fact "installCommand": README.md gives no /plugin install command')
   const tone = toneRule.exec(readFileSync(join(root, STATUS_LINE), 'utf8'))
   if (!tone) throw new Error(`fact "eyeThresholds": ${STATUS_LINE} has no toneOf of the form p < N ? calm : p < M ? warm : hot`)
   return {
@@ -54,6 +58,7 @@ export function readFacts(root: string): Facts {
     licence: plugin.license,
     claudeCode: { from: bounds[1]!, below: bounds[2]! },
     commands,
+    installCommand,
     eyeThresholds: { busy: Number(tone[1]), hot: Number(tone[2]) }
   }
 }
