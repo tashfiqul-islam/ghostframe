@@ -1,30 +1,16 @@
-// Builds site/public/fonts/*.woff2, the OFL texts, coverage.json and src/styles/fonts.css (ADR 0017).
-// Run by hand when the subset changes: `cd site && bun build/fonts/subset.ts`. It needs mise's pinned fontTools (mise.toml);
-// the site build itself never runs it and needs no Python.
+// Builds site/public/fonts/*.woff2, the OFL texts, coverage.json, inputs.json and src/styles/fonts.css (ADR 0017).
+// Run by hand when the subset changes: `mise -C site run fonts`, whose task installs the pinned fontTools (site/mise.toml).
+// The build and the specs never run it and need no Python; fonts.spec.ts holds the committed files to coverage.json and inputs.json.
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FONT_FILES, GLYPHS, GLYPH_FACE_POINTS, SANS_GLYPHS } from './glyphs'
+import { JULIA_LICENSE_SHA256, JULIA_REGULAR_SHA256, inputsHash, pins } from './inputs'
 
 const site = join(import.meta.dirname, '..', '..')
 const repo = join(site, '..')
 const out = join(site, 'public', 'fonts')
-const GOOGLE_FONTS = 'https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl'
-const pins = {
-  hanken: { url: `${GOOGLE_FONTS}/hankengrotesk/HankenGrotesk%5Bwght%5D.ttf`, sha256: '813b3f8fa0965405669a89b38e51bbefd95eef6b8e20d1cb2d8c10cce062662f' },
-  jetbrains: { url: `${GOOGLE_FONTS}/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf`, sha256: '48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda' },
-  hankenOfl: { url: `${GOOGLE_FONTS}/hankengrotesk/OFL.txt`, sha256: 'e02ccb89a86839b22feff7872ff5cc355cc0f58318d29eee20e2cf83a612f16d' },
-  jetbrainsOfl: { url: `${GOOGLE_FONTS}/jetbrainsmono/OFL.txt`, sha256: 'b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d' },
-  // JuliaMono v0.63.2's release archive; its LICENSE is the OFL text.
-  julia: {
-    url: 'https://github.com/cormullion/juliamono/releases/download/v0.63.2/JuliaMono-ttf.tar.gz',
-    sha256: 'be6517295198ec5c92bdbaad42f4f6f8d83f921d80512b79f54fe036add95c0c'
-  }
-}
-const JULIA_REGULAR_SHA256 = '40a07da0d1601215eb6b89312eb44128a3e2f36675d3e1f518264bd391fc7023'
-const JULIA_LICENSE_SHA256 = 'bae3beff9e15f1a680c2764c4bbdb25b995b9bf539aeaf8467482a495c75ad0c'
-
 // Fallback metrics need the fallback fonts' widths. Read once with fontTools from Arial and Courier New (unitsPerEm 2048),
 // weighted by the letter frequencies below (Capsize's latin table, a to z and the space): shortcut: Windows' files,
 // other versions of Arial differ by a hair, so re-read them only if the page jumps while the font loads.
@@ -66,7 +52,8 @@ function run(cmd: string[], cwd = repo): string {
   if (done.exitCode !== 0) throw new Error(`${cmd.join(' ')} failed:\n${done.stderr.toString()}`)
   return done.stdout.toString()
 }
-const fonttools = (...args: string[]) => run(['mise', 'exec', '--', ...args])
+// The fonts task puts fontTools on PATH (task-level tools), so the commands run as they are.
+const fonttools = (...args: string[]) => run(args)
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const unicodes = (points: number[]) => `--unicodes=${points.map(p => `U+${p.toString(16).toUpperCase()}`).join(',')}`
 
@@ -147,6 +134,7 @@ const coverage = Object.fromEntries(
   Object.values(FONT_FILES).map(file => [file, { sha256: sha256(readFileSync(target(file))), codePoints: tables(target(file)).codePoints }])
 )
 writeFileSync(target('coverage.json'), `${JSON.stringify(coverage)}\n`)
+writeFileSync(target('inputs.json'), `${JSON.stringify({ sha256: inputsHash() })}\n`)
 
 const hanken = tables(at('hanken'))
 const jetbrains = tables(at('jetbrains'))
@@ -209,5 +197,5 @@ writeFileSync(
 `
 )
 // The repo's formatter owns the layout of the two text files, so a rerun leaves no diff beyond what changed.
-run(['bun', 'x', 'oxfmt', 'site/public/fonts/coverage.json', 'site/src/styles/fonts.css'])
+run(['bun', 'x', 'oxfmt', 'site/public/fonts/coverage.json', 'site/public/fonts/inputs.json', 'site/src/styles/fonts.css'])
 console.log(Object.fromEntries(Object.values(FONT_FILES).map(file => [file, readFileSync(target(file)).length])))

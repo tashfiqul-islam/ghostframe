@@ -48,5 +48,5 @@ Code Pro, Roboto Mono, Red Hat Mono and Geist Mono hold at most one of the four.
   browser does not synthesise bold. The OFL text ships beside the woff2.
 - If a later JuliaMono drops a glyph or changes its advance, the subset script fails on it; the fallback then is an
   inline SVG sized to one cell.
-- fontTools is a Python tool, run only when the subset changes, pinned in `mise.toml`; the build itself does not
-  need Python.
+- fontTools is a Python tool, run only when the subset changes, pinned in the site's `fonts` task (`site/mise.toml`, task-level tools), not the root `mise.toml`; the build, the
+  specs and CI do not need Python. `public/fonts/coverage.json` and `inputs.json` record the hashes the specs hold.

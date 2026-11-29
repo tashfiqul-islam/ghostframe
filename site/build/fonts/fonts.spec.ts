@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FONT_FILES, GLYPH_FACE_POINTS, WORDS_POINTS } from './glyphs'
+import { inputsHash } from './inputs'
 
 const dir = join(import.meta.dirname, '..', '..', 'public', 'fonts')
 const coverage: Record<string, { sha256: string; codePoints: number[] }> = JSON.parse(readFileSync(join(dir, 'coverage.json'), 'utf8'))
@@ -35,5 +36,14 @@ describe('the font subsets', () => {
     const sans = held(FONT_FILES['Hanken Grotesk'])
     const glyphs = held(FONT_FILES.glyphs)
     expect(WORDS_POINTS.filter(point => !sans.has(point) && !(GLYPH_FACE_POINTS.includes(point) && glyphs.has(point)))).toEqual([])
+  })
+})
+
+// The subset script's inputs (the pinned upstream files, the glyph lists) hash to the value recorded beside the fonts; a
+// change to any of them without `mise -C site run fonts` fails here, with no Python.
+describe('the font inputs', () => {
+  test('inputs.json records the hash of the subset script inputs', () => {
+    const recorded: { sha256: string } = JSON.parse(readFileSync(join(dir, 'inputs.json'), 'utf8'))
+    expect(recorded.sha256).toBe(inputsHash())
   })
 })
