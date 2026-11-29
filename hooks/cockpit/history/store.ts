@@ -381,6 +381,30 @@ export async function markCompacted($: EngineInterface): Promise<void> {
 export const compacted = (r: Receipt): Receipt => ({ ...r, isCompacted: true })
 
 /**
+ * One kept turn changes after its end: a background agent it launched reported later (8.9), its launch's row settles
+ * there, in the session's copy and then the store's.
+ * @param $ the engine interface
+ * @param turnNo the turn
+ * @param change the record, changed
+ * @returns whether history keeps the turn
+ */
+export async function changeRecord($: EngineInterface, turnNo: number, change: (r: TurnRecord) => TurnRecord): Promise<boolean> {
+  const all = await historyNow($)
+  const at = all.findIndex(r => r.turnNo === turnNo)
+  const had = all[at]
+
+  if (had === undefined) return false
+
+  const next = all.with(at, change(had))
+  const keeping = keepHistory($, next)
+
+  askStore($, next)
+  await keeping
+
+  return true
+}
+
+/**
  * Turns a rewind took out of the conversation leave history (7.1): the session's copy and the store's at once.
  * @param $ the engine interface
  * @param turnNos the turns' numbers

@@ -3,7 +3,19 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Timer, ToolCallInput } from 'claude-code'
 
-import { addAgent, agentLaunchEnd, agentStep, agentStepEnd, anyRunning, endAgent, endTurnAgents, reconcile, startTurnAgents, waitingOn } from './agents/roster'
+import {
+  addAgent,
+  agentLaunchEnd,
+  agentStep,
+  agentStepEnd,
+  anyRunning,
+  endAgent,
+  endTurnAgents,
+  markBackground,
+  reconcile,
+  startTurnAgents,
+  waitingOn
+} from './agents/roster'
 import type { AgentEnd, AgentStart } from './agents/roster'
 import {
   askStep,
@@ -12,6 +24,7 @@ import {
   continueTurn,
   endLaunched,
   endTurn,
+  isLaunchedOnly,
   newLog,
   newTurn,
   noteAgentWork,
@@ -19,6 +32,7 @@ import {
   noteMode,
   noteSaid,
   receiptOf,
+  settleLaunch,
   settleStep,
   startStep
 } from './steps/log'
@@ -27,7 +41,7 @@ import type { ChunkIndex, LaunchedAgent, LogStep, Receipt, RosterAgent, StepLog 
 import { chunksOf, chunkWrites, joinChunks, nothingWritten, type Written } from '../shared/chunks'
 import { fileDiff, resetSnapshots, snapshotBefore } from './history/snapshots'
 import { restoredLog } from './history/record'
-import { compacted, dropTurns, loadHistory, markCompacted, saveTurn, setPin } from './history/store'
+import { changeRecord, compacted, dropTurns, loadHistory, markCompacted, saveTurn, setPin } from './history/store'
 import { clearSwitch } from './tui'
 import { flowNow, isNarrationAt } from '../shared/flow'
 import { changeHeld, type Held, heldValue, loadHeld, nextTick } from '../shared/held'
@@ -257,15 +271,34 @@ function startTimers($: EngineInterface, isTurn: boolean): void {
  * @param at when its prompt was typed (wall clock, ms); undefined when none was
  * @param cwd the session's folder, where the turn's file changes are read
  */
-export async function logTurnStart($: EngineInterface, turn: string, at: number | undefined, cwd?: string, isCommand = false): Promise<void> {
+export async function logTurnStart(
+  $: EngineInterface,
+  turn: string,
+  at: number | undefined,
+  cwd?: string,
+  isCommand = false,
+  reportCall?: string
+): Promise<void> {
   if (!isOn()) return
 
   const now = await $.clock.now()
   await noteShown($)
 
-  if (at === undefined) {
-    await updateLog($, log => continueTurn(log, turn, now))
+  // An agent an earlier typed turn launched reports while idle (8.2): its report's turn is its own, with no number,
+  // `REPORT · name · from turn n`; the turn shown before keeps its time and its summary. An agent of the last typed
+  // turn reports into that turn, as before (7.12): it is the turn that waited on it.
+  const before = await logNow($)
+  const reporter = reportCall === undefined ? undefined : (await read($, roster)).find(a => a.call === reportCall && a.parent === null)
+  const isReport = at === undefined && reporter?.turnNo !== undefined && reporter.turnNo < Math.floor(before.turnNo) && !before.isTurnRunning
+
+  if (isReport) {
+    const label = `REPORT · ${reporter.name} · from turn ${String(reporter.turnNo)}`
+
+    await updateLog($, l => ({ ...newTurn(l, turn, now, 0, true), label }))
+  } else if (at === undefined) {
+    await updateLog($, l => continueTurn(l, turn, now))
   } else {
+    await writeWaitingReceipt($)
     // A rewind took the last turns out: they leave first, and the new turn follows the last that remains (7.1).
     await noteRewind($, true)
     await applyRewind($)
@@ -363,6 +396,12 @@ export async function logStepEnd($: EngineInterface, e: ToolCallInput, outcome: 
   // The detail first: a fallback failure row is decided the moment its step settles, and reads its output then.
   await noteEnd($, e.tool_use_id, e, ran, at)
   await updateLog($, log => settleStep(log, { id: e.tool_use_id, tool: e.tool, input: e, at, outcome: ran, blockedBy, blockedSubject }))
+  // The engine can run an agent in the background on its own (8.9): its call's `async_launched` says so, whatever
+  // its spawn said. Kept for a spawn that reaches the roster after its call returns.
+  if (e.tool === 'Agent' && isLaunchedOnly(ran.result)) {
+    launchedAsync.add(e.tool_use_id)
+    await update($, roster, list => markBackground(list, e.tool_use_id))
+  }
   afterCall(
     $,
     e.tool,
@@ -532,8 +571,9 @@ export async function logTurnEnd($: EngineInterface, durationMs: number, isAbort
     updateLog($, log => endTurn(log, durationMs, isAborted, now, isError)),
     update($, roster, list => endTurnAgents(list, isAborted, now))
   ])
-  const waiting = waitingOn(agents)
   const ended = await logNow($)
+  // Only this typed turn's agents hold its receipt back: one an earlier turn launched has that turn's (7.12).
+  const waiting = waitingOn(agents, ended.turnNo)
 
   // One receipt per typed turn (7.12): an engine turn that ends with its agents still running writes none; the first
   // that ends with none running writes the whole turn's. A report turn after it (an agent that had finished before
@@ -541,26 +581,64 @@ export async function logTurnEnd($: EngineInterface, durationMs: number, isAbort
   const isWritten = (await receiptsHeld($)).some(r => r.turnNo === ended.turnNo)
 
   if (waiting === 0 && (!isWritten || answer !== '')) {
-    // A turn that wrote no answer row has its receipt drawn under its last call's row: that call is kept with it.
-    const last = answer === '' ? ended.steps.slice(Math.max(0, ended.segmentFrom - ended.dropped)).at(-1) : undefined
-    // One count of the turn's files (8.5): the receipt's is the list FILES and the pane head read.
-    const receipt = {
-      ...receiptOf(ended, (await readWork($)).files.length),
-      answer,
-      ...(last === undefined ? {} : { lastCall: last.calls?.at(-1) ?? last.id })
-    }
-    const had = (await receiptsHeld($)).find(r => r.turnNo === receipt.turnNo)
-
-    // A later report turn's answer: the turn's receipt moves under it, the same receipt, its engine turn kept.
-    if (had !== undefined) await changeReceipts($, list => list.map(r => (r === had || r.turnNo === receipt.turnNo ? { ...receipt, turn: had.turn } : r)))
-    else await changeReceipts($, list => [...list.filter(r => r.turn !== receipt.turn), receipt].slice(-RECEIPTS_MAX))
-    // Only what this receipt counted: an agent call that ended meanwhile goes to the next one.
-    await updateLog($, log => clearAgentWork(log, ended.agentWork))
+    unwritten = undefined
+    await writeReceipt($, ended, answer)
+  } else if (waiting > 0 && !isWritten) {
+    // Its agents still run: the receipt waits for them, or for the next typed prompt, whichever comes first.
+    unwritten = { turnNo: ended.turnNo, answer }
   }
 
   if (anyRunning(await read($, roster))) startTimers($, false)
   else stopTimers()
 
+  await keepTurn($)
+}
+
+// The Agent calls that returned `async_launched` before their spawn reached the roster; each is taken by its spawn.
+const launchedAsync = new Set<string>()
+
+/**
+ * Writes a typed turn's one receipt (7.12) under its answer row, or under its last call's when it wrote none.
+ * @param $ the engine interface
+ * @param ended the turn's log as it ended
+ * @param answer the id of its last answer row, '' for none
+ */
+async function writeReceipt($: EngineInterface, ended: StepLog, answer: string): Promise<void> {
+  // A turn that wrote no answer row has its receipt drawn under its last call's row: that call is kept with it.
+  const last = answer === '' ? ended.steps.slice(Math.max(0, ended.segmentFrom - ended.dropped)).at(-1) : undefined
+  // One count of the turn's files (8.5): the receipt's is the list FILES and the pane head read.
+  const receipt = {
+    ...receiptOf(ended, (await readWork($)).files.length),
+    answer,
+    ...(last === undefined ? {} : { lastCall: last.calls?.at(-1) ?? last.id })
+  }
+  const had = (await receiptsHeld($)).find(r => r.turnNo === receipt.turnNo)
+
+  // A later report turn's answer: the turn's receipt moves under it, the same receipt, its engine turn kept.
+  if (had !== undefined) await changeReceipts($, list => list.map(r => (r === had || r.turnNo === receipt.turnNo ? { ...receipt, turn: had.turn } : r)))
+  else await changeReceipts($, list => [...list.filter(r => r.turn !== receipt.turn), receipt].slice(-RECEIPTS_MAX))
+  // Only what this receipt counted: an agent call that ended meanwhile goes to the next one.
+  await updateLog($, log => clearAgentWork(log, ended.agentWork))
+}
+
+// A typed turn that ended waiting on its agents, its receipt not written yet: its number and its last answer row.
+let unwritten: { turnNo: number; answer: string } | undefined
+
+/**
+ * A typed prompt came while the turn before still waited on its agents (8.9): that turn is over for the person, so
+ * its receipt is written now, under its answer, and history keeps it with its engine turns. Its agents run on, and
+ * each one's result settles its launch in that turn when it reports.
+ * @param $ the engine interface
+ */
+async function writeWaitingReceipt($: EngineInterface): Promise<void> {
+  const log = await logNow($)
+  const waited = unwritten
+
+  unwritten = undefined
+  if (waited === undefined || waited.turnNo !== log.turnNo || log.isTurnRunning) return
+  if ((await receiptsHeld($)).some(r => r.turnNo === log.turnNo)) return
+
+  await writeReceipt($, log, waited.answer)
   await keepTurn($)
 }
 
@@ -630,7 +708,9 @@ export async function logAgentStart($: EngineInterface, start: Omit<AgentStart, 
   if (!isOn()) return
 
   const at = await $.clock.now()
-  await update($, roster, list => addAgent(list, { ...start, at }))
+  const turnNo = (await logNow($)).turnNo
+  const isBackground = start.isBackground || launchedAsync.delete(start.call)
+  await update($, roster, list => addAgent(list, { ...start, isBackground, at, turnNo }))
   const known: LaunchedAgent = { id: start.id, call: start.call, name: start.name, ...(start.called === undefined ? {} : { called: [...start.called] }) }
   await update($, launched, list => [...list.filter(a => a.id !== start.id), known].slice(-LAUNCHED_MAX))
 }
@@ -714,7 +794,19 @@ export async function logAgentEnd($: EngineInterface, end: Omit<AgentEnd, 'at'>)
 
   // The launch counts each agent once (`endLaunched` keeps which); a later report of a finished one counts nothing.
   if (agent.parent === null && agent.call.length > 0) {
-    await updateLog($, log => endLaunched(log, agent.call, end.status !== 'completed', at))
+    const isFailed = end.status !== 'completed'
+
+    await updateLog($, log => endLaunched(log, agent.call, isFailed, at))
+    // A turn history keeps already (the agent ran on past it, 8.9): its launch settles in its record too.
+    if (agent.turnNo !== undefined) {
+      const launchedIn = agent.turnNo
+
+      await changeRecord($, launchedIn, r => ({
+        ...r,
+        steps: settleLaunch(r.steps, agent.call, isFailed, undefined) ?? r.steps,
+        roster: endAgent(r.roster, { ...end, at })
+      })).catch((error: unknown) => $.ui.log(`cockpit: turn ${String(launchedIn)}'s agent not settled in history: ${String(error)}`, noticeSink()))
+    }
   } else if (agent.parent !== null && agent.call.length > 0) {
     // A nested agent's launch is a row of its parent's own log.
     const parent = agent.parent

@@ -373,10 +373,34 @@ export function settleStep(log: StepLog, end: StepEnd): StepLog {
 }
 
 /** Whether an Agent call's record says it only launched its agent, which runs on in the background. */
-function isLaunchedOnly(result: unknown): boolean {
+export function isLaunchedOnly(result: unknown): boolean {
   const status = typeof result === 'object' && result !== null && 'status' in result ? result.status : undefined
 
   return status === 'async_launched' || status === 'remote_launched'
+}
+
+/**
+ * A launch's row with one more of its agents ended, counted once by its Agent call's id: `6 done · 1 failed` once the
+ * last has. `clockAt` undefined: an earlier turn's launch, whose start is no longer known, keeps its row's clock.
+ * @param steps the turn's steps
+ * @param call the agent's Agent call
+ * @param isFailed whether it failed
+ * @param clockAt the turn's clock now, for a launch of this turn
+ * @returns the steps, or undefined when no launch row holds the call or it was counted already
+ */
+export function settleLaunch(steps: readonly LogStep[], call: string, isFailed: boolean, clockAt: number | undefined): LogStep[] | undefined {
+  const i = steps.findIndex(s => s.kind === 'agent' && s.calls?.includes(call) === true)
+  const row = steps[i]
+
+  if (row === undefined || row.ended?.includes(call) === true) return undefined
+
+  const ended = [...(row.ended ?? []), call]
+  const done = (row.done ?? 0) + (isFailed ? 0 : 1)
+  const failed = (row.failed ?? 0) + (isFailed ? 1 : 0)
+  const isRunning = ended.length < (row.calls?.length ?? 1)
+  const result = isRunning ? '' : [`${done} done`, ...(failed > 0 ? [`${failed} failed`] : [])].join(' · ')
+
+  return steps.with(i, { ...row, ended, done, failed, isRunning, result, mark: '', clock: isRunning || clockAt === undefined ? row.clock : clockAt })
 }
 
 /**
@@ -385,21 +409,7 @@ function isLaunchedOnly(result: unknown): boolean {
  * A launch of an earlier turn (its agents ran in the background) settles in that turn's steps.
  */
 export function endLaunched(log: StepLog, call: string, isFailed: boolean, at: number): StepLog {
-  // `clockAt` undefined: an earlier turn's launch, whose start is no longer known, keeps its row's clock.
-  const settle = (steps: readonly LogStep[], clockAt: number | undefined): LogStep[] | undefined => {
-    const i = steps.findIndex(s => s.kind === 'agent' && s.calls?.includes(call) === true)
-    const row = steps[i]
-
-    if (row === undefined || row.ended?.includes(call) === true) return undefined
-
-    const ended = [...(row.ended ?? []), call]
-    const done = (row.done ?? 0) + (isFailed ? 0 : 1)
-    const failed = (row.failed ?? 0) + (isFailed ? 1 : 0)
-    const isRunning = ended.length < (row.calls?.length ?? 1)
-    const result = isRunning ? '' : [`${done} done`, ...(failed > 0 ? [`${failed} failed`] : [])].join(' · ')
-
-    return steps.with(i, { ...row, ended, done, failed, isRunning, result, mark: '', clock: isRunning || clockAt === undefined ? row.clock : clockAt })
-  }
+  const settle = (steps: readonly LogStep[], clockAt: number | undefined) => settleLaunch(steps, call, isFailed, clockAt)
   const own = settle(log.steps, clockOf(log, at))
 
   if (own !== undefined) return { ...log, steps: own }

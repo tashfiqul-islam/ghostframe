@@ -54,7 +54,8 @@ export function recordOf(parts: RecordParts): TurnRecord {
     details: parts.details.filter(d => ids.has(d.id)),
     diffs: [...parts.diffs],
     isTrimmed: false,
-    narration: [...(parts.narration ?? [])]
+    narration: [...(parts.narration ?? [])],
+    ...(log.label === undefined ? {} : { label: log.label })
   }
 }
 
@@ -178,6 +179,7 @@ export function restoredLog(log: StepLog, record: TurnRecord): StepLog {
     steps: record.steps,
     dropped: record.dropped,
     isTurnRunning: false,
-    last: record.last
+    last: record.last,
+    ...(record.label === undefined ? {} : { label: record.label })
   }
 }

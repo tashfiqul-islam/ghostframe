@@ -37,6 +37,8 @@ let unclaimedSubmit: number | undefined
 // its stamp is kept apart and joins the list only when its turn starts, never claimed by an agent's report turn.
 let pendingCommand: { at: number; text: string } | undefined
 const COMMAND_TURN = /^\s*<command-(?:message|name)>/
+// An agent's notice submitted while idle, until the turn the engine starts for it claims it: its Agent call's id.
+let pendingReport: string | undefined
 // The main-loop turn that completed last: its footer row is the next one the engine draws.
 let lastClosed: string | undefined
 
@@ -140,8 +142,10 @@ export function registerTurns(on: On): void {
         // A prompt typed over the last turn and never delivered into it starts this one, by its text (live: the
         // engine stores it as typed and starts its turn, with no second submit).
         const command = unclaimedSubmit === undefined && pendingCommand !== undefined && COMMAND_TURN.test(e.text) ? pendingCommand : undefined
+        const report = unclaimedSubmit === undefined && command === undefined ? pendingReport : undefined
 
         pendingCommand = undefined
+        pendingReport = undefined
         // A slash command's turn is its own (7.1): its stamp joins the list now, and the turn claims it, with no number.
         if (command !== undefined) {
           await updatePrompts($, l => [...l, { text: command.text, at: command.at }].slice(-100))
@@ -156,7 +160,7 @@ export function registerTurns(on: On): void {
 
         try {
           // A turn no prompt was typed for (an agent's report, a notice) carries on the typed turn before it.
-          await logTurnStart($, e.turnId, start, sessionCwd(), command !== undefined)
+          await logTurnStart($, e.turnId, start, sessionCwd(), command !== undefined, report)
         } catch {
           // A log that can't start costs the pane this turn's steps, nothing more.
         }
@@ -188,6 +192,8 @@ export function registerTurns(on: On): void {
       const task = e.origin.kind === 'task-notification' ? taskNoticeOf(e.text) : undefined
 
       if (task !== undefined) await noteTaskNotice($, task)
+      // An agent's notice while idle: the turn it starts may be its report's own (8.2), by its Agent call.
+      if (e.origin.kind === 'task-notification' && e.turnId === undefined) pendingReport = /<tool-use-id>([^<]+)<\/tool-use-id>/.exec(e.text)?.[1]?.trim()
 
       // A slash command at the prompt: held until the turn the engine starts for it, if it starts one (7.14).
       if (isTyped && !e.isMeta && e.command !== undefined && e.turnId === undefined) {

@@ -158,6 +158,8 @@ export type StepLog = {
    * them beside the main loop's own, then they clear. The files they changed are FILES' (8.5). Absent before phase 11.
    */
   agentWork?: { pages: string[] }
+  /** A turn of no typed prompt shown as its own (8.2): `REPORT · Fix wave · from turn 1`, where a typed one reads `TURN n`. */
+  label?: string
 }
 
 /** A failure nothing fixed by the end of its turn: its `still failing` row above the receipt (spec E.5). */
@@ -241,6 +243,8 @@ export type RosterAgent = {
   /** The other names a row may give it: its own name and its type (`Explore`), as a peer's message names its sender. */
   called?: string[]
   isBackground: boolean
+  /** The typed turn that launched it (8.9): a background agent can run on through later turns. Absent before this. */
+  turnNo?: number
   state: 'running' | 'done' | 'failed'
   kind: string
   subject: string
@@ -338,6 +342,8 @@ export type TurnRecord = {
    * stay hidden by their ids. Part of the summary, never trimmed; absent in a record kept before phase 10.
    */
   narration?: string[]
+  /** The turn's label when it has no number of its own (`REPORT · Fix wave · from turn 1`); absent for a typed turn. */
+  label?: string
 }
 
 /**

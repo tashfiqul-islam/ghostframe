@@ -348,6 +348,8 @@ export type AgentRow = {
   open: number
   steps: number
   ms: number
+  /** The earlier typed turn that launched it, when it ran on into the one shown (8.9). */
+  from?: number
   step?: { glyph: 'current' | 'failed' | 'ok'; kind: string; subject: string; state: string; tone: Tone } | undefined
   isSelected?: boolean
 }
@@ -380,7 +382,13 @@ export function agentsView(agents: readonly AgentRow[], launchedAt: string, widt
       sp(width - 71)
     ]
     const head = spread(
-      [sp(2), a.isFailed ? { t: GLYPH.fail, color: TOKEN.err } : { t: GLYPH.agent, color: TOKEN.agent }, sp(1), { t: a.name, color: TOKEN.text }],
+      [
+        sp(2),
+        a.isFailed ? { t: GLYPH.fail, color: TOKEN.err } : { t: GLYPH.agent, color: TOKEN.agent },
+        sp(1),
+        { t: a.name, color: TOKEN.text },
+        ...(a.from === undefined ? [] : [dim(` · from turn ${a.from}`)])
+      ],
       right,
       width
     )

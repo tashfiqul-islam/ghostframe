@@ -6,7 +6,17 @@ import { endLaunched, newLog, settleStep, startStep } from '../steps/log'
 import type { StepEnd } from '../steps/log'
 
 /** An agent as it starts: `agent.spawn`'s answer and input, and the wall clock in ms. */
-export type AgentStart = { id: string; call: string; parent: string | null; name: string; called?: readonly string[]; isBackground: boolean; at: number }
+export type AgentStart = {
+  id: string
+  call: string
+  parent: string | null
+  name: string
+  called?: readonly string[]
+  isBackground: boolean
+  at: number
+  /** The typed turn that launched it. */
+  turnNo?: number
+}
 
 /** How an agent's run ended, as `agent.report` says. */
 export type AgentEnd = { id: string; status: 'completed' | 'failed' | 'stopped'; text: string; at: number }
@@ -24,6 +34,7 @@ export function addAgent(roster: readonly RosterAgent[], start: AgentStart): Ros
     name: start.name,
     ...(start.called === undefined || start.called.length === 0 ? {} : { called: [...start.called] }),
     isBackground: start.isBackground,
+    ...(start.turnNo === undefined ? {} : { turnNo: start.turnNo }),
     state: 'running',
     kind: '',
     subject: '',
@@ -142,9 +153,20 @@ export function endTurnAgents(roster: readonly RosterAgent[], isAborted: boolean
   return roster.map(a => (a.state === 'running' && !a.isBackground ? { ...a, state: 'failed', kind: 'failed', subject: 'interrupted', endedAt: at } : a))
 }
 
-/** A new main-loop turn starts: the last turn's roster goes, except background agents still running. */
+/**
+ * A new main-loop turn starts: the last turn's roster goes, except agents still running. An agent that runs on past
+ * its turn runs in the background, whatever its spawn said: the engine can run one there on its own (8.9).
+ */
 export function startTurnAgents(roster: readonly RosterAgent[]): RosterAgent[] {
-  return roster.filter(a => a.state === 'running' && a.isBackground)
+  return roster.filter(a => a.state === 'running')
+}
+
+/**
+ * An Agent call returned `async_launched`: its agent runs in the background, though its spawn said `background: false`
+ * (the engine ran it there on its own, seen live). An interrupted turn then leaves it running.
+ */
+export function markBackground(roster: readonly RosterAgent[], call: string): RosterAgent[] {
+  return roster.map(a => (a.call === call && !a.isBackground ? { ...a, isBackground: true } : a))
 }
 
 /**
@@ -170,4 +192,14 @@ export function reconcile(roster: readonly RosterAgent[], listed: readonly { id:
 export const anyRunning = (roster: readonly RosterAgent[]): boolean => roster.some(a => a.state === 'running')
 
 /** How many of the main loop's own background agents still run: what the main loop waits on (nested agents report to their parent). */
-export const waitingOn = (roster: readonly RosterAgent[]): number => roster.filter(a => a.state === 'running' && a.isBackground && a.parent === null).length
+export const waitingOn = (roster: readonly RosterAgent[], turnNo?: number): number =>
+  roster.filter(a => a.state === 'running' && a.parent === null && (turnNo === undefined || a.turnNo === undefined || a.turnNo === turnNo)).length
+
+/**
+ * The agents still running that a typed turn before this one launched (8.2, 8.9): the pane's head says so, quietly.
+ * @param roster the roster
+ * @param turnNo the live typed turn
+ * @returns those agents, in launch order
+ */
+export const runningFromEarlier = (roster: readonly RosterAgent[], turnNo: number): RosterAgent[] =>
+  roster.filter(a => a.state === 'running' && a.parent === null && a.turnNo !== undefined && a.turnNo < turnNo)
