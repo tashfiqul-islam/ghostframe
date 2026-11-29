@@ -136,8 +136,11 @@ export function groupsOf(steps: readonly TimedStep[], sentences: readonly Senten
         : blocked !== undefined
           ? 'warn'
           : 'dim'
+    // A group whose only running step is a command in the background says so (its notice ends it).
     const result = running
-      ? 'running'
+      ? own.every(s => !s.step.isRunning || s.step.background === true)
+        ? 'in background'
+        : 'running'
       : launch !== undefined && failed === undefined
         ? count(launch.step.calls?.length ?? 1, 'agent')
         : paneResult(decisive.step.result)

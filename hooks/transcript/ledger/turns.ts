@@ -3,7 +3,7 @@
 import type { EngineInterface, On } from 'claude-code'
 import { noteOwnTime } from '../../shared/budget'
 
-import { logMode, logTurnEnd, logTurnStart, readLog } from '../../cockpit/log'
+import { logBackgroundEnd, logMode, logTurnEnd, logTurnStart, readLog } from '../../cockpit/log'
 import { isOn, noticeSink } from '../../cockpit/switch'
 import { flowNow } from '../../shared/flow'
 import { NO_CAPS, NO_TALLY, tallyText } from '../live'
@@ -114,6 +114,23 @@ async function numberTurn($: EngineInterface, isIt: (s: PromptStamp) => boolean)
 }
 
 /**
+ * A background command's end from its notice: the call it names, and its exit code from the summary
+ * (`Background command "…" completed (exit code 0)`); null when it gives none (a command the engine stopped).
+ * @param text the notice as submitted
+ * @returns them, or undefined for a notice that is no command's
+ */
+function backgroundEndOf(text: string): { call: string; exit: number | null } | undefined {
+  const call = /<tool-use-id>([^<]+)<\/tool-use-id>/.exec(text)?.[1]?.trim()
+  const summary = /<summary>([\s\S]*?)<\/summary>/.exec(text)?.[1] ?? ''
+
+  if (call === undefined || !/^Background command\b/.test(summary.trim())) return undefined
+
+  const code = /exit code (-?\d+)/.exec(summary)?.[1]
+
+  return { call, exit: code === undefined ? null : Number(code) }
+}
+
+/**
  * A task notice's id, summary and duration, from the engine's `<task-notification>` text.
  * @param text the notice as submitted
  * @returns them, or undefined when it names no task
@@ -194,6 +211,10 @@ export function registerTurns(on: On): void {
       if (task !== undefined) await noteTaskNotice($, task)
       // An agent's notice while idle: the turn it starts may be its report's own (8.2), by its Agent call.
       if (e.origin.kind === 'task-notification' && e.turnId === undefined) pendingReport = /<tool-use-id>([^<]+)<\/tool-use-id>/.exec(e.text)?.[1]?.trim()
+      // A command run in the background ended: its step settles, by the call its notice names.
+      const ended = task === undefined ? undefined : backgroundEndOf(e.text)
+
+      if (ended !== undefined && task !== undefined) await logBackgroundEnd($, ended.call, ended.exit, task.durationMs ?? 0)
 
       // A slash command at the prompt: held until the turn the engine starts for it, if it starts one (7.14).
       if (isTyped && !e.isMeta && e.command !== undefined && e.turnId === undefined) {

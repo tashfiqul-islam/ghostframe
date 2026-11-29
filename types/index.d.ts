@@ -93,6 +93,8 @@ export type LogStep = {
   commit?: { sha: string; subject: string }
   /** It ran a gate that passed, wherever in its chain, by the summary it printed (13.1): it fixes earlier failed checks. */
   gate?: true
+  /** A command run in the background: its call returned at once, and the engine's notice ends it (`endBackground`). */
+  background?: true
   /** The files a shell step changed, from the work tree's diff before and after it, as [ FILES ] shows them (13.1). */
   changed?: string[]
 }

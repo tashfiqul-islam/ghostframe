@@ -22,6 +22,7 @@ import {
   unaskStep,
   clearAgentWork,
   continueTurn,
+  endBackground,
   endLaunched,
   endTurn,
   isLaunchedOnly,
@@ -697,6 +698,19 @@ export async function seedTurnNo($: EngineInterface, turnNo: number): Promise<vo
   if (!isOn()) return
 
   await updateLog($, log => (log.turnNo < turnNo && !log.isTurnRunning ? { ...log, turnNo } : log))
+}
+
+/**
+ * A command run in the background ended, as the engine's notice says: its step settles in its turn (`endBackground`).
+ * @param $ the engine interface
+ * @param call the command's tool_use_id
+ * @param exit its exit code, or null when the notice gives none
+ * @param ms how long it ran
+ */
+export async function logBackgroundEnd($: EngineInterface, call: string, exit: number | null, ms: number): Promise<void> {
+  if (!isOn()) return
+
+  await updateLog($, log => endBackground(log, call, exit, ms))
 }
 
 /**
