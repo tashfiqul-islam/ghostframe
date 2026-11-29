@@ -1,5 +1,12 @@
 # Single source of truth for tool versions: local dev and CI (jdx/mise-action).
 # The Claude Code CLI is pinned in .github/workflows/ci.yml with its checksum.
+monorepo_root = true
+
+# site/ has its own tasks (site/mise.toml), run from here as //site:<task>: `mise run //site:check`. They stay out of
+# `check` and `setup`, so working on the plugin never installs the site's browser tools.
+[monorepo]
+config_roots = ["site"]
+
 [tools]
 bun = "1.4.4"
 hk = "2.12.0"
