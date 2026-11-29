@@ -385,7 +385,9 @@ preset still takes the median of three runs, at the owner's request.
 
 The budget is 4 minutes per job, and each job's `timeout-minutes: 8` stands. The single job before the split took
 5 min 1 s on Linux (run 46248286208, 4 min 44 s in the check step), over the budget, because the three Lighthouse runs
-per page and preset roughly tripled the Lighthouse step. The split jobs' times on Linux: not yet measured.
+per page and preset roughly tripled the Lighthouse step. The split jobs' times on Linux (run 46306149863): Website
+build 1 min 34 s, Website Lighthouse · Mobile 2 min 8 s, Website Lighthouse · Desktop 2 min 28 s, each under the
+budget.
 
 ## The walking skeleton
 
