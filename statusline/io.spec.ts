@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { ansi, depthOf, xterm256 } from './ansi.ts'
 import { factsOf, limitsOf } from './facts.ts'
-import { cacheDir, dirtyOf, gitOf, headOf, iconsOn, isOwnFile, readLimits, refreshGit, spawnRefresh, writeAtomic, writeLimits } from './io.ts'
+import { cacheDir, dirtyOf, gitOf, headOf, iconsOn, isOwnFile, readLimits, REFRESH_TRIES, refreshGit, spawnRefresh, writeAtomic, writeLimits } from './io.ts'
 import { len, render } from './render.ts'
 import { NORMAL, PRESSURE } from './samples.ts'
 import type { Seg } from './render.ts'
@@ -79,27 +79,112 @@ describe('git', () => {
 
   // Windows refuses to rename over a file another process has open (EPERM): a render reading the cache file, or a
   // poll, while the refresh writes its answer. The answer was lost, and no refresh was asked for again for 10 s.
-  test('a cache write goes through while another process holds the file open for a moment', async () => {
-    const path = join(fresh(), 'git-0000000a.json')
-
-    writeAtomic(path, '{"asked":1}')
-    // A reader that opens the file, says so at once (an unbuffered write), keeps it open 60 ms, and closes it.
+  /** Another process that opens a file, says so at once (an unbuffered write), keeps it open `ms`, and closes it. */
+  const holder = async (path: string, ms: number): Promise<Bun.Subprocess> => {
     const reader = Bun.spawn(
       [
         process.execPath,
         '-e',
-        'const fs = require("node:fs"); const fd = fs.openSync(process.argv[1], "r"); fs.writeSync(1, "open\\n"); Bun.sleepSync(60); fs.closeSync(fd)',
-        path
+        'const fs = require("node:fs"); const fd = fs.openSync(process.argv[1], "r"); fs.writeSync(1, "open\\n"); Bun.sleepSync(Number(process.argv[2])); fs.closeSync(fd)',
+        path,
+        String(ms)
       ],
       { stdout: 'pipe' }
     )
-    const said = await reader.stdout.getReader().read()
+    const said = await (reader.stdout as ReadableStream<Uint8Array>).getReader().read()
 
-    expect(new TextDecoder().decode(said.value)).toContain('open')
-    writeAtomic(path, '{"at":2}')
+    if (!new TextDecoder().decode(said.value).includes('open')) throw new Error('the holder did not open the file')
+
+    return reader
+  }
+  /** Runs `body` with GF_DEBUG on and the user's cache folder pointed at `cache`, then puts the environment back. */
+  const withDebug = <T>(cache: string, body: () => T): T => {
+    const keep = { ...process.env }
+
+    Object.assign(process.env, { GF_DEBUG: '1', LOCALAPPDATA: cache, XDG_CACHE_HOME: cache, ...(process.platform === 'darwin' ? { HOME: cache } : {}) })
+    try {
+      return body()
+    } finally {
+      for (const k of ['GF_DEBUG', 'LOCALAPPDATA', 'XDG_CACHE_HOME', 'HOME']) {
+        if (keep[k] === undefined) delete process.env[k]
+        else process.env[k] = keep[k]
+      }
+    }
+  }
+  const debugLog = (cache: string): string => {
+    const log = readdirSync(cache, { recursive: true, encoding: 'utf8' }).find(f => f.endsWith('debug.log'))
+
+    return log === undefined ? '' : readFileSync(join(cache, log), 'utf8')
+  }
+
+  test('the refresh’s write goes through while another process holds the file open for a moment', async () => {
+    const path = join(fresh(), 'git-0000000a.json')
+
+    writeAtomic(path, '{"asked":1}')
+    const reader = await holder(path, 60)
+
+    writeAtomic(path, '{"at":2}', REFRESH_TRIES)
     await reader.exited
     expect(readFileSync(path, 'utf8')).toBe('{"at":2}')
     expect(readdirSync(join(path, '..')).filter(f => f.endsWith('.tmp'))).toEqual([])
+  })
+
+  test('a render never waits on a held cache file: it skips its mark and leaves the answer to the refresh', async () => {
+    const r = repo()
+    const cache = fresh()
+
+    refreshGit(r, NOW - 60_000, cache)
+    const file = readdirSync(cache).find(f => /^git-[0-9a-f]{8}\.json$/.test(f))
+
+    if (file === undefined) throw new Error('no cache file')
+    const reader = await holder(join(cache, file), 400)
+    const asked: string[] = []
+    const t0 = performance.now()
+    const got = withDebug(cache, () => gitOf(r, NOW, cache, d => void asked.push(d)))
+    const ms = performance.now() - t0
+
+    withDebug(cache, () => writeLimits({ five_hour: { used_percentage: 1, resets_at: NOW + 60_000 }, seven_day: null }, join(cache, file)))
+    const total = performance.now() - t0
+
+    await reader.exited
+    expect(got).toEqual({ branch: 'main', dirty: false })
+    // The refresh is asked for either way; a retrying write would have waited up to 200 ms, here 400 ms held.
+    expect(asked).toEqual([r])
+    expect(ms).toBeLessThan(100)
+    expect(total).toBeLessThan(150)
+    if (process.platform === 'win32') expect(debugLog(cache)).toContain('its mark not written (the cache file is held)')
+    expect(debugLog(cache)).not.toContain('try 2 of')
+    expect(readdirSync(cache).filter(f => f.endsWith('.tmp'))).toEqual([])
+  })
+
+  test('when every try fails, the refresh logs why and the status line still draws', async () => {
+    const r = repo()
+    const cache = fresh()
+
+    refreshGit(r, NOW, cache)
+    const file = readdirSync(cache).find(f => /^git-[0-9a-f]{8}\.json$/.test(f))
+
+    if (file === undefined) throw new Error('no cache file')
+    const before = readFileSync(join(cache, file), 'utf8')
+    // Held longer than the refresh's 200 ms of tries.
+    const reader = await holder(join(cache, file), 600)
+
+    expect(() => withDebug(cache, () => refreshGit(r, NOW + 1, cache))).not.toThrow()
+    const line = Bun.spawnSync([process.execPath, join(import.meta.dir, 'main.ts')], {
+      stdin: Buffer.from(JSON.stringify({ workspace: { current_dir: r } })),
+      env: { ...process.env, LOCALAPPDATA: cache, XDG_CACHE_HOME: cache, COLUMNS: '160', GF_ICONS: '0' },
+      stdout: 'pipe'
+    })
+
+    await reader.exited
+    expect(line.exitCode).toBe(0)
+    expect(line.stdout.toString()).toContain('main')
+    if (process.platform === 'win32') {
+      expect(debugLog(cache)).toContain(`try ${REFRESH_TRIES - 1} of ${REFRESH_TRIES}`)
+      expect(debugLog(cache)).toMatch(/git cache not written: .*(EPERM|EBUSY|EACCES)/)
+      expect(readFileSync(join(cache, file), 'utf8')).toBe(before)
+    }
+    expect(readdirSync(cache).filter(f => f.endsWith('.tmp'))).toEqual([])
   })
 
   test('a .git file naming a git folder that is gone is no branch, never the parent repository’s', () => {

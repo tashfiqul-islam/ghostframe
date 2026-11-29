@@ -129,37 +129,51 @@ export function debug(msg: string): void {
   }
 }
 
-/** How often, and how far apart, a rename refused by a reader is tried again: up to 200 ms in all. Only Windows refuses one. */
-const RENAME_TRIES = 20
+/**
+ * How often the background refresh tries a rename a reader refuses, and how far apart: up to 200 ms in all. Only
+ * Windows refuses one. A render never waits: it tries once (writeAtomic's default).
+ */
+export const REFRESH_TRIES = 20
 const RENAME_WAIT_MS = 10
 
 /**
+ * Whether a write failed only because another process held the file open: Windows refuses a rename over an open file
+ * with EPERM, EBUSY or EACCES.
+ * @param e what the write threw
+ * @returns true for those three
+ */
+export const isHeld = (e: unknown): boolean => {
+  const code = typeof e === 'object' && e !== null && 'code' in e ? e.code : undefined
+
+  return code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
+}
+
+/**
  * Writes a whole file only, so a reader in another session never sees half of one: a new temp file (never an existing
- * one, `wx`), readable only by this user, renamed over the old. Windows refuses that rename (EPERM, EBUSY or EACCES)
- * while another process has the old file open, as a render reading it does, so it is tried again for a moment; if it
- * still fails, the temp file is removed and the error thrown, and the caller's next write tries again.
+ * one, `wx`), readable only by this user, renamed over the old. A rename refused because another process holds the
+ * file open (isHeld) is tried again, 10 ms apart, as many times as the caller allows: the background refresh allows
+ * REFRESH_TRIES, a render one, so a render never waits. When the last try fails, the temp file is removed and the
+ * error thrown, for the caller to log.
  * @param path the file
  * @param text its new contents
+ * @param tries how many times to try the rename, from 1
  */
-export function writeAtomic(path: string, text: string): void {
+export function writeAtomic(path: string, text: string, tries = 1): void {
   const tmp = `${path}.${process.pid}.tmp`
 
   ensureDir(join(path, '..'))
   writeFileSync(tmp, text, { flag: 'wx', mode: 0o600 })
-  for (let tries = 1; ; tries++) {
+  for (let n = 1; ; n++) {
     try {
       renameSync(tmp, path)
 
       return
     } catch (e) {
-      const code = typeof e === 'object' && e !== null && 'code' in e ? e.code : undefined
-      const isHeld = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
-
-      if (!isHeld || tries >= RENAME_TRIES) {
+      if (!isHeld(e) || n >= tries) {
         rmSync(tmp, { force: true })
         throw e
       }
-      debug(`rename ${path}: ${String(code)}, try ${tries} of ${RENAME_TRIES}`)
+      debug(`rename ${path} refused (${String(e)}), try ${n} of ${tries}`)
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS)
     }
   }
@@ -291,7 +305,8 @@ export function refreshGit(dir: string, now: number, cache?: string): void {
   const dirty = dirtyOf(dir)
 
   try {
-    writeAtomic(cacheFile(gitName(dir), cache), JSON.stringify({ at: now, dir, dirty }))
+    // A process of its own, off the render: it may wait for a render that holds the file to let go.
+    writeAtomic(cacheFile(gitName(dir), cache), JSON.stringify({ at: now, dir, dirty }), REFRESH_TRIES)
   } catch (e) {
     debug(`git cache not written: ${String(e)}`)
   }
@@ -344,8 +359,15 @@ export function gitOf(dir: string, now: number, cache: string | undefined, refre
       writeAtomic(file, JSON.stringify({ ...c, dir, asked: now }))
       refresh(dir, folder)
     } catch (e) {
-      // A cache that cannot be written takes no answer either: a refresh would only start again at every render.
-      debug(`git refresh not asked, the cache is not written: ${String(e)}`)
+      if (isHeld(e)) {
+        // Another process has the file open for a moment (Windows): the render does not wait, skips its mark and leaves
+        // the answer to the refresh, which waits for the file itself.
+        debug(`git refresh asked, its mark not written (the cache file is held): ${String(e)}`)
+        refresh(dir, folder)
+      } else {
+        // A cache that cannot be written takes no answer either: a refresh would only start again at every render.
+        debug(`git refresh not asked, the cache is not written: ${String(e)}`)
+      }
     }
   }
 
@@ -368,7 +390,8 @@ export function readLimits(file?: string): Limits | null {
 }
 
 /**
- * Keeps the live rate limits for the next session's first frame.
+ * Keeps the live rate limits for the next session's first frame. A render writes it, so it tries once (writeAtomic): a
+ * file another process holds is skipped and written by a later render.
  * @param limits the windows Claude Code just sent
  * @param file the cache file, `limits.json` in this user's cache folder when not given
  */
