@@ -1,3 +1,4 @@
+# Throwaway probe for the PR labeller (never merged).
 name: CANARY
 run-name: 'CANARY · latest Claude Code · ${{ github.event_name }}'
 
