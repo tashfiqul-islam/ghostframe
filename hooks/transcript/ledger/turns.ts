@@ -142,7 +142,7 @@ export function registerTurns(on: On): void {
         const command = unclaimedSubmit === undefined && pendingCommand !== undefined && COMMAND_TURN.test(e.text) ? pendingCommand : undefined
 
         pendingCommand = undefined
-        // A slash command's turn is its own (7.14): its stamp joins the list now, and the turn claims it as typed.
+        // A slash command's turn is its own (7.1): its stamp joins the list now, and the turn claims it, with no number.
         if (command !== undefined) {
           await updatePrompts($, l => [...l, { text: command.text, at: command.at }].slice(-100))
           unclaimedSubmit = command.at
@@ -156,7 +156,7 @@ export function registerTurns(on: On): void {
 
         try {
           // A turn no prompt was typed for (an agent's report, a notice) carries on the typed turn before it.
-          await logTurnStart($, e.turnId, start, sessionCwd())
+          await logTurnStart($, e.turnId, start, sessionCwd(), command !== undefined)
         } catch {
           // A log that can't start costs the pane this turn's steps, nothing more.
         }

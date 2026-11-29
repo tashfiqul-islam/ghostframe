@@ -4,6 +4,7 @@ import { dim, kindCell, sp, TONE } from '../../shared/look/bits'
 import type { Tone } from '../../shared/look/bits'
 import type { Part } from '../../shared/parts'
 import type { PillState } from '../../shared/look/palette'
+import { isCommandTurn } from '../../shared/look/format'
 import { GLYPH } from '../../shared/look/glyphs'
 import { PILL, TINT, TOKEN } from '../../shared/look/palette'
 import { cutCommand, cutTitle } from '../../shared/look/paths'
@@ -126,7 +127,21 @@ export function pill(state: PillState): Part[] {
   ]
 }
 
-/** One count on the head card's stats row (8.2): its number in `text`, its words `dim`. */
+/**
+ * `TURN 7`, `TURN` muted and the number bright; a slash command's turn, which has no number, `COMMAND` (7.1).
+ * @param turnNo the turn's key
+ * @returns the parts
+ */
+export function turnParts(turnNo: number): Part[] {
+  return isCommandTurn(turnNo)
+    ? [{ t: 'COMMAND', color: TOKEN.muted }]
+    : [
+        { t: 'TURN', color: TOKEN.muted },
+        { t: ` ${turnNo}`, color: TOKEN.textBright, bold: true }
+      ]
+}
+
+/** One count on the head card's stats row (8.2): its number in `text` (`no` for none), its words `dim`. */
 export type Stat = { n: number; word: string; color?: string }
 
 /** The head card's facts (8.2). */
@@ -155,17 +170,13 @@ export function headCard(h: Head, width: number): Part[][] {
   const timeColor = h.state === 'live' ? TOKEN.accent : h.state === 'needsYou' ? TOKEN.warn : TOKEN.machineDim
   const stats = h.stats.flatMap((s, i): Part[] => [
     ...(i > 0 ? [sp(4)] : []),
-    { t: String(s.n), color: s.color ?? TOKEN.text },
+    { t: s.n === 0 ? 'no' : String(s.n), color: s.color ?? TOKEN.text },
     s.color === undefined ? dim(` ${s.word}`) : { t: ` ${s.word}`, color: s.color }
   ])
 
   return paneCard(
     [
-      spread(
-        [...pill(h.state), sp(2), { t: 'TURN', color: TOKEN.muted }, { t: ` ${h.turnNo}`, color: TOKEN.textBright, bold: true }],
-        [{ t: h.range, color: TOKEN.machine }],
-        inner
-      ),
+      spread([...pill(h.state), sp(2), ...turnParts(h.turnNo)], [{ t: h.range, color: TOKEN.machine }], inner),
       [{ t: h.summary, color: TOKEN.textBright }],
       sparkline(h.spark, h.failedBuckets),
       spread(stats, [{ t: h.duration, color: timeColor }], inner)

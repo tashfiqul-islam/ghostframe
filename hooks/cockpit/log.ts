@@ -257,7 +257,7 @@ function startTimers($: EngineInterface, isTurn: boolean): void {
  * @param at when its prompt was typed (wall clock, ms); undefined when none was
  * @param cwd the session's folder, where the turn's file changes are read
  */
-export async function logTurnStart($: EngineInterface, turn: string, at: number | undefined, cwd?: string): Promise<void> {
+export async function logTurnStart($: EngineInterface, turn: string, at: number | undefined, cwd?: string, isCommand = false): Promise<void> {
   if (!isOn()) return
 
   const now = await $.clock.now()
@@ -271,7 +271,7 @@ export async function logTurnStart($: EngineInterface, turn: string, at: number 
     await applyRewind($)
     // The turn before keeps its FILES count for its interrupted line (8.3): read before this turn's files start.
     const files = (await readWork($)).files.length
-    await updateLog($, log => newTurn({ ...log, turnNo: lastRemaining(log) }, turn, at, files))
+    await updateLog($, log => newTurn({ ...log, turnNo: lastRemaining(log) }, turn, at, files, isCommand))
     rewound.clear()
     // A typed prompt means the person has moved on: the pin goes (E.45), and the new turn's files are read afresh.
     await setPin($, null, 0)

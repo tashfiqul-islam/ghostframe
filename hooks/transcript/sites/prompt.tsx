@@ -8,7 +8,7 @@ import type { LaunchedAgent, PromptStamp } from '../../../types'
 import { drawAgentNotice, drawTaskNotice, isFallbackRow, isQuietRow, keptAgents, leftCells } from '../../cockpit/left'
 import { readLog } from '../../cockpit/log'
 import { G, layout, ruleWidth } from '../../shared/layout'
-import { dayWord } from '../../shared/look/format'
+import { dayWord, typedAfter } from '../../shared/look/format'
 import { GLYPH } from '../../shared/look/glyphs'
 import { cutTitle } from '../../shared/look/paths'
 import { spineOnly, textCells } from '../../shared/look/spine'
@@ -107,7 +107,7 @@ async function promptOpening($: EngineInterface, row: string, text: string): Pro
   const turnNo =
     stamp === undefined || log === undefined
       ? stamp?.turnNo
-      : (stamp.turnNo ?? (log.startedAt === stamp.at ? log.turnNo : isPendingStart(stamp) ? log.turnNo + 1 : undefined))
+      : (stamp.turnNo ?? (log.startedAt === stamp.at ? log.turnNo : isPendingStart(stamp) ? typedAfter(log.turnNo) : undefined))
   const prev = stamp === undefined ? undefined : list.slice(0, Math.max(0, list.indexOf(stamp))).findLast(p => p.over === undefined || p.turnNo !== undefined)
   // The engine draws a typed prompt's row when it is submitted, before its turn starts: a turn about to start is live.
   const isLiveNow = log !== undefined && ((log.isTurnRunning && turnNo === log.turnNo) || (stamp !== undefined && isPendingStart(stamp)))

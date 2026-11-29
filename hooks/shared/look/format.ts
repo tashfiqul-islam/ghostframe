@@ -61,6 +61,42 @@ export function duration(ms: number): string {
  * @param noun the singular, or the singular and the plural
  * @returns the count
  */
+/**
+ * Whether a turn is a slash command's (7.1): it has its own steps and receipt but no number, so the typed turns number
+ * on; its key is the typed turn's before it and a fraction, `1.01`, so it sorts in its place.
+ * @param turnNo the turn's key
+ * @returns whether it is
+ */
+export const isCommandTurn = (turnNo: number): boolean => !Number.isInteger(turnNo)
+
+/** The number the next typed turn takes: the one after the last typed turn, whatever commands ran since (7.1). */
+export const typedAfter = (turnNo: number): number => Math.floor(turnNo) + 1
+
+/**
+ * The key a slash command's turn takes (7.1): the typed turn's before it and the next hundredth, `1.01`, `1.02`.
+ * shortcut: past 99 commands between two typed turns they share the last key; give commands a counter of their own
+ * if that is ever seen.
+ */
+export const commandAfter = (turnNo: number): number => {
+  const typed = Math.floor(turnNo)
+
+  return typed + Math.min(99, Math.round((turnNo - typed) * 100) + 1) / 100
+}
+
+/**
+ * How a row names a turn: `turn 7`, or `the command` for a slash command's.
+ * @param turnNo the turn's key
+ * @returns its name
+ */
+export const turnName = (turnNo: number): string => (isCommandTurn(turnNo) ? 'the command' : `turn ${turnNo}`)
+
+/**
+ * A turn's label in capitals: `TURN 7`, or `COMMAND` for a slash command's, which has no number.
+ * @param turnNo the turn's key
+ * @returns the label
+ */
+export const turnLabel = (turnNo: number): string => (isCommandTurn(turnNo) ? 'COMMAND' : `TURN ${turnNo}`)
+
 export function count(n: number, noun: string | readonly [string, string]): string {
   const [one, many] = typeof noun === 'string' ? [noun, `${noun}s`] : noun
 

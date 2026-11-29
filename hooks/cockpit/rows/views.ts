@@ -3,13 +3,13 @@
 import { dim, kindCell, sp, TONE } from '../../shared/look/bits'
 import type { Tone } from '../../shared/look/bits'
 import type { Part } from '../../shared/parts'
-import { count, duration } from '../../shared/look/format'
+import { count, duration, turnLabel, turnName } from '../../shared/look/format'
 import { GLYPH, superscript } from '../../shared/look/glyphs'
 import { TOKEN } from '../../shared/look/palette'
 import { cutPath, cutTitle, splitPath } from '../../shared/look/paths'
 import { widthOf } from '../../shared/look/width'
 import { isOffProject } from '../../shared/url'
-import { drawerRows, fit, keyParts, paneCard, pill, selected, spread } from './pane'
+import { drawerRows, fit, keyParts, paneCard, pill, selected, spread, turnParts } from './pane'
 
 /** A kind word in its 6 cells, a space after one that fills them (`search`, `failed`). */
 
@@ -159,7 +159,7 @@ export function filesView(
 }
 
 /** The baseline line (8.5): the diff is the file at the turn's start against now. */
-const baselineOf = (turnNo: number): string => `turn ${turnNo} · against the start of the turn`
+const baselineOf = (turnNo: number): string => `${turnName(turnNo)} · against the start of the turn`
 
 /** Said on the baseline line when a file's diff and the turn's own steps disagree: something else changed it too. */
 const OUTSIDE = ' · changed outside it too'
@@ -203,10 +203,7 @@ export function diffView(
     ...(dels > 0 ? [{ t: `${adds > 0 ? ' ' : ''}${GLYPH.minus}${dels}`, color: TOKEN.err }] : []),
     dim(`  ·  ${count(hunks, 'hunk')}`)
   ]
-  const rows: Part[][] = [
-    spread([sp(2), ...pathParts(path, width - 24)], [...counts, sp(width - 71)], width),
-    [sp(2), dim(`turn ${turnNo} · against the start of the turn`)]
-  ]
+  const rows: Part[][] = [spread([sp(2), ...pathParts(path, width - 24)], [...counts, sp(width - 71)], width), [sp(2), dim(baselineOf(turnNo))]]
   let oldNo = 0
   let newNo = 0
 
@@ -327,7 +324,7 @@ export function todoView(items: readonly TodoRow[], turnNo: number, width: numbe
   return [
     ...paneCard(
       [
-        spread([{ t: `${done} of ${items.length} done`, color: TOKEN.text }], [dim(`turn ${turnNo}`)], width - 3),
+        spread([{ t: `${done} of ${items.length} done`, color: TOKEN.text }], [dim(turnName(turnNo))], width - 3),
         [
           { t: GLYPH.bar.repeat(lit), color: TOKEN.ok },
           { t: GLYPH.bar.repeat(cells - lit), color: TOKEN.hairline }
@@ -442,7 +439,7 @@ export function agentHead(name: string, state: string, steps: number, files: num
           { t: String(files), color: TOKEN.text },
           dim(files === 1 ? ' file' : ' files')
         ],
-        [dim(`from turn ${turnNo}`)],
+        [dim(`from ${turnName(turnNo)}`)],
         width - 3
       )
     ],
@@ -504,7 +501,7 @@ export function stepRow(s: StepRow, width: number): Part[] {
 export function allStepsView(turnNo: number, total: number, failed: number, steps: readonly StepRow[], above: number, width: number): Part[][] {
   const rows: Part[][] = [
     spread(
-      [sp(2), { t: `ALL STEPS · TURN ${turnNo}`, color: TOKEN.muted, bold: true }],
+      [sp(2), { t: `ALL STEPS · ${turnLabel(turnNo)}`, color: TOKEN.muted, bold: true }],
       [dim(count(total, 'step')), ...(failed > 0 ? [dim(` · ${failed} failed`)] : []), sp(width - 71)],
       width
     ),
@@ -552,21 +549,12 @@ export function pinnedHead(
   return paneCard(
     [
       spread(
-        [...pill(state), sp(2), { t: 'TURN', color: TOKEN.muted }, { t: ` ${live.turnNo}`, color: TOKEN.textBright, bold: true }, sp(3), dim(live.said)],
+        [...pill(state), sp(2), ...turnParts(live.turnNo), sp(3), dim(live.said)],
         [{ t: live.time, color: state === 'live' ? TOKEN.accent : TOKEN.machineDim }],
         width - 3
       ),
       [],
-      spread(
-        [
-          { t: 'PINNED', color: TOKEN.muted, bold: true },
-          sp(2),
-          { t: 'TURN', color: TOKEN.muted },
-          { t: ` ${pinned.turnNo}`, color: TOKEN.textBright, bold: true }
-        ],
-        [{ t: pinned.range, color: TOKEN.machine }],
-        width - 3
-      ),
+      spread([{ t: 'PINNED', color: TOKEN.muted, bold: true }, sp(2), ...turnParts(pinned.turnNo)], [{ t: pinned.range, color: TOKEN.machine }], width - 3),
       [{ t: pinned.summary, color: TOKEN.textBright }]
     ],
     width
@@ -585,8 +573,7 @@ export function interruptedRow(turnNo: number, said: string, clock: string, widt
   return spread(
     [
       sp(2),
-      { t: 'TURN', color: TOKEN.muted },
-      { t: ` ${turnNo}`, color: TOKEN.textBright },
+      ...turnParts(turnNo).map(p => ({ ...p, bold: false })),
       sp(3),
       { t: `${GLYPH.interrupted} INTERRUPTED`, color: TOKEN.muted, bold: true },
       dim(` ${said}`)
@@ -648,7 +635,7 @@ export function inspectorRows(
     [sp(2), { t: GLYPH.edgeTop.repeat(inner), color: TOKEN.paneCard }],
     on(
       spread(
-        [{ t: `STEPS · TURN ${turnNo}`, color: TOKEN.muted, bold: true }],
+        [{ t: `STEPS · ${turnLabel(turnNo)}`, color: TOKEN.muted, bold: true }],
         [dim(`${count(total, 'step')}${failed > 0 ? ` · ${failed} failed` : ''}`), sp(1)],
         inner - 1
       )

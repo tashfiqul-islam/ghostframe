@@ -384,7 +384,7 @@ async function commanded($: Engine, clock: Clock, n: number) {
   clock.now += 60_000
 }
 
-test('7.14: a slash command`s turn is its own: it takes the next number, and its steps are its, not the turn before`s', ON, async ($, on) => {
+test('7.1: a slash command`s turn is its own, with no number: its steps are its, and the typed turns number on', ON, async ($, on) => {
   const clock = { now: T0 }
   engine(on, clock, new Map())
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
@@ -392,18 +392,25 @@ test('7.14: a slash command`s turn is its own: it takes the next number, and its
 
   await typed($, clock, 1)
   await commanded($, clock, 2)
+
+  // The command's turn in the pane: `COMMAND`, its own step, no `TURN 2`.
+  const pane = await $.ui.mount(PANE)
+  const head = (await pane.findAll({ type: 'Text' })).map(t => t.text).filter(t => !t.includes('\n'))
+  await pane.unmount()
+  expect(head.some(r => /✓ DONE ▌ {2}COMMAND\b/.test(r))).toBe(true)
+  expect(head.some(r => /TURN 2\b/.test(r))).toBe(false)
+  expect(head.some(r => /^ {2}1 step\b/.test(r))).toBe(true)
+
   await typed($, clock, 3)
 
-  // Turn 2 is the command's: its own call only; turn 1 keeps its own.
+  // The typed prompt after it is turn 2, and its steps are its own; turn 1 keeps its own.
+  const rule = (await rowsOf($, promptRow('u3', 'prompt 3')))[0] ?? ''
+  expect(rule).toMatch(/◆  TURN 2\b/)
   const two = ((await $.command.run(steps('2 all') as never)) as { text?: string }).text ?? ''
-  expect(two).toContain('echo greet 2')
-  expect(two).not.toMatch(/echo [13]\b/)
+  expect(two).toContain('echo 3')
+  expect(two).not.toMatch(/echo (greet|1)\b/)
   const one = ((await $.command.run(steps('1 all') as never)) as { text?: string }).text ?? ''
   expect(one).not.toContain('echo greet')
-
-  // The typed prompt after it takes the number after it.
-  const rule = (await rowsOf($, promptRow('u3', 'prompt 3')))[0] ?? ''
-  expect(rule).toMatch(/◆  TURN 3\b/)
 })
 
 test('7.14: a local command that starts no turn claims no number: an agent`s report after it still carries on the typed turn', ON, async ($, on) => {
