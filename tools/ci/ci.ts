@@ -840,8 +840,14 @@ if (import.meta.main) {
         }))
         const labelsRaw = field(got, 'labels')
         const has = Array.isArray(labelsRaw) ? labelsRaw.map(l => text(field(l, 'name'))) : []
-        // oxlint-disable-next-line eslint/no-await-in-loop -- as above
-        const wanted = labelsFor({ title: await titleOf(text(field(got, 'title'))), files }, config)
+        // A bot (release-please, Dependabot) is not a User; its pull request is skipped, and loses any labeller label.
+        const author = field(got, 'user')
+        const isBot = text(field(author, 'type')) !== 'User'
+        const wanted = labelsFor(
+          // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+          { title: await titleOf(text(field(got, 'title'))), files, body: text(field(got, 'body')), isBot },
+          config
+        )
         const change = labelChange(has, wanted, config)
 
         if (change.add.length > 0) gh(['api', '--method', 'POST', `repos/${repo}/issues/${n}/labels`, '--input', '-'], JSON.stringify({ labels: change.add }))
@@ -851,9 +857,7 @@ if (import.meta.main) {
         )
 
         // The author, assigned once, when the pull request opens; never a bot.
-        const author = field(got, 'user')
-
-        if (!isAll && args.includes('--assign') && text(field(author, 'type')) === 'User') {
+        if (!isAll && args.includes('--assign') && !isBot) {
           gh(['api', '--method', 'POST', `repos/${repo}/issues/${n}/assignees`, '--input', '-'], JSON.stringify({ assignees: [text(field(author, 'login'))] }))
           console.log(`#${n}: assigned to ${text(field(author, 'login'))}`)
         }

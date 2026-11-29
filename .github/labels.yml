@@ -41,6 +41,7 @@ groups:
       - { name: 'scope: tooling', color: 'b392f0', description: 'Developer tools' }
       - { name: 'scope: cockpit', color: 'c5a3f5', description: 'Cockpit, the pane and the transcript' }
       - { name: 'scope: statusline', color: 'd8c6fb', description: 'The status line' }
+      - { name: 'scope: site', color: 'e6dcfd', description: 'The website' }
 
   size:
     # From the lines changed (added and removed), generated files and lockfiles left out.
@@ -54,11 +55,11 @@ groups:
 
   risk:
     # At most one of these, and only when it applies: breaking from a "!" in the title, needs: maintainer from what it
-    # touches. A pull request that is both carries both.
+    # touches or a one-way door. A pull request that is both carries both.
     prefixes: ['needs: ']
     labels:
       - { name: 'breaking', color: 'b60205', description: 'A breaking change: "!" in the title' }
-      - { name: 'needs: maintainer', color: 'e99695', description: 'Touches visuals, security, releases, workflows, rulesets or agent settings' }
+      - { name: 'needs: maintainer', color: 'e99695', description: 'Touches releases, workflows, rulesets, agent settings or security code, or is one-way' }
 
 # Groups that are gone: the sync deletes their labels from the repo and the labeller takes them off pull requests.
 # The areas a change touches are CI's own (tools/ci/map.ts), and the PR comment already says what changed.
@@ -82,29 +83,30 @@ size:
     - 'CHANGELOG.md'
     - 'docs/development/releases/**'
 
-# What needs a maintainer's eye: any of these areas, or a file under any of these paths.
+# What needs a maintainer's eye: a file under any of these paths, or a body whose Merge Danger says one-way. A visual
+# change alone does not: its screenshots are already required in the pull request.
 maintainer:
-  areas: ['workflows', 'nightly', 'ci-workflow', 'settings']
   paths:
-    # Visuals: what Cockpit and the status line look like.
-    - 'hooks/shared/look/**'
-    - 'hooks/cockpit/rows/**'
-    - 'statusline/look/**'
-    - 'docs/design/**'
-    # Security and releases.
-    - 'SECURITY.md'
+    # Releases: release-please, the released manifests and the Dist build (the Dist job is a workflow, below).
     - 'release-please-config.json'
     - '.release-please-manifest.json'
     - '.claude-plugin/**'
+    - 'tools/dist/**'
     # Workflows and rulesets.
     - '.github/workflows/**'
     - '.github/actions/**'
     - '.github/rulesets/**'
     - '.github/CODEOWNERS'
-    # Agent settings.
+    # Agent settings and hooks.
+    - '.claude/**'
+    - '.agents/**'
     - 'AGENTS.md'
     - '**/AGENTS.md'
     - 'CLAUDE.md'
     - '**/CLAUDE.md'
-    - '.claude/**'
-    - '.agents/**'
+    # Security-sensitive code: the path guards, shell quoting and the secret detector (SECURITY.md, T2, T3, T4, T7).
+    - 'hooks/shared/url.ts'
+    - 'hooks/cockpit/work.ts'
+    - 'statusline/io.ts'
+    - 'hooks/statusline/settings.ts'
+    - 'hooks/transcript/rows/secret.ts'

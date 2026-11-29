@@ -1,16 +1,14 @@
 // The PR labeller (docs/development/ci.md, "Labels"): the labels a pull request should carry, at most four (its type,
 // scope and size, and a risk label only when one applies), worked out from its title and its files, and the change from
 // the labels it has. The label set is `.github/labels.yml`; the title is read by commitlint's own parser and config
-// (tools/commitlint.config.ts), the files by CI's map (map.ts) for what needs a maintainer, so neither is written twice.
-// The labeller adds and removes only the labels of the file's groups and of its retired ones: any other label, set by
-// hand or by a bot, is never touched.
+// (tools/commitlint.config.ts), so it is not written twice. The labeller adds and removes only the labels of the file's
+// groups and of its retired ones: any other label, set by hand or by a bot, is never touched. A bot's pull request
+// (release-please, Dependabot) gets none of its labels.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import load from '@commitlint/load'
 import { parse } from '@commitlint/parse'
-
-import { planOf } from './map'
 
 /** One label, as the file and GitHub's API spell it. */
 export type Label = { name: string; color: string; description: string }
@@ -27,14 +25,17 @@ export type LabelConfig = {
   /** The prefixes of groups that are gone: their labels are deleted and taken off. */
   retired: string[]
   size: { thresholds: { label: string; below?: number }[]; exclude: string[] }
-  maintainer: { areas: string[]; paths: string[] }
+  maintainer: { paths: string[] }
 }
 
 /** A title as commitlint reads it: its type and scope (null when it has none), and whether a "!" marks it breaking. */
 export type Title = { type: string | null; scope: string | null; isBreaking: boolean }
 
-/** What the labeller reads of a pull request. */
-export type PullRequest = { title: Title; files: { path: string; additions: number; deletions: number }[] }
+/** What the labeller reads of a pull request: its title, files and body, and whether a bot opened it. */
+export type PullRequest = { title: Title; files: { path: string; additions: number; deletions: number }[]; body: string; isBot: boolean }
+
+/** The PR template's Merge Danger door, when it says one-way (`**Door:** one-way`); its placeholder is not one. */
+const ONE_WAY = /^\s*\*{0,2}Door:\*{0,2}\s*one-way\b/im
 
 const REPO = join(import.meta.dirname, '..', '..')
 
@@ -110,7 +111,7 @@ export function labelConfigOf(text: string = readFileSync(join(REPO, '.github', 
     groups,
     retired: stringsOf(retired['prefixes'], 'retired.prefixes'),
     size: { thresholds, exclude: stringsOf(size['exclude'], 'size.exclude') },
-    maintainer: { areas: stringsOf(maintainer['areas'], 'maintainer.areas'), paths: stringsOf(maintainer['paths'], 'maintainer.paths') }
+    maintainer: { paths: stringsOf(maintainer['paths'], 'maintainer.paths') }
   }
 }
 
@@ -150,18 +151,19 @@ export function linesOf(pr: Pick<PullRequest, 'files'>, exclude: readonly string
 }
 
 /**
- * The labels a pull request should carry, from its title and files: its type, scope and size, and its risk labels.
+ * The labels a pull request should carry, from its title, files and body: its type, scope and size, and its risk
+ * labels. A bot's pull request carries none, so labelling it takes off any it has.
  * @param pr the pull request
  * @param config the label set
  * @returns the labels, by name
  */
 export function labelsFor(pr: PullRequest, config: LabelConfig): string[] {
+  if (pr.isBot) return []
   const known = new Set(GROUP_IDS.flatMap(id => config.groups[id].labels.map(l => l.name)))
-  const plan = planOf(pr.files.map(f => f.path))
   const lines = linesOf(pr, config.size.exclude)
   const size = config.size.thresholds.find(t => t.below === undefined || lines < t.below)?.label
   const paths = config.maintainer.paths.map(p => new Bun.Glob(p))
-  const isMaintainers = plan.areas.some(a => config.maintainer.areas.includes(a)) || pr.files.some(f => paths.some(g => g.match(f.path)))
+  const isMaintainers = pr.files.some(f => paths.some(g => g.match(f.path))) || ONE_WAY.test(pr.body)
   // One scope label: the title's first scope, so a scope list (`a,b`) never adds more.
   const scope = pr.title.scope?.split(/[,/]/)[0]?.trim()
   const wanted = [
@@ -262,6 +264,9 @@ export async function labelProblems(config: LabelConfig): Promise<string[]> {
 /** A self-test's files, each changing `lines` lines. */
 const files = (paths: string[], lines = 1) => paths.map(path => ({ path, additions: lines, deletions: 0 }))
 
+/** A self-test's pull request, by a person unless it says otherwise. */
+const prOf = (title: Title, paths: string[], lines = 1, body = ''): PullRequest => ({ title, files: files(paths, lines), body, isBot: false })
+
 /** The module's own checks, run by `bun tools/ci/ci.ts --self-test`. */
 export async function selfTest(eq: (a: unknown, b: unknown, what: string) => void): Promise<void> {
   const config = labelConfigOf()
@@ -270,24 +275,71 @@ export async function selfTest(eq: (a: unknown, b: unknown, what: string) => voi
   eq(await titleOf('feat(cockpit)!: a new pane'), { type: 'feat', scope: 'cockpit', isBreaking: true }, 'title: type, scope and "!"')
   eq(await titleOf('docs: words'), { type: 'docs', scope: null, isBreaking: false }, 'title: no scope')
 
-  const feat = labelsFor({ title: { type: 'feat', scope: 'cockpit', isBreaking: false }, files: files(['hooks/cockpit/pane.tsx'], 60) }, config)
+  const feat = labelsFor(prOf({ type: 'feat', scope: 'cockpit', isBreaking: false }, ['hooks/cockpit/pane.tsx'], 60), config)
   eq(feat, ['type: feat', 'scope: cockpit', 'size: M'], 'labels: a feat in cockpit, no risk')
 
-  const docs = labelsFor({ title: { type: 'docs', scope: 'docs', isBreaking: false }, files: files(['docs/guide/configuration.md'], 3) }, config)
+  const docs = labelsFor(prOf({ type: 'docs', scope: 'docs', isBreaking: false }, ['docs/guide/configuration.md'], 3), config)
   eq(docs, ['type: docs', 'scope: docs', 'size: XS'], 'labels: docs only')
 
-  const workflow = labelsFor({ title: { type: 'ci', scope: 'ci', isBreaking: false }, files: files(['.github/workflows/canary.yml'], 20) }, config)
+  const workflow = labelsFor(prOf({ type: 'ci', scope: 'ci', isBreaking: false }, ['.github/workflows/canary.yml'], 20), config)
   eq(workflow, ['type: ci', 'scope: ci', 'size: S', 'needs: maintainer'], 'labels: a workflow change, one risk label')
 
-  const breaking = labelsFor({ title: { type: 'fix', scope: null, isBreaking: true }, files: files(['hooks/shared/held.ts'], 600) }, config)
+  const breaking = labelsFor(prOf({ type: 'fix', scope: null, isBreaking: true }, ['hooks/shared/held.ts'], 600), config)
   eq(breaking, ['type: fix', 'size: XL', 'breaking'], 'labels: "!" is breaking; 600 lines is XL; no scope, no scope label')
 
-  const both = labelsFor({ title: { type: 'feat', scope: 'ci,docs', isBreaking: true }, files: files(['.github/workflows/ci.yml', 'docs/a.md'], 5) }, config)
+  const both = labelsFor(prOf({ type: 'feat', scope: 'ci,docs', isBreaking: true }, ['.github/workflows/ci.yml', 'docs/a.md'], 5), config)
   eq(both, ['type: feat', 'scope: ci', 'size: S', 'breaking', 'needs: maintainer'], 'labels: both risks, the one case of five; one scope from a list')
   eq(
     [feat, docs, workflow, breaking].every(l => l.length <= 4),
     true,
     'labels: at most four but for both risks'
+  )
+
+  // needs: maintainer, case by case: what it touches, or a one-way door in the body; a visual change alone never.
+  const fix = { type: 'fix', scope: null, isBreaking: false }
+  const needs = (pr: PullRequest) => labelsFor(pr, config).includes('needs: maintainer')
+  for (const [path, why] of [
+    ['release-please-config.json', 'release-please'],
+    ['.release-please-manifest.json', "release-please's manifest"],
+    ['.claude-plugin/plugin.json', 'the released manifest'],
+    ['tools/dist/build.ts', 'the Dist build'],
+    ['.github/workflows/release.yml', 'the Dist job'],
+    ['.github/actions/setup/action.yml', 'an action'],
+    ['.github/rulesets/main.json', 'a ruleset'],
+    ['.github/CODEOWNERS', 'code owners'],
+    ['.claude/settings.json', 'agent settings'],
+    ['.claude/hooks/check.sh', 'an agent hook'],
+    ['AGENTS.md', 'agent instructions'],
+    ['hooks/shared/url.ts', 'the project path guard'],
+    ['hooks/cockpit/work.ts', "the file reads' guard and git's argument lists"],
+    ['statusline/io.ts', "the status line's cache guards"],
+    ['hooks/statusline/settings.ts', 'shell quoting in settings.json'],
+    ['hooks/transcript/rows/secret.ts', 'the secret detector']
+  ]) {
+    eq(needs(prOf(fix, [path ?? ''])), true, `needs: maintainer: ${why}`)
+  }
+  eq(
+    labelsFor(
+      prOf({ type: 'feat', scope: 'cockpit', isBreaking: false }, ['hooks/cockpit/rows/turn.tsx', 'hooks/shared/look/glyphs.ts', 'docs/design/cockpit.md'], 40),
+      config
+    ),
+    ['type: feat', 'scope: cockpit', 'size: M'],
+    'needs: maintainer: a Cockpit visual change alone gets none'
+  )
+  eq(needs(prOf(fix, ['statusline/look/bar.ts'])), false, 'needs: maintainer: a status line visual change alone gets none')
+  eq(needs(prOf(fix, ['docs/a.md'], 1, '## Merge Danger\n\n**Door:** one-way\n\nDeletes the cache.')), true, 'needs: maintainer: a one-way door')
+  eq(needs(prOf(fix, ['docs/a.md'], 1, '## Merge Danger\n\n**Door:** two-way')), false, 'needs: maintainer: a two-way door is not')
+  eq(needs(prOf(fix, ['docs/a.md'], 1, '**Door:** <one-way or two-way>')), false, "needs: maintainer: the template's placeholder is not a door")
+
+  eq(
+    labelsFor(prOf({ type: 'docs', scope: 'site', isBreaking: false }, ['site/index.html'], 3), config),
+    ['type: docs', 'scope: site', 'size: XS'],
+    'labels: the website has its scope'
+  )
+  eq(
+    labelsFor({ ...prOf({ type: 'chore', scope: 'release', isBreaking: false }, ['.release-please-manifest.json']), isBot: true }, config),
+    [],
+    "labels: a bot's pull request (release-please, Dependabot) gets none, so its labeller labels come off"
   )
 
   eq(linesOf({ files: [...files(['tools/bun.lock'], 900), ...files(['tools/ci/ci.ts'], 4)] }, config.size.exclude), 4, 'size: a lockfile is not counted')
