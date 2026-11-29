@@ -76,6 +76,12 @@ const [first, second] = notFoundLines
             </div>
             <span class="readout" data-frame-readout={notFound.readout}>{readout}</span>
           </div>
+          <i class="row-ticks"></i>
+          <div class="rows" data-stage-rows>
+            {Array.from({ length: 8 }, (_, n) => (
+              <i>{5 * (n + 1)}</i>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -295,6 +301,31 @@ const [first, second] = notFoundLines
     top: 464px;
     padding: var(--pad-readout);
     background: var(--bg);
+  }
+  /* The stage's own row ruler (the page's is left out): a tick every row at x 76 to 80, and a numeral every 5 rows,
+     right-aligned in 16 px at x 56, the first 82 px down (the artboard's 178). Tick patterns take Border (stack.md). */
+  .row-ticks {
+    position: absolute;
+    left: 76px;
+    top: 0;
+    width: 4px;
+    height: 704px;
+    background: repeating-linear-gradient(180deg, var(--line-2) 0 1px, transparent 1px var(--cell-h));
+  }
+  .rows {
+    position: absolute;
+    left: 56px;
+    top: 82px;
+    display: flex;
+    flex-direction: column;
+    gap: calc(5 * var(--cell-h) - 13px);
+    width: 16px;
+    font: var(--weight-mono) 9px / 13px var(--mono);
+    color: var(--text-3);
+    text-align: right;
+  }
+  .rows i {
+    font-style: normal;
   }
   /* The way home, on the stage at the artboard's (1248, 336), drawn whole over the frame's edge. It sits outside the
      scaled stage so that below 1024 it can take the column at full size. */

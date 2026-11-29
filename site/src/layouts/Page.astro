@@ -6,6 +6,8 @@ interface Props {
   current?: NavKey
   /** False leaves out the page overlay (scanlines and vignette): the NotFound artboard draws neither. */
   fx?: boolean
+  /** False leaves out the row ruler and its edge lines: the NotFound artboard numbers its own stage rows instead. */
+  rows?: boolean
 }
 import '../styles/tokens.css'
 import '../styles/fonts.css'
@@ -16,7 +18,7 @@ import Footer from '../footer/Footer.astro'
 import { setMotion } from '../motion/head'
 import { words, type NavKey } from '../content/words'
 import { origin } from '../site'
-const { title, description, current, fx = true } = Astro.props
+const { title, description, current, fx = true, rows = true } = Astro.props
 ---
 
 <html lang="en">
@@ -40,7 +42,7 @@ const { title, description, current, fx = true } = Astro.props
     <Ruler axis="column" />
     <main id="main" tabindex="-1"><slot /></main>
     <Footer />
-    <Ruler axis="row" />
+    {rows && <Ruler axis="row" />}
     {fx && <i class="fx" data-fx aria-hidden="true" />}
   </body>
 </html>

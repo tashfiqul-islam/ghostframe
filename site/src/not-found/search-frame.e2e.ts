@@ -147,6 +147,33 @@ test.describe('the 404', () => {
     await expect(page.locator('[data-fx]')).toHaveCount(1)
   })
 
+  test('at 1440 numbers its stage rows 5 to 40 at x = 56 as the NotFound board does, with no page row ruler or edge lines', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/404.html')
+    await expect(page.locator('[data-ruler="row"]')).toHaveCount(0)
+    await expect(page.locator('[data-edge-lines]')).toHaveCount(0)
+    const stage = await page.locator('[data-search-stage]').boundingBox()
+    if (!stage) throw new Error('the 404 has no search stage')
+    const numerals = await page.locator('[data-stage-rows] i').evaluateAll(list =>
+      list.map(i => {
+        const r = i.getBoundingClientRect()
+        return { text: i.textContent, x: r.x, y: r.y, width: r.width, height: r.height, align: getComputedStyle(i).textAlign }
+      })
+    )
+    // The board's numerals: 16 px boxes, right-aligned, at x 56 and y 178 + 80 n (the stage starts 96 px down).
+    const expected = Array.from({ length: 8 }, (_, n) => ({
+      text: String(5 * (n + 1)),
+      x: stage.x + 56,
+      y: stage.y + 82 + 80 * n,
+      width: 16,
+      height: 13,
+      align: 'right'
+    }))
+    expect(numerals).toEqual(expected)
+    await page.goto('/')
+    await expect(page.locator('[data-ruler="row"]')).toHaveCount(1)
+  })
+
   test('says what happened in the terminal line and the text', async ({ page }) => {
     await page.goto('/404.html')
     const main = page.getByRole('main')
