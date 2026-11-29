@@ -320,7 +320,7 @@ const SPEC = {
 export function registerStatusline(on: On): void {
   on('session.start', { surface: 'terminal' }, async ($, e, next) => {
     try {
-      await $.command.register({ name: COMMAND, description: SPEC.description, isTerminalOnly: true }) // red check, reverted next commit
+      await $.command.register(SPEC)
 
       return next(e)
     } finally {
