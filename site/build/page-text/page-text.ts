@@ -6,13 +6,22 @@
  * `html`'s visible text, tags removed, entities decoded, runs of white space collapsed to one space. The demo is left
  * out unless `demo: 'keep'`: checks of what ghostframe states skip it, checks of every word that ships keep it.
  */
-export function pageText(html: string, options: { demo: 'skip' | 'keep' } = { demo: 'skip' }): string {
-  return decode(read(html, options.demo).text.join('')).replace(/\s+/g, ' ').trim()
+export function pageText(html: string, options: { demo: 'skip' | 'keep'; marked?: 'skip' | 'keep' } = { demo: 'skip' }): string {
+  return decode(read(html, options.demo, options.marked ?? 'keep').text.join(''))
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** The text of each element outside the demo marked `data-fact="name"`, decoded, white space collapsed, in page order. */
+export function pageMarked(html: string, name: string): string[] {
+  return read(html, 'skip', 'keep')
+    .marked.filter(m => m.name === name)
+    .map(m => decode(m.text).replace(/\s+/g, ' ').trim())
 }
 
 /** The text of each `<code>` element outside the demo, decoded and trimmed, in page order. */
 export function pageCode(html: string): string[] {
-  return read(html, 'skip').code.map(c => decode(c).trim())
+  return read(html, 'skip', 'keep').code.map(c => decode(c).trim())
 }
 
 /** Counts an element's depth until its end tag; a void element has no content to count. */
@@ -22,10 +31,15 @@ function within(el: HTMLRewriterTypes.Element, add: (n: number) => void): void {
   el.onEndTag(() => add(-1))
 }
 
-/** One parse of `html`: its text chunks (a space at every tag, as a reader sees a boundary) and each code element's text. */
-function read(html: string, demo: 'skip' | 'keep'): { text: string[]; code: string[] } {
+/**
+ * One parse of `html`: its text chunks (a space at every tag, as a reader sees a boundary), each code element's text
+ * and each `data-fact` element's text. `marked: 'skip'` leaves the marked elements out of `text`.
+ */
+function read(html: string, demo: 'skip' | 'keep', marked: 'skip' | 'keep'): { text: string[]; code: string[]; marked: { name: string; text: string }[] } {
   const text: string[] = []
   const code: string[] = []
+  const found: { name: string; text: string }[] = []
+  let inMarked = 0
   let hidden = 0 // inside <script> or <style>
   let inDemo = 0
   let inCode = 0
@@ -38,6 +52,12 @@ function read(html: string, demo: 'skip' | 'keep'): { text: string[]; code: stri
     })
     .on('script, style', { element: el => within(el, n => (hidden += n)) })
     .on('[data-demo]', { element: el => within(el, n => (inDemo += n)) })
+    .on('[data-fact]', {
+      element(el) {
+        if (inDemo === 0 && inMarked === 0) found.push({ name: el.getAttribute('data-fact')!, text: '' })
+        within(el, n => (inMarked += n))
+      }
+    })
     .on('code', {
       element(el) {
         if (inDemo === 0) code.push('')
@@ -47,12 +67,13 @@ function read(html: string, demo: 'skip' | 'keep'): { text: string[]; code: stri
     .onDocument({
       text(chunk) {
         if (hidden > 0) return
-        if (demo === 'keep' || inDemo === 0) text.push(chunk.text)
+        if ((demo === 'keep' || inDemo === 0) && (marked === 'keep' || inMarked === 0)) text.push(chunk.text)
+        if (inMarked > 0 && inDemo === 0) found[found.length - 1]!.text += chunk.text
         if (inCode > 0 && inDemo === 0) code[code.length - 1] += chunk.text
       }
     })
     .transform(html)
-  return { text, code }
+  return { text, code, marked: found }
 }
 
 function decode(s: string): string {

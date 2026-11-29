@@ -69,6 +69,13 @@ describe('checkSite', () => {
     ])
   })
 
+  test('names a literal runtime in llms.txt, which is read as a page', () => {
+    const site = siteWith({ ...clean, 'dist/llms.txt': '# ghostframe\n\nThe status line needs Node 22.3 or newer.\n' })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/llms.txt: "Node" names a runtime outside a data-fact="status-line-needs" element; the README says the status line needs "Bun"'
+    ])
+  })
+
   test('names an internal name inside the demo too: the demo is a story, but its words still ship', () => {
     const site = siteWith({ ...clean, 'dist/index.html': '<section data-demo><pre>Cockpit v8 plays</pre></section>' })
     expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])

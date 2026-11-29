@@ -104,6 +104,29 @@ describe('readFacts, eye thresholds', () => {
   })
 })
 
+describe('readFacts, what the status line needs', () => {
+  test('reads it from the README sentence, Markdown links reduced to their text', () => {
+    expect(readFacts(fixture).statusLineNeeds).toBe('Bun')
+  })
+
+  test('reads the longer form across the line break', () => {
+    const root = repoWith(r =>
+      writeFileSync(
+        join(r, 'README.md'),
+        '`/plugin install ghostframe@ghostframe`\n\nThe third command adds the status line; it needs\n[Bun](https://bun.sh) or [Node](https://nodejs.org) 22.3 or newer, nothing else does:\n'
+      )
+    )
+    expect(readFacts(root).statusLineNeeds).toBe('Bun or Node 22.3 or newer')
+  })
+
+  test('fails, naming the file, when the README no longer says it', () => {
+    const root = repoWith(r => writeFileSync(join(r, 'README.md'), '`/plugin install ghostframe@ghostframe`\n\nThe status line needs Bun.\n'))
+    expect(() => readFacts(root)).toThrow(
+      'fact "statusLineNeeds": README.md has no sentence "The third command adds the status line; it needs ..., nothing else does"'
+    )
+  })
+})
+
 describe('checkFacts', () => {
   const facts = readFacts(fixture)
 
@@ -118,6 +141,26 @@ describe('checkFacts', () => {
 
   test('ignores the demo, whose scripted session is not a statement about ghostframe', () => {
     expect(checkFacts('<section data-demo><pre>CI was on Bun 1.4.1</pre></section><p>v1.0.0</p>', facts)).toEqual([])
+  })
+
+  test('passes a marked element that holds exactly what the README says the status line needs', () => {
+    expect(checkFacts('<p>It needs <span data-fact="status-line-needs">Bun</span>.</p>', facts)).toEqual([])
+  })
+
+  test('names a marked element that disagrees with the README', () => {
+    expect(checkFacts('<p><span data-fact="status-line-needs">Bun or Node 22.3 or newer</span></p>', facts)).toEqual([
+      'status-line-needs says "Bun or Node 22.3 or newer", the README says "Bun"'
+    ])
+  })
+
+  test.each(['Bun', 'Node', 'Node.js', 'Deno'])('names %s written outside the marked element', runtime => {
+    expect(checkFacts(`<p>The status line needs ${runtime}.</p>`, facts)).toEqual([
+      `"${runtime}" names a runtime outside a data-fact="status-line-needs" element; the README says the status line needs "Bun"`
+    ])
+  })
+
+  test('leaves the demo and lower-case words alone', () => {
+    expect(checkFacts('<section data-demo><pre>bun test, Bun 1.4</pre></section><p>a node in a tree</p>', facts)).toEqual([])
   })
 
   test('names a command the README does not give', () => {

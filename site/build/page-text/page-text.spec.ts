@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { pageCode, pageText } from './page-text'
+import { pageCode, pageMarked, pageText } from './page-text'
 
 describe('pageText', () => {
   test('is what a reader sees: tags gone, entities decoded', () => {
@@ -20,6 +20,22 @@ describe('pageText', () => {
 
   test('leaves out the whole demo, a nested section inside it included', () => {
     expect(pageText('<section data-demo><section><p>a</p></section><pre>Bun 1.4.1</pre></section><p>v1.0.0</p>')).toBe('v1.0.0')
+  })
+})
+
+describe('pageText, marked elements', () => {
+  const html = '<p>a <span data-fact="x">b <i>c</i></span> d</p>'
+
+  test('keeps them by default and leaves them out on request', () => {
+    expect([pageText(html), pageText(html, { demo: 'skip', marked: 'skip' })]).toEqual(['a b c d', 'a d'])
+  })
+})
+
+describe('pageMarked', () => {
+  test('lists the text of each element marked data-fact="name", collapsed, outside the demo', () => {
+    const html =
+      '<span data-fact="x"> a\n  <b>b</b> </span><span data-fact="y">no</span><section data-demo><i data-fact="x">demo</i></section><i data-fact="x">c</i>'
+    expect(pageMarked(html, 'x')).toEqual(['a b', 'c'])
   })
 })
 

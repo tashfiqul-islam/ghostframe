@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'astro/zod'
-import { pageCode, pageText } from '../page-text/page-text'
+import { pageCode, pageMarked, pageText } from '../page-text/page-text'
 
 export interface Facts {
   version: string
@@ -16,6 +16,8 @@ export interface Facts {
   installCommand: string
   /** The usages (percent) where the eyes turn busy and hot. */
   eyeThresholds: { busy: number; hot: number }
+  /** What the status line needs to run, as the README's sentence says it: "Bun", or "Bun or Node 22.3 or newer". */
+  statusLineNeeds: string
 }
 
 const PLUGIN_JSON = '.claude-plugin/plugin.json'
@@ -31,6 +33,10 @@ const command = /(?:^|[\s`])(\/(?:plugin|ghostframe-[\w-]+)(?: [^\s`<]+)*)/gm
 // statusline/render.ts: `const toneOf = (p: number): Tone => (p < 60 ? 'calm' : p < 85 ? 'warm' : 'hot')`
 const STATUS_LINE = 'statusline/render.ts'
 const toneRule = /const toneOf = \(p: number\): Tone => \(p < (\d+) \? 'calm' : p < (\d+) \? 'warm' : 'hot'\)/
+const statusLineNeeds = /The third command adds the status line; it needs\s+([\s\S]+?),\s+nothing else does/
+// A runtime the status line could need, named as a product (case-sensitive: "node" is a tree's, "bun" a roll's).
+const runtime = /\b(?:Node\.js|Node|Bun|Deno)\b/g
+const MARKED = 'status-line-needs'
 const version = /\bv?(\d+\.\d+\.\d+)\b/g
 
 /** The facts of the repository at `root`. Throws a message naming the fact and the file that should hold it. */
@@ -50,6 +56,8 @@ export function readFacts(root: string): Facts {
   if (commands.length === 0) throw new Error('fact "commands": README.md gives no install command')
   const installCommand = commands.find(c => c.startsWith('/plugin install '))
   if (!installCommand) throw new Error('fact "installCommand": README.md gives no /plugin install command')
+  const needs = statusLineNeeds.exec(readme)
+  if (!needs) throw new Error('fact "statusLineNeeds": README.md has no sentence "The third command adds the status line; it needs ..., nothing else does"')
   const tone = toneRule.exec(readFileSync(join(root, STATUS_LINE), 'utf8'))
   if (!tone) throw new Error(`fact "eyeThresholds": ${STATUS_LINE} has no toneOf of the form p < N ? calm : p < M ? warm : hot`)
   return {
@@ -59,7 +67,9 @@ export function readFacts(root: string): Facts {
     claudeCode: { from: bounds[1]!, below: bounds[2]! },
     commands,
     installCommand,
-    eyeThresholds: { busy: Number(tone[1]), hot: Number(tone[2]) }
+    eyeThresholds: { busy: Number(tone[1]), hot: Number(tone[2]) },
+    // The README links each runtime ([Bun](https://bun.sh)); the page shows the words.
+    statusLineNeeds: needs[1]!.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ')
   }
 }
 
@@ -72,5 +82,10 @@ export function checkFacts(html: string, facts: Facts, releaseVersions: string[]
   const findings: string[] = []
   for (const [, v] of pageText(html).matchAll(version)) if (!known.includes(v!)) findings.push(`version ${v} is not a fact (known: ${known.join(', ')})`)
   for (const c of pageCode(html)) if (c.startsWith('/') && !facts.commands.includes(c)) findings.push(`command "${c}" is not in the README`)
+  for (const said of pageMarked(html, MARKED)) {
+    if (said !== facts.statusLineNeeds) findings.push(`${MARKED} says "${said}", the README says "${facts.statusLineNeeds}"`)
+  }
+  for (const [name] of pageText(html, { demo: 'skip', marked: 'skip' }).matchAll(runtime))
+    findings.push(`"${name}" names a runtime outside a data-fact="${MARKED}" element; the README says the status line needs "${facts.statusLineNeeds}"`)
   return findings
 }
