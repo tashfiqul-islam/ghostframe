@@ -1,6 +1,7 @@
 // What counts as a failure (spec 13.1): the failure key (program · subcommand · target), negative answers, and when a
 // later step fixes a failure. Pure: the step log reads these at every settle.
 import { TEST_CMD } from '../../shared/calls/describe'
+import { parseTests } from '../../shared/calls/tests'
 import { stripCd } from '../../shared/look/command'
 import { showPath } from '../../shared/look/paths'
 
@@ -170,8 +171,33 @@ const GATE_SCRIPT = /^(?:check|test|verify)(?::[\w-]+)?$/
 export function isGateCommand(command: string): boolean {
   const stated = firstCommand(stripCd(command).command).replace(PS_ASSIGNMENT, '')
   const [program = '', ...rest] = unwrapped(withoutRedirects(wordsOf(stated)))
+  // A flag's value is no script: `bun run --cwd tools check` runs `check`.
+  const words = rest.filter((w, i) => !isFlag(w) && !(i > 0 && /^--?(?:cwd|prefix|filter|dir|C)$/.test(rest[i - 1] ?? '')))
+  const [verb = '', script = '', ...more] = words
 
-  return /^(?:mise|bun|npm|pnpm|yarn)$/.test(program) && rest.some(w => GATE_SCRIPT.test(w))
+  // `mise run check`; a wrapper task's own script after `--`: `mise run ci:run -- check`.
+  if (program === 'mise') return (verb === 'run' || verb === 'r') && [script, ...more].some(w => GATE_SCRIPT.test(w))
+  // `bun run check`, `npm run test:unit`; `npm test` alone. `bun test <file>` is a test runner, never a gate.
+  if (/^(?:bun|npm|pnpm|yarn)$/.test(program)) return (verb === 'run' && GATE_SCRIPT.test(script)) || (program !== 'bun' && verb === 'test' && script === '')
+
+  return false
+}
+
+/**
+ * Whether a shell step ran a gate that passed (13.1), wherever the gate sits in its chain: `oxfmt …; timeout 900 mise
+ * run check > gate.log; echo exit $?; grep -E "pass$|fail$" gate.log`. The chain's exit says nothing of the gate (the
+ * `echo` makes it 0), so the gate's own summary in the output decides: tests passed and none failing. With no summary
+ * there is no verdict, and the step fixes nothing.
+ * @param command the command as Claude ran it
+ * @param output what it printed
+ * @returns whether it did
+ */
+export function passesGate(command: string, output: string): boolean {
+  if (!statementsOf(stripCd(command).command).some(isGateCommand)) return false
+
+  const summary = parseTests(output)
+
+  return summary !== undefined && summary.failed === 0 && summary.passed > 0
 }
 
 /** A key as the spec writes it (13.1): `bun · test · hooks/width`, `npm · audit ·`, `edit · · tests/width.test.tsx`. */

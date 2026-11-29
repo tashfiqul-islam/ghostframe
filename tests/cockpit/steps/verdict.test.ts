@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { isCheckCommand, negativeAnswer } from '../../../hooks/cockpit/steps/failures'
+import { isCheckCommand, isGateCommand, negativeAnswer } from '../../../hooks/cockpit/steps/failures'
 import { endLaunched, endTurn, failureCounts, newLog, newTurn, noteSaid, receiptOf, settleStep, startStep } from '../../../hooks/cockpit/steps/log'
 import { receiptRow } from '../../../hooks/cockpit/rows/left'
 import { receiptCounts } from '../../../hooks/cockpit/rows/receipt'
@@ -381,4 +381,28 @@ test('13.1: a gate fixes checks only when it passes, and a lint passing fixes no
 
   expect(failedGate.last?.state).toBe('failed')
   expect(lint.last?.state).toBe('failed')
+})
+
+// This session's own turn (the review of #120 to #130), replayed: a gate run inside a chain whose first statement
+// formats the code, its result read from the summary it greps out of its log. The chain itself always exits 0.
+const GATE_CHAIN =
+  'PATH="$PWD/tools/node_modules/.bin:$PATH" oxfmt hooks tests 2>&1 | tail -1; timeout 900 mise run check > gate.log 2>&1; echo exit $?; grep -E "pass$|fail$" gate.log'
+
+test('13.1: a gate inside a chain counts by the summary it prints: 0 failing fixes the earlier red runs, any failing fixes none', () => {
+  const red = bash('cd runs/tl4 && claude plugin test > tl4.log 2>&1; grep -E "pass$|fail$" tl4.log', ok(' 155 pass\n 1 fail'))
+  const passed = endTurn(turn([red, bash(GATE_CHAIN, ok('Finished in 11ms on 320 files\nexit 0\n 974 pass\n 0 fail\n 83 pass\n 0 fail'))]), 0, false, 9_000)
+  const failed = endTurn(turn([red, bash(GATE_CHAIN, ok('Finished in 11ms on 320 files\nexit 1\n 973 pass\n 1 fail'))]), 0, false, 9_000)
+  const unread = endTurn(turn([red, bash(GATE_CHAIN, ok('Finished in 11ms on 320 files\nexit 0'))]), 0, false, 9_000)
+
+  expect(passed.last?.state).toBe('done')
+  expect(failed.last?.state).toBe('failed')
+  // No summary, no verdict: `echo exit $?` makes the chain pass whatever the gate did.
+  expect(unread.last?.state).toBe('failed')
+})
+
+test('13.1: a gate is a task runner`s check or test script, never a test runner given a file', () => {
+  for (const c of ['mise run check', 'mise run ci:run -- check', 'bun run --cwd tools check', 'npm run test:unit', 'npm test', 'timeout 900 mise run check'])
+    expect([c, isGateCommand(c)]).toEqual([c, true])
+  for (const c of ['bun test hooks/b.test.ts', 'timeout 600 bun test hooks/b.test.ts', 'npm test -- hooks/a.test.ts', 'mise run build', 'bun run lint'])
+    expect([c, isGateCommand(c)]).toEqual([c, false])
 })

@@ -6,7 +6,8 @@ import { DENIED } from '../../shared/calls/describe'
 import { levelsOf } from '../../shared/look/trace'
 import { exitOf } from '../../shared/look/words'
 import { parseTests } from '../../shared/calls/tests'
-import { canFail, failureKey, fixes, hookWords, isCheckCommand, isGateCommand, keyOf, keyText, negativeAnswer } from './failures'
+import { shellText } from '../../shared/calls/ships'
+import { canFail, failureKey, fixes, hookWords, isCheckCommand, isGateCommand, keyOf, keyText, negativeAnswer, passesGate } from './failures'
 import { UNLISTED, command, kindOf, rec, subjectOf } from './kinds'
 import { NOT_LOADED, outcomeOf } from './results'
 
@@ -193,7 +194,7 @@ function fixesFailure(t: LogStep, failed: LogStep): boolean {
  * check`), or a test run with no target (`bun test`, `claude plugin test .`). Passing, it fixes every earlier failed
  * check, whatever its runner, its pipe or its folder: a mutation check that failed as intended and was reverted.
  */
-const isGate = (s: LogStep): boolean => (s.kind === 'shell' && isGateCommand(s.subject)) || (s.kind === 'test' && keyOf(s.key).target === '')
+const isGate = (s: LogStep): boolean => s.gate === true || (s.kind === 'shell' && isGateCommand(s.subject)) || (s.kind === 'test' && keyOf(s.key).target === '')
 
 /** Whether a failed step is still open (13.1): a turn failure no later step of the turn fixed. */
 export function isOpen(steps: readonly LogStep[], index: number): boolean {
@@ -388,7 +389,19 @@ export function settleStep(log: StepLog, end: StepEnd): StepLog {
   const { result, mark } = outcomeOf(row.kind, end.tool, end.input, end.outcome, isFix)
 
   // The step is answered; the model is called again: `[ NOW ]` says `waiting` from here.
-  return settled({ ...row, result, mark, isRunning: false, clock, ...(end.outcome.commit === undefined ? {} : { commit: end.outcome.commit }) })
+  // A gate anywhere in its chain, its summary passing: the step fixes the earlier failed checks as a gate (13.1).
+  const isGatePass =
+    mark !== '✕' && (end.tool === 'Bash' || end.tool === 'PowerShell') && passesGate(command(end.input), `${said}\n${shellText(end.outcome.result)}`)
+
+  return settled({
+    ...row,
+    result,
+    mark,
+    isRunning: false,
+    clock,
+    ...(end.outcome.commit === undefined ? {} : { commit: end.outcome.commit }),
+    ...(isGatePass ? { gate: true as const } : {})
+  })
 }
 
 /** Whether an Agent call's record says it only launched its agent, which runs on in the background. */
