@@ -269,7 +269,7 @@ async function loadSteps($: EngineInterface): Promise<StepStamp[]> {
     return joined.list
   } catch (error: unknown) {
     // A write that stopped between its sets: the stamps are lost, and the next write writes every chunk again.
-    $.ui.log(`ghostframe: step stamps not read back, started again: ${String(error)}`, { to: 'debug' })
+    $.ui.log(`cockpit: step stamps not read back, started again: ${String(error)}`, { to: 'debug' })
     stepsWritten = nothingWritten(index.base)
 
     return []
