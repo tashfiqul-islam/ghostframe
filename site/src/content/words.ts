@@ -311,7 +311,8 @@ export const words = {
     exits: 'Ways out',
     home: 'Home',
     found: 'found. take me home',
-    frame: '52 cols · searching',
+    // At 390 the frame is the 390 hero's 36 x 14 cells (no 390 board for the 404; owner, 2026-11-30).
+    frame: { text: '52 cols · searching', short: '36 cols · searching' },
     readout: 'col {col} · row {row}'
   },
   // The status rail's empty state (NotFound artboard; the first line is content.ts `notFound.rail`). The tiles take

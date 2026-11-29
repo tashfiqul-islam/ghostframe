@@ -108,6 +108,19 @@ const whole =
     return { x: 0, y: b.y, width: clipWidth, height: b.height }
   }
 
+/** The band around the first element matching `selector`, with its text selected. */
+const selected =
+  (selector: string) =>
+  async (page: Page, clipWidth: number): Promise<Clip> => {
+    await page.evaluate(sel => {
+      const el = document.querySelector(sel)
+      if (!el) throw new Error(`no ${sel} to select`)
+      getSelection()?.selectAllChildren(el)
+    }, selector)
+    const b = await box(page, selector)
+    return { x: 0, y: b.y - 24, width: clipWidth, height: b.height + 48 }
+  }
+
 /** The artboard's 390 menu panel: the outermost 390 px box around the menu bar of the Nav board. */
 async function menuPanel(page: Page): Promise<Clip> {
   await tall(page)
@@ -188,12 +201,33 @@ function pairs(origin: string): Pair[] {
       site: { url: at('/does-not-exist/'), width: 1440, act: pointerAt(1264, 302, band(0, 900)) },
       ref: { url: ref('NotFound.html'), width: 1440, act: pointerAt(1264, 302, band(0, 900)) }
     },
-    // No 390 board exists for the 404: the reference is the 1440 board in a 390 window, its left 390 px.
+    // No 390 board exists for the 404: the reference is the 1440 board in a 390 window, its left 390 px. The site's
+    // 390 layout is its own (owner, 2026-11-30), shown down to the status rail.
     {
       state: 'not-found',
       width: 390,
-      site: { url: at('/does-not-exist/'), width: 390, act: band(0, 900) },
+      site: { url: at('/does-not-exist/'), width: 390, act: whole('[data-search-board]') },
       ref: { url: ref('NotFound.html'), width: 390, act: band(0, 900) }
+    },
+    // The scaled 1440 stage at 1024 and the 1440 board at rest, its left 1024 px, both untouched by the 390 layout.
+    {
+      state: 'not-found',
+      width: 1024,
+      site: { url: at('/does-not-exist/'), width: 1024, act: band(0, 900) },
+      ref: { url: ref('NotFound.html'), width: 1440, act: band(0, 900) }
+    },
+    {
+      state: 'not-found',
+      width: 1440,
+      site: { url: at('/does-not-exist/'), width: 1440, act: band(0, 900) },
+      ref: { url: ref('NotFound.html'), width: 1440, act: band(0, 900) }
+    },
+    // A paragraph with its text selected (owner, 2026-11-30: a neutral selection), against the 404 board's own words.
+    {
+      state: 'selection',
+      width: 1440,
+      site: { url: at('/does-not-exist/'), width: 1440, act: selected('main p:not([translate])') },
+      ref: { url: ref('NotFound.html'), width: 1440, act: selected('p') }
     }
   ]
   // The release notes' joined filter chips: the walking skeleton's page, drawn here for their outline colour, one of the

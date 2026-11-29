@@ -114,6 +114,20 @@ test.describe('the footer at 390', () => {
   })
 })
 
+test.describe('the footer at 1024', () => {
+  test.use({ viewport: { width: 1024, height: 900 } })
+
+  // Owner, 2026-11-30: the small hero copy's glyph field must not touch the wordmark; --space-5 stays between them.
+  test('keeps --space-5 between the glyph field and the wordmark', async ({ page }) => {
+    await page.goto('/')
+    const space = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-5')))
+    expect(space).toBe(32)
+    const [field, mark] = await Promise.all([footer(page).locator('.hero-copy').boundingBox(), wordmark(page).boundingBox()])
+    if (!field || !mark) throw new Error('the footer has no hero copy or wordmark box')
+    expect(field.y + field.height + space).toBeLessThanOrEqual(mark.y)
+  })
+})
+
 test.describe('the footer caption', () => {
   // No board covers 1024 to 1439, where the column holds fewer than 160 columns: the count shows only from 1440.
   for (const [width, shown] of [

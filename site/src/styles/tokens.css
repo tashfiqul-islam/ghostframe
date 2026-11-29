@@ -215,7 +215,9 @@
   /* The footer (Footer artboard, Page-390-b): the glow 260 px left of the page; the soft light 60 px right of the
      frame's centre and 502 px down the body (460 at 390); the hero copy's field 130 px up, its frame at (102, 65) and
      the mascot 195 px up in it; 2 px between links; the small print's 12 px gaps (10 at 390); the caption's 20 px
-     above and 14 px inside (14 and 12 at 390); at 390 the 20 px above a moved row and a heading's 6 px. */
+     above and 14 px inside (14 and 12 at 390); at 390 the 20 px above a moved row and a heading's 6 px. The hero
+     copy's field is 300 px tall (Footer artboard). */
+  --field-copy-h: 300px;
   --footer-glow-x: -260px;
   --footer-soft-x: 60px;
   --footer-soft-y: 502px;

@@ -8,6 +8,7 @@ const { repository } = siteData().facts
 
 const found = (page: Page) => page.getByRole('link', { name: notFound.found })
 const readout = (page: Page) => page.locator('[data-frame-readout]')
+const narrowReadout = (page: Page) => page.locator('[data-frame-readout-narrow]')
 
 /**
  * Moves the pointer to a point of the NotFound artboard (1440 x 900). The stage starts under the nav band, 96 px down
@@ -19,6 +20,19 @@ async function pointAt(page: Page, x: number, y: number): Promise<void> {
   const k = stage.width / 1440
   await page.mouse.move(stage.x + x * k, stage.y + (y - 96) * k)
 }
+
+/**
+ * Moves the pointer to a point of the 404's 390 stage (below 1024), in its own pixels: there is no 390 board, so the
+ * stage is the 390 hero frame's 36 x 14 cells hunting a ghost lower down a 48 x 32 cell grid, drawn at full size.
+ */
+async function pointAtNarrow(page: Page, x: number, y: number): Promise<void> {
+  const stage = await page.locator('[data-search-stage]').boundingBox()
+  if (!stage) throw new Error('the 404 has no search stage')
+  await page.mouse.move(stage.x + x, stage.y + y)
+}
+
+/** The 390 stage's ghost, at its centre: the frame centres on the pointer, so this finds it. */
+const NARROW_GHOST = { x: 288, y: 390 }
 
 const readoutOf = (col: number, row: number) => notFound.readout.replace('{col}', String(col)).replace('{row}', String(row))
 
@@ -85,7 +99,7 @@ test.describe('the search frame', () => {
       await expect(found(page)).toBeHidden()
       // Scroll first: a scroll under a still mouse moves the frame too, and focus would scroll the link into view.
       await page.locator('[data-found-link]').evaluate(link => link.scrollIntoView({ block: 'center' }))
-      await pointAt(page, 1144, 304)
+      await pointAtNarrow(page, NARROW_GHOST.x, NARROW_GHOST.y)
       await expect(found(page)).toBeVisible()
       await expect(found(page)).toHaveAttribute('tabindex', '0')
       const box = await found(page).boundingBox()
@@ -96,6 +110,96 @@ test.describe('the search frame', () => {
       await expect(found(page)).toBeFocused()
     })
   }
+
+  test.describe('at 390 the 404 draws a real layout', () => {
+    test.use({ viewport: { width: 390, height: 844 } })
+
+    test('with no stage scaled down and no text under 11 px', async ({ page }) => {
+      await page.goto('/404.html')
+      const scaled = await page.locator('[data-search-board]').evaluate(board =>
+        [board, ...board.querySelectorAll('*')].flatMap(el => {
+          const { transform, scale } = getComputedStyle(el)
+          const m = transform === 'none' ? null : new DOMMatrixReadOnly(transform)
+          const sx = m ? Math.hypot(m.a, m.b) : 1
+          const sy = m ? Math.hypot(m.c, m.d) : 1
+          const s = scale === 'none' ? 1 : Number(scale.split(' ')[0])
+          return sx < 1 || sy < 1 || s < 1 ? [`${el.tagName.toLowerCase()}.${el.className}: ${transform} ${scale}`] : []
+        })
+      )
+      expect(scaled).toEqual([])
+      // Every drawn text node on the page, nav and status rail included, but the shared footer: Page-390-b draws its
+      // headings and caption at 10 px and its switch at 10.5 px, and the landing page's footer holds to that board.
+      const texts = await page.evaluate(() => {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+        const list: { text: string; size: number; footer: boolean }[] = []
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const parent = node.parentElement
+          if (!parent || !node.textContent?.trim() || !parent.checkVisibility({ visibilityProperty: true })) continue
+          if (parent.closest('script, style, .sr-only')) continue
+          const size = parseFloat(getComputedStyle(parent).fontSize)
+          list.push({ text: node.textContent.trim(), size, footer: parent.closest('footer') !== null })
+        }
+        return list
+      })
+      const page404 = texts.filter(t => !t.footer)
+      expect(page404.length).toBeGreaterThan(10)
+      expect(page404.filter(t => t.size < 11)).toEqual([])
+    })
+
+    test('a frame of 36 x 14 cells that starts on the ghost under reduced motion', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/404.html')
+      const frame = await page.locator('[data-search-stage] .frame').boundingBox()
+      const ghost = await page.locator('[data-search-stage] .inner > .ghost').boundingBox()
+      if (!frame || !ghost) throw new Error('the 390 stage has no frame or ghost')
+      expect({ width: frame.width, height: frame.height }).toEqual({ width: 36 * 8, height: 14 * 16 })
+      expect(frame.x <= ghost.x && frame.y <= ghost.y).toBe(true)
+      expect(frame.x + frame.width >= ghost.x + ghost.width && frame.y + frame.height >= ghost.y + ghost.height).toBe(true)
+      await expect(narrowReadout(page)).toHaveText(readoutOf(6, 14))
+      await expect(found(page)).toBeVisible()
+    })
+
+    test('the found link a 44 px row across the column', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/404.html')
+      const box = await found(page).boundingBox()
+      if (!box) throw new Error('the found link has no box')
+      expect({ width: box.width, height: box.height }).toEqual({ width: 350, height: 44 })
+    })
+
+    test('rests the frame above the ghost, and a pointer on the ghost finds it', async ({ page }) => {
+      await page.goto('/404.html')
+      await expect(narrowReadout(page)).toHaveText(readoutOf(6, 2))
+      await expect(found(page)).toBeHidden()
+      await page.locator('[data-search-stage]').evaluate(stage => stage.scrollIntoView({ block: 'center' }))
+      await pointAtNarrow(page, NARROW_GHOST.x, NARROW_GHOST.y)
+      await expect(narrowReadout(page)).toHaveText(readoutOf(11, 16))
+      await expect(found(page)).toBeVisible()
+    })
+
+    test.describe('on a touch screen', () => {
+      test.use({ hasTouch: true })
+      test('a tap on the ghost places the frame there, found', async ({ page }) => {
+        await page.goto('/404.html')
+        const stage = await page.locator('[data-search-stage]').boundingBox()
+        if (!stage) throw new Error('the 404 has no search stage')
+        const touch = { pointerType: 'touch', bubbles: true, clientX: stage.x + NARROW_GHOST.x, clientY: stage.y + NARROW_GHOST.y }
+        await page.locator('[data-search-board]').dispatchEvent('pointerdown', touch)
+        await expect(narrowReadout(page)).toHaveText(readoutOf(11, 16))
+        await expect(found(page)).toBeVisible()
+      })
+    })
+
+    test.describe('without JavaScript', () => {
+      test.use({ javaScriptEnabled: false })
+      test('shows the frame on the ghost, found, with the exits', async ({ page }) => {
+        await page.goto('/404.html')
+        await expect(narrowReadout(page)).toHaveText(readoutOf(6, 14))
+        await expect(found(page)).toBeVisible()
+        await expect(page.getByRole('main').getByRole('list', { name: notFound.exits }).getByRole('link')).toHaveCount(4)
+      })
+    })
+  })
 
   test('under reduced motion starts on the ghost, found, and stays there', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })

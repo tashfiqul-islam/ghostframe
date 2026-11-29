@@ -175,7 +175,7 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     right: 0;
     top: calc(-1 * var(--cell-w));
     width: 420px;
-    height: 300px;
+    height: var(--field-copy-h);
     overflow: hidden;
     /* A mask reads alpha only: any opaque colour fades the copy out below 55%. */
     mask-image: linear-gradient(180deg, var(--bg) 55%, transparent);
@@ -338,6 +338,14 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   @media (max-width: 1439px) {
     .cols {
       display: none;
+    }
+  }
+  /* --bp-narrow to --bp-wide (owner, 2026-11-30): the links run shorter than the hero copy here, so the block's content
+     reserves the copy's height (the copy starts a cell above it) less the wordmark's own margin; the block's --space-5
+     bottom padding is then the gap between the copy and the wordmark. */
+  @media (width > 1023px) and (max-width: 1439px) {
+    .top {
+      min-height: calc(var(--field-copy-h) - var(--cell-w) - var(--space-7));
     }
   }
 
