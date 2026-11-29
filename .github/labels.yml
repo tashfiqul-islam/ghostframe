@@ -1,0 +1,122 @@
+# Every label the PR labeller manages (tools/ci/labels.ts, docs/development/ci.md "Labels"): its name, colour and
+# description, by group, one colour family per group. LABELS syncs the repo's labels to this file on each push to main
+# that changes it: it creates and updates them, and deletes only a label of a managed group (by its prefix) that is no
+# longer here. Labels in no group (GitHub's defaults, the hand-set needs-spec, ready, agent-feedback and perf-accepted,
+# the bots' dependencies and autorelease: *) are never touched.
+#
+# `ci.ts --check` holds the type and scope labels to the commitlint config's lists, and the area labels to the areas
+# tools/ci/map.ts sorts files into, in the words the PR comment uses: add one there and here together.
+
+groups:
+  type:
+    # From the title's conventional-commit type.
+    prefixes: ['type: ']
+    labels:
+      - { name: 'type: feat', color: '0052cc', description: 'A new feature' }
+      - { name: 'type: fix', color: '0366d6', description: 'A bug fix' }
+      - { name: 'type: perf', color: '0075ca', description: 'Faster or lighter, the same behaviour' }
+      - { name: 'type: refactor', color: '1d76db', description: 'A change of structure, the same behaviour' }
+      - { name: 'type: test', color: '2188ff', description: 'Tests alone' }
+      - { name: 'type: docs', color: '3f8fd8', description: 'Documentation alone' }
+      - { name: 'type: style', color: '539bf5', description: 'Formatting alone' }
+      - { name: 'type: build', color: '6cb6ff', description: 'The build or its dependencies' }
+      - { name: 'type: ci', color: '79b8ff', description: 'CI and its workflows' }
+      - { name: 'type: chore', color: '9ecbff', description: 'Upkeep that fits no other type' }
+      - { name: 'type: revert', color: 'b6d7ff', description: 'Undoes an earlier change' }
+      - { name: 'type: security', color: 'c8e1ff', description: 'A security fix or hardening' }
+
+  scope:
+    # From the title's scope, one per commitlint scope.
+    prefixes: ['scope: ']
+    labels:
+      - { name: 'scope: hooks', color: '3d1f7a', description: 'The hooks module' }
+      - { name: 'scope: theme', color: '4c2889', description: 'Colours and the look' }
+      - { name: 'scope: tests', color: '5319e7', description: 'The test suites' }
+      - { name: 'scope: deps', color: '6f42c1', description: 'Dependencies' }
+      - { name: 'scope: actions', color: '7c4dff', description: 'GitHub Actions' }
+      - { name: 'scope: ci', color: '8a63d2', description: 'CI' }
+      - { name: 'scope: docs', color: '9d7bd8', description: 'Documentation' }
+      - { name: 'scope: release', color: 'a371f7', description: 'Releasing' }
+      - { name: 'scope: tooling', color: 'b392f0', description: 'Developer tools' }
+      - { name: 'scope: cockpit', color: 'c5a3f5', description: 'Cockpit, the pane and the transcript' }
+      - { name: 'scope: statusline', color: 'd8c6fb', description: 'The status line' }
+
+  area:
+    # From the files changed, sorted by tools/ci/map.ts as CI sorts them.
+    prefixes: ['area: ']
+    labels:
+      - { name: 'area: plugin', color: '0e6027', description: 'The plugin runtime' }
+      - { name: 'area: status line', color: '116329', description: 'The status line' }
+      - { name: 'area: tests', color: '1a7f37', description: 'Tests' }
+      - { name: 'area: performance', color: '22863a', description: 'A measured path or the benchmarks' }
+      - { name: 'area: tools', color: '2da44e', description: 'Developer tools' }
+      - { name: 'area: website', color: '3fb950', description: 'The website' }
+      - { name: 'area: docs', color: '4ac26b', description: 'Documentation' }
+      - { name: 'area: README', color: '56d364', description: 'The README and its art' }
+      - { name: 'area: settings', color: '6fdd8b', description: 'Repo settings: rulesets, code owners, issue forms, labels' }
+      - { name: 'area: workflows', color: '7ee2a8', description: 'GitHub workflows' }
+      - { name: 'area: nightly benchmarks', color: '9be9a8', description: 'The nightly benchmarks workflow' }
+      - { name: 'area: shared setup', color: 'aceebb', description: 'A file every job uses: everything runs' }
+
+  size:
+    # From the lines changed (added and removed), generated files and lockfiles left out.
+    prefixes: ['size: ']
+    labels:
+      - { name: 'size: XS', color: 'ededed', description: 'Under 10 lines changed' }
+      - { name: 'size: S', color: 'd0d7de', description: '10 to 49 lines changed' }
+      - { name: 'size: M', color: 'afb8c1', description: '50 to 199 lines changed' }
+      - { name: 'size: L', color: '8c959f', description: '200 to 499 lines changed' }
+      - { name: 'size: XL', color: '6e7781', description: '500 lines changed or more' }
+
+  risk:
+    # breaking from a "!" in the title; the door from the body's Merge Danger section; needs: maintainer from what it touches.
+    prefixes: ['door: ', 'needs: ']
+    labels:
+      - { name: 'breaking', color: 'b60205', description: 'A breaking change: "!" in the title' }
+      - { name: 'door: one-way', color: 'd93f0b', description: 'Hard to walk back, by its Merge Danger' }
+      - { name: 'door: two-way', color: 'f9d0c4', description: 'Cheap to walk back, by its Merge Danger' }
+      - { name: 'needs: maintainer', color: 'e99695', description: 'Touches visuals, security, releases, workflows, rulesets or agent settings' }
+
+# The size labels' thresholds: the first whose `below` the lines changed are under; the last has none.
+size:
+  thresholds:
+    - { label: 'size: XS', below: 10 }
+    - { label: 'size: S', below: 50 }
+    - { label: 'size: M', below: 200 }
+    - { label: 'size: L', below: 500 }
+    - { label: 'size: XL' }
+  # Not counted: lockfiles and files a tool writes.
+  exclude:
+    - '**/bun.lock'
+    - '**/*.lock'
+    - '**/package-lock.json'
+    - '.release-please-manifest.json'
+    - 'CHANGELOG.md'
+    - 'docs/development/releases/**'
+
+# What needs a maintainer's eye: any of these areas, or a file under any of these paths.
+maintainer:
+  areas: ['workflows', 'nightly', 'ci-workflow', 'settings']
+  paths:
+    # Visuals: what Cockpit and the status line look like.
+    - 'hooks/shared/look/**'
+    - 'hooks/cockpit/rows/**'
+    - 'statusline/look/**'
+    - 'docs/design/**'
+    # Security and releases.
+    - 'SECURITY.md'
+    - 'release-please-config.json'
+    - '.release-please-manifest.json'
+    - '.claude-plugin/**'
+    # Workflows and rulesets.
+    - '.github/workflows/**'
+    - '.github/actions/**'
+    - '.github/rulesets/**'
+    - '.github/CODEOWNERS'
+    # Agent settings.
+    - 'AGENTS.md'
+    - '**/AGENTS.md'
+    - 'CLAUDE.md'
+    - '**/CLAUDE.md'
+    - '.claude/**'
+    - '.agents/**'

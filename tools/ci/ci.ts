@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { join, posix, resolve } from 'node:path'
 
 import { MARKER, OLD_MARKERS, ciDataOf, perfDataOf, render, selfTest as commentSelfTest, stateOf, type CiData, type State } from './comment'
+import { labelChange, labelConfigOf, labelProblems, labelSync, labelsFor, selfTest as labelsSelfTest, titleOf } from './labels'
 import {
   DECISION_IDS,
   DECISIONS,
@@ -42,6 +43,23 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const field = (v: unknown, key: string): unknown => (isRecord(v) ? v[key] : undefined)
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 const entries = (v: unknown): [string, unknown][] => (isRecord(v) ? Object.entries(v) : [])
+
+/**
+ * A `gh` command, which reads its token from GH_TOKEN: its output, or a throw naming the command and what it said.
+ * @param a the command's arguments
+ * @param input what it reads on stdin (a request body for `--input -`)
+ * @returns what it printed
+ */
+function gh(a: readonly string[], input?: string): string {
+  const r = spawnSync('gh', a, { cwd: ROOT, encoding: 'utf8', ...(input === undefined ? {} : { input }) })
+
+  if (r.status !== 0) throw new Error(`gh ${a.slice(0, 4).join(' ')}: ${(r.stderr || r.stdout).trim()}`)
+
+  return r.stdout
+}
+
+/** A `gh api` call's JSON. */
+const ghJson = (a: readonly string[]): unknown => JSON.parse(gh(a)) as unknown
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : [])
 
 const git = (...a: string[]): string => {
@@ -539,6 +557,8 @@ function selfTest(): void {
     [['docs/design/history/cockpit.png'], ['docs']],
     [['.github/rulesets/main.json'], ['settings']],
     [['.github/CODEOWNERS', '.github/ISSUE_TEMPLATE/bug.yml', '.github/ISSUE_TEMPLATE/config.yml', '.github/dependabot.yml'], ['settings']],
+    // The labels: a repo setting, and data the gate's ci.ts --check reads, so the gate runs.
+    [['.github/labels.yml'], ['gate']],
     [['.github/pull_request_template.md'], ['docs', 'settings']],
     [
       ['.github/rulesets/tags.json', 'docs/development/ci.md'],
@@ -681,8 +701,12 @@ if (import.meta.main) {
 
   if (args.includes('--self-test')) {
     selfTest()
+    await labelsSelfTest((a, b, what) => {
+      if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`)
+    })
+    console.log('labels.ts self-test: ok')
   } else if (args.includes('--check')) {
-    const problems = check()
+    const problems = [...check(), ...(await labelProblems(labelConfigOf()))]
 
     for (const p of problems) console.log(`::error::${p}`)
     if (problems.length > 0) process.exit(1)
@@ -770,10 +794,66 @@ if (import.meta.main) {
       state.performance = performance
     }
     process.stdout.write(render(state, repoUrl))
+  } else if (cmd === 'labels' || cmd === 'labels-sync') {
+    const repo = argOf('--repo')
+
+    if (repo === undefined || !/^[\w.-]+\/[\w.-]+$/.test(repo))
+      throw new Error('usage: ci.ts labels --repo <owner/name> --pr <n> [--assign] | labels-sync --repo <owner/name>')
+    const config = labelConfigOf()
+
+    if (cmd === 'labels-sync') {
+      const had = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/labels?per_page=100`])
+      const labels = (Array.isArray(had) ? had.flat() : []).map(l => ({
+        name: text(field(l, 'name')),
+        color: text(field(l, 'color')),
+        description: text(field(l, 'description'))
+      }))
+      const sync = labelSync(labels, config)
+
+      for (const l of sync.create) gh(['api', '--method', 'POST', `repos/${repo}/labels`, '--input', '-'], JSON.stringify(l))
+      for (const l of sync.update)
+        gh(
+          ['api', '--method', 'PATCH', `repos/${repo}/labels/${encodeURIComponent(l.name)}`, '--input', '-'],
+          JSON.stringify({ new_name: l.name, color: l.color, description: l.description })
+        )
+      for (const name of sync.remove) gh(['api', '--method', 'DELETE', `repos/${repo}/labels/${encodeURIComponent(name)}`])
+      console.log(
+        `labels: ${sync.create.length} created, ${sync.update.length} updated, ${sync.remove.length} deleted${sync.remove.length > 0 ? ` (${sync.remove.join(', ')})` : ''}`
+      )
+    } else {
+      const pr = argOf('--pr')
+
+      if (pr === undefined || !/^\d+$/.test(pr)) throw new Error('usage: ci.ts labels --repo <owner/name> --pr <n> [--assign]')
+      const got = ghJson(['api', `repos/${repo}/pulls/${pr}`])
+      const filesRaw = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr}/files?per_page=100`])
+      const files = (Array.isArray(filesRaw) ? filesRaw.flat() : []).map(f => ({
+        path: text(field(f, 'filename')),
+        additions: Number(field(f, 'additions') ?? 0),
+        deletions: Number(field(f, 'deletions') ?? 0)
+      }))
+      const labelsRaw = field(got, 'labels')
+      const has = Array.isArray(labelsRaw) ? labelsRaw.map(l => text(field(l, 'name'))) : []
+      const wanted = labelsFor({ title: await titleOf(text(field(got, 'title'))), body: text(field(got, 'body')), files }, config)
+      const change = labelChange(has, wanted, config)
+
+      if (change.add.length > 0) gh(['api', '--method', 'POST', `repos/${repo}/issues/${pr}/labels`, '--input', '-'], JSON.stringify({ labels: change.add }))
+      for (const name of change.remove) gh(['api', '--method', 'DELETE', `repos/${repo}/issues/${pr}/labels/${encodeURIComponent(name)}`])
+      console.log(
+        `#${pr}: ${wanted.join(', ') || 'no labels'}${change.add.length > 0 ? `; added ${change.add.join(', ')}` : ''}${change.remove.length > 0 ? `; removed ${change.remove.join(', ')}` : ''}`
+      )
+
+      // The author, assigned once, when the pull request opens; never a bot.
+      const author = field(got, 'user')
+
+      if (args.includes('--assign') && text(field(author, 'type')) === 'User') {
+        gh(['api', '--method', 'POST', `repos/${repo}/issues/${pr}/assignees`, '--input', '-'], JSON.stringify({ assignees: [text(field(author, 'login'))] }))
+        console.log(`#${pr}: assigned to ${text(field(author, 'login'))}`)
+      }
+    }
   } else if (cmd === 'markers') {
     // The markers the comment workflow finds the one comment by, one per line.
     console.log([MARKER, ...OLD_MARKERS].join('\n'))
   } else {
-    throw new Error('usage: ci.ts plan | run [job…] | step <job> <id> | settings | github | report | comment | --check | --self-test')
+    throw new Error('usage: ci.ts plan | run [job…] | step <job> <id> | settings | github | report | comment | labels | labels-sync | --check | --self-test')
   }
 }
