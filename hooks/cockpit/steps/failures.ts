@@ -146,13 +146,32 @@ export function failureKey(kind: string, command: string, file: string, project?
   const program = programWord.replace(/^.*[/\\]/, '').replace(/\.(?:exe|cmd)$/i, '')
   // `git -C dir`, `git -c k=v`, `docker --context x`: a global option's value is not the subcommand.
   const rest = words.slice(1).filter((_, i, all) => !(i > 0 && DIR_OPTION.test(all[i - 1] ?? '')))
-  const subAt = WITH_SUBCOMMANDS.has(program) ? rest.findIndex(w => !isFlag(w)) : -1
-  const sub = subAt < 0 ? '' : (rest[subAt] ?? '')
-  const args = rest.slice(subAt + 1).filter(w => !isFlag(w))
+  // `claude plugin test [folder]`: its subcommand is two words, and `.` is the whole folder, as no folder is.
+  const isPluginTest = program === 'claude' && rest[0] === 'plugin' && rest[1] === 'test'
+  const subAt = isPluginTest ? 1 : WITH_SUBCOMMANDS.has(program) ? rest.findIndex(w => !isFlag(w)) : -1
+  const sub = isPluginTest ? 'plugin test' : subAt < 0 ? '' : (rest[subAt] ?? '')
+  const args = rest.slice(subAt + 1).filter(w => !isFlag(w) && !(isPluginTest && /^\.[/\\]?$/.test(w)))
   // A path is the target; a test with no path names its filter, its first argument (a flag's value is never a path).
   const found = args.find(isPathLike) ?? (kind === 'test' ? args[0] : undefined)
 
   return { program, sub, target: found === undefined ? '' : showPath(found, { project }) }
+}
+
+// A gate's script: the project's whole check or test run.
+const GATE_SCRIPT = /^(?:check|test|verify)(?::[\w-]+)?$/
+
+/**
+ * Whether a shell command is a gate (13.1): a task runner running the project's whole check or test script (`mise run
+ * check`, `bun run --cwd tools check`, `npm test`), or a wrapper task given one after `--` (`mise run ci:run -- check`).
+ * Passing, it fixes every earlier failed check, whatever runner or form that one took.
+ * @param command the command, or a step's subject
+ * @returns whether it is
+ */
+export function isGateCommand(command: string): boolean {
+  const stated = firstCommand(stripCd(command).command).replace(PS_ASSIGNMENT, '')
+  const [program = '', ...rest] = unwrapped(withoutRedirects(wordsOf(stated)))
+
+  return /^(?:mise|bun|npm|pnpm|yarn)$/.test(program) && rest.some(w => GATE_SCRIPT.test(w))
 }
 
 /** A key as the spec writes it (13.1): `bun · test · hooks/width`, `npm · audit ·`, `edit · · tests/width.test.tsx`. */

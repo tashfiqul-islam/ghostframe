@@ -293,3 +293,92 @@ test('8.2: a failed turn`s subtitle names its first failure (the pill says FAILE
   expect(log.last?.state).toBe('failed')
   expect(log.last?.story).toBe(`${first?.kind} ${first?.subject}`)
 })
+
+// Seen live (the path-guard session): a test run with the wrong runner, then a mutation check in a scratch copy that
+// failed as intended, then the project's gate passing; the receipt still said `FAILED · 2 still failing`.
+const NOT_LOADED = [
+  'bun test v1.4.4',
+  '..\\tests\\cockpit\\guard.test.ts:',
+  '# Unhandled error between tests',
+  "error: Cannot find module 'claude-code/testing' from 'D:\\Projects\\ghostframe-wt\\path-guard\\tests\\cockpit\\guard.test.ts'",
+  ' 0 pass',
+  ' 1 fail',
+  ' 1 error',
+  'Ran 1 test across 1 file. [4.00ms]'
+].join('\n')
+
+test('13.1: a passing gate (`mise run ci:run -- check`) fixes an earlier red run of any test runner: a mutation check reverted is not left failing', () => {
+  const log = endTurn(
+    turn([
+      bash('cd /c/scratch/guardrun && claude plugin test . 2>&1 | tail -15', ok(' 78 pass\n 0 fail\nRan 78 tests across 7 files.')),
+      bash(
+        'cd /c/scratch/guardrun; sed -i s/a/b/ hooks/cockpit/guard.ts; claude plugin test . 2>&1 | grep -E "^\\(fail\\)|pass$|fail$"',
+        ok('(fail) a link out\n 75 pass\n 3 fail')
+      ),
+      bash('mise run ci:run -- check 2>&1 | tail -3', ok('ci:run: every step passed.'))
+    ]),
+    0,
+    false,
+    9_000
+  )
+
+  expect(failureCounts(log.steps).open).toEqual([])
+  expect(log.last?.state).toBe('done')
+})
+
+test('13.1: a later run of the same test target fixes it, whatever its pipe, its `cd` or a `.` for the folder', () => {
+  const cases: [string, string][] = [
+    ['claude plugin test . 2>&1 | grep -E "pass|fail"', 'claude plugin test'],
+    ['cd D:/Projects/ghostframe && claude plugin test tests/cockpit/guard.test.ts | tail -5', 'claude plugin test tests/cockpit/guard.test.ts'],
+    ['bun test tests/a.test.ts 2>&1 | grep -E "pass|fail"', 'cd D:/Projects/ghostframe && bun test tests/a.test.ts 2>&1 | tail -3']
+  ]
+
+  for (const [red, green] of cases) {
+    const log = endTurn(turn([bash(red, ok(' 12 pass\n 2 fail')), bash(green, ok(' 14 pass\n 0 fail'))]), 0, false, 9_000)
+
+    expect([red, failureCounts(log.steps).open]).toEqual([red, []])
+    expect(log.last?.state).toBe('done')
+  }
+})
+
+test('13.1: a test run that fails before any test runs (the wrong runner for the file) is a failed step, not a red check', () => {
+  for (const run of [
+    bash('cd tools && bun test ../tests/cockpit/guard.test.ts 2>&1 | tail -15', ok(NOT_LOADED)),
+    bash('bun test tests/cockpit/guard.test.ts', exit(1, NOT_LOADED))
+  ]) {
+    const log = endTurn(turn([run]), 0, false, 9_000)
+    const counts = failureCounts(log.steps)
+
+    expect(log.steps[0]?.mark).toBe('✕')
+    expect(counts.open).toEqual([])
+    expect(counts.stray).toHaveLength(1)
+    expect(log.last?.state).toBe('done')
+  }
+})
+
+test('13.1: the gate leaves the wrong-runner run a failed step, and fixes the mutation check: DONE with 1 failed step', () => {
+  const log = endTurn(
+    turn([
+      bash('cd tools && bun test ../tests/cockpit/guard.test.ts 2>&1 | tail -15', ok(NOT_LOADED)),
+      bash('cd /c/scratch/guardrun && claude plugin test . 2>&1 | grep -E "pass$|fail$"', ok(' 75 pass\n 3 fail')),
+      bash('mise run ci:run -- check 2>&1 | tail -3', ok('ci:run: every step passed.'))
+    ]),
+    0,
+    false,
+    9_000
+  )
+  const counts = failureCounts(log.steps)
+
+  expect(counts.open).toEqual([])
+  expect(counts.stray).toHaveLength(1)
+  expect(log.last?.state).toBe('done')
+})
+
+test('13.1: a gate fixes checks only when it passes, and a lint passing fixes no test', () => {
+  const red = bash('bun test tests/a.test.ts', RED)
+  const failedGate = endTurn(turn([red, bash('mise run check', exit(1, 'check failed'))]), 0, false, 9_000)
+  const lint = endTurn(turn([red, bash('bunx oxlint', ok(''))]), 0, false, 9_000)
+
+  expect(failedGate.last?.state).toBe('failed')
+  expect(lint.last?.state).toBe('failed')
+})
