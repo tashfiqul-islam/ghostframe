@@ -628,7 +628,12 @@ const interrupted: Suite = {
   async run(s, stepOf) {
     const eight = stepOf('8')
 
-    await startTurn(s, 'rename src/width.test.ts to width.spec.ts and update imports')
+    // A first step that runs for 30 s, so Esc lands on an open call, never between two quick ones (where the engine
+    // draws its own interrupt row, which no site raises: 7.14).
+    await startTurn(
+      s,
+      'first run `bun -e "await Bun.sleep(30000)"` with Bash (in the foreground), then rename src/width.test.ts to width.spec.ts and update imports'
+    )
 
     // Docked, the pane shows the first step; with no pane, Esc goes once the live area shows a step running. An Esc
     // before any step (while `Thinking`) takes the prompt back into the composer: no turn is left to interrupt.
