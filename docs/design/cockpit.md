@@ -322,6 +322,7 @@ Examples are exact rows from the canvas, left region only, the 2-cell margin inc
 - **Lead sentence** in `textBright`; the rest in `text`.
 - **Headings:** `##` / `###` in `dim`, then the heading text in `textBright`, bold. No blank row is added around a heading: the list or paragraph under it starts on the next row (screens 01, 18).
 - **Blank rows and line breaks** follow the answer: a blank row only where the answer has a blank line, and a paragraph's own line breaks are row breaks. Words wrap only within them; a word wider than the row (text with no spaces, a long URL or path) breaks where it must, never cut off.
+- **One blank row between blocks, never two.** Docked, each block on the left owns the blank row under it: the message card (7.2) and an answer block (its last row). An answer adds a blank row above itself only right under event rows (7.10), which have none of their own. The calls between two blocks that draw nothing on the quiet left (a read, a test run, an edit) add nothing, so an answer under them sits one blank row below the block before, as it does with no calls between.
 - **Bullets:** `›` in `machine`, two spaces, then the item. A nested bullet's `›` sits 5 cells right of its parent's, under the parent's text (screen 18).
 - **Numbered lists:** the numeral in `machine`, two spaces.
 - **Task items:** `[x]` in ok, `[ ]` in dim.

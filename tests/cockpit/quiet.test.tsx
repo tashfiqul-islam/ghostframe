@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { OFF, ON, PANE, T0, VIEW } from '../support/cockpit'
-import { NARRATION, engine, CALLS, fixedTurn, message, ANSWER, text } from '../support/docked'
+import { NARRATION, engine, CALLS, fixedTurn, message, ANSWER, text, use } from '../support/docked'
 import { respond } from '../support/respond'
 import type { Call } from '../support/docked'
 
@@ -301,5 +301,49 @@ test('docked: a call Esc cut at its dialog is interrupted, not DENIED; the perso
   const no = await $.ui.mount(group([call('no')]))
   expect((await rowsIn(no)).some(r => /DENIED/.test(r))).toBe(true)
   await no.unmount()
+  await pane.unmount()
+})
+
+// The rows an answer draws before its first word: blank spine rows (7.4).
+const leadOf = (rows: readonly string[]) => rows.findIndex(r => !/^ *│$/.test(r))
+
+test('docked: an answer under calls that drew nothing has no blank row of its own: the card`s one is the only one (7.4)', ON, async ($, on) => {
+  const clock = { now: T0 }
+  engine(on, CALLS, clock)
+  const pane = await $.ui.mount(PANE)
+  await fixedTurn($, clock)
+
+  // The call right before the answer (`bun test width`) drew nothing on the quiet left.
+  const ui = await $.ui.mount(message(ANSWER))
+  expect(leadOf(await rowsIn(ui))).toBe(0)
+  await ui.unmount()
+  await pane.unmount()
+})
+
+test('docked: an answer right under a call`s `↗` row keeps one blank row between them (7.4, 7.10)', ON, async ($, on) => {
+  const clock = { now: T0 }
+  const commit: Call = {
+    id: 'c1',
+    tool: 'Bash',
+    input: { command: 'git commit -m "ci: pin Bun"' },
+    result: { result: { stdout: '[fix/ci 7be09d2] ci: pin Bun\n 1 file changed\n', stderr: '' }, text: 'ok' },
+    ms: 1_000
+  }
+  engine(on, [commit], clock)
+  const pane = await $.ui.mount(PANE)
+  await $.prompt.submit({ text: 'commit it', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'commit it', turnId: 't1' })
+  await $.session.append(respond([use('c1', 'Bash', commit.input)], 'r1'))
+  await $.tool.call({ tool: 'Bash', ...commit.input, tool_use_id: 'c1' } as never)
+  const row = await $.ui.mount(group([groupCall('c1', 'git commit -m "ci: pin Bun"', { stdout: '[fix/ci 7be09d2] ci: pin Bun\n 1 file changed\n', stderr: '' })]))
+  expect((await rowsIn(row)).some(r => /↗ {2}committed/.test(r))).toBe(true)
+  await $.session.append(respond([text('Committed it.')], 'r2'))
+  clock.now = T0 + 9_000
+  await $.turn.complete({ answer: 'x', durationMs: 9_000, isAborted: false, turnId: 't1', reason: 'answer' })
+
+  const ui = await $.ui.mount(message('Committed it.'))
+  expect(leadOf(await rowsIn(ui))).toBe(1)
+  await ui.unmount()
+  await row.unmount()
   await pane.unmount()
 })

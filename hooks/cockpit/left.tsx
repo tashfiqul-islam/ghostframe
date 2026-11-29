@@ -68,6 +68,23 @@ const rowModes = new Map<string, LeftMode>()
 // The rows of the transcript a resume brought back, drawn before the session started.
 const resumedRows = new Set<string>()
 const ROWS_MAX = 2_000
+// The calls whose quiet row drew event rows (`↗`, ⊘, instead): an answer right under one keeps a blank row from it,
+// and right under one that drew nothing adds none of its own (7.4).
+// shortcut: kept in the module, so after a reload an answer drawn again under such a call forgets its blank row
+// until the call's row draws again; upgrade if that is seen.
+const drewRows = new Map<string, true>()
+
+/**
+ * Whether a call's quiet row drew event rows on the left, as far as this load has drawn it.
+ * @param id the call's id
+ * @returns whether it did
+ */
+export const drewEventRows = (id: string): boolean => drewRows.has(id)
+
+/** Notes the calls of a quiet row that drew event rows. */
+function noteDrew(ids: readonly string[], rows: readonly unknown[]): void {
+  if (rows.length > 0) for (const id of ids) remember(drewRows, id, true, ROWS_MAX)
+}
 
 /**
  * A transcript row's mode: in fullscreen the mode now; on the main screen the mode it was first drawn in.
@@ -367,6 +384,8 @@ export async function drawQuietCall($: EngineInterface, e: RenderInput<'ToolUse'
     ...interruptedRows(calls)
   ]
 
+  noteDrew([p.tool_use_id], rows)
+
   return withTail(ui, <ui.Box flexDirection="column">{drawRows(ui, rows)}</ui.Box>, tail)
 }
 
@@ -498,6 +517,8 @@ export async function drawQuietGroup($: EngineInterface, e: RenderInput<'ToolGro
     ...refusalRows(steps, ids, width),
     ...interruptedRows(e.props.calls)
   ]
+
+  noteDrew(ids, rows)
 
   return withTail(ui, <ui.Box flexDirection="column">{drawRows(ui, rows)}</ui.Box>, tail)
 }
