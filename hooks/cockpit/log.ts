@@ -24,7 +24,7 @@ import {
 } from './steps/log'
 import type { Outcome } from './steps/log'
 import type { ChunkIndex, LaunchedAgent, LogStep, Receipt, RosterAgent, StepLog } from '../../types'
-import { chunksOf, chunkWrites, frontDrop, joinChunks, nothingWritten, type Written } from '../shared/chunks'
+import { chunksOf, chunkWrites, joinChunks, nothingWritten, type Written } from '../shared/chunks'
 import { fileDiff, resetSnapshots, snapshotBefore } from './history/snapshots'
 import { restoredLog } from './history/record'
 import { compacted, dropTurns, loadHistory, markCompacted, saveTurn, setPin } from './history/store'
@@ -93,19 +93,16 @@ async function logNow($: EngineInterface): Promise<StepLog> {
   return heldValue(heldLog)
 }
 
-// What is written of the log: each list's chunks and where its first step stands among all it has held, and the log
-// as its other fields were last written.
-let logWritten: Written<LogStep> = nothingWritten()
-let logBase = 0
+// What is written of the log: each list's chunks, and the log as it was when its other fields were last written.
+let stepsWritten: Written<LogStep> = nothingWritten()
 let prevWritten: Written<LogStep> = nothingWritten()
-let prevBase = 0
-let restWritten: StepLog | undefined
+let lastLog: StepLog | undefined
 
 /** The log's lists left out, as `stepLog` holds it. */
 const restOf = (log: StepLog): StepLog => ({ ...log, steps: [], prev: log.prev === null ? null : { ...log.prev, steps: [] } })
 
-/** Whether two logs differ in anything but their lists: each other field the same value or the same object. */
-function sameRest(a: StepLog, b: StepLog): boolean {
+/** Whether two logs are the same but for their lists: each other field the same value or the same object. */
+function isSameRest(a: StepLog, b: StepLog): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof StepLog)[])
 
   for (const k of keys) if (k !== 'steps' && k !== 'prev' && a[k] !== b[k]) return false
@@ -122,67 +119,74 @@ function sameRest(a: StepLog, b: StepLog): boolean {
  * @returns the log
  */
 async function loadLog($: EngineInterface): Promise<StepLog> {
-  const rest = await read($, stepLog)
+  const [rest, stepsIndex, prevIndex] = await Promise.all([read($, stepLog), read($, logStepsIndex), read($, prevStepsIndex)])
 
-  logWritten = nothingWritten()
+  stepsWritten = nothingWritten()
   prevWritten = nothingWritten()
-  logBase = 0
-  prevBase = 0
-  restWritten = undefined
-  if (rest === null) {
-    return (await read($, wholeLog)) ?? newLog(null, null)
-  }
-  const [stepsIndex, prevIndex] = await Promise.all([read($, logStepsIndex), read($, prevStepsIndex)])
+  lastLog = undefined
+  // The key's type allows null for this shape's sake; a log written whole never was.
+  if (rest === null) return (await read($, wholeLog)) ?? newLog(null, null)
+
   const [steps, prev] = await Promise.all([
     stepsIndex === null
-      ? undefined
+      ? []
       : Promise.all(chunksOf(stepsIndex).map(async c => read($, atom({ ...LOG_STEPS_CHUNK, id: String(c) }, [] as LogStep[], { shape: 'logStepsChunk-1' })))),
     prevIndex === null
-      ? undefined
+      ? []
       : Promise.all(chunksOf(prevIndex).map(async c => read($, atom({ ...PREV_STEPS_CHUNK, id: String(c) }, [] as LogStep[], { shape: 'prevStepsChunk-1' }))))
   ])
-  const own = stepsIndex === null || steps === undefined ? undefined : joinChunks(stepsIndex, steps)
-  const before = prevIndex === null || prev === undefined ? undefined : joinChunks(prevIndex, prev)
 
-  if (own !== undefined && stepsIndex !== null) {
-    logWritten = own.written
-    logBase = stepsIndex.base
-  }
-  if (before !== undefined && prevIndex !== null) {
+  try {
+    // Both indexes are written with the log's first write; a log without them is a write that stopped between its sets.
+    if (stepsIndex === null || prevIndex === null) throw new Error('chunked list: the step log has no index for its steps')
+    const own = joinChunks(stepsIndex, steps)
+    const before = joinChunks(prevIndex, prev)
+    const log: StepLog = { ...rest, steps: own.list, prev: rest.prev === null ? null : { ...rest.prev, steps: before.list } }
+
+    stepsWritten = own.written
     prevWritten = before.written
-    prevBase = prevIndex.base
+    lastLog = log
+
+    return log
+  } catch (error: unknown) {
+    // The log's steps are lost, its other fields kept, and the next write writes every part again.
+    $.ui.log(`cockpit: step log not read back, its steps started again: ${String(error)}`, noticeSink())
+    stepsWritten = nothingWritten(stepsIndex?.base)
+    prevWritten = nothingWritten(prevIndex?.base)
+
+    return { ...rest, steps: [], prev: rest.prev === null ? null : { ...rest.prev, steps: [] } }
   }
-  const log: StepLog = { ...rest, steps: own?.list ?? [], prev: rest.prev === null ? null : { ...rest.prev, steps: before?.list ?? [] } }
-
-  restWritten = log
-
-  return log
 }
 
 /**
- * Writes what a change of the log touched: the chunks of its steps and of the turn before's, its other fields when
- * any moved, then the indexes that moved.
+ * Writes what a change of the log touched, together: the chunks of its steps and of the turn before's, its other fields
+ * when any moved, and the indexes that moved. A write that fails leaves nothing counted as written, so the next one
+ * writes every part again.
  * @param $ the engine interface
  * @param was the log as last written
  * @param now the log now
  */
 async function writeLog($: EngineInterface, was: StepLog, now: StepLog): Promise<void> {
-  logBase += frontDrop(was.steps, now.steps)
-  prevBase += frontDrop(was.prev?.steps ?? [], now.prev?.steps ?? [])
-  const own = chunkWrites(logWritten, now.steps, logBase)
-  const before = chunkWrites(prevWritten, now.prev?.steps ?? [], prevBase)
-  const isRestMoved = restWritten === undefined || !sameRest(restWritten, now)
+  const own = chunkWrites(stepsWritten, was.steps, now.steps)
+  const before = chunkWrites(prevWritten, was.prev?.steps ?? [], now.prev?.steps ?? [])
+  const isRestMoved = lastLog === undefined || !isSameRest(lastLog, now)
 
-  await Promise.all([
-    ...own.chunks.map(async ([c, items]) => $.state.set({ ...LOG_STEPS_CHUNK, id: String(c) }, { shape: 'logStepsChunk-1', value: [...items] })),
-    ...before.chunks.map(async ([c, items]) => $.state.set({ ...PREV_STEPS_CHUNK, id: String(c) }, { shape: 'prevStepsChunk-1', value: [...items] })),
-    ...(isRestMoved ? [$.state.set({ plugin: 'ghostframe', key: 'stepLog' }, { shape: 'stepLog-5', value: restOf(now) })] : [])
-  ])
-  restWritten = now
-  await Promise.all([
-    ...(own.index === undefined ? [] : [$.state.set({ plugin: 'ghostframe', key: 'logStepsIndex' }, { shape: 'logStepsIndex-1', value: own.index })]),
-    ...(before.index === undefined ? [] : [$.state.set({ plugin: 'ghostframe', key: 'prevStepsIndex' }, { shape: 'prevStepsIndex-1', value: before.index })])
-  ])
+  // Before any write is made, as `chunkWrites` keeps its record: two writes in flight each see the other's.
+  lastLog = now
+  try {
+    await Promise.all([
+      ...own.chunks.map(async ([c, items]) => $.state.set({ ...LOG_STEPS_CHUNK, id: String(c) }, { shape: 'logStepsChunk-1', value: [...items] })),
+      ...before.chunks.map(async ([c, items]) => $.state.set({ ...PREV_STEPS_CHUNK, id: String(c) }, { shape: 'prevStepsChunk-1', value: [...items] })),
+      ...(isRestMoved ? [$.state.set({ plugin: 'ghostframe', key: 'stepLog' }, { shape: 'stepLog-5', value: restOf(now) })] : []),
+      ...(own.index === undefined ? [] : [$.state.set({ plugin: 'ghostframe', key: 'logStepsIndex' }, { shape: 'logStepsIndex-1', value: own.index })]),
+      ...(before.index === undefined ? [] : [$.state.set({ plugin: 'ghostframe', key: 'prevStepsIndex' }, { shape: 'prevStepsIndex-1', value: before.index })])
+    ])
+  } catch (error: unknown) {
+    stepsWritten = nothingWritten(stepsWritten.base)
+    prevWritten = nothingWritten(prevWritten.base)
+    lastLog = undefined
+    throw error
+  }
 }
 
 /**

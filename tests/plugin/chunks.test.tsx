@@ -15,7 +15,8 @@ const LONG = { ...ON, timeoutMs: 60_000 }
 const CALLS = 65
 
 type Stored = { shape: string; value: unknown }
-type Seen = { sets: Map<string, Stored>; history: Map<string, unknown> }
+// `sets`: every value as last written, by key and id; `order`: every key written, in order.
+type Seen = { sets: Map<string, Stored>; history: Map<string, unknown>; order: string[] }
 
 /** Call `i`: a shell step, an edit, a read, then a failing shell step, in turn. */
 function toolOf(i: number): { tool: string; input: Record<string, unknown> } {
@@ -56,7 +57,10 @@ function engine(on: On, seen: Seen): { now: number } {
     return { value: undefined }
   })
   on('state.set', (_, e, next) => {
-    seen.sets.set(`${e.key}${e.id === undefined ? '' : `#${e.id}`}`, JSON.parse(JSON.stringify(e.value)) as Stored)
+    const key = `${e.key}${e.id === undefined ? '' : `#${e.id}`}`
+
+    seen.sets.set(key, JSON.parse(JSON.stringify(e.value)) as Stored)
+    seen.order.push(key)
 
     return next(e)
   })
@@ -121,7 +125,7 @@ async function keptSteps($: Engine): Promise<number> {
 }
 
 test('a session started again in the loaded module reads its steps, step log and details back from their chunks', LONG, async ($, on) => {
-  const seen: Seen = { sets: new Map(), history: new Map() }
+  const seen: Seen = { sets: new Map(), history: new Map(), order: [] }
   engine(on, seen)
   await start($)
   await (await $.ui.mount(PANE)).unmount()
@@ -140,7 +144,7 @@ test('a session started again in the loaded module reads its steps, step log and
 })
 
 test('the turn before`s steps are read back from their own chunks: its commit row still names the commit', LONG, async ($, on) => {
-  const seen: Seen = { sets: new Map(), history: new Map() }
+  const seen: Seen = { sets: new Map(), history: new Map(), order: [] }
   engine(on, seen)
   await start($)
   await (await $.ui.mount(PANE)).unmount()
@@ -162,7 +166,7 @@ test('the turn before`s steps are read back from their own chunks: its commit ro
 })
 
 test('a session whose steps, step log and details were written whole is read, then written in chunks at its next call', LONG, async ($, on) => {
-  const seen: Seen = { sets: new Map(), history: new Map() }
+  const seen: Seen = { sets: new Map(), history: new Map(), order: [] }
   let isWhole = false
   // The values as code before the chunks wrote them: each list whole, under its own key and old shape.
   const whole = new Map<string, Stored>()
@@ -203,4 +207,67 @@ test('a session whose steps, step log and details were written whole is read, th
   expect([joined(seen, 'steps').length, joined(seen, 'logSteps').length, joined(seen, 'details').length]).toEqual([CALLS + 1, CALLS + 1, CALLS + 1])
   isWhole = false
   expect(await keptSteps($)).toBe(CALLS + 1)
+})
+
+test('a write that stopped between its sets is read as started again, and the next call writes every chunk', LONG, async ($, on) => {
+  const seen: Seen = { sets: new Map(), history: new Map(), order: [] }
+  let isTorn = false
+  // An index that names more items than its chunks hold: the chunks were set, the index was not.
+  on('state.get', async (_, e, next) => {
+    const got = (await next(e)) as { value?: { value?: Stored } }
+    const stored = got.value?.value
+
+    if (!isTorn || !/^(stepsIndex|logStepsIndex|detailsIndex)$/.test(e.key) || stored === undefined) return got as never
+    const index = stored.value as { base: number; length: number }
+
+    return { value: { ...got.value, value: { ...stored, value: { ...index, length: index.length + 5 } } } } as never
+  })
+  engine(on, seen)
+  await start($)
+  await (await $.ui.mount(PANE)).unmount()
+  await longTurn($)
+  isTorn = true
+
+  // Read again (each list when it is first needed, the stamps at the next call): nothing throws, the pane draws, and
+  // the next call works.
+  await start($)
+  await paneRows($)
+  await call($, CALLS + 1)
+  isTorn = false
+
+  // That call wrote each list again, every chunk its index names: what is stored reads back as it stands.
+  expect(joined(seen, 'steps').map(s => (s as { id: string }).id)).toEqual([`L${CALLS + 1}`])
+  expect(joined(seen, 'logSteps')).toHaveLength(1)
+  expect(joined(seen, 'details')).toHaveLength(1)
+})
+
+test('an agent`s detail at the front of the details leaves each later call writing its own chunk, not the list', LONG, async ($, on) => {
+  const seen: Seen = { sets: new Map(), history: new Map(), order: [] }
+  engine(on, seen)
+  on('agent.spawn', (_, e) => ({ model: 'haiku', agentId: `ag-${e.description}` }))
+  await start($)
+  await (await $.ui.mount(PANE)).unmount()
+  await $.prompt.submit({ text: 'a long job', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'a long job', turnId: 'long' })
+  // An agent's own call first: its detail is the oldest of all.
+  await $.tool.call({ tool: 'Agent', description: 'Count', prompt: 'go', run_in_background: true, tool_use_id: 'A0' } as never)
+  await $.agent.spawn({
+    tool_use_id: 'A0',
+    prompt: 'go',
+    description: 'Count',
+    subagentType: 'general-purpose',
+    provider: { plugin: 'engine', tier: 'core' },
+    parentModel: 'haiku',
+    background: true,
+    fork: false
+  } as never)
+  await $.tool.call({ tool: 'Read', file_path: 'src/a.ts', tool_use_id: 'X1', agentId: 'ag-Count' } as never)
+  // Past the cap of 300 of the main loop's details: each call now drops the oldest.
+  for (let i = 1; i <= 320; i++) await call($, i)
+  seen.order.length = 0
+  await call($, 321)
+
+  expect(joined(seen, 'agentDetails')).toHaveLength(1)
+  expect(seen.order.filter(k => k.startsWith('agentDetailsChunk'))).toEqual([])
+  expect(seen.order.filter(k => k.startsWith('detailsChunk')).length).toBeLessThanOrEqual(2)
 })

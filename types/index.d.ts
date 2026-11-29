@@ -378,7 +378,7 @@ declare module 'claude-code' {
       ships: Shaped<ShipStamp[]>
       second: Shaped<number>
       frame: Shaped<number>
-      /** The step log without its steps and the turn before's (in `logSteps` and `prevSteps`); whole before `stepLog-5`. */
+      /** The step log without its steps and the turn before's (`logStepsChunk`, `prevStepsChunk` and their indexes); whole before `stepLog-5`. */
       stepLog: Shaped<StepLog | null>
       logStepsIndex: Shaped<ChunkIndex | null>
       logStepsChunk: StateFamily<Shaped<LogStep[]>>
@@ -394,6 +394,8 @@ declare module 'claude-code' {
       details: Shaped<StepDetail[]>
       detailsIndex: Shaped<ChunkIndex | null>
       detailsChunk: StateFamily<Shaped<StepDetail[]>>
+      agentDetailsIndex: Shaped<ChunkIndex | null>
+      agentDetailsChunk: StateFamily<Shaped<StepDetail[]>>
       viewTick: Shaped<number>
       history: Shaped<TurnRecord[]>
       keptNarration: Shaped<string[]>

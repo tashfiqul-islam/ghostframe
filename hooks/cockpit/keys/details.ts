@@ -6,18 +6,24 @@ import type { EngineInterface } from 'claude-code'
 
 import type { ChunkIndex, StepDetail } from '../../../types'
 import { changeHeld, type Held, heldValue, loadHeld, nextTick } from '../../shared/held'
-import { chunksOf, chunkWrites, frontDrop, joinChunks, nothingWritten, type Written } from '../../shared/chunks'
+import { chunksOf, chunkWrites, joinChunks, nothingWritten, type Written } from '../../shared/chunks'
 import { noteRead } from '../../shared/trace'
 import { num, obj, s } from '../../shared/calls/fields'
 import { shellText } from '../../shared/calls/ships'
 import { clean } from '../../shared/calls/tests'
 import type { Outcome } from '../steps/log'
 
-// The newest steps' details, in chunks (shared/chunks.ts): the index, and each chunk by its number. `details` is the
-// list as written whole before, read once to carry it over. Change the tags when the fields change.
+// The newest steps' details, in chunks (shared/chunks.ts), the main loop's and agents' apart: each is capped on its own,
+// so each loses items from its front only, and a call writes its own list's last chunk. Each has an index, and each
+// chunk is kept by its number. `details` is the list as written whole before, read once to carry it over. Change the
+// tags when the fields change.
 const details = atom({ plugin: 'ghostframe', key: 'details' } as const, [] as StepDetail[], { shape: 'details-1' })
 const detailsIndex = atom({ plugin: 'ghostframe', key: 'detailsIndex' } as const, null as ChunkIndex | null, { shape: 'detailsIndex-1' })
 const DETAILS_CHUNK = { plugin: 'ghostframe', key: 'detailsChunk' } as const
+const agentDetailsIndex = atom({ plugin: 'ghostframe', key: 'agentDetailsIndex' } as const, null as ChunkIndex | null, {
+  shape: 'agentDetailsIndex-1'
+})
+const AGENT_DETAILS_CHUNK = { plugin: 'ghostframe', key: 'agentDetailsChunk' } as const
 
 const DETAILS_MAX = 300 // steps kept: an older step's detail view says it is gone
 const EXCERPT = 10 // output rows a detail shows
@@ -122,57 +128,110 @@ export async function noteStart($: EngineInterface, id: string, tool: string, in
 const running = new Map<string, StepDetail>()
 const held: Held<StepDetail[]> = {}
 const detailsTick = atom({ plugin: 'ghostframe', key: 'detailsTick' } as const, 0, { shape: 'detailsTick-1' })
-// What is written of the list, and where its first detail stands among all it has held.
-let written: Written<StepDetail> = nothingWritten()
-let base = 0
+// What is written of each list.
+let mainWritten: Written<StepDetail> = nothingWritten()
+let agentsWritten: Written<StepDetail> = nothingWritten()
 // The list read from `details`, written whole before the chunks: the next write puts it in chunks and clears `details`.
-let isWholeLeft = false
+let isWholeToClear = false
+
+/** When a detail's call ended: the order the list holds them in, the main loop's and agents' together. */
+const endOf = (d: StepDetail): number => d.startAt + (d.ms ?? 0)
 
 /**
- * The details as `$.state` holds them: the chunks the index names, put back together. A session written before the
- * chunks has the whole list under `details`: nothing is written of it yet, so the next write writes every chunk. A
+ * The main loop's details and agents' merged back into one list, in the order their calls ended.
+ * @param main the main loop's, in that order
+ * @param agents agents', in that order
+ * @returns both, in that order; the main loop's first where two ended at once
+ */
+export function mergedDetails(main: readonly StepDetail[], agents: readonly StepDetail[]): StepDetail[] {
+  const out: StepDetail[] = []
+  let a = 0
+
+  for (const d of main) {
+    while (a < agents.length && endOf(agents[a] as StepDetail) < endOf(d)) out.push(agents[a++] as StepDetail)
+    out.push(d)
+  }
+
+  return [...out, ...agents.slice(a)]
+}
+
+/**
+ * The details as `$.state` holds them: each list's chunks, put back together, then merged. A session written before
+ * the chunks has the whole list under `details`: nothing is written of it yet, so the next write writes every chunk. A
  * load only reads: it may come in a draw, where a write is refused.
  * @param $ the engine interface
  * @returns the details
  */
 async function loadDetails($: EngineInterface): Promise<StepDetail[]> {
-  const index = await read($, detailsIndex)
+  const [mainIndex, agentsIndex, whole] = await Promise.all([read($, detailsIndex), read($, agentDetailsIndex), read($, details)])
 
-  if (index === null) {
-    const whole = await read($, details)
-
-    written = nothingWritten()
-    base = 0
-    isWholeLeft = whole.length > 0
+  if (mainIndex === null && agentsIndex === null) {
+    mainWritten = nothingWritten()
+    agentsWritten = nothingWritten()
+    isWholeToClear = whole.length > 0
 
     return whole
   }
-  const got = await Promise.all(
-    chunksOf(index).map(async c => read($, atom({ ...DETAILS_CHUNK, id: String(c) }, [] as StepDetail[], { shape: 'detailsChunk-1' })))
-  )
-  const joined = joinChunks(index, got)
+  const [main, agents] = await Promise.all([
+    mainIndex === null
+      ? []
+      : Promise.all(chunksOf(mainIndex).map(async c => read($, atom({ ...DETAILS_CHUNK, id: String(c) }, [] as StepDetail[], { shape: 'detailsChunk-1' })))),
+    agentsIndex === null
+      ? []
+      : Promise.all(
+          chunksOf(agentsIndex).map(async c => read($, atom({ ...AGENT_DETAILS_CHUNK, id: String(c) }, [] as StepDetail[], { shape: 'agentDetailsChunk-1' })))
+        )
+  ])
 
-  written = joined.written
-  base = index.base
+  try {
+    // Both indexes are written at the first write; one without the other is a write that stopped between its sets.
+    if (mainIndex === null || agentsIndex === null) throw new Error('chunked list: one of the two indexes is missing')
+    const ownMain = joinChunks(mainIndex, main)
+    const ownAgents = joinChunks(agentsIndex, agents)
 
-  return joined.list
+    mainWritten = ownMain.written
+    agentsWritten = ownAgents.written
+
+    return mergedDetails(ownMain.list, ownAgents.list)
+  } catch (error: unknown) {
+    // The details are lost, and the next write writes every chunk again.
+    $.ui.log(`cockpit: step details not read back, started again: ${String(error)}`, { to: 'debug' })
+    mainWritten = nothingWritten(mainIndex?.base)
+    agentsWritten = nothingWritten(agentsIndex?.base)
+
+    return []
+  }
 }
 
 /**
- * Writes the chunks of the details a change touched, then the index when it moved.
+ * Writes the chunks of each list a change touched and the indexes that moved, together. A write that fails leaves
+ * nothing counted as written, so the next one writes every chunk again.
  * @param $ the engine interface
  * @param was the details as last written
  * @param now the details now
  */
 async function writeChunks($: EngineInterface, was: readonly StepDetail[], now: readonly StepDetail[]): Promise<void> {
-  base += frontDrop(was, now)
-  const writes = chunkWrites(written, now, base)
+  const isMain = (d: StepDetail) => !isAgent(d)
+  const main = chunkWrites(mainWritten, was.filter(isMain), now.filter(isMain))
+  const agents = chunkWrites(agentsWritten, was.filter(isAgent), now.filter(isAgent))
+  const isClearing = isWholeToClear
 
-  await Promise.all(writes.chunks.map(async ([c, items]) => $.state.set({ ...DETAILS_CHUNK, id: String(c) }, { shape: 'detailsChunk-1', value: [...items] })))
-  if (writes.index !== undefined) await $.state.set({ plugin: 'ghostframe', key: 'detailsIndex' }, { shape: 'detailsIndex-1', value: writes.index })
-  if (isWholeLeft) {
-    isWholeLeft = false
-    await $.state.set({ plugin: 'ghostframe', key: 'details' }, { shape: 'details-1', value: [] })
+  isWholeToClear = false
+  try {
+    await Promise.all([
+      ...main.chunks.map(async ([c, items]) => $.state.set({ ...DETAILS_CHUNK, id: String(c) }, { shape: 'detailsChunk-1', value: [...items] })),
+      ...agents.chunks.map(async ([c, items]) => $.state.set({ ...AGENT_DETAILS_CHUNK, id: String(c) }, { shape: 'agentDetailsChunk-1', value: [...items] })),
+      ...(main.index === undefined ? [] : [$.state.set({ plugin: 'ghostframe', key: 'detailsIndex' }, { shape: 'detailsIndex-1', value: main.index })]),
+      ...(agents.index === undefined
+        ? []
+        : [$.state.set({ plugin: 'ghostframe', key: 'agentDetailsIndex' }, { shape: 'agentDetailsIndex-1', value: agents.index })]),
+      ...(isClearing ? [$.state.set({ plugin: 'ghostframe', key: 'details' }, { shape: 'details-1', value: [] })] : [])
+    ])
+  } catch (error: unknown) {
+    mainWritten = nothingWritten(mainWritten.base)
+    agentsWritten = nothingWritten(agentsWritten.base)
+    isWholeToClear = isClearing
+    throw error
   }
 }
 

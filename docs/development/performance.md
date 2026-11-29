@@ -38,7 +38,9 @@ The lists a tool call changes grow with the turn: its step stamps, the step log'
 the steps' details. Written whole, the 300th call of a turn moved about 200 kB and took 19 ms of its own time. So each
 is kept in `$.state` in chunks of 20 items under a StateFamily key, with a small index beside it
 (`hooks/shared/chunks.ts`): a call writes the chunk it changed, and a module loaded again reads the index, then each
-chunk it names. The `longTurn` budget holds the end of a 300-call turn to the same 5 ms as any event hook.
+chunk it names. The main loop's details and agents' are two lists, each capped on its own, so each loses items from
+its front only. A read whose index and chunks disagree (a write that stopped between its sets) starts the list again
+and says so in the debug log, and the next write writes every chunk. The `longTurn` budget holds the end of a 300-call turn to the same 5 ms as any event hook.
 
 Own time also counts what each `$` call costs ghostframe's side of the round trip, about 0.07 ms on a desktop and
 twice that on a runner, so a hook pays for the calls it makes one after another. Three rules follow:

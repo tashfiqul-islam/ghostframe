@@ -10,20 +10,28 @@
 // The owner keeps the chunks under a StateFamily key, one member per chunk number, and an index (the base and the
 // length) beside it: a reload reads the index, then each chunk it names. The engine's rule keeps `$` and the state's
 // literals in the owner's file, so this file only works out what to write and puts a read back together.
-
+// shortcut: `$.state` has no delete, so a chunk the front left behind stays as [], one per 20 items a session ever
+// held (a few hundred tiny members in a long session); drop them if the engine adds a delete.
 import type { ChunkIndex } from '../../types'
 
 /** Items in one chunk: about 2 to 5 kB of the lists it holds. */
 export const CHUNK = 20
 
-/** What was last written of a list: each chunk as written, by number, and the index; undefined before the first. */
-export type Written<T> = { chunks: Map<number, readonly T[]>; index: ChunkIndex | undefined }
+/**
+ * What is written of a list: each chunk as written, by number, the index (undefined before the first write, or after
+ * one that failed), and where the list's first item stands among all it has held.
+ */
+export type Written<T> = { chunks: Map<number, readonly T[]>; index: ChunkIndex | undefined; base: number }
 
 /** A list's writes: the chunks to write, by number (an emptied one as []), and the index when it moved. */
 export type ChunkWrites<T> = { chunks: [number, readonly T[]][]; index: ChunkIndex | undefined }
 
-/** Nothing written yet. */
-export const nothingWritten = <T>(): Written<T> => ({ chunks: new Map(), index: undefined })
+/**
+ * Nothing written yet: the next write writes every chunk and the index.
+ * @param base where the list's first item stands, when it is known (a read that could not be put back together)
+ * @returns the record
+ */
+export const nothingWritten = <T>(base = 0): Written<T> => ({ chunks: new Map(), index: undefined, base })
 
 /**
  * How many items left the list's front: the place the new list's first item had in the old one. A new list whose
@@ -56,22 +64,24 @@ export function chunksOf(index: ChunkIndex): number[] {
 /**
  * What to write for the list as it is now, and the record of it as written: every chunk whose items differ (by
  * identity: a list's unchanged items are the same objects from one change to the next), every chunk the front
- * left since the last write as [], and the index when the base or the length moved.
+ * left since the last write as [], and the index when the base or the length moved. The record changes at once, before
+ * any write is made, so two changes in flight each see the other's.
  * @param written what was last written; changed to what this write leaves
- * @param list the list now
- * @param base the place of its first item among all it has held
+ * @param was the list as last written
+ * @param now the list now
  * @returns the writes
  */
-export function chunkWrites<T>(written: Written<T>, list: readonly T[], base: number): ChunkWrites<T> {
-  const index = { base, length: list.length }
+export function chunkWrites<T>(written: Written<T>, was: readonly T[], now: readonly T[]): ChunkWrites<T> {
+  written.base += frontDrop(was, now)
+  const index = { base: written.base, length: now.length }
   const live = new Set(chunksOf(index))
   const chunks: [number, readonly T[]][] = []
 
   for (const c of live) {
-    const items = list.slice(Math.max(0, c * CHUNK - base), (c + 1) * CHUNK - base)
-    const was = written.chunks.get(c)
+    const items = now.slice(Math.max(0, c * CHUNK - index.base), (c + 1) * CHUNK - index.base)
+    const had = written.chunks.get(c)
 
-    if (was === undefined || was.length !== items.length || items.some((x, k) => x !== was[k])) chunks.push([c, items])
+    if (had === undefined || had.length !== items.length || items.some((x, k) => x !== had[k])) chunks.push([c, items])
   }
   for (const c of written.chunks.keys()) if (!live.has(c)) chunks.push([c, []])
 
@@ -79,11 +89,11 @@ export function chunkWrites<T>(written: Written<T>, list: readonly T[], base: nu
     if (items.length === 0) written.chunks.delete(c)
     else written.chunks.set(c, items)
   }
-  const moved = written.index === undefined || written.index.base !== base || written.index.length !== list.length
+  const isMoved = written.index === undefined || written.index.base !== index.base || written.index.length !== index.length
 
   written.index = index
 
-  return { chunks, index: moved ? index : undefined }
+  return { chunks, index: isMoved ? index : undefined }
 }
 
 /**
@@ -91,12 +101,12 @@ export function chunkWrites<T>(written: Written<T>, list: readonly T[], base: nu
  * @param index the list's index
  * @param read each chunk the index covers, in `chunksOf` order
  * @returns the list and what is written of it
+ * @throws when a chunk is missing or holds other than the index says: a write that stopped between its sets
  */
 export function joinChunks<T>(index: ChunkIndex, read: readonly (readonly T[])[]): { list: T[]; written: Written<T> } {
   const numbers = chunksOf(index)
   const list = read.flat()
 
-  // A chunk missing or cut short: the list cannot be told, so the read fails rather than give part of it.
   if (read.length !== numbers.length || list.length !== index.length) {
     throw new Error(`chunked list: the index holds ${index.length} items in ${numbers.length} chunks, the chunks ${list.length} in ${read.length}`)
   }
@@ -108,5 +118,5 @@ export function joinChunks<T>(index: ChunkIndex, read: readonly (readonly T[])[]
     if (items !== undefined && items.length > 0) chunks.set(c, items)
   })
 
-  return { list, written: { chunks, index } }
+  return { list, written: { chunks, index, base: index.base } }
 }

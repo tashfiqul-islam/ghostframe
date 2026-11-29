@@ -18,7 +18,7 @@ import type {
   TurnClose
 } from '../../../types'
 import { capTurns, changeHeld, type Held, heldValue, loadHeld, nextTick } from '../../shared/held'
-import { chunksOf, chunkWrites, frontDrop, joinChunks, nothingWritten, type Written } from '../../shared/chunks'
+import { chunksOf, chunkWrites, joinChunks, nothingWritten, type Written } from '../../shared/chunks'
 import { noteRead } from '../../shared/trace'
 import type { Part } from '../../shared/parts'
 import { NO_CAPS, NO_TALLY, capsLine } from '../live'
@@ -236,11 +236,10 @@ export async function readSteps($: EngineInterface): Promise<StepStamp[]> {
 const stamping = new Map<string, StepStamp>()
 const heldSteps: Held<StepStamp[]> = {}
 const stepsTick = atom({ plugin: 'ghostframe', key: 'stepsTick' } as const, 0, { shape: 'stepsTick-1' })
-// What is written of the list, and where its first stamp stands among all it has held.
+// What is written of the list.
 let stepsWritten: Written<StepStamp> = nothingWritten()
-let stepsBase = 0
 // The list read from `steps`, written whole before the chunks: the next write puts it in chunks and clears `steps`.
-let isWholeLeft = false
+let isWholeToClear = false
 
 /**
  * The stamps as `$.state` holds them: the chunks the index names, put back together. A session written before the
@@ -250,41 +249,55 @@ let isWholeLeft = false
  * @returns the stamps
  */
 async function loadSteps($: EngineInterface): Promise<StepStamp[]> {
-  const index = await read($, stepsIndex)
+  const [index, whole] = await Promise.all([read($, stepsIndex), read($, steps)])
 
   if (index === null) {
-    const whole = await read($, steps)
-
     stepsWritten = nothingWritten()
-    stepsBase = 0
-    isWholeLeft = whole.length > 0
+    isWholeToClear = whole.length > 0
 
     return whole
   }
-  const got = await Promise.all(chunksOf(index).map(async c => read($, atom({ ...STEPS_CHUNK, id: String(c) }, [] as StepStamp[], { shape: 'stepsChunk-1' }))))
-  const { list, written } = joinChunks(index, got)
+  const chunks = await Promise.all(
+    chunksOf(index).map(async c => read($, atom({ ...STEPS_CHUNK, id: String(c) }, [] as StepStamp[], { shape: 'stepsChunk-1' })))
+  )
 
-  stepsWritten = written
-  stepsBase = index.base
+  try {
+    const joined = joinChunks(index, chunks)
 
-  return list
+    stepsWritten = joined.written
+
+    return joined.list
+  } catch (error: unknown) {
+    // A write that stopped between its sets: the stamps are lost, and the next write writes every chunk again.
+    $.ui.log(`ghostframe: step stamps not read back, started again: ${String(error)}`, { to: 'debug' })
+    stepsWritten = nothingWritten(index.base)
+
+    return []
+  }
 }
 
 /**
- * Writes the chunks of the stamps a change touched, then the index when it moved.
+ * Writes the chunks of the stamps a change touched and the index when it moved, together. A write that fails leaves
+ * nothing counted as written, so the next one writes every chunk again.
  * @param $ the engine interface
  * @param was the stamps as last written
  * @param now the stamps now
  */
 async function writeSteps($: EngineInterface, was: readonly StepStamp[], now: readonly StepStamp[]): Promise<void> {
-  stepsBase += frontDrop(was, now)
-  const writes = chunkWrites(stepsWritten, now, stepsBase)
+  const writes = chunkWrites(stepsWritten, was, now)
+  const isClearing = isWholeToClear
 
-  await Promise.all(writes.chunks.map(async ([c, items]) => $.state.set({ ...STEPS_CHUNK, id: String(c) }, { shape: 'stepsChunk-1', value: [...items] })))
-  if (writes.index !== undefined) await $.state.set({ plugin: 'ghostframe', key: 'stepsIndex' }, { shape: 'stepsIndex-1', value: writes.index })
-  if (isWholeLeft) {
-    isWholeLeft = false
-    await $.state.set({ plugin: 'ghostframe', key: 'steps' }, { shape: 'steps-1', value: [] })
+  isWholeToClear = false
+  try {
+    await Promise.all([
+      ...writes.chunks.map(async ([c, items]) => $.state.set({ ...STEPS_CHUNK, id: String(c) }, { shape: 'stepsChunk-1', value: [...items] })),
+      ...(writes.index === undefined ? [] : [$.state.set({ plugin: 'ghostframe', key: 'stepsIndex' }, { shape: 'stepsIndex-1', value: writes.index })]),
+      ...(isClearing ? [$.state.set({ plugin: 'ghostframe', key: 'steps' }, { shape: 'steps-1', value: [] })] : [])
+    ])
+  } catch (error: unknown) {
+    stepsWritten = nothingWritten(stepsWritten.base)
+    isWholeToClear = isClearing
+    throw error
   }
 }
 

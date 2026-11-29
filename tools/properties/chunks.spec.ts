@@ -4,7 +4,7 @@
 import { describe, test } from 'bun:test'
 import * as fc from 'fast-check'
 
-import { CHUNK, chunksOf, chunkWrites, frontDrop, joinChunks, nothingWritten, type Written } from '../../hooks/shared/chunks'
+import { CHUNK, chunksOf, chunkWrites, joinChunks, nothingWritten, type Written } from '../../hooks/shared/chunks'
 
 type Item = { n: number }
 
@@ -54,13 +54,10 @@ describe('chunked lists', () => {
         let index = { base: 0, length: 0 }
         const written: Written<Item> = nothingWritten()
         let list: Item[] = []
-        let base = 0
 
         for (const c of changes) {
           const now = apply(list, c)
-
-          base += frontDrop(list, now)
-          const writes = chunkWrites(written, now, base)
+          const writes = chunkWrites(written, list, now)
 
           for (const [n, xs] of writes.chunks) stored.set(n, xs)
           if (writes.index !== undefined) index = writes.index
@@ -85,8 +82,8 @@ describe('chunked lists', () => {
         const written: Written<Item> = nothingWritten()
         const list = Array.from({ length: had }, item)
 
-        chunkWrites(written, list, 0)
-        const writes = chunkWrites(written, [...list, ...Array.from({ length: added }, item)], 0)
+        chunkWrites(written, [], list)
+        const writes = chunkWrites(written, list, [...list, ...Array.from({ length: added }, item)])
         const first = Math.floor(had / CHUNK)
         const last = Math.floor((had + added - 1) / CHUNK)
 

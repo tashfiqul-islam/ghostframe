@@ -40,7 +40,8 @@ test unless it passes `OFF` (`{ options: { cockpit: false } }`) from `tests/supp
 for the code that reads text from outside: the secret detector (`hooks/transcript/rows/secret.ts`), failure keys
 (`hooks/cockpit/steps/failures.ts`), the status line's command quoting and settings edit
 (`hooks/statusline/settings.ts`), the shell-output cleaner and ANSI stripping, and the status line's reading of
-Claude Code's JSON. Each states an invariant over generated input (a wrapped command keys like the unwrapped one, a
+Claude Code's JSON; and the chunked lists Cockpit keeps in `$.state` (`hooks/shared/chunks.ts`), read back as a
+reload reads them. Each states an invariant over generated input (a wrapped command keys like the unwrapped one, a
 plain log line is never hidden, cleaned output holds no control character) and runs a hundred cases in well under a
 second: `bun run --cwd tools test:properties`, part of `mise run check` and of the lint job. A failure prints the
 smallest input that breaks the invariant and the seed to replay it. They are what OpenSSF Scorecard's Fuzzing check
