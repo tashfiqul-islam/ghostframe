@@ -2,12 +2,11 @@
 import { words } from '../content/words'
 import { ROWS_AT_1440, rowRange } from './title-block'
 
-interface Props {
-  file: string
-  name: string
-  count: string
-}
-const { file, name, count } = Astro.props
+/** A section's block says `file 02 · name · count`; the footer's says its `label` alone (Footer artboard: colophon). */
+type Props = { file: string; name: string; count: string } | { file: string; label: string }
+const props = Astro.props
+const { file } = props
+const label = 'label' in props ? props.label : `${words.titleBlock.file} ${file} · ${props.name} · ${props.count}`
 const rows = ROWS_AT_1440[file]
 if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in ROWS_AT_1440 (src/page/title-block.ts)`)
 ---
@@ -15,7 +14,7 @@ if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in R
 <div class="title-block" data-title-block>
   <span class="label">
     <i class="mark" aria-hidden="true"></i>
-    <span>{words.titleBlock.file} {file} · {name} · {count}</span>
+    <span>{label}</span>
     <i class="caret" aria-hidden="true"></i>
   </span>
   <span class="range" data-range><span class="rows">{`${words.titleBlock.rows} `}</span><span data-rows>{rowRange(...rows)}</span></span>

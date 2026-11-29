@@ -23,8 +23,10 @@ import { words } from '../content/words'
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
+  /* Hidden, it keeps its box, so the script showing it never moves what follows (CLS 0); invisible, it takes no focus. */
   .motion-switch[hidden] {
-    display: none;
+    display: inline-flex;
+    visibility: hidden;
   }
   .motion-switch i {
     width: 6px;

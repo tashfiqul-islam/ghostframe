@@ -50,7 +50,19 @@ export const words = {
     rows: 'rows',
     to: 'to'
   },
+  // From the handoff's content.ts `footer` and `site.disclaimer`. The links reuse the nav's words; the licence and
+  // version fill in from the facts.
   footer: {
+    label: 'colophon',
+    project: 'project',
+    page: 'on this page',
+    print: 'small print',
+    licence: '{licence} licence.',
+    disclaimer: 'Not affiliated with Anthropic.',
+    version: 'ghostframe v{version}',
+    wordmark: 'ghostframe',
+    caption: { text: 'lattice · 16 px cell · lit by the cursor', short: 'the light follows your thumb' },
+    cols: '160 cols',
     motionSwitch: 'ambient motion',
     motionOn: 'on',
     motionOff: 'off'

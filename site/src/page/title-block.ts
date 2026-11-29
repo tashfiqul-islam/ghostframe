@@ -14,7 +14,9 @@ export const ROWS_AT_1440: Record<string, readonly [from: number, to: number]> =
   '07': [462, 508],
   '08': [508, 539],
   '09': [539, 567],
-  '10': [567, 623]
+  '10': [567, 623],
+  // The footer, Page-1440-b's last band.
+  '11': [623, 667]
 }
 
 export function rowRange(from: number, to: number): string {
@@ -24,9 +26,10 @@ export function rowRange(from: number, to: number): string {
 /** Writes every title block's measured row range under `root`, and again whenever the page's size changes. */
 export function wireTitleBlocks(root: ParentNode): void {
   const blocks = [...root.querySelectorAll<HTMLElement>('[data-title-block]')].map(block => {
-    const section = block.closest('section')
+    const section = block.closest('section, footer')
     const range = block.querySelector<HTMLElement>('[data-range]')
-    if (!section || !range?.querySelector('[data-rows]')) throw new Error('a title block must open a section and hold a [data-range] with [data-rows]')
+    if (!section || !range?.querySelector('[data-rows]'))
+      throw new Error('a title block must open a section or the footer and hold a [data-range] with [data-rows]')
     return { block, section, range }
   })
   if (blocks.length === 0) return

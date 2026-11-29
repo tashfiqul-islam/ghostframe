@@ -29,6 +29,22 @@
   /* the docked bar (Nav, state 04): Obsidian at 88% over the blurred page, inside a 1 px outline of Bone at 14% */
   --docked-fill: rgba(11, 11, 14, 0.88);
   --docked-edge: rgba(236, 234, 242, 0.14);
+  /* the footer (Footer artboard): the soft light behind the lattice (Bone at 13%, then 4%), the wordmark light's two
+     outer stops (Bone at 42% and 12%), the wordmark's grey fill top to bottom, the lattice of Obsidian over the body
+     (90%), over the wordmark (62%; 60% at 390) and the wordmark's scanlines (18%), the small hero copy's outline (Bone
+     at 18%) and the teal glow at the footer's left (Fog at 6%) */
+  --light-soft: rgba(236, 234, 242, 0.13);
+  --light-soft-edge: rgba(236, 234, 242, 0.04);
+  --light-mark-mid: rgba(236, 234, 242, 0.42);
+  --light-mark-edge: rgba(236, 234, 242, 0.12);
+  --wordmark-top: rgb(86, 82, 95);
+  --wordmark-bottom: rgb(43, 41, 50);
+  --lattice-body: rgba(11, 11, 14, 0.9);
+  --lattice-mark: rgba(11, 11, 14, 0.62);
+  --lattice-mark-phone: rgba(11, 11, 14, 0.6);
+  --mark-scanline: rgba(11, 11, 14, 0.18);
+  --hero-copy-edge: rgba(236, 234, 242, 0.18);
+  --footer-glow: rgba(126, 200, 190, 0.06);
 
   /* type */
   --sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;

@@ -1,0 +1,421 @@
+---
+import { siteData } from '../../build/site-data/site-data'
+import Words from '../content/Words.astro'
+import { words } from '../content/words'
+import MotionSwitch from '../motion/MotionSwitch.astro'
+import TitleBlock from '../page/TitleBlock.astro'
+import { HEX_LATTICE } from '../page/hex-lattice'
+
+const { version, licence, repository } = siteData().facts
+const { footer, nav } = words
+const [cockpit, statusLine, install, releases] = nav.links
+if (!cockpit || !statusLine || !install || !releases) throw new Error('the footer links the four nav sections')
+const project = [
+  { label: nav.sourceShort, href: repository },
+  { label: nav.docs, href: `${repository}/tree/main/docs` },
+  { label: releases.long ?? releases.label, href: releases.href }
+]
+const page = [cockpit, statusLine, install].map(link => ({ label: link.label, href: link.href }))
+// The lattice tile is a data URI built in TypeScript; this inline <style> is hashed into the CSP like every other.
+const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
+---
+
+<style is:inline set:html={lattice}></style>
+<footer class="footer" data-footer>
+  <div class="glow" aria-hidden="true"><i></i></div>
+  <div class="column"><TitleBlock file="11" label={footer.label} /></div>
+  <div class="body" data-footer-body>
+    <div class="backdrop" aria-hidden="true">
+      <i class="light soft" data-light="soft"></i>
+      <i class="lattice"></i>
+      <i class="vignette"></i>
+    </div>
+    <div class="column inner">
+      {/* The small copy of the hero (field, frame, mascot), decoration. The field paints when the footer nears view. */}
+      <div class="hero-copy" aria-hidden="true">
+        <canvas data-field></canvas>
+        <div class="frame">
+          <div class="clip"><img src="/brand/ghostframe-mascot.svg" width="420" height="521" alt="" loading="lazy" decoding="async" /></div>
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        </div>
+      </div>
+      <div class="top">
+        <div class="links" id="site-menu">
+          <div class="group">
+            <span class="heading">{footer.project}</span>
+            {
+              project.map(link => (
+                <a class="link" href={link.href}>
+                  {link.label}
+                </a>
+              ))
+            }
+          </div>
+          <div class="group page">
+            <span class="heading">{footer.page}</span>
+            {
+              page.map(link => (
+                <a class="link" href={link.href}>
+                  {link.label}
+                </a>
+              ))
+            }
+          </div>
+        </div>
+        <div class="print" data-small-print>
+          <span class="heading">{footer.print}</span>
+          <span>{footer.licence.replace('{licence}', licence)}</span>
+          <span>{footer.disclaimer}</span>
+          <span class="version" translate="no">{footer.version.replace('{version}', version)}</span>
+        </div>
+        <div class="switch"><MotionSwitch /></div>
+      </div>
+      <div class="wordmark" role="img" aria-label={footer.wordmark} translate="no" data-wordmark>
+        <i class="light mark" data-light="wordmark"></i>
+        <i class="lattice"></i>
+        <i class="scan"></i>
+      </div>
+      <div class="caption">
+        <span><Words of={footer.caption} /></span>
+        <span class="cols">{footer.cols}</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<style>
+  /* Footer artboard and Page-1440-b's last band; Page-390-b's below --bp-narrow. k = width / 1440, capped at 1, sizes
+     the two lights: 50cqw is 720 px times k, 72.2222cqw is 1040 px times k. */
+  .footer {
+    position: relative;
+    container-type: inline-size;
+    /* Fluid columns (HANDOFF section 9): the 96 px gaps close to 32 px at 1024, so the columns clear the hero copy. */
+    --gap-columns: clamp(var(--space-5), 15.3846cqw - 125.54px, var(--space-8));
+  }
+  .column {
+    position: relative;
+    width: var(--column);
+    margin-inline: auto;
+  }
+  /* The teal glow at the footer's left, clipped to the footer so it never widens the page. */
+  .glow {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .glow i {
+    position: absolute;
+    left: -260px;
+    top: 120px;
+    width: 820px;
+    height: 520px;
+    background: radial-gradient(closest-side, var(--footer-glow), transparent);
+    filter: blur(30px);
+  }
+  .body {
+    position: relative;
+    padding-block: var(--space-7) 56px;
+  }
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .light {
+    --size: min(720px, 50cqw);
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+    transition: transform var(--light) var(--ease-out);
+    will-change: transform;
+  }
+  /* Parked 780 px across the 1440 frame (60 px right of its centre) and 502 px down the body. */
+  .soft {
+    --size: min(1040px, 72.2222cqw);
+    left: calc(50% + 60px);
+    top: 502px;
+    background: radial-gradient(closest-side, var(--light-soft), var(--light-soft-edge) 55%, transparent);
+  }
+  /* Parked 700 px across and 110 px down the 1280 x 240 wordmark. */
+  .mark {
+    left: 54.6875%;
+    top: 45.8333%;
+    background: radial-gradient(
+      closest-side,
+      var(--gold),
+      var(--gold-hi) 9%,
+      var(--text) 30%,
+      var(--light-mark-mid) 58%,
+      var(--light-mark-edge) 78%,
+      transparent
+    );
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .light {
+      transition: none;
+    }
+  }
+  .lattice {
+    position: absolute;
+    inset: 0;
+    background: var(--lattice-body);
+    mask: var(--hex-lattice) 0 0 / 16px 27.713px repeat;
+  }
+  .vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 70% 80% at 50% 70%, transparent 40%, var(--bg));
+  }
+
+  .hero-copy {
+    position: absolute;
+    right: 0;
+    top: -8px;
+    width: 420px;
+    height: 300px;
+    overflow: hidden;
+    /* A mask reads alpha only: any opaque colour fades the copy out below 55%. */
+    mask-image: linear-gradient(180deg, var(--bg) 55%, transparent);
+  }
+  canvas {
+    position: absolute;
+    left: 0;
+    top: -130px;
+    width: 420px;
+    aspect-ratio: 1120 / 1392;
+    filter: brightness(1.25);
+  }
+  .frame {
+    position: absolute;
+    left: 102px;
+    top: 65px;
+    width: 216px;
+    height: 168px;
+    box-sizing: border-box;
+    outline: 1px solid var(--hero-copy-edge);
+    outline-offset: -1px;
+    background: var(--bg-deep);
+  }
+  .clip {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .clip img {
+    position: absolute;
+    left: -102px;
+    top: -195px;
+    width: 420px;
+    height: auto;
+  }
+  .corner {
+    position: absolute;
+    width: var(--space-2);
+    height: var(--space-2);
+    border: 0 solid var(--gold);
+  }
+  .tl {
+    top: -2px;
+    left: -2px;
+    border-width: var(--corner-weight) 0 0 var(--corner-weight);
+  }
+  .tr {
+    top: -2px;
+    right: -2px;
+    border-width: var(--corner-weight) var(--corner-weight) 0 0;
+  }
+  .bl {
+    bottom: -2px;
+    left: -2px;
+    border-width: 0 0 var(--corner-weight) var(--corner-weight);
+  }
+  .br {
+    bottom: -2px;
+    right: -2px;
+    border-width: 0 var(--corner-weight) var(--corner-weight) 0;
+  }
+
+  /* The link columns, then the small print with the ambient motion switch under it. */
+  .top {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 300px);
+    grid-template-rows: auto 1fr;
+    justify-content: start;
+    column-gap: var(--gap-columns);
+    padding-bottom: var(--space-5);
+  }
+  .links {
+    grid-row: 1 / 3;
+    display: flex;
+    gap: var(--gap-columns);
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .heading {
+    margin-bottom: var(--space-2);
+    font: var(--weight-label) var(--type-label) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    font-size: 16px;
+    color: var(--text);
+    text-decoration: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .link:hover {
+      color: var(--gold);
+    }
+  }
+  .print {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 16px;
+    color: var(--text-2);
+  }
+  .print .heading {
+    margin-bottom: 0;
+  }
+  .version {
+    font: var(--weight-mono) 13px var(--mono);
+  }
+  /* Under the small print at 1440: the print column's own 12 px gap above it. */
+  .switch {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    align-items: flex-start;
+    margin-top: 12px;
+  }
+
+  .wordmark {
+    position: relative;
+    aspect-ratio: 1280 / 240;
+    margin-top: var(--space-7);
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--wordmark-top), var(--wordmark-bottom));
+    mask: url('/brand/ghostframe-wordmark-white.svg') center / 100% 100% no-repeat;
+  }
+  .wordmark .lattice {
+    background: var(--lattice-mark);
+  }
+  .scan {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, var(--mark-scanline) 0 1px, transparent 1px var(--space-1));
+  }
+  .caption {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-1);
+    background: repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px var(--cell-w)) 0 0 / 100% 4px no-repeat;
+    font: var(--weight-label) 10px var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+
+  /* --bp-narrow in tokens.css: Page-390-b. No glow, vignette, hero copy, page column or column count; the switch on its
+     own row; the light 480 px, parked at the middle of the wordmark, 40 px down its 66 px. */
+  @media (max-width: 1023px) {
+    .glow,
+    .vignette,
+    .hero-copy,
+    .page,
+    .cols,
+    .scan {
+      display: none;
+    }
+    .body {
+      padding-block: 40px;
+    }
+    .soft {
+      --size: 1040px;
+      left: 50%;
+      top: 460px;
+    }
+    .mark {
+      --size: 480px;
+      left: 50%;
+      top: 60.6061%;
+    }
+    .top {
+      grid-template-columns: auto auto;
+      grid-template-rows: auto auto;
+      column-gap: var(--space-6);
+      padding-bottom: 0;
+    }
+    .links {
+      grid-row: 1;
+    }
+    .group {
+      gap: 0;
+    }
+    .heading {
+      margin-bottom: 6px;
+      font-size: 10px;
+    }
+    .link {
+      min-height: 44px;
+    }
+    .print {
+      gap: 10px;
+      font-size: 14.5px;
+    }
+    .version {
+      font-size: 12px;
+    }
+    .switch {
+      grid-column: 1 / -1;
+      margin-top: 20px;
+    }
+    .wordmark {
+      aspect-ratio: 350 / 66;
+      margin-top: var(--space-6);
+    }
+    .wordmark .lattice {
+      background: var(--lattice-mark-phone);
+      mask-size: 8px 13.856px;
+    }
+    .caption {
+      margin-top: 14px;
+      padding-top: 12px;
+      background: none;
+    }
+  }
+</style>
+
+<script>
+  import { wireFooterLight } from './footer-light'
+
+  const footer = document.querySelector<HTMLElement>('[data-footer]')
+  if (!footer) throw new Error('the page has no [data-footer]')
+  wireFooterLight(footer)
+  // The glyph field's data and painter load only when the footer nears view, so neither is first-load JavaScript.
+  const near = new IntersectionObserver(
+    entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return
+      near.disconnect()
+      void Promise.all([import('../mascot/glyph-field'), import('../mascot/field.json')]).then(([{ drawField }, { default: field }]) => drawField(field))
+    },
+    { rootMargin: '0px 0px 50% 0px' }
+  )
+  near.observe(footer)
+</script>

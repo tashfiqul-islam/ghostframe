@@ -10,7 +10,7 @@ import '../styles/fonts.css'
 import '../styles/base.css'
 import Ruler from '../page/Ruler.astro'
 import Nav from '../nav/Nav.astro'
-import MotionSwitch from '../motion/MotionSwitch.astro'
+import Footer from '../footer/Footer.astro'
 import { setMotion } from '../motion/head'
 import { words, type NavKey } from '../content/words'
 import { origin } from '../site'
@@ -37,7 +37,7 @@ const { title, description, current } = Astro.props
     <header><Nav current={current} /></header>
     <Ruler axis="column" />
     <main id="main" tabindex="-1"><slot /></main>
-    <footer><MotionSwitch /></footer>
+    <Footer />
     <Ruler axis="row" />
     <i class="fx" data-fx aria-hidden="true"></i>
   </body>

@@ -144,7 +144,23 @@ const artboardValues = {
   '--type-sheet-button': '16px',
   '--track-nav-number': '0.06em',
   '--track-readout': '0.08em',
-  '--track-sheet-row': '-0.03em'
+  '--track-sheet-row': '-0.03em',
+  // The footer (Footer.dc.html, Page-390-b): the soft light rgba(236,234,242,.13) to .04, the wordmark light's stops
+  // .42 and .12, the wordmark fill #56525F to #2B2932, the lattice #0B0B0E at .9 over the body and rgba(11,11,14,.62)
+  // (.6 at 390) over the wordmark, the wordmark's scanlines .18, the hero copy's outline .18, the glow
+  // rgba(126,200,190,.06).
+  '--light-soft': 'rgba(236, 234, 242, 0.13)',
+  '--light-soft-edge': 'rgba(236, 234, 242, 0.04)',
+  '--light-mark-mid': 'rgba(236, 234, 242, 0.42)',
+  '--light-mark-edge': 'rgba(236, 234, 242, 0.12)',
+  '--wordmark-top': 'rgb(86, 82, 95)',
+  '--wordmark-bottom': 'rgb(43, 41, 50)',
+  '--lattice-body': 'rgba(11, 11, 14, 0.9)',
+  '--lattice-mark': 'rgba(11, 11, 14, 0.62)',
+  '--lattice-mark-phone': 'rgba(11, 11, 14, 0.6)',
+  '--mark-scanline': 'rgba(11, 11, 14, 0.18)',
+  '--hero-copy-edge': 'rgba(236, 234, 242, 0.18)',
+  '--footer-glow': 'rgba(126, 200, 190, 0.06)'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {
