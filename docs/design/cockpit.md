@@ -441,6 +441,7 @@ One row each, on the spine, label = the duration into the turn at which it happe
 
 - The last row of a live turn. Label: the turn's elapsed time (accent). The spinner glyph (accent), Claude's current working sentence, `◇` per running agent (agent colour), the step count (dim). The spine above it becomes `┊`.
 - Drawn at the `Spinner` site. While Claude writes text, this is all that shows (correction E).
+- **A step that can go to the background.** The engine offers it under the running call as `(ctrl+b to run in background)` (its `ToolProgress` site, kind `background_hint`; the person's own binding when they set one), drawn at column 5, off the spine. With Cockpit on, that site draws nothing, and the live area's row for the step carries the key: docked, one branch row under the live line, `└  ▸ shell  bun -e "await Bun.sleep(20000)"   running · ctrl+b background`; in fallback, the step's own row says it. With Cockpit off, the engine draws the pill.
 - **Waiting on agents** (Claude answered, background agents still run): the engine draws no spinner row then, so the left stays quiet. Docked, the pane head says `Waiting on n agents`; with no pane docked, one line in the band above the prompt does: `◇◇◇  Waiting on 3 agents` in the agent colour, a `◇` per running agent, its count updating in place.
 
 ### 7.12 The receipt

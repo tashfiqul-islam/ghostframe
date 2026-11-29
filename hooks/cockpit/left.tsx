@@ -1,6 +1,7 @@
 // Cockpit's part of the left (spec E.1, E.3, E.5, E.32, E.33, E.47): docked, the quiet transcript's `↗` rows and
 // receipts and the one-row live area; in fallback (Cockpit on, no pane docked), the same quiet transcript with a
 // capsule per stretch of work and a row per failure, and the whole live area (fallback/).
+import { backgroundKeyOf } from './hint'
 import type { LogStep, StepLog } from '../../types'
 import { runOf } from './commands'
 import type { EngineInterface, RenderElement, RenderInput } from 'claude-code'
@@ -623,7 +624,8 @@ export async function drawLive($: EngineInterface, e: RenderInput<'Spinner', 'te
     await readFrame($),
     e.viewport.columns,
     isFallbackNow,
-    e.props.message
+    e.props.message,
+    backgroundKeyOf
   )
 
   return <ui.Box flexDirection="column">{drawRows(ui, rows)}</ui.Box>
