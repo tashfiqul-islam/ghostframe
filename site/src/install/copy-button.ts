@@ -1,11 +1,6 @@
 // The copy button's three states: idle (COPY), copied (COPIED ✓, for 1.2 s), blocked (the clipboard refused, so the
-// command is selected for the visitor to copy). One listener serves every command block on the page.
-
-const LABEL = { idle: 'COPY', copied: 'COPIED ✓', blocked: 'SELECTED' } as const
-const SAY = {
-  copied: 'Copied to the clipboard.',
-  blocked: 'The clipboard is blocked. The command is selected; copy it with your keyboard.'
-} as const
+// command is selected for the visitor to copy). One listener serves every command block on the page. The words are
+// words.ts's `copy`, which CommandBlock.astro writes onto the button (its labels) and the status (what it says).
 // A press while copied restarts the 1.2 s, so an earlier press never cuts the newer confirmation short.
 const backToIdle = new WeakMap<HTMLButtonElement, number>()
 
@@ -25,6 +20,13 @@ function milliseconds(time: string): number {
   return Number(match[1]) * (match[2] === 's' ? 1000 : 1)
 }
 
+/** The word CommandBlock.astro wrote into `data-<key>`; a missing one is an error, never an empty label. */
+function word(el: HTMLElement, key: 'idle' | 'copied' | 'blocked'): string {
+  const value = el.dataset[key]
+  if (value === undefined) throw new Error(`the command block has no data-${key} word`)
+  return value
+}
+
 async function copy(button: HTMLButtonElement, hold: number): Promise<void> {
   const block = button.closest<HTMLElement>('[data-command-block]')
   const command = block?.querySelector<HTMLElement>('[data-command]')
@@ -39,15 +41,15 @@ async function copy(button: HTMLButtonElement, hold: number): Promise<void> {
     state = 'blocked'
   }
   block.dataset['state'] = state
-  button.textContent = LABEL[state]
-  status.textContent = SAY[state]
+  button.textContent = word(button, state)
+  status.textContent = word(status, state)
   clearTimeout(backToIdle.get(button))
   if (state === 'copied') {
     backToIdle.set(
       button,
       window.setTimeout(() => {
         block.dataset['state'] = 'idle'
-        button.textContent = LABEL.idle
+        button.textContent = word(button, 'idle')
         status.textContent = ''
       }, hold)
     )

@@ -149,8 +149,8 @@ test.describe('the footer at 1440', () => {
     await page.goto('/')
     const print = footer(page).locator('[data-small-print]')
     await expect(print).toContainText(words.footer.licence.replace('{licence}', licence))
-    await expect(print).toContainText('Not affiliated with Anthropic.')
-    await expect(print).toContainText(`ghostframe v${version}`)
+    await expect(print).toContainText(words.footer.disclaimer)
+    await expect(print).toContainText(words.footer.version.replace('{version}', version))
     // The switch sits under the small print, on its left edge.
     const button = footer(page).locator('[data-motion-switch]')
     await expect(button).toBeVisible()

@@ -1,4 +1,6 @@
 ---
+import { words } from '../content/words'
+
 interface Props {
   command: string
 }
@@ -8,8 +10,8 @@ const { command } = Astro.props
 <div class="command-block" data-command-block data-state="idle">
   <span class="prompt" aria-hidden="true">❯</span>
   <code data-command translate="no">{command}</code>
-  <button type="button" data-copy aria-label="Copy the command">COPY</button>
-  <span class="sr-only" role="status" data-copy-status></span>
+  <button type="button" data-copy aria-label={words.copy.label} data-idle={words.copy.idle} data-copied={words.copy.copied} data-blocked={words.copy.blocked}>{words.copy.idle}</button>
+  <span class="sr-only" role="status" data-copy-status data-copied={words.copy.saidCopied} data-blocked={words.copy.saidBlocked}></span>
 </div>
 
 <style>

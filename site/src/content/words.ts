@@ -75,8 +75,18 @@ export const words = {
     count: 'scripted',
     lede: { text: 'A scripted session on the real cell grid. The tabs respond.', short: 'Cropped to the conversation. Swipe for the pane.' }
   },
+  // The command block's copy button (HANDOFF, the install section): its name, its three labels, and what it says.
+  copy: {
+    label: 'Copy the command',
+    idle: 'COPY',
+    copied: 'COPIED ✓',
+    blocked: 'SELECTED',
+    saidCopied: 'Copied to the clipboard.',
+    saidBlocked: 'The clipboard is blocked. The command is selected; copy it with your keyboard.'
+  },
   releaseNotes: {
     title: 'Release notes · ghostframe',
+    feed: 'ghostframe release notes',
     description: 'Every ghostframe release, newest first.',
     heading: 'Release notes',
     filters: 'Show changes'
