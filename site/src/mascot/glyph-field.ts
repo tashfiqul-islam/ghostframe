@@ -2,8 +2,9 @@
 // A canvas is not an LCP candidate, so the field never competes with the hero mascot or the headline.
 // Data: field.json, copied from the handoff (docs/design/website/handoff/build/field.json); field.spec.ts holds its
 // shape. The footer's script imports both when the footer nears view and calls drawField() once.
-// Copied unchanged in behaviour from docs/design/website/handoff/build/field-render.ts; the cell, the face and its size
-// are read from tokens.css (ADR 0015).
+// The painting is the handoff's (docs/design/website/handoff/build/field-render.ts), moved into a worker
+// (glyph-field-worker.ts): at 4x CPU it is a 100 ms task, which must not hold the main thread. This module reads the
+// cell, the face and the fonts from the page (ADR 0015) and hands the canvases to the worker.
 
 /** The field as field.json holds it. */
 export interface Field {
@@ -21,6 +22,31 @@ export interface Field {
   v: string
 }
 
+/** One @font-face of the mono stack, as the worker rebuilds it: a worker sees none of the page's fonts. */
+export interface Face {
+  family: string
+  src: string
+  /** Its other descriptors, keyed as FontFace takes them (weight, unicodeRange, sizeAdjust). */
+  descriptors: Record<string, string>
+}
+
+/** What the worker needs to paint: everything the page computed, and the canvases it now owns. */
+export interface Job {
+  field: Field
+  cellW: number
+  cellH: number
+  dpr: number
+  /** The canvas font for the glyphs: the mono stack at its medium weight and the field's type size. */
+  face: string
+  /** The face to wait for (loadFace). */
+  load: string
+  faces: Face[]
+  canvases: OffscreenCanvas[]
+}
+
+/** The worker's one reply: done, or the error that stopped it, as `name: message`. */
+export type Reply = { painted: true } | { error: string }
+
 /** A token's value from tokens.css, as the page computed it; a missing token is an error. */
 function token(name: string): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -28,107 +54,86 @@ function token(name: string): string {
   return value
 }
 
-/**
- * A cell's colour: warm within about 300 px of the eyes, cold phosphor everywhere else. The handoff renderer's own
- * colour maths, kept as it is: it computes a colour per cell, which no token can hold.
- * @param b the cell's brightness, 0 to 238
- * @param dist the cell's distance from the eyes, in px
- * @returns a CSS colour
- */
-function tint(b: number, dist: number): string {
-  const warm = 0.2 * Math.exp(-((dist / 300) ** 2))
-  const cold = 1 - Math.min(1, warm * 5)
-  const r = Math.trunc(b * (0.97 + warm - 0.17 * cold))
-  const g = Math.trunc(b * (0.95 + warm * 0.5 + 0.06 * cold))
-  const bl = Math.min(255, Math.trunc(b * (1.07 - warm + 0.03 * cold)))
-
-  return `rgb(${r},${g},${bl})`
-}
-
-/** The field's face: the mono stack at its medium weight and the field's type size. */
-const face = (): string => `${token('--weight-mono-medium')} ${token('--type-field')} ${token('--mono')}`
-
-/**
- * Draws the field once into an offscreen canvas, then copies it into every `canvas[data-field]`.
- * Sets `data-field-ready="1"` on <html> when done. Call it after the mono face has loaded.
- * @param field the data from field.json
- * @param root where to look for the canvases
- */
-export function paintField(field: Field, root: ParentNode = document): void {
-  const targets = root.querySelectorAll<HTMLCanvasElement>('canvas[data-field]')
-  if (targets.length === 0) throw new Error('the page has no canvas[data-field] to paint the glyph field into')
-
-  const cellW = parseFloat(token('--cell-w'))
-  const cellH = parseFloat(token('--cell-h'))
-  const dpr = Math.min(2, globalThis.devicePixelRatio)
-  const off = document.createElement('canvas')
-
-  off.width = field.cols * cellW * dpr
-  off.height = field.rows * cellH * dpr
-
-  const c = context(off)
-
-  c.scale(dpr, dpr)
-  c.font = face()
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-
-  const v = atob(field.v)
-  let i = 0
-
-  for (let y = 0; y < field.rows; y++) {
-    const row = field.chars[y]!
-
-    for (let x = 0; x < field.cols; x++, i++) {
-      const ch = row[x]!
-
-      if (ch === ' ') continue
-
-      const dist = Math.hypot((x - field.ex) * cellW, (y - field.ey) * cellH)
-
-      c.fillStyle = tint(v.charCodeAt(i), dist)
-      c.fillText(ch, x * cellW + cellW / 2, y * cellH + cellH / 2)
-    }
-  }
-
-  for (const target of targets) {
-    target.width = off.width
-    target.height = off.height
-    context(target).drawImage(off, 0, 0)
-  }
-
-  document.documentElement.dataset['fieldReady'] = '1'
-}
-
-/** A canvas's 2D context. A fresh canvas never refuses one, so a refusal is an error, not a field left unpainted. */
-function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
-  const c = canvas.getContext('2d')
-  if (c === null) throw new Error('a canvas refused its 2d context')
-  return c
-}
+/** The families of the mono stack, unquoted, in order. */
+const monoFamilies = (): string[] =>
+  token('--mono')
+    .split(',')
+    .map(family => family.trim().replace(/^['"]|['"]$/g, ''))
 
 /**
  * The face the field waits for: the first family of the mono stack (the self-hosted JetBrains Mono) at the field's
  * weight and size. The local fallback faces further down the stack are left out: a machine without the font behind a
- * `local()` source makes `document.fonts.load` reject with a NetworkError, which would blank the field.
+ * `local()` source makes `fonts.load` reject with a NetworkError, which would blank the field.
  */
 export const loadFace = (): string => {
   const family = token('--mono').split(',')[0]!.trim()
   return `${token('--weight-mono-medium')} ${token('--type-field')} ${family}`
 }
 
+/** A descriptor's CSS name to its FontFace key: font-weight is weight, size-adjust is sizeAdjust. */
+const descriptorKey = (name: string): string => name.replace(/^font-/, '').replace(/-(\w)/g, (_, c: string) => c.toUpperCase())
+
 /**
- * Waits for the field's own face, then paints. If that face's download fails, the field still paints in the face the
- * browser falls back to; any other error, a malformed font string included, is raised.
- * @param field the data from field.json
- * @returns a promise that settles once the field is painted
+ * The page's @font-face rules for the mono stack's families, read from its stylesheets, so the worker sets the glyphs
+ * in the same faces (and, when the download fails, the same fallback) as the page would. The first family must have one.
  */
-export async function drawField(field: Field): Promise<void> {
-  try {
-    await document.fonts.load(loadFace())
-  } catch (error) {
-    // The platform refusing: a download that fails rejects with a NetworkError, and a flaky network must not blank the footer.
-    if (!(error instanceof DOMException && error.name === 'NetworkError')) throw error
+export function monoFaces(): Face[] {
+  const families = monoFamilies()
+  const faces = [...document.styleSheets]
+    .flatMap(sheet => [...sheet.cssRules])
+    .filter((rule): rule is CSSFontFaceRule => rule instanceof CSSFontFaceRule)
+    .map(rule => {
+      const { style } = rule
+      const names = Array.from({ length: style.length }, (_, i) => style.item(i)).filter(name => name !== 'font-family' && name !== 'src')
+      return {
+        family: style.getPropertyValue('font-family').replace(/^['"]|['"]$/g, ''),
+        src: style.getPropertyValue('src'),
+        descriptors: Object.fromEntries(names.map(name => [descriptorKey(name), style.getPropertyValue(name)]))
+      }
+    })
+    .filter(face => families.includes(face.family))
+  if (!faces.some(face => face.family === families[0])) throw new Error(`the page has no @font-face for ${families[0]}`)
+  return faces
+}
+
+/**
+ * Hands every `canvas[data-field]` to a worker that waits for the field's face and paints the field into them. Sets
+ * `data-field-ready="1"` on <html> once the worker is done; a worker error is raised on the page.
+ * @param field the data from field.json
+ */
+export function drawField(field: Field): void {
+  const targets = [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-field]')]
+  if (targets.length === 0) throw new Error('the page has no canvas[data-field] to paint the glyph field into')
+
+  const cellW = parseFloat(token('--cell-w'))
+  const cellH = parseFloat(token('--cell-h'))
+  const dpr = Math.min(2, globalThis.devicePixelRatio)
+  // The size is set before the transfer: a canvas handed to a worker keeps the width and height it had.
+  const canvases = targets.map(target => {
+    target.width = field.cols * cellW * dpr
+    target.height = field.rows * cellH * dpr
+    return target.transferControlToOffscreen()
+  })
+  const job: Job = {
+    field,
+    cellW,
+    cellH,
+    dpr,
+    face: `${token('--weight-mono-medium')} ${token('--type-field')} ${token('--mono')}`,
+    load: loadFace(),
+    faces: monoFaces(),
+    canvases
   }
-  paintField(field)
+  const worker = new Worker(new URL('./glyph-field-worker.ts', import.meta.url), { type: 'module' })
+
+  // The worker is left idle once done, never terminated: traced at 4x CPU, terminate() held the main thread for 230 to
+  // 290 ms while Chrome tore down the worker and its canvases, the very long task the worker is here to avoid.
+  worker.addEventListener('message', ({ data }: MessageEvent<Reply>) => {
+    if ('error' in data) throw new Error(`the glyph field's worker failed: ${data.error}`)
+    document.documentElement.dataset['fieldReady'] = '1'
+  })
+  worker.addEventListener('error', event => {
+    throw new Error(`the glyph field's worker did not run: ${event.message}`)
+  })
+  worker.postMessage(job, canvases)
 }
