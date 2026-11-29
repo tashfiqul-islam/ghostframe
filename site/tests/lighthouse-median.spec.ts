@@ -1,6 +1,6 @@
 // The median-run helper, on literal fixtures: small fake reports with only the audits the helper reads.
 import { expect, test } from 'bun:test'
-import { markdownTable, medianIndex, reportSchema, sameEntries, summarise, type Report } from './lighthouse-median'
+import { categoryScores, markdownTable, medianIndex, reportSchema, sameEntries, scriptBytes, shortfalls, summarise, type Report } from './lighthouse-median'
 
 const fake = (fcp: number | undefined, tti: number | undefined, extra: Record<string, unknown> = {}): Report =>
   reportSchema.parse({
@@ -56,21 +56,47 @@ test('a run missing its TTI throws', () => {
   expect(() => medianIndex([fake(800, 1500), fake(1000, undefined), fake(900, 1800)])).toThrow('missing a TTI')
 })
 
-test('summarise reads the scores, counted audits, timings and gzipped script bytes', () => {
-  expect(summarise(fake(800, 1500))).toEqual({
+// Two inline scripts of 3 bytes each gzip to 23 bytes apiece (Bun.gzipSync); the external one is the network's.
+const html = '<script>a()</script><script src="/_astro/x.js"></script><script type="module">b()</script>'
+
+test('summarise reads the scores, counted audits, timings and gzipped script bytes, inline and network', () => {
+  expect(summarise(fake(800, 1500), html)).toEqual({
     scores: { performance: 99, accessibility: 100, 'best-practices': 100, seo: 100 },
     agentic: { 'llms-txt': 'pass', 'webmcp-registered-tools': 'informative' },
     tbt: 40,
     lcp: 900,
     cls: 0,
-    scriptBytes: 1500,
+    inlineScriptBytes: 46,
+    networkScriptBytes: 1500,
     fcp: 800,
     tti: 1500
   })
 })
 
+test("a page's script bytes are its inline scripts gzipped plus the network's Script transfers", () => {
+  expect(scriptBytes(fake(800, 1500), html)).toBe(1546)
+  expect(scriptBytes(fake(800, 1500), '<p>no scripts</p>')).toBe(1500)
+})
+
+test('a scored audit with a null or missing score is a shortfall, never a pass', () => {
+  const run = fake(800, 1500)
+  run.categories['seo']!.auditRefs = [
+    { id: 'llms-txt', weight: 1 },
+    { id: 'webmcp-registered-tools', weight: 1 },
+    { id: 'gone', weight: 1 },
+    { id: 'webmcp-registered-tools', weight: 0 }
+  ]
+  expect(shortfalls(run)).toEqual({ performance: [], accessibility: [], 'best-practices': [], seo: ['webmcp-registered-tools', 'gone'] })
+})
+
+test('each of the four category scores is read as it is, a null kept null', () => {
+  const run = fake(800, 1500)
+  run.categories['seo']!.score = null
+  expect(categoryScores(run)).toEqual({ performance: 0.99, accessibility: 1, 'best-practices': 1, seo: null })
+})
+
 test('the table has one row per run, marks the median, and says whether it passed', () => {
-  const rows = [0, 1, 2].map(i => ({ summary: summarise(fake(800 + i, 1500)), median: i === 1, passed: i !== 2 }))
+  const rows = [0, 1, 2].map(i => ({ summary: summarise(fake(800 + i, 1500), html), median: i === 1, passed: i !== 2 }))
   const lines = markdownTable('mobile', [{ path: '/', rows }]).split('\n')
   expect(lines[0]).toBe('### Lighthouse, mobile')
   expect(lines.filter(l => l.startsWith('| /'))).toHaveLength(3)

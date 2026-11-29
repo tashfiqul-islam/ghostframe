@@ -7,9 +7,21 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { builtPages } from '../build/page-text/pages'
+import { builtFile, builtPages } from '#build/page-text/pages'
 import { chromeFlags } from './chrome-flags'
-import { agentic, markdownTable, medianIndex, reportSchema, sameEntries, scriptBytes, summarise, type Report, type Row } from './lighthouse-median'
+import {
+  agentic,
+  categoryScores,
+  markdownTable,
+  medianIndex,
+  reportSchema,
+  sameEntries,
+  scriptBytes,
+  shortfalls,
+  summarise,
+  type Report,
+  type Row
+} from './lighthouse-median'
 
 const site = join(import.meta.dir, '..')
 const port = 4410
@@ -18,7 +30,6 @@ const pages = builtPages(join(site, 'dist'))
 if (pages.length === 0) throw new Error('no built pages: run the build first')
 // Lighthouse 13.6 will not audit a page that answers 404 (ERRORED_DOCUMENT_REQUEST, every category null), so the 404
 // page is audited at /404.html, where it is a file served with 200. tests/landing.e2e.ts holds the real 404 status.
-const exempt: Record<string, string[]> = {}
 
 const RUNS = 3
 // Three runs of one page take up to a minute or so; this is the time allowed, not a budget.
@@ -62,22 +73,15 @@ function lighthouse(path: string, preset: 'mobile' | 'desktop'): Report {
   return reportSchema.parse(JSON.parse(readFileSync(out, 'utf8')))
 }
 
-/** The scored audits below 1 in each category, leaving out the page's exemptions. */
-function shortfalls(run: Report, path: string): Record<string, string[]> {
-  const result: Record<string, string[]> = {}
-  for (const id of ['performance', 'accessibility', 'best-practices', 'seo']) {
-    const failing = run.categories[id]!.auditRefs.filter(a => a.weight > 0 && (run.audits[a.id]?.score ?? 1) < 1).map(a => a.id)
-    result[id] = failing.filter(a => !(exempt[path] ?? []).includes(a))
-  }
-  return result
-}
-
 // Agentic Browsing is scored as a fraction: an audit counts unless Lighthouse marks it not applicable, informative or
 // manual (report-utils.js, calculateCategoryFraction). The budget is every counted audit passing, and exactly these
 // counted: the site serves no ard.json and registers no WebMCP tools (ADR 0028), so those audits never count.
 const AGENTIC_COUNTED = ['agent-accessibility-tree', 'cumulative-layout-shift', 'llms-txt']
 
 const JS_CEILING_BYTES = 120 * 1024
+const ALL_ONE = { performance: 1, accessibility: 1, 'best-practices': 1, seo: 1 }
+/** A page's built HTML, whose inline scripts the script budget counts beside the network's. */
+const html = (path: string): string => readFileSync(builtFile(join(site, 'dist'), path), 'utf8')
 const LCP_BUDGET_MS = 1800
 
 /** The counted Agentic Browsing audits of a run, each "pass" or "fail". */
@@ -85,14 +89,15 @@ const counted = (run: Report): Record<string, string> => Object.fromEntries(Obje
 
 /** Whether one run meets every budget below; the report shows it for all three runs, the tests assert it on the median. */
 function passes(run: Report, path: string, preset: 'mobile' | 'desktop'): boolean {
-  const clean = Object.values(shortfalls(run, path)).every(ids => ids.length === 0)
+  const clean = Object.values(shortfalls(run)).every(ids => ids.length === 0) && Object.values(categoryScores(run)).every(s => s === 1)
   const agenticOk = sameEntries(counted(run), Object.fromEntries(AGENTIC_COUNTED.map(id => [id, 'pass'])))
   const lcp = run.audits['largest-contentful-paint']?.numericValue
   return (
     clean &&
     agenticOk &&
     agentic(run)['webmcp-registered-tools'] === 'informative' &&
-    scriptBytes(run) < JS_CEILING_BYTES &&
+    scriptBytes(run, html(path)) > 0 &&
+    scriptBytes(run, html(path)) < JS_CEILING_BYTES &&
     run.audits['cumulative-layout-shift']?.numericValue === 0 &&
     (preset === 'desktop' || (lcp !== undefined && lcp < LCP_BUDGET_MS))
   )
@@ -136,7 +141,7 @@ afterAll(() => {
         preset,
         done.map(path => {
           const { all, median } = results.get(`${preset} ${path}`) as Runs
-          const rows: Row[] = all.map((run, i) => ({ summary: summarise(run), median: i === median, passed: passes(run, path, preset) }))
+          const rows: Row[] = all.map((run, i) => ({ summary: summarise(run, html(path)), median: i === median, passed: passes(run, path, preset) }))
           return { path, rows }
         })
       )
@@ -154,9 +159,11 @@ afterAll(() => {
 
 describe.each(['mobile', 'desktop'] as const)('Lighthouse, %s', preset => {
   test.each(pages)(
-    '%s has no scored audit below 1, apart from its exemptions',
+    '%s scores exactly 1 in each of the four categories, with no scored audit below 1 or unscored',
     path => {
-      expect(shortfalls(report(path, preset), path)).toEqual({ performance: [], accessibility: [], 'best-practices': [], seo: [] })
+      const run = report(path, preset)
+      expect(categoryScores(run)).toEqual(ALL_ONE)
+      expect(shortfalls(run)).toEqual({ performance: [], accessibility: [], 'best-practices': [], seo: [] })
     },
     TEST_TIMEOUT_MS
   )
@@ -173,10 +180,12 @@ describe.each(['mobile', 'desktop'] as const)('Lighthouse, %s', preset => {
   )
 
   test.each(pages)(
-    '%s loads under 120 KB of JavaScript, gzipped, and never shifts',
+    '%s brings under 120 KB of JavaScript, inline and loaded, gzipped, and never shifts',
     path => {
       const run = report(path, preset)
-      expect(scriptBytes(run)).toBeLessThan(JS_CEILING_BYTES)
+      // Above 0: every page carries the head script and loads the footer's, so a 0 means the count went blind.
+      expect(scriptBytes(run, html(path))).toBeGreaterThan(0)
+      expect(scriptBytes(run, html(path))).toBeLessThan(JS_CEILING_BYTES)
       expect(run.audits['cumulative-layout-shift']?.numericValue).toBe(0)
     },
     TEST_TIMEOUT_MS

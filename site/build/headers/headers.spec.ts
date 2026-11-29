@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { siteHeaders } from './headers'
+import { inlineScripts, siteHeaders } from './headers'
 
 function distWith(files: Record<string, string>): string {
   const dist = mkdtempSync(join(tmpdir(), 'dist-'))
@@ -14,6 +14,11 @@ function distWith(files: Record<string, string>): string {
   return dist
 }
 const sha = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`
+
+test('inlineScripts returns the body of every script without a src, in page order', () => {
+  const html = '<script>a()</script><script src="/_astro/x.js"></script><script type="module" data-x>\nb()\n</script>'
+  expect(inlineScripts(html)).toEqual(['a()', '\nb()\n'])
+})
 
 describe('siteHeaders', () => {
   const dist = distWith({

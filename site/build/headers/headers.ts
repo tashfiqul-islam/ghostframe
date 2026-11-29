@@ -3,17 +3,21 @@
 // security headers. HSTS is set on the zone, not here, so it also covers the HTTP-to-HTTPS redirect.
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { builtPages } from '../page-text/pages'
+import { builtFile, builtPages } from '#build/page-text/pages'
 
 const LINE_LIMIT = 2000
+
+/** The body of every inline script (one without `src`) in a page: what the CSP hashes and the script budget counts. */
+export function inlineScripts(html: string): string[] {
+  return [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]!)
+}
 
 export function siteHeaders(dist: string): string {
   const scripts = new Set<string>()
   const styles = new Set<string>()
   for (const page of builtPages(dist)) {
-    const html = readFileSync(join(dist, page.endsWith('/') ? `${page}index.html` : page), 'utf8')
-    for (const [, body] of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) scripts.add(hash(body!))
+    const html = readFileSync(builtFile(dist, page), 'utf8')
+    for (const body of inlineScripts(html)) scripts.add(hash(body))
     for (const [, body] of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) styles.add(hash(body!))
   }
   const csp = [
