@@ -3,7 +3,7 @@ import { words } from '../content/words'
 ---
 
 <!-- Hidden until the script shows it: without JavaScript the switch would do nothing. -->
-<button type="button" class="motion-switch" aria-pressed="true" data-motion-switch data-on={words.footer.motionOn} data-off={words.footer.motionOff} hidden>
+<button type="button" class="motion-switch press" aria-pressed="true" data-motion-switch data-on={words.footer.motionOn} data-off={words.footer.motionOff} hidden>
   <i aria-hidden="true"></i>{words.footer.motionSwitch} · <b data-motion-state>{words.footer.motionOn}</b>
 </button>
 
@@ -33,15 +33,6 @@ import { words } from '../content/words'
     .motion-switch:hover {
       border-color: var(--line-3);
       color: var(--text);
-    }
-  }
-  /* The boards mark the switch `press`: it scales to 0.97 in 140 ms (HANDOFF section 10, rule 6). */
-  .motion-switch:active {
-    transform: scale(0.97);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .motion-switch {
-      transition: transform var(--press) var(--ease-out);
     }
   }
   .motion-switch i {
