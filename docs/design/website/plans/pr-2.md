@@ -137,10 +137,10 @@ Each is `what · why · cost if wrong`. Each task carries its own.
     `fact "privacy": hooks/x.ts:1 opens the network`.
   - "reads compatibility marks" from a fixture `docs/guide/compatibility.md`.
   - One reworded-sentence throw per fact, in the house message style.
-
-  In `checks.spec.ts`: "`@v2` in an action ref is not an internal name", where a page holding `oven-sh/setup-bun@v2`
-  gives no finding while `v8` alone still does. In the headers spec: "JSON-LD is not an inline script", where `<script
-  type="application/ld+json">` adds no hash and no bytes.
+  - In `checks.spec.ts`: "`@v2` in an action ref is not an internal name", where a page holding
+    `oven-sh/setup-bun@v2` gives no finding while `v8` alone still does.
+  - In the headers spec: "JSON-LD is not an inline script", where `<script type="application/ld+json">` adds no hash
+    and no bytes.
 - [ ] **Step 2: Run `mise -C site run test`.** Expected: the new specs fail.
 - [ ] **Step 3: Implement.** Add `hooks/`, `statusline/` and `docs/guide/compatibility.md` to `SITE_INPUTS`. `map.ts`
       routes them to the site decision. `tasks.spec.ts` and the build task's sources follow (`site/AGENTS.md`, "new inputs
@@ -257,8 +257,7 @@ Each is `what · why · cost if wrong`. Each task carries its own.
   - "the hero and footer fields share one worker": a page with both canvases. Exactly one `Worker` is constructed,
     both canvases set `data-field-ready`, and there is no console error.
   - Fix `:49`: assert `seen.indexOf('worker') >= 0` before slicing.
-
-  In `mascot.e2e.ts`: "the eye slip never runs under reduced motion or motion off".
+  - In `mascot.e2e.ts`: "the eye slip never runs under reduced motion or motion off".
 - [ ] **Step 2: Run them.** Expected: they fail.
 - [ ] **Step 3: Implement.** Keep the footer field pixel-identical: the existing 1440 crop test stays green.
 - [ ] **Step 4: Verify.** Run `mise -C site run e2e -- glyph-field mascot footer`.
@@ -307,10 +306,8 @@ Each is `what · why · cost if wrong`. Each task carries its own.
   - "touch: no lens, pupils centred" (HANDOFF:154).
   - "reduced motion: the frame jumps" (HANDOFF:155).
   - "the readout says `ptr · off grid` with JS off".
-
-  In `landing.e2e.ts`: the h1 is `words.hero.h1`; the command block shows `facts.statusLineCommand`.
-
-  In `lighthouse.spec.ts`: the mobile LCP element is the h1 (assert `largest-contentful-paint-element` selects `h1`).
+  - In `landing.e2e.ts`: the h1 is `words.hero.h1`; the command block shows `facts.statusLineCommand`.
+  - In `lighthouse.spec.ts`: the mobile LCP element is the h1 (assert `largest-contentful-paint-element` selects `h1`).
 - [ ] **Step 2: Run them.** Expected: they fail.
 - [ ] **Step 3: Implement.**
   - The lens uses the 380 ms `linear()` spring and leaves in 240 ms ease-out (rows 2 and 3).
