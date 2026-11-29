@@ -16,7 +16,7 @@ Start with `mise run setup`.
 | `build`, then `checks`   | 1 s each             | `dist/`, then facts, internal names, brand bytes, tokens, fonts |
 | `links`                  | 1 s                  | the built pages' internal links and fragments (lychee, offline) |
 | `e2e`, then `lighthouse` | most of 74 s         | browser tests with axe, then the budgets; each serves `dist/`   |
-| `check`                  | all of the above     | the whole gate, in this order; CI runs it                       |
+| `check`                  | all of the above     | the whole gate, in this order; CI runs its tasks in three jobs  |
 
 Validate in that order: the cheap four first, then build and checks, then e2e and Lighthouse. A task whose sources
 did not change is skipped; `mise run --force <task>` reruns it. Done means `mise run check` passes.

@@ -21,8 +21,8 @@ For an agent, in one line: **run `mise run ci:plan` before pushing; the PR's CI 
   git attributes) and this map itself touch `all`, which runs everything. Repo settings GitHub applies and nothing in
   CI reads (rulesets, `CODEOWNERS`, issue forms, the pull request template, `dependabot.yml`) touch `settings`: their
   JSON and YAML only have to parse and be formatted. A file only the site reads on top of its own checks (README, the
-  release notes, the brand art) touches `site-input`, which turns on the Site job alone. Before a path leaves shared setup, grep the workflows and tools
-  for a reader; the rule's comment says what was checked. A file no rule claims falls to the last rule, `unclassified`, which runs everything too.
+  release notes, the brand art) touches `site-input`, which turns on the website's jobs alone. Before a path leaves
+  shared setup, grep the workflows and tools for a reader; the rule's comment says what was checked. A file no rule claims falls to the last rule, `unclassified`, which runs everything too.
 - **Decisions:** the yes or no each guard needs (`gate`, `docs`, `settings`, `tests`, `plugin_tests`, `perf`,
   `readme`, `site`), each turned on by its areas and saying what it guards. `all` turns on every one but `docs` and
   `settings`: the Lint, types and format job checks the Markdown and formats the settings itself, so the Docs and links and Repo settings jobs
@@ -50,11 +50,15 @@ blocks the merge. The ruleset requires four checks by name:
 Every workflow has a short uppercase tag and every job a 2 to 4 word name in sentence case, so a check reads
 `CI / Lint, types and format`: CI, PR, PERF, COMMENT, NIGHTLY, CANARY, RELEASE, SCORECARD. A matrix job's name
 comes from a display label in its matrix (`Test suite · Ubuntu`), never the runner image, so an image upgrade never
-renames a check, and the job always starts and skips its steps when not needed, since a matrix job skipped as a whole
-reports under its unexpanded name. Every step has a name: an imperative phrase of 2 to 5 words in sentence case that says what it
+renames a check; the map lists each matrix job's labels, and `ci:plan` shows a row for each. The job always starts and
+skips its steps when not needed, since a matrix job skipped as a whole reports under its unexpanded name. The one
+exception is `Website Lighthouse · Mobile` and `· Desktop`:
+[ADR 0029](../decisions/0029-website-ci-job-gated-by-the-map.md) gates the website's jobs as a whole, so a change that
+leaves the site alone starts no runner for them, and the skipped job shows once under its unexpanded name; only the
+Merge gate reads it. Every step has a name: an imperative phrase of 2 to 5 words in sentence case that says what it
 does, with no version, SHA, URL, `@` or command in it. A step run through `ci.ts step` has the name its entry in
-`map.ts` gives it, which is also what its failure summary prints. `ci.ts --check` fails when a job's name drifts
-from the map or a step breaks these rules.
+`map.ts` gives it, which is also what its failure summary prints. `ci.ts --check` fails when a job's name or matrix
+labels drift from the map or a step breaks these rules.
 
 ## The map checks itself
 

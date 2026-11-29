@@ -257,7 +257,7 @@ yet. COEP and CORP: not needed, nothing needs cross-origin isolation.
   #56 Docs entry; the internal-name check fails on it.
 - Repo changes the build needs, each noted, none made here: a `site` commitlint scope; a Dependabot entry for `/site`
   with majors split out; `exclude-paths: ["site"]` in release-please; `site/**/fixtures/**` in `.oxfmtrc.json` (oxfmt
-  rewrites Markdown fixtures); the site job in `ci.yml`.
+  rewrites Markdown fixtures); the website's jobs in `ci.yml`.
 
 ## The module map
 
@@ -358,23 +358,34 @@ Every piece of logic is built test-first, and tested at the cheapest level that 
 
 ## The CI job
 
-One job, `Site`, in `ci.yml` (ADR 0029, which supersedes 0021). It is the `site` decision in `tools/ci/map.ts`: a change under `site/`, to a site
-input (the `site-input` area) or to the workflow turns it on. Its steps, named as CI's conventions name them:
+Three jobs in `ci.yml` (ADR 0029, which supersedes 0021), all on the `site` decision in `tools/ci/map.ts`: a change
+under `site/`, to a site input (the `site-input` area) or to the workflow turns them on. Together they run what
+`mise -C site run check` runs, task for task (`build/checks/tasks.spec.ts` holds the two together); each step calls the
+site's tasks as a person at the repository root does. Actions are pinned by hash, and no checkout keeps credentials.
 
-1. **Check out code**, with `fetch-depth: 0` (the sitemap and the road to 1.0.0 read git history),
-   `persist-credentials: false`, actions pinned by hash.
+**Website build** builds once and checks everything but Lighthouse:
+
+1. **Check out code**, with `fetch-depth: 0` (the sitemap and the road to 1.0.0 read git history).
 2. **Fetch the pending changelog**, when `CHANGELOG.md` is missing: the open release pull request's branch holds it
    until 1.0.0 is tagged.
-3. **Install the toolchain**: Bun from `mise.toml`, and `tools/` too, because the site's lint extends
+3. **Install the toolchain**: Bun and lychee from `mise.toml`, and `tools/` too, because the site's lint extends
    `tools/oxlint.config.ts`.
 4. **Install site packages**: `bun install --cwd site --frozen-lockfile --ignore-scripts`.
-5. **Check the site**: `mise -C site run check`, the same command a person runs. Chrome is the runner's own; no browser
-   download.
+5. **Check the site code**: `typecheck`, `lint`, `fmt-check` and `test`, together.
+6. **Build the site**: `build`, the one build; the later tasks find its sources unchanged and skip it.
+7. **Check the built site**: `checks` and `links`.
+8. **Run the browser tests**: `e2e`, with the runner's own Chrome; no browser download.
+9. **Upload the built site**: `site/dist` as the `site-dist` artifact, kept one day.
 
-The budget is 4 minutes. Measured on Linux (run 46248286208), the job took 5 min 1 s (4 min 44 s in the check step),
-over the budget. The cause is the three Lighthouse runs per page and preset (the median of three, at the owner's
-request), which roughly tripled the Lighthouse step. The owner decides whether the budget or the step changes; the
-job's `timeout-minutes: 8` stands.
+**Website Lighthouse · Mobile** and **· Desktop**, one matrix job that needs the build: check out code, install the
+toolchain and the site packages, **Download the built site**, then **Run Lighthouse on mobile** (`lighthouse-mobile`,
+the LCP budget included) or **on desktop** (`lighthouse-desktop`). The spec audits the one preset `LIGHTHOUSE_PRESET`
+names and stops on a missing or unknown one; each task sets it, and `mise run lighthouse` runs both. Every page and
+preset still takes the median of three runs, at the owner's request.
+
+The budget is 4 minutes per job, and each job's `timeout-minutes: 8` stands. The single job before the split took
+5 min 1 s on Linux (run 46248286208, 4 min 44 s in the check step), over the budget, because the three Lighthouse runs
+per page and preset roughly tripled the Lighthouse step. The split jobs' times on Linux: not yet measured.
 
 ## The walking skeleton
 
@@ -465,7 +476,8 @@ Decisions, from the source rather than the docs (which describe neither weights 
   WebMCP audits then run, so a form or tool added later is audited. The spec asserts the flag took.
 - **Never `--only-categories=agentic-browsing`:** its CLS audit then errors, as the trace does not run.
 - **CI:** the runner's Chrome is 158.0.8127.36 on `ubuntu-24.04`, past the minimum; the category needs nothing the other
-  four do not. The site job runs it in the same Lighthouse spec. On Linux: 3 of 3 in every run (see What the build changed).
+  four do not. The Lighthouse jobs run it in the same Lighthouse spec. On Linux: 3 of 3 in every run (see What the
+  build changed).
 
 ## Risks
 
@@ -556,7 +568,7 @@ Where the build settled something this file states otherwise, the build's choice
   font family and tests its characters against `public/fonts/coverage.json`, which the subset script writes with each
   woff2's sha256; it is not a `dist/` site check. The glyph face is its own family, `Julia Glyphs`, listed after
   JetBrains Mono in `--mono`.
-- **Lint.** `site/oxlint.config.ts` extends `tools/oxlint.config.ts`; the repo's own lint skips `site/`; the Site job
+- **Lint.** `site/oxlint.config.ts` extends `tools/oxlint.config.ts`; the repo's own lint skips `site/`; the build job
   installs `tools/` so the import resolves.
 - **Breakpoints.** `--bp-narrow` 1023px (the 390 layout below it, HANDOFF section 9), `--bp-fluid` 599px, `--bp-pair`
   768px, `--bp-wide` 1439px. `--bp-phone` is gone.

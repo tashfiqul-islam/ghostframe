@@ -30,10 +30,10 @@ mise -C site run build
 mise -C site run check
 ```
 
-`build` writes `dist/`. `check` is the whole gate and what "done" means; it is what CI runs. [AGENTS.md](AGENTS.md) holds
-the task table with each task's time and what it proves, and [stack.md](../docs/design/website/stack.md#the-ci-job)
-holds the CI job's measured time. A task whose inputs did not change is skipped; run `mise run --force <task>` to rerun
-it.
+`build` writes `dist/`. `check` is the whole gate and what "done" means; CI runs its tasks, split over the website's
+jobs. [AGENTS.md](AGENTS.md) holds the task table with each task's time and what it proves, and
+[stack.md](../docs/design/website/stack.md#the-ci-job) holds the CI jobs and their measured times. A task whose inputs
+did not change is skipped; run `mise run --force <task>` to rerun it.
 
 ## The changelog
 
