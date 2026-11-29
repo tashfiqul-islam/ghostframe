@@ -43,7 +43,18 @@ const benchLines = (output: string): Record<string, unknown>[] =>
  * them, and the quantile its value is when not the p95, so tools/bench/compare.ts can pool them over the runs instead
  * of trusting one run's. `short` is the name the pull request comment shows (budgets.ts, shortName).
  */
-type Check = { budget: BudgetName; measure: string; short: string; value: number | null; limit: number; ok: boolean; samples?: number[]; quantile?: number }
+type Check = {
+  budget: BudgetName
+  measure: string
+  short: string
+  value: number | null
+  limit: number
+  /** The budget's unit, so main's rater can show a budget it does not know yet (tools/bench/compare.ts). */
+  unit: string
+  ok: boolean
+  samples?: number[]
+  quantile?: number
+}
 
 const checks: Check[] = []
 const check = (budget: BudgetName, measure: string, parts: NameParts, value: number | null, samples?: number[], quantile?: number): void => {
@@ -55,6 +66,7 @@ const check = (budget: BudgetName, measure: string, parts: NameParts, value: num
     short: shortName(budget, parts),
     value,
     limit,
+    unit: BUDGETS[budget].unit,
     ok: value !== null && Number.isFinite(value) && value <= limit,
     ...(samples === undefined ? {} : { samples }),
     ...(quantile === undefined ? {} : { quantile })
@@ -186,6 +198,7 @@ if (args.includes('--live') || liveLog !== undefined) {
       short: shortName('session', { phase: l.mode, detail: l.repo }),
       value: null,
       limit: BUDGETS.session.limit,
+      unit: BUDGETS.session.unit,
       ok: false
     })
   const memOn = memory.find(x => x.mode === 'on')

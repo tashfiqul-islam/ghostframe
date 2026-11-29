@@ -44,6 +44,8 @@ export type Check = {
   short?: string
   value: number | null
   limit: number
+  /** The budget's unit (budgets.ts); a report from before units has none, and its budgets are all ones main knows. */
+  unit?: string
   samples?: readonly number[]
   quantile?: number
 }
@@ -61,6 +63,8 @@ export type Row = {
   main: number | null
   pr: number | null
   limit: number
+  /** The budget's unit: this file's budgets', or for a budget new in the pull request, its report's. */
+  unit: string
   rating: Rating
   mean?: { main: number; pr: number; ratio: number; interval: [number, number] }
 }
@@ -296,6 +300,9 @@ export function compare(mainRuns: readonly (readonly Check[])[], prRuns: readonl
       const known = Object.hasOwn(BUDGETS, c.budget)
       const limit = known ? limitOf(c.budget, isCi) : c.limit
       const floor = known ? floorOf(c.budget) : limit * NOISE_SHARE
+      const unit = known ? BUDGETS[c.budget].unit : c.unit
+
+      if (unit === undefined) throw new Error(`compare: ${c.measure}: its budget ${c.budget} is new, and its report names no unit`)
       const mainSamples = samplesOf(mainRuns, c.measure)
       const prSamples = samplesOf(prRuns, c.measure)
 
@@ -310,6 +317,7 @@ export function compare(mainRuns: readonly (readonly Check[])[], prRuns: readonl
           main: s.main[SHOWN],
           pr: s.pr[SHOWN],
           limit,
+          unit,
           rating: rateSpread(s, limit, isAccepted, floor),
           mean: {
             main: s.main[MEAN],
@@ -330,6 +338,7 @@ export function compare(mainRuns: readonly (readonly Check[])[], prRuns: readonl
         main,
         pr,
         limit,
+        unit,
         rating: rate(main, pr, limit, isAccepted, floor)
       }
     })
@@ -371,7 +380,7 @@ export function perfSummaryOf(rows: readonly Row[], meta: { runs: number; second
         rating: r.rating,
         main,
         pr,
-        unit: BUDGETS[r.budget].unit,
+        unit: r.unit,
         change: Math.round((ratio - 1) * 100),
         limit: r.limit,
         quantile: r.quantile,
@@ -429,8 +438,6 @@ export function summaryOf(rows: readonly Row[]): string {
  * @returns the comment's Markdown
  */
 export function commentOf(rows: readonly Row[], meta: { runs: number; seconds?: number; liveUrl?: string }): string {
-  const units = (r: Row): string => BUDGETS[r.budget].unit
-
   return [
     MARKER,
     '## Performance',
@@ -439,7 +446,7 @@ export function commentOf(rows: readonly Row[], meta: { runs: number; seconds?: 
     '',
     '| Rating | Measure | main | PR | Change | Limit |',
     '| --- | --- | ---: | ---: | ---: | ---: |',
-    ...rows.map(r => `| ${MARK[r.rating]} | ${r.measure} | ${fmt(r.main)} | ${fmt(r.pr)} | ${change(r)} | ${fmt(r.limit)} ${units(r)} |`),
+    ...rows.map(r => `| ${MARK[r.rating]} | ${r.measure} | ${fmt(r.main)} | ${fmt(r.pr)} | ${change(r)} | ${fmt(r.limit)} ${r.unit} |`),
     '',
     `Harness benchmarks, main and this pull request in one job on one runner, ${meta.runs} runs each.` +
       " A measure taken from samples pools every run's: its p95 (or p50) is held to its limit, and a slowdown is rated by the" +
@@ -497,6 +504,12 @@ function selfTest(): void {
   eq(summaryOf(rows), '1 red, 1 green', 'summary')
   eq(summaryOf(compare([run(4, 1)], [run(4, 1)], false, false)), '2 green', 'summary, all green')
   eq(compare([run(4, 1)], [run(4, 1)], false, true).find(r => r.measure === 'pane')?.limit, 24, 'on CI, the time budgets get CI_HEADROOM')
+  // A budget new in the pull request: main's budgets do not know it, so its report's limit and unit stand.
+  const fresh = (v: number): Check[] => [{ budget: 'brandNew' as BudgetName, measure: 'new one', value: v, limit: 5, unit: 'ms' }]
+  const freshRow = compare([fresh(6)], [fresh(6)], false, true)[0]
+
+  eq([freshRow?.limit, freshRow?.unit, freshRow?.rating], [5, 'ms', 'yellow'], "compare: a new budget keeps its report's limit and unit")
+  eq(commentOf(freshRow === undefined ? [] : [freshRow], { runs: 1 }).includes('| 5.00 ms |'), true, 'comment: a new budget shows its unit')
   // A report claiming a looser limit is rated by this file's budgets all the same.
   eq(
     compare([run(4, 1)], [[{ budget: 'pane', measure: 'pane', value: 20, limit: 99 }, ...run(4, 1).slice(1)]], false, false).find(r => r.measure === 'pane')
@@ -593,6 +606,7 @@ function selfTest(): void {
     main,
     pr,
     limit: 45,
+    unit: 'ms',
     rating,
     ...(mean === undefined ? {} : { mean: { main: mean[0], pr: mean[1], ratio: mean[1] / mean[0], interval: [1, 1] as [number, number] } })
   })
