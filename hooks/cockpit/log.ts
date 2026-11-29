@@ -271,14 +271,32 @@ function startTimers($: EngineInterface, isTurn: boolean): void {
  * @param at when its prompt was typed (wall clock, ms); undefined when none was
  * @param cwd the session's folder, where the turn's file changes are read
  */
-export async function logTurnStart($: EngineInterface, turn: string, at: number | undefined, cwd?: string, isCommand = false): Promise<void> {
+export async function logTurnStart(
+  $: EngineInterface,
+  turn: string,
+  at: number | undefined,
+  cwd?: string,
+  isCommand = false,
+  reportCall?: string
+): Promise<void> {
   if (!isOn()) return
 
   const now = await $.clock.now()
   await noteShown($)
 
-  if (at === undefined) {
-    await updateLog($, log => continueTurn(log, turn, now))
+  // An agent an earlier typed turn launched reports while idle (8.2): its report's turn is its own, with no number,
+  // `REPORT · name · from turn n`; the turn shown before keeps its time and its summary. An agent of the last typed
+  // turn reports into that turn, as before (7.12): it is the turn that waited on it.
+  const before = await logNow($)
+  const reporter = reportCall === undefined ? undefined : (await read($, roster)).find(a => a.call === reportCall && a.parent === null)
+  const isReport = at === undefined && reporter?.turnNo !== undefined && reporter.turnNo < Math.floor(before.turnNo) && !before.isTurnRunning
+
+  if (isReport) {
+    const label = `REPORT · ${reporter.name} · from turn ${String(reporter.turnNo)}`
+
+    await updateLog($, l => ({ ...newTurn(l, turn, now, 0, true), label }))
+  } else if (at === undefined) {
+    await updateLog($, l => continueTurn(l, turn, now))
   } else {
     await writeWaitingReceipt($)
     // A rewind took the last turns out: they leave first, and the new turn follows the last that remains (7.1).

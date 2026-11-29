@@ -76,6 +76,10 @@ async function typedTurn($: Engine, clock: { now: number }, n: number, launch = 
   clock.now += 30_000
 }
 
+// The engine's notice of the agent's end, as Claude Code 2.1.332 words it: its task, its Agent call, its summary.
+const NOTICE =
+  '<task-notification>\n<task-id>ag-Fix wave</task-id>\n<tool-use-id>fw</tool-use-id>\n<status>completed</status>\n<summary>Agent "Fix wave" finished</summary>\n</task-notification>'
+
 /** The agent's report, and the turn the engine starts for it. */
 async function reported($: Engine, clock: { now: number }) {
   await $.agent.report({
@@ -85,7 +89,7 @@ async function reported($: Engine, clock: { now: number }) {
     status: 'completed',
     text: 'fixed'
   } as never)
-  await $.prompt.submit({ text: '<task-notification>fw completed', wait: false, origin: { kind: 'task-notification' } })
+  await $.prompt.submit({ text: NOTICE, wait: false, origin: { kind: 'task-notification' } })
   await $.turn.start({ text: '<task-notification>', turnId: 'r1' })
   await $.session.append(respond([text('The fix wave is done.')], 'ar'))
   clock.now += 1_000
@@ -109,6 +113,8 @@ async function paneNow($: Engine): Promise<{ timeline: string[]; agents: string[
   const timeline = await rowsOf(pane)
   await pane.press({ key: 'key-5' })
   const agents = await rowsOf(pane)
+  // Back to the timeline: the tab stays chosen for the next mount.
+  await pane.press({ key: 'key-1' })
   await pane.unmount()
 
   return { timeline, agents }
@@ -168,4 +174,47 @@ test('8.9: an agent spanning three turns still shows from turn 1 in turn 3, and 
   const one = await steps($, '1 all')
   expect(one).toMatch(/1 done/)
   expect(await steps($, '3 all')).not.toMatch(/Fix wave/)
+})
+
+test(
+  '8.2: a report that starts a turn while idle is its own turn: REPORT · Fix wave · from turn 1, with no number; the typed turns number on',
+  ON,
+  async ($, on) => {
+    const clock = await start($, on)
+    await typedTurn($, clock, 1, true)
+    await typedTurn($, clock, 2)
+    await reported($, clock)
+
+    const { timeline } = await paneNow($)
+    expect(timeline.some(r => /REPORT · Fix wave · from turn 1\b/.test(r))).toBe(true)
+    expect(timeline.some(r => /TURN 2\b/.test(r))).toBe(false)
+    expect(timeline.some(r => /The fix wave is done/.test(r))).toBe(true)
+    // Turn 2 keeps its own time and summary: the report took nothing of it.
+    expect(await steps($, '2 all')).not.toMatch(/Fix wave/)
+
+    await typedTurn($, clock, 3)
+    expect((await paneNow($)).timeline.some(r => /TURN 3\b/.test(r))).toBe(true)
+  }
+)
+
+test('8.2: a report that arrives during a running turn stays in it: the head keeps the turn`s own number and summary', ON, async ($, on) => {
+  const clock = await start($, on)
+  await typedTurn($, clock, 1, true)
+  await $.prompt.submit({ text: 'prompt 2', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'prompt 2', turnId: 't2' })
+  await $.session.append(respond([text('Measuring the widths before the change.')], 'n2'))
+  // The agent ends mid-turn: its notice joins the running turn, which starts no turn of its own.
+  await $.agent.report({
+    agentId: 'ag-Fix wave',
+    subagentType: 'general-purpose',
+    provider: { plugin: 'engine', tier: 'core' },
+    status: 'completed',
+    text: 'fixed'
+  } as never)
+  await $.prompt.submit({ text: NOTICE, wait: false, origin: { kind: 'task-notification' }, turnId: 't2' } as never)
+
+  const { timeline } = await paneNow($)
+  expect(timeline.some(r => /TURN 2\b/.test(r) && /LIVE/.test(r))).toBe(true)
+  expect(timeline.some(r => /^ {2}Measuring the widths before the change\b/.test(r))).toBe(true)
+  expect(timeline.some(r => /REPORT/.test(r))).toBe(false)
 })

@@ -62,6 +62,8 @@ const SPARK_MAX = 48
 /** The turn a view shows: the pinned one, else the live log's. */
 type Shown = {
   turnNo: number
+  /** Its label when it has no number (`REPORT · Fix wave · from turn 1`). */
+  label?: string
   steps: readonly LogStep[]
   startedAt: number | null
   durationMs: number
@@ -95,6 +97,7 @@ function shownOf(i: PaneInput): Shown {
   if (p !== undefined)
     return {
       turnNo: p.turnNo,
+      ...(p.label === undefined ? {} : { label: p.label }),
       steps: p.steps,
       startedAt: p.startedAt,
       durationMs: p.durationMs,
@@ -112,6 +115,7 @@ function shownOf(i: PaneInput): Shown {
 
   return {
     turnNo: log.turnNo,
+    ...(log.label === undefined ? {} : { label: log.label }),
     steps: log.steps,
     startedAt: log.startedAt,
     durationMs,
@@ -217,6 +221,7 @@ function headOf(i: PaneInput, shown: Shown): Head {
   return {
     state,
     turnNo: shown.turnNo,
+    ...(shown.label === undefined ? {} : { label: shown.label }),
     range,
     summary: summary.replace(/[.!?…]+$/, ''),
     spark: steps.length === 0 ? [0] : levelsOf(times, Math.max(1, shown.durationMs), buckets, SPARK_TOP),

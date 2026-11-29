@@ -149,6 +149,8 @@ export type Stat = { n: number; word: string; color?: string }
 export type Head = {
   state: PillState
   turnNo: number
+  /** Said in place of `TURN n` by a turn with no number of its own (`REPORT · Fix wave · from turn 1`). */
+  label?: string
   /** The time range at the right: `10:14:02 → 10:16:46`, `… → now`. */
   range: string
   summary: string
@@ -177,7 +179,11 @@ export function headCard(h: Head, width: number): Part[][] {
 
   return paneCard(
     [
-      spread([...pill(h.state), sp(2), ...turnParts(h.turnNo)], [{ t: h.range, color: TOKEN.machine }], inner),
+      spread(
+        [...pill(h.state), sp(2), ...(h.label === undefined ? turnParts(h.turnNo) : [{ t: h.label, color: TOKEN.muted }])],
+        [{ t: h.range, color: TOKEN.machine }],
+        inner
+      ),
       [{ t: h.summary, color: TOKEN.textBright }],
       sparkline(h.spark, h.failedBuckets),
       spread(stats, [{ t: h.duration, color: timeColor }], inner)
