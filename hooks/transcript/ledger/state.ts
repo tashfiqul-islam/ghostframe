@@ -5,6 +5,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type {
   CapsStamp,
+  ChunkIndex,
   FirstText,
   OpenerCaps,
   PromptStamp,
@@ -17,6 +18,7 @@ import type {
   TurnClose
 } from '../../../types'
 import { capTurns, changeHeld, type Held, heldValue, loadHeld, nextTick } from '../../shared/held'
+import { chunksOf, chunkWrites, joinChunks, nothingWritten, type Written } from '../../shared/chunks'
 import { noteRead } from '../../shared/trace'
 import type { Part } from '../../shared/parts'
 import { NO_CAPS, NO_TALLY, capsLine } from '../live'
@@ -35,8 +37,11 @@ const tally = atom({ plugin: 'ghostframe', key: 'tally' } as const, NO_TALLY, { 
 // Read off shell calls as they end: test counts and what was shipped, by call id.
 const testRuns = atom({ plugin: 'ghostframe', key: 'testRuns' } as const, [] as TestRunStamp[], { shape: 'testRuns-1' })
 const ships = atom({ plugin: 'ghostframe', key: 'ships' } as const, [] as ShipStamp[], { shape: 'ships-1' })
-// Each main-loop tool call: its turn, start, and how long it ran (null while running).
+// Each main-loop tool call: its turn, start, and how long it ran (null while running), in chunks (shared/chunks.ts):
+// the index, and each chunk by its number. `steps` is the list as written whole before, read once to carry it over.
 const steps = atom({ plugin: 'ghostframe', key: 'steps' } as const, [] as StepStamp[], { shape: 'steps-1' })
+const stepsIndex = atom({ plugin: 'ghostframe', key: 'stepsIndex' } as const, null as ChunkIndex | null, { shape: 'stepsIndex-1' })
+const STEPS_CHUNK = { plugin: 'ghostframe', key: 'stepsChunk' } as const
 const currentTurn = atom({ plugin: 'ghostframe', key: 'turn' } as const, null as string | null, { shape: 'turn-1' })
 // The opening text of each turn's first prose block, so `claude` labels only that block.
 const firstTexts = atom({ plugin: 'ghostframe', key: 'firstTexts' } as const, [] as FirstText[], { shape: 'firstTexts-2' })
@@ -218,7 +223,7 @@ export async function updateShips($: EngineInterface, change: (list: ShipStamp[]
  */
 export async function readSteps($: EngineInterface): Promise<StepStamp[]> {
   await read($, stepsTick)
-  if (heldSteps.value === undefined) await loadHeld(heldSteps, read($, steps))
+  if (heldSteps.value === undefined) await loadHeld(heldSteps, loadSteps($))
 
   return [...heldValue(heldSteps), ...stamping.values()]
 }
@@ -231,6 +236,70 @@ export async function readSteps($: EngineInterface): Promise<StepStamp[]> {
 const stamping = new Map<string, StepStamp>()
 const heldSteps: Held<StepStamp[]> = {}
 const stepsTick = atom({ plugin: 'ghostframe', key: 'stepsTick' } as const, 0, { shape: 'stepsTick-1' })
+// What is written of the list.
+let stepsWritten: Written<StepStamp> = nothingWritten()
+// The list read from `steps`, written whole before the chunks: the next write puts it in chunks and clears `steps`.
+let isWholeToClear = false
+
+/**
+ * The stamps as `$.state` holds them: the chunks the index names, put back together. A session written before the
+ * chunks has the whole list under `steps`: nothing is written of it yet, so the next write writes every chunk. A load
+ * only reads: it may come in a draw, where a write is refused.
+ * @param $ the engine interface
+ * @returns the stamps
+ */
+async function loadSteps($: EngineInterface): Promise<StepStamp[]> {
+  const [index, whole] = await Promise.all([read($, stepsIndex), read($, steps)])
+
+  if (index === null) {
+    stepsWritten = nothingWritten()
+    isWholeToClear = whole.length > 0
+
+    return whole
+  }
+  const chunks = await Promise.all(
+    chunksOf(index).map(async c => read($, atom({ ...STEPS_CHUNK, id: String(c) }, [] as StepStamp[], { shape: 'stepsChunk-1' })))
+  )
+
+  try {
+    const joined = joinChunks(index, chunks)
+
+    stepsWritten = joined.written
+
+    return joined.list
+  } catch (error: unknown) {
+    // A write that stopped between its sets: the stamps are lost, and the next write writes every chunk again.
+    $.ui.log(`cockpit: step stamps not read back, started again: ${String(error)}`, { to: 'debug' })
+    stepsWritten = nothingWritten(index.base)
+
+    return []
+  }
+}
+
+/**
+ * Writes the chunks of the stamps a change touched and the index when it moved, together. A write that fails leaves
+ * nothing counted as written, so the next one writes every chunk again.
+ * @param $ the engine interface
+ * @param was the stamps as last written
+ * @param now the stamps now
+ */
+async function writeSteps($: EngineInterface, was: readonly StepStamp[], now: readonly StepStamp[]): Promise<void> {
+  const writes = chunkWrites(stepsWritten, was, now)
+  const isClearing = isWholeToClear
+
+  isWholeToClear = false
+  try {
+    await Promise.all([
+      ...writes.chunks.map(async ([c, items]) => $.state.set({ ...STEPS_CHUNK, id: String(c) }, { shape: 'stepsChunk-1', value: [...items] })),
+      ...(writes.index === undefined ? [] : [$.state.set({ plugin: 'ghostframe', key: 'stepsIndex' }, { shape: 'stepsIndex-1', value: writes.index })]),
+      ...(isClearing ? [$.state.set({ plugin: 'ghostframe', key: 'steps' }, { shape: 'steps-1', value: [] })] : [])
+    ])
+  } catch (error: unknown) {
+    stepsWritten = nothingWritten(stepsWritten.base)
+    isWholeToClear = isClearing
+    throw error
+  }
+}
 
 /**
  * A main-loop call started: its stamp, held until it ends, and its rows told.
@@ -255,15 +324,16 @@ export async function stampEnd($: EngineInterface, id: string, end: Pick<StepSta
 
   stamping.delete(id)
   if (end === null || start === undefined) return
-  if (heldSteps.value === undefined) await loadHeld(heldSteps, read($, steps))
+  if (heldSteps.value === undefined) await loadHeld(heldSteps, loadSteps($))
   const stamp = { ...start, ...end }
+  const was = heldValue(heldSteps)
   const value = changeHeld(heldSteps, list => {
     const after = list.findLastIndex(s => s.at <= stamp.at) + 1
 
     return capTurns([...list.slice(0, after), stamp, ...list.slice(after)], max, stamp.turn)
   })
 
-  await $.state.set({ plugin: 'ghostframe', key: 'steps' }, { shape: 'steps-1', value })
+  await writeSteps($, was, value)
   await $.state.set({ plugin: 'ghostframe', key: 'stepsTick' }, { shape: 'stepsTick-1', value: nextTick(heldSteps) })
 }
 
