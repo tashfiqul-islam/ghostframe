@@ -1,6 +1,6 @@
 {
-  "about": "The dist branch's contents (docs/development/releasing.md). tools/dist/build.ts bundles the hooks module hooks/hooks.json names into hooks/register.js, and the status line (statusline/main.ts) into statusline/statusline.js, each with its source map; every file a bundle parses must match a \"bundle\" glob and no \"exclude\" glob. It copies the \"include\" files as they are: what the engine and the hooks read by path.",
+  "about": "The dist branch's contents (docs/development/releasing.md). tools/dist/build.ts bundles the hooks module hooks/hooks.json names into hooks/register.js, and the status line (statusline/main.ts) into statusline/statusline.js, each with its source map; every file a bundle parses must match a \"bundle\" glob and no \"exclude\" glob. It copies the \"include\" files as they are: what the engine and the hooks read by path, and the icon Anthropic's plugin directory lists the plugin with (Claude Code itself does not read it).",
   "bundle": ["hooks/**/*.ts", "hooks/**/*.tsx", "statusline/*.ts"],
-  "include": [".claude-plugin/plugin.json", "types/index.d.ts", "LICENSE"],
+  "include": [".claude-plugin/plugin.json", ".claude-plugin/icon.png", "types/index.d.ts", "LICENSE"],
   "exclude": ["**/*.spec.ts", "**/*.spec.tsx", "**/*.test.ts", "**/*.test.tsx"]
 }
