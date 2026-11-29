@@ -30,15 +30,16 @@
   --docked-fill: rgba(11, 11, 14, 0.88);
   --docked-edge: rgba(236, 234, 242, 0.14);
   /* the footer (Footer artboard): the soft light behind the lattice (Bone at 13%, then 4%), the wordmark light's two
-     outer stops (Bone at 42% and 12%), the wordmark's grey fill top to bottom, the lattice of Obsidian over the body
+     outer stops (Bone at 42% and 12%), the wordmark's grey fill top to bottom (two colours outside the Components palette,
+     cited in tokens.spec.ts), the lattice of Obsidian over the body
      (90%), over the wordmark (62%; 60% at 390) and the wordmark's scanlines (18%), the small hero copy's outline (Bone
      at 18%) and the teal glow at the footer's left (Fog at 6%) */
   --light-soft: rgba(236, 234, 242, 0.13);
   --light-soft-edge: rgba(236, 234, 242, 0.04);
   --light-mark-mid: rgba(236, 234, 242, 0.42);
   --light-mark-edge: rgba(236, 234, 242, 0.12);
-  --wordmark-top: rgb(86, 82, 95);
-  --wordmark-bottom: rgb(43, 41, 50);
+  --wordmark-top: #56525f;
+  --wordmark-bottom: #2b2932;
   --lattice-body: rgba(11, 11, 14, 0.9);
   --lattice-mark: rgba(11, 11, 14, 0.62);
   --lattice-mark-phone: rgba(11, 11, 14, 0.6);

@@ -29,15 +29,27 @@ const artboardColours = {
   '--hot-eye': '#d7263d'
 }
 
+// The solid colours outside the Components palette, each cited from its artboard: the footer's wordmark fill,
+// linear-gradient(180deg, #56525F, #2B2932) (Footer.dc.html; reference Footer.html:495). Colours for the owner's list.
+const citedColours = {
+  '--wordmark-top': '#56525f',
+  '--wordmark-bottom': '#2b2932'
+}
+
 describe('tokens.css', () => {
   test('holds every colour token of the Components artboard, with its value', () => {
     const tokens = readTokens(tokensCss)
     for (const [name, value] of Object.entries(artboardColours)) expect([name, tokens.get(name)]).toEqual([name, value])
   })
 
-  test('declares no colour the artboard does not list', () => {
-    const colours = [...readTokens(tokensCss)].filter(([, v]) => v.startsWith('#')).map(([n]) => n)
-    expect(colours.toSorted()).toEqual(Object.keys(artboardColours).toSorted())
+  test('holds each cited colour outside the palette, with its value', () => {
+    const tokens = readTokens(tokensCss)
+    for (const [name, value] of Object.entries(citedColours)) expect([name, tokens.get(name)]).toEqual([name, value])
+  })
+
+  test('declares no solid colour beyond the artboard palette and the cited list', () => {
+    const colours = [...readTokens(tokensCss)].filter(([, v]) => v.startsWith('#') || v.startsWith('rgb(')).map(([n]) => n)
+    expect(colours.toSorted()).toEqual([...Object.keys(artboardColours), ...Object.keys(citedColours)].toSorted())
   })
 })
 
@@ -146,15 +158,13 @@ const artboardValues = {
   '--track-readout': '0.08em',
   '--track-sheet-row': '-0.03em',
   // The footer (Footer.dc.html, Page-390-b): the soft light rgba(236,234,242,.13) to .04, the wordmark light's stops
-  // .42 and .12, the wordmark fill #56525F to #2B2932, the lattice #0B0B0E at .9 over the body and rgba(11,11,14,.62)
+  // .42 and .12 (the wordmark fill is in citedColours), the lattice #0B0B0E at .9 over the body and rgba(11,11,14,.62)
   // (.6 at 390) over the wordmark, the wordmark's scanlines .18, the hero copy's outline .18, the glow
   // rgba(126,200,190,.06).
   '--light-soft': 'rgba(236, 234, 242, 0.13)',
   '--light-soft-edge': 'rgba(236, 234, 242, 0.04)',
   '--light-mark-mid': 'rgba(236, 234, 242, 0.42)',
   '--light-mark-edge': 'rgba(236, 234, 242, 0.12)',
-  '--wordmark-top': 'rgb(86, 82, 95)',
-  '--wordmark-bottom': 'rgb(43, 41, 50)',
   '--lattice-body': 'rgba(11, 11, 14, 0.9)',
   '--lattice-mark': 'rgba(11, 11, 14, 0.62)',
   '--lattice-mark-phone': 'rgba(11, 11, 14, 0.6)',

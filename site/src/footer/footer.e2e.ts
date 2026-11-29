@@ -86,6 +86,19 @@ test.describe('the footer light', () => {
   })
 })
 
+test.describe('the footer at 390 without JavaScript', () => {
+  test.use({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false })
+
+  test('rests as the artboard draws it, and the menu link shows all four sections in the link list', async ({ page }) => {
+    await page.goto('/')
+    const list = page.locator('#site-menu')
+    await expect(list.getByRole('link', { name: words.nav.links[0]!.label, exact: true })).toBeHidden()
+    await page.getByRole('navigation', { name: words.nav.label, exact: true }).locator('[data-menu-button]').click()
+    await expect(page).toHaveURL(/#site-menu$/)
+    await Promise.all(words.nav.links.map(link => expect(list.locator(`a[href="${link.href}"]`)).toBeVisible()))
+  })
+})
+
 test.describe('the footer at 1440', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 

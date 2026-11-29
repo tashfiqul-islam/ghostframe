@@ -365,6 +365,20 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     .links {
       grid-row: 1;
     }
+    /* The nav's menu link jumps here without JavaScript: as its target the list shows the page's sections too. */
+    .links:target .page {
+      display: flex;
+    }
+    /* With the third column shown, the small print moves under the links rather than squeeze into a narrow column. */
+    .top:has(.links:target) {
+      grid-template-columns: auto;
+    }
+    .top:has(.links:target) .print {
+      margin-top: 20px;
+    }
+    .top:has(.links:target) .switch {
+      grid-row: 3;
+    }
     .group {
       gap: 0;
     }
