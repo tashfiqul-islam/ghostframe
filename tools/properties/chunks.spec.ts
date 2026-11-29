@@ -40,7 +40,8 @@ function apply(list: readonly Item[], c: Change): Item[] {
 
       return [...list.slice(0, at), item(), ...list.slice(at)]
     }
-    case 'restart':
+    default:
+      // `restart`, the last kind.
       return []
   }
 }
