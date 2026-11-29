@@ -319,7 +319,7 @@ jobs:
     permissions:
       contents: read # check out this repo
     steps:
-      - name: Check out repository
+      - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the road to 1.0.0 counts commits per day, and the base must be reachable
@@ -327,26 +327,26 @@ jobs:
 
       # Release notes come from release-please only (ADR 0019). Until 1.0.0 is tagged, main has no CHANGELOG.md: the
       # open release pull request's branch holds the pending one.
-      - name: Write the pending release's CHANGELOG.md (before 1.0.0 is tagged)
+      - name: Fetch the pending changelog
         if: hashFiles('CHANGELOG.md') == ''
         run: |
           git fetch --no-tags origin release-please--branches--main--components--ghostframe
           git show FETCH_HEAD:CHANGELOG.md > CHANGELOG.md
 
       # tools/ too: the site's lint extends the repo's rules (site/oxlint.config.ts imports tools/oxlint.config.ts).
-      - name: Set up toolchain (mise) and dev tools (tools/)
+      - name: Install the toolchain
         id: setup
         uses: $/.github/actions/setup
         with:
           tools: bun
 
-      - name: Install the site's packages
+      - name: Install site packages
         id: install
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step site install
 
       # Playwright and Lighthouse use the runner's own Chrome (channel: chrome), so no browser download.
-      - name: Check the site (types, lint, format, specs, build, site checks, browser tests, Lighthouse)
+      - name: Check the site
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           CHROME_PATH: /usr/bin/google-chrome

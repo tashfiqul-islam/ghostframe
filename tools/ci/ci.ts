@@ -571,7 +571,7 @@ function selfTest(): void {
     ],
     [['README.md'], ['docs', 'readme', 'site']],
     [['CHANGELOG.md'], ['docs', 'site']],
-    [['statusline/render.ts'], ['gate', 'tests', 'perf', 'site']],
+    [['statusline/render.ts'], ['gate', 'tests', 'perf', 'site', 'nightly']],
     [['docs/assets/readme/hero.svg'], ['docs', 'readme']],
     [['docs/design/brand/ghostframe-wordmark-white.svg'], ['docs', 'readme', 'site']],
     // A workflow's own file runs that workflow's jobs and the gate's lint, never another workflow's.
@@ -590,7 +590,7 @@ function selfTest(): void {
     [['release-please-config.json'], ALL],
     [['tools/ci/map.ts'], ALL],
     [['a-new-top-level-file.toml'], ALL],
-    [['.claude-plugin/plugin.json'], [...GATE_TESTS, 'perf', 'readme', 'nightly', 'site']],
+    [['.claude-plugin/plugin.json'], [...GATE_TESTS, 'perf', 'readme', 'site', 'nightly']],
     [['hooks/shared/range.ts'], [...GATE_TESTS, 'perf', 'readme', 'nightly']],
     [['hooks/register.ts'], [...GATE_TESTS, 'perf', 'nightly']],
     [['hooks/cockpit/NOTES.md'], [...GATE_TESTS, 'perf', 'nightly']],
