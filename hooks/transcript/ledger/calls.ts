@@ -70,13 +70,41 @@ async function unasked($: EngineInterface, id: string): Promise<void> {
   await logUnask($, id)
 }
 
+// The person's Stops (Esc, Ctrl+C) so far. `session.stop` is raised before the abort and never for a denied
+// permission, so a call that ends refused or failing after a Stop raised while it was open was cut by it (7.14): the
+// engine's words for a call cut at its dialog are the person's `No`, and only this tells them apart.
+let stops = 0
+
 /**
- * Adds the tool-call observe hooks: `tool.call`, `tool.check` and `tool.judge`.
+ * Whether a call that ended so was cut by a Stop raised while it was open.
+ * @param before the Stops counted when the call started
+ * @param ran what the call returned
+ * @returns whether it was cut
+ */
+export const wasCut = (before: number, ran: { isError?: unknown; deny?: unknown } | undefined): boolean =>
+  stops !== before && ran !== undefined && (ran.isError === true || ran.deny !== undefined)
+
+/**
+ * Adds the tool-call observe hooks: `tool.call`, `tool.check` and `tool.judge`, and `session.stop` for the calls a
+ * Stop cuts.
  * @param on the `on` that `register` receives
  */
 export function registerCalls(on: On): void {
+  // Counted before any await: the hook of an interrupted call may settle right after.
+  on('session.stop', async ($, e, next) => {
+    try {
+      stops++
+
+      return await next(e)
+    } finally {
+      noteOwnTime($, 'session.stop', next.budget)
+    }
+  })
+
   // Time every main-loop call. Observes only: the call runs exactly as it would.
   on('tool.call', async ($, e, next) => {
+    const stopsBefore = stops
+
     try {
       if (e.agentId !== undefined) {
         const agentId = e.agentId
@@ -156,7 +184,7 @@ export function registerCalls(on: On): void {
         }
 
         try {
-          await logStepEnd($, e, ran, end ?? when ?? 0, sessionCwd())
+          await logStepEnd($, e, ran !== undefined && wasCut(stopsBefore, ran) ? { ...ran, isCut: true } : ran, end ?? when ?? 0, sessionCwd())
         } catch {
           // as above
         }

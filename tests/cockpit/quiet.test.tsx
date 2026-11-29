@@ -235,3 +235,71 @@ test('on, but no pane docked: the left is quiet too, in fallback: narration leav
   expect(await said.find({ type: 'Text', text: /width tests first/ })).toBeUndefined()
   await said.unmount()
 })
+
+test('docked: a call the person`s Esc cut keeps the engine`s `⎿ Interrupted` row on the spine (7.14)', ON, async ($, on) => {
+  const clock = { now: T0 }
+  engine(on, [], clock)
+  const pane = await $.ui.mount(PANE)
+  await $.prompt.submit({ text: 'rename the tests', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'rename the tests', turnId: 't1' })
+  await $.tool.call({ tool: 'Bash', command: 'git ls-files', tool_use_id: 'x1' } as never)
+
+  const ui = await $.ui.mount(
+    group([
+      {
+        tool_use_id: 'x1',
+        tool: 'Bash',
+        input: { command: 'git ls-files' },
+        isRunning: false,
+        isErrored: true,
+        isInterrupted: true,
+        output: 'User rejected tool use'
+      }
+    ])
+  )
+  expect((await rowsIn(ui)).filter(r => r.includes('Interrupted'))).toEqual(['             │  ⎿ Interrupted · What should Claude do instead?'])
+  await ui.unmount()
+  await pane.unmount()
+})
+
+test('docked: a call Esc cut at its dialog is interrupted, not DENIED; the person`s own `No` stays DENIED (7.14, 13.8)', ON, async ($, on) => {
+  const clock = { now: T0 }
+  const REJECTED =
+    "The user doesn't want to proceed with this tool use. The tool use was rejected. STOP what you are doing and wait for the user to tell you how to proceed."
+  // The engine's side: the call waits on its dialog. For `cut` the person presses Esc meanwhile (the Stop, then the
+  // rejection); for `no` they choose No (the rejection alone).
+  let release = () => {}
+  const held = new Promise<void>(done => (release = done))
+  engine(on, [], clock, async id => {
+    if (id === 'cut') await held
+
+    return { deny: REJECTED }
+  })
+  on('session.stop', (_, e) => ({ isTurnRunning: e.isTurnRunning }))
+  const pane = await $.ui.mount(PANE)
+  await $.prompt.submit({ text: 'list the files', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'list the files', turnId: 't1' })
+  const call = (id: string) => ({
+    tool_use_id: id,
+    tool: 'Bash',
+    input: { command: 'git ls-files' },
+    isRunning: false,
+    isErrored: true,
+    isInterrupted: id === 'cut',
+    output: REJECTED
+  })
+
+  const open = $.tool.call({ tool: 'Bash', command: 'git ls-files', tool_use_id: 'cut' } as never)
+  await $.session.stop({ isTurnRunning: true })
+  release()
+  await open
+  const cut = await $.ui.mount(group([call('cut')]))
+  expect((await rowsIn(cut)).some(r => /DENIED/.test(r))).toBe(false)
+  await cut.unmount()
+
+  await $.tool.call({ tool: 'Bash', command: 'git ls-files', tool_use_id: 'no' } as never)
+  const no = await $.ui.mount(group([call('no')]))
+  expect((await rowsIn(no)).some(r => /DENIED/.test(r))).toBe(true)
+  await no.unmount()
+  await pane.unmount()
+})

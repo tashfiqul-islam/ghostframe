@@ -20,6 +20,11 @@ export type Outcome = {
   deny?: string | undefined
   /** The commit a `git commit` step made, when Cockpit read it from Git (its output had no `[branch sha]` line). */
   commit?: { sha: string; subject: string } | undefined
+  /**
+   * The person's Esc cut the call (its `tool.call` dispatch's signal aborted): `interrupted`, whatever the engine's
+   * words, which for a call cut at its dialog are the same as the person's `No` (7.14, 13.8).
+   */
+  isCut?: true | undefined
 }
 
 /** A call as it ends; `blockedBy`, what refused it before it ran (a hook, a rule, the ceiling), when one did (13.7). */
@@ -233,6 +238,7 @@ export function failureCounts(steps: readonly LogStep[], from = 0): { failed: st
 function refusal(end: StepEnd): { state: 'blocked' | 'denied'; why: string } | undefined {
   const said = end.outcome.deny ?? end.outcome.text ?? ''
 
+  if (end.outcome.isCut === true) return undefined
   if (end.blockedBy !== undefined) return { state: 'blocked', why: end.blockedBy }
 
   // A hook's refusal the check did not name: its script and message from the engine's words (13.7).

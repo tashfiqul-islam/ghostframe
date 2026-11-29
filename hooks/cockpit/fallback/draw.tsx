@@ -3,7 +3,7 @@
 // failure draws its row at once, and the live area above the prompt is the whole of it. left.tsx routes each site
 // here; these draw. Every row is worked out from the turn's own data at each draw (amendment 10, facts.ts), so a row
 // drawn again after a resize, a resume or a reload draws the same.
-import { insteadRows, moreRow, refusalRows } from '../rows/events'
+import { insteadRows, interruptedRows, moreRow, refusalRows } from '../rows/events'
 import type { EngineInterface, RenderElement } from 'claude-code'
 
 import type { Part } from '../../shared/parts'
@@ -70,11 +70,15 @@ export async function drawFallbackCalls($: EngineInterface, ui: Pick<Ui, 'Box' |
   // As last written (	urnView says why): the log the view reads redraws the row.
   const flow = await flowNow($)
   const turn = (await Promise.all(ids.map(async id => turnOfCall($, flow, id)))).find(t => t !== undefined)
-  if (turn === undefined) return <ui.Box />
+  // The engine's interrupt row is the group's own (7.14): it draws whatever Cockpit knows of the turn.
+  const cut = interruptedRows(calls)
+  const cutOnly = cut.length === 0 ? <ui.Box /> : <ui.Box flexDirection="column">{drawRows(ui, cut)}</ui.Box>
+
+  if (turn === undefined) return cutOnly
 
   const view = await turnView($, turn)
 
-  if (view === undefined) return <ui.Box />
+  if (view === undefined) return cutOnly
 
   const capsule = ids.map(id => view.plan.capsules.get(callAnchor(id))).find(c => c !== undefined)
   const clockOf = (id: string) => view.steps.find(s => s.id === id || s.calls?.includes(id) === true)?.clock
@@ -93,7 +97,7 @@ export async function drawFallbackCalls($: EngineInterface, ui: Pick<Ui, 'Box' |
       ...(failure === undefined ? [] : failureRows(failure, width, ms))
     ]
   })
-  const all = [...(capsule === undefined ? [] : capsuleRows(capsule, width, view.turnNo)), ...rows]
+  const all = [...(capsule === undefined ? [] : capsuleRows(capsule, width, view.turnNo)), ...rows, ...cut]
 
   if (all.length === 0) return <ui.Box />
 

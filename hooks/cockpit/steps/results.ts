@@ -9,7 +9,10 @@ import { widthOf } from '../../shared/look/width'
 import { command, firstLine, int, isShell, rec } from './kinds'
 import type { Outcome } from './log'
 
-const INTERRUPTED = /\binterrupted\b/i
+// Also the engine's answer to the model for a call Esc cut (Claude Code 2.1.332): `The user doesn't want to take this
+// action right now. STOP what you are doing…`, which never says `interrupted`.
+// shortcut: matched on the engine's wording, as DENIED is; upgrade to the call's abort signal if the wording changes.
+const INTERRUPTED = /\binterrupted\b|doesn't want to take this action right now/i
 
 const lastLine = (t: string) =>
   t
@@ -123,6 +126,8 @@ function failure(kind: string, tool: string, outcome: Outcome): { result: string
 
 /** A finished call's result and mark; `fixes` says a failed step with the same key is still open. */
 export function outcomeOf(kind: string, tool: string, input: unknown, outcome: Outcome, fixes: boolean): { result: string; mark: StepMark } {
+  if (outcome.isCut === true) return { result: 'interrupted', mark: '' }
+
   // A test piped into a search exits as the search did (13.1): its runner's summary, when the output kept it, decides.
   const passed = kind === 'test' && outcome.isError === true && outcome.deny === undefined ? parseTests(outcome.text ?? '') : undefined
 

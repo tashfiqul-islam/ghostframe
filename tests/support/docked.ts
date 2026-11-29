@@ -15,8 +15,11 @@ export const ANSWER = 'Fixed: CI ran an old Bun whose bundled ICU split the skin
 
 export type Call = { id: string; tool: string; input: Record<string, unknown>; result: Record<string, unknown>; ms: number }
 
-/** The engine's side of a turn: the clock, the calls' results, and an engine drawing beneath every site. */
-export function engine(on: On, calls: readonly Call[], clock: { now: number }) {
+/**
+ * The engine's side of a turn: the clock, the calls' results, and an engine drawing beneath every site.
+ * @param answer the engine's own answer to a call by its id, in place of `calls` (a refusal, a call held open)
+ */
+export function engine(on: On, calls: readonly Call[], clock: { now: number }, answer?: (id: string | undefined) => Promise<unknown>) {
   on('clock.now', () => ({ value: clock.now }))
   holdTimers(on)
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -24,7 +27,9 @@ export function engine(on: On, calls: readonly Call[], clock: { now: number }) {
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'engine' }))
-  on('tool.call', (_, e) => {
+  on('tool.call', async (_, e) => {
+    if (answer !== undefined) return (await answer(e.tool_use_id)) as never
+
     const call = calls.find(c => c.id === e.tool_use_id)
     clock.now += call?.ms ?? 1_000
 

@@ -166,3 +166,49 @@ test('13.1: with calls in parallel, the failure that settles first draws the row
   // B keeps its row; A repeats its key; E and C are the second and third keys; D is the fourth, counted, not drawn.
   expect(log.steps.map((_, i) => isShownFailure(log.steps, i))).toEqual([false, true, true, false, true])
 })
+
+test('a call the person`s Esc cut is `interrupted`, never a failure: the engine`s own words for it (8.2, 7.14)', () => {
+  // Claude Code 2.1.332's answer to the model for a call Esc cut, seen live at step 8.
+  const cut = {
+    isError: true as const,
+    text: "The user doesn't want to take this action right now. STOP what you are doing and wait for the user to tell you how to proceed."
+  }
+  let log = newTurn(newLog(null, null), 't1', 0)
+  log = startStep(log, { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, at: 1_000 })
+  log = settleStep(log, { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, outcome: cut, at: 2_000 })
+
+  expect(log.steps[0]).toMatchObject({ result: 'interrupted', mark: '' })
+  expect(isShownFailure(log.steps, 0)).toBe(false)
+})
+
+test('pin: Claude Code 2.1.332`s exact cut-call answer reads `interrupted`; a near miss stays a failure', () => {
+  // The engine's wording, verbatim, as the live step 8 saw it. If an engine update changes it, the live step 8 check
+  // `the cut call draws no failure row` fails: update this sentence and INTERRUPTED in results.ts together.
+  const ENGINE = "The user doesn't want to take this action right now. STOP what you are doing and wait for the user to tell you how to proceed."
+  const settle = (text: string) => {
+    const log = startStep(newTurn(newLog(null, null), 't1', 0), { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, at: 1_000 })
+
+    return settleStep(log, { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, outcome: { isError: true, text }, at: 2_000 }).steps[0]
+  }
+
+  expect(settle(ENGINE)).toMatchObject({ result: 'interrupted', mark: '' })
+  // A shell's own error that only resembles it is a failure, as before.
+  expect(settle('Exit code 1\nerror: the user does not want this action')).toMatchObject({ mark: '✕' })
+})
+
+test('a call Esc cut at its permission dialog is `interrupted`, not denied: the abort decides, not the words (7.14, 13.8)', () => {
+  // Esc while the call waits on its dialog: the engine answers with its rejection, the same words as the person's
+  // `No`. Only the call's aborted signal tells them apart; Cockpit's tool.call hook marks the outcome `isCut`.
+  const rejected =
+    "The user doesn't want to proceed with this tool use. The tool use was rejected. STOP what you are doing and wait for the user to tell you how to proceed."
+  const settle = (outcome: Parameters<typeof settleStep>[1]['outcome']) => {
+    const log = startStep(newTurn(newLog(null, null), 't1', 0), { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, at: 1_000 })
+
+    return settleStep(log, { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, outcome, at: 2_000 }).steps[0]
+  }
+
+  expect(settle({ deny: rejected, isCut: true })).toMatchObject({ result: 'interrupted', mark: '' })
+  expect(settle({ deny: rejected, isCut: true })?.state).toBeUndefined()
+  // The person's own `No`: no abort, a denial as before (13.8).
+  expect(settle({ deny: rejected })).toMatchObject({ result: 'denied', state: 'denied' })
+})
