@@ -427,19 +427,9 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
 </style>
 
 <script>
-  import { wireFooterLight } from './footer-light'
+  import { wireFooter } from './footer'
 
   const footer = document.querySelector<HTMLElement>('[data-footer]')
   if (!footer) throw new Error('the page has no [data-footer]')
-  wireFooterLight(footer)
-  // The glyph field's data and painter load only when the footer nears view, so neither is first-load JavaScript.
-  const near = new IntersectionObserver(
-    entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return
-      near.disconnect()
-      void Promise.all([import('../mascot/glyph-field'), import('../mascot/field.json')]).then(([{ drawField }, { default: field }]) => drawField(field))
-    },
-    { rootMargin: '0px 0px 50% 0px' }
-  )
-  near.observe(footer)
+  wireFooter(footer)
 </script>
