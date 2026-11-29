@@ -1,3 +1,4 @@
+// A/A check (tmp/bench-aa, do not merge): this line alone makes the Benchmark budgets check measure main against itself.
 // The Benchmark budgets check (docs/development/performance.md): main's plugin and this checkout's, measured by this
 // checkout's harness, in turns on one machine (main, PR; PR, main; main, PR), then compared by tools/bench/compare.ts.
 // Taking turns spreads any drift in the machine's speed over both sides.
