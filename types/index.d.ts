@@ -93,6 +93,13 @@ export type LogStep = {
   commit?: { sha: string; subject: string }
   /** It ran a gate that passed, wherever in its chain, by the summary it printed (13.1): it fixes earlier failed checks. */
   gate?: true
+  /**
+   * A command run in the background: when it started, wall-clock ms. Its call returned at once, and the engine's notice
+   * ends it (`endBackground`), its time from this when the notice gives none.
+   */
+  background?: number
+  /** How long a command run in the background ran, once its notice ended it: its bar and its time in the pane. */
+  ranMs?: number
   /** The files a shell step changed, from the work tree's diff before and after it, as [ FILES ] shows them (13.1). */
   changed?: string[]
 }
