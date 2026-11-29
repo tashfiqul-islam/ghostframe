@@ -9,7 +9,10 @@ import { widthOf } from '../../shared/look/width'
 import { command, firstLine, int, isShell, rec } from './kinds'
 import type { Outcome } from './log'
 
-const INTERRUPTED = /\binterrupted\b/i
+// Also the engine's answer to the model for a call Esc cut (Claude Code 2.1.332): `The user doesn't want to take this
+// action right now. STOP what you are doing…`, which never says `interrupted`.
+// shortcut: matched on the engine's wording, as DENIED is; upgrade to the call's abort signal if the wording changes.
+const INTERRUPTED = /\binterrupted\b|doesn't want to take this action right now/i
 
 const lastLine = (t: string) =>
   t

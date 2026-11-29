@@ -166,3 +166,17 @@ test('13.1: with calls in parallel, the failure that settles first draws the row
   // B keeps its row; A repeats its key; E and C are the second and third keys; D is the fourth, counted, not drawn.
   expect(log.steps.map((_, i) => isShownFailure(log.steps, i))).toEqual([false, true, true, false, true])
 })
+
+test('a call the person`s Esc cut is `interrupted`, never a failure: the engine`s own words for it (8.2, 7.14)', () => {
+  // Claude Code 2.1.332's answer to the model for a call Esc cut, seen live at step 8.
+  const cut = {
+    isError: true as const,
+    text: "The user doesn't want to take this action right now. STOP what you are doing and wait for the user to tell you how to proceed."
+  }
+  let log = newTurn(newLog(null, null), 't1', 0)
+  log = startStep(log, { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, at: 1_000 })
+  log = settleStep(log, { id: 'x1', tool: 'Bash', input: { command: 'git ls-files' }, outcome: cut, at: 2_000 })
+
+  expect(log.steps[0]).toMatchObject({ result: 'interrupted', mark: '' })
+  expect(isShownFailure(log.steps, 0)).toBe(false)
+})
