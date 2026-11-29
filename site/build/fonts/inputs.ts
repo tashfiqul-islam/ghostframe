@@ -18,6 +18,28 @@ export const pins = {
 export const JULIA_REGULAR_SHA256 = '40a07da0d1601215eb6b89312eb44128a3e2f36675d3e1f518264bd391fc7023'
 export const JULIA_LICENSE_SHA256 = 'bae3beff9e15f1a680c2764c4bbdb25b995b9bf539aeaf8467482a495c75ad0c'
 
-/** sha256 of the pinned upstream hashes and the three glyph lists. */
+// fontTools's version (site/mise.toml's fonts task pins the same; tasks.spec.ts holds the two together) and the arguments
+// subset.ts passes it: a change to any of them changes the bytes, so the hash below covers them.
+export const FONTTOOLS_VERSION = '4.69.1'
+export const INSTANCER_AXES = { hanken: 'wght=400:800', jetbrains: 'wght=400:500' }
+export const PYFTSUBSET_FLAGS = ['--no-hinting', '--flavor=woff2']
+export const PYFTSUBSET_EXTRA = { hanken: [], jetbrains: ['--layout-features-=liga,calt'], glyphs: ['--layout-features='] } as const
+
+/** sha256 of the pinned upstream hashes, the three glyph lists, fontTools's version and the arguments it is run with. */
 export const inputsHash = () =>
-  createHash('sha256').update(JSON.stringify({ pins, JULIA_REGULAR_SHA256, JULIA_LICENSE_SHA256, GLYPHS, SANS_GLYPHS, GLYPH_FACE_POINTS })).digest('hex')
+  createHash('sha256')
+    .update(
+      JSON.stringify({
+        pins,
+        JULIA_REGULAR_SHA256,
+        JULIA_LICENSE_SHA256,
+        GLYPHS,
+        SANS_GLYPHS,
+        GLYPH_FACE_POINTS,
+        FONTTOOLS_VERSION,
+        INSTANCER_AXES,
+        PYFTSUBSET_FLAGS,
+        PYFTSUBSET_EXTRA
+      })
+    )
+    .digest('hex')

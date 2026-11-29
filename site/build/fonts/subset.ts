@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FONT_FILES, GLYPHS, GLYPH_FACE_POINTS, SANS_GLYPHS } from './glyphs'
-import { JULIA_LICENSE_SHA256, JULIA_REGULAR_SHA256, inputsHash, pins } from './inputs'
+import { INSTANCER_AXES, JULIA_LICENSE_SHA256, JULIA_REGULAR_SHA256, PYFTSUBSET_EXTRA, PYFTSUBSET_FLAGS, inputsHash, pins } from './inputs'
 
 const site = join(import.meta.dirname, '..', '..')
 const repo = join(site, '..')
@@ -111,13 +111,13 @@ if (sha256(readFileSync(at('julia/LICENSE'))) !== JULIA_LICENSE_SHA256) throw ne
 mkdirSync(out, { recursive: true })
 const target = (file: string) => join(out, file)
 const subset = (from: string, file: string, points: number[], ...extra: string[]) =>
-  fonttools('pyftsubset', from, unicodes(points), '--no-hinting', '--flavor=woff2', ...extra, `--output-file=${target(file)}`)
+  fonttools('pyftsubset', from, unicodes(points), ...PYFTSUBSET_FLAGS, ...extra, `--output-file=${target(file)}`)
 
-fonttools('fonttools', 'varLib.instancer', at('hanken'), 'wght=400:800', '-o', at('hanken-400-800.ttf'))
-fonttools('fonttools', 'varLib.instancer', at('jetbrains'), 'wght=400:500', '-o', at('jetbrains-400-500.ttf'))
-subset(at('hanken-400-800.ttf'), FONT_FILES['Hanken Grotesk'], SANS_GLYPHS)
-subset(at('jetbrains-400-500.ttf'), FONT_FILES['JetBrains Mono'], GLYPHS, '--layout-features-=liga,calt')
-subset(juliaRegular, FONT_FILES.glyphs, GLYPH_FACE_POINTS, '--layout-features=')
+fonttools('fonttools', 'varLib.instancer', at('hanken'), INSTANCER_AXES.hanken, '-o', at('hanken-400-800.ttf'))
+fonttools('fonttools', 'varLib.instancer', at('jetbrains'), INSTANCER_AXES.jetbrains, '-o', at('jetbrains-400-500.ttf'))
+subset(at('hanken-400-800.ttf'), FONT_FILES['Hanken Grotesk'], SANS_GLYPHS, ...PYFTSUBSET_EXTRA.hanken)
+subset(at('jetbrains-400-500.ttf'), FONT_FILES['JetBrains Mono'], GLYPHS, ...PYFTSUBSET_EXTRA.jetbrains)
+subset(juliaRegular, FONT_FILES.glyphs, GLYPH_FACE_POINTS, ...PYFTSUBSET_EXTRA.glyphs)
 
 writeFileSync(target('OFL-hanken-grotesk.txt'), readFileSync(at('hankenOfl')))
 writeFileSync(target('OFL-jetbrains-mono.txt'), readFileSync(at('jetbrainsOfl')))

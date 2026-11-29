@@ -6,9 +6,10 @@ import { join } from 'node:path'
 import { z } from 'astro/zod'
 import { GLYPH_INPUTS, SITE_INPUTS } from '#build/site-data/site-data'
 import { JOBS } from '../../../tools/ci/map'
+import { FONTTOOLS_VERSION } from '../fonts/inputs'
 
 const task = z.object({ sources: z.array(z.string()) })
-const config = z.object({ tasks: z.object({ build: task, fonts: task }) })
+const config = z.object({ tasks: z.object({ build: task, fonts: task.extend({ tools: z.record(z.string(), z.unknown()) }) }) })
 const { tasks } = config.parse(Bun.TOML.parse(readFileSync(join(import.meta.dir, '..', '..', 'mise.toml'), 'utf8')))
 const { sources } = tasks.build
 // A folder input stands for every file in it.
@@ -16,6 +17,16 @@ const source = (input: string): string => (input === 'docs/design/brand' ? `../$
 
 test.each([...SITE_INPUTS])("the build task's sources include the site input %s", input => {
   expect(sources).toContain(source(input))
+})
+
+// The subset script's own inputs (pins, flags, fontTools's version) live in build/fonts/inputs.ts: editing it reruns the task,
+// and the version it hashes is the one the task installs.
+test("the fonts task's sources include build/fonts/inputs.ts", () => {
+  expect(tasks.fonts.sources).toContain('build/fonts/inputs.ts')
+})
+
+test('the fonts task installs the fontTools version inputs.ts hashes', () => {
+  expect(tasks.fonts.tools['pipx:fonttools']).toMatchObject({ version: FONTTOOLS_VERSION })
 })
 
 // The fonts task reads the handoff's strings through GLYPH_INPUTS: a change to one must rebuild the subsets.
