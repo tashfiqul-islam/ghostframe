@@ -7,7 +7,7 @@ import { STATUS, TOKEN } from '../hooks/shared/look/palette.ts'
 import { widthOf as cellsOf } from '../hooks/shared/look/width.ts'
 import { factsOf } from './facts.ts'
 import { widthOf } from './io.ts'
-import { MIN_W, fallback, len, mark, meter, render } from './render.ts'
+import { HOT, MIN_W, fallback, len, mark, meter, render } from './render.ts'
 import type { Facts, Options, Seg } from './render.ts'
 import { EMPTY, NORMAL, PRESSURE } from './samples.ts'
 
@@ -200,6 +200,11 @@ describe('the mark', () => {
 
   test('a fixed 6 × 2 slot', () => {
     for (const p of [0, 70, 90]) for (const row of mark(p)) expect(len(row)).toBe(6)
+  })
+
+  test('HOT, where a limit is almost out, is the threshold the eyes turn red at', () => {
+    expect(eyes(HOT)).toEqual([STATUS.eyeHot, STATUS.eyeHot])
+    expect(eyes(HOT - 1)).toEqual([STATUS.eyeWarm, STATUS.eyeWarm])
   })
 
   test('eyes green under 60, amber 60 to 84, red from 85', () => {

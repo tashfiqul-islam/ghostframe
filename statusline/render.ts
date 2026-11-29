@@ -65,7 +65,8 @@ const EFFORT: Record<string, number> = { low: 1, medium: 2, high: 3, xhigh: 4, m
 type Tone = 'calm' | 'warm' | 'hot'
 /** From here a budget is red: the meter, the ghost's eyes, and a rate limit's `n% left` (almost out). */
 export const HOT = 85
-const toneOf = (p: number): Tone => (p < 60 ? 'calm' : p < HOT ? 'warm' : 'hot')
+// Its thresholds stay literal numbers: the website reads them from this line (site/build/facts/facts.ts); HOT is the 85.
+const toneOf = (p: number): Tone => (p < 60 ? 'calm' : p < 85 ? 'warm' : 'hot')
 const COLOR: Record<Tone, string> = { calm: TOKEN.machine, warm: TOKEN.warn, hot: TOKEN.err }
 const TILE: Record<Tone, string> = { calm: STATUS.tileCalm, warm: STATUS.tileWarm, hot: STATUS.tileHot }
 const EDGE: Record<Tone, string> = { calm: STATUS.edgeCalm, warm: TOKEN.warn, hot: TOKEN.err }
