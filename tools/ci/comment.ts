@@ -1,3 +1,4 @@
+// Throwaway probe for the PR labeller (never merged).
 // The pull request's one comment (docs/development/ci.md, "What a pull request says"): a heading with the verdicts, a
 // few short blocks and a small table, rendered from what CI and the Performance check last reported. Each run's upload is untrusted (it came from a job
 // that ran the pull request's code), so it is read field by field and every string is escaped before it is shown.
