@@ -44,7 +44,11 @@ const pluginJson = z.object({
   engines: z.record(z.string(), z.unknown()).optional()
 })
 const range = /^>=(\d+\.\d+\.\d+) <(\d+\.\d+\.\d+)$/
-const command = /(?:^|[\s`])(\/(?:plugin|ghostframe-[\w-]+)(?: [^\s`<]+)*)/gm
+const command = /(?:^|\s)(\/(?:plugin|ghostframe-[\w-]+)(?: [^\s<]+)*)/gm
+// The README's code, in document order: a fenced block (one may open a numbered step, "1. ```text") or an inline span.
+const code = /^[ \t]*(?:\d+\.[ \t]+)?```[^\n]*\n([\s\S]*?)^[ \t]*```|`([^`\n]+)`/gm
+// A shell comment: a `#` at the start or after a space, to the end of the line.
+const shellComment = /(?:^|\s)#.*$/gm
 // statusline/render.ts: `const toneOf = (p: number): Tone => (p < 60 ? 'calm' : p < 85 ? 'warm' : 'hot')`
 const STATUS_LINE = 'statusline/render.ts'
 const toneRule = /const toneOf = \(p: number\): Tone => \(p < (\d+) \? 'calm' : p < (\d+) \? 'warm' : 'hot'\)/
@@ -60,8 +64,9 @@ const colourRule = 'True colour is best; the status line falls back to 256 colou
 const iconsRule = /or turn \*\*([^*]+)\*\* off/
 // The README's note: "> **Private by design.** <sentence> [The threat model →](...)", over blockquote lines.
 const privacyNote = /\*\*Private by design\.\*\*\s+([^[]+?)\s*\[/
-// What opens the network from TypeScript: fetch, a socket, or an import of a Node network module.
-const network = /\bfetch\(|\bWebSocket\(|\bBun\.(?:connect|listen)\(|(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"](?:node:)?(?:http|https|http2|net|tls|dgram)['"]/
+// What opens the network from TypeScript: fetch, XMLHttpRequest, a socket or server, or an import of a network module.
+const network =
+  /\bfetch\(|\bXMLHttpRequest\b|\bWebSocket\(|\bBun\.(?:connect|listen|serve|udpSocket)\(|(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"](?:node:)?(?:http|https|http2|net|tls|dgram|undici)['"]/
 const SCANNED = ['hooks', 'statusline']
 const COMPATIBILITY = 'docs/guide/compatibility.md'
 // The guide's wording of how far a surface has been checked, by how the cell starts.
@@ -139,7 +144,9 @@ export function readFacts(root: string): Facts {
     throw new Error(`fact "repository": ${PLUGIN_JSON} "repository" is ${JSON.stringify(plugin.repository)}, not https://github.com/<owner>/<repo>`)
   if (typeof plugin.license !== 'string') throw new Error(`fact "licence": ${PLUGIN_JSON} has no "license"`)
   const readme = readFileSync(join(root, 'README.md'), 'utf8')
-  const commands = [...new Set([...readme.matchAll(command)].map(m => m[1]!))]
+  // Commands only from code, so prose and a shell comment ("# then /ghostframe-statusline install again") give none.
+  const codeText = [...readme.matchAll(code)].map(m => (m[1] ?? m[2]!).replace(shellComment, ''))
+  const commands = [...new Set(codeText.flatMap(c => [...c.matchAll(command)].map(m => m[1]!)))]
   if (commands.length === 0) throw new Error('fact "commands": README.md gives no install command')
   const installCommand = commands.find(c => c.startsWith('/plugin install '))
   if (!installCommand) throw new Error('fact "installCommand": README.md gives no /plugin install command')

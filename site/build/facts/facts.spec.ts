@@ -30,6 +30,39 @@ describe('readFacts', () => {
     ])
   })
 
+  test('reads a command fenced inside a numbered step, as README.md:73-83 writes them', () => {
+    const steps = '1. ```text\n   /plugin install ghostframe@ghostframe\n   ```\n\n3. ```text\n   /ghostframe-statusline install\n   ```\n'
+    const root = repoWith(r =>
+      writeFileSync(
+        join(r, 'README.md'),
+        readme()
+          .replace(/```text\n[\s\S]*?```\n/, steps)
+          .replace('`/ghostframe-statusline install`', 'it')
+      )
+    )
+    expect(readFacts(root).commands).toEqual(['/plugin install ghostframe@ghostframe', '/ghostframe-statusline install', '/ghostframe-statusline uninstall'])
+  })
+
+  test('reads commands only from code, and none from a shell comment', () => {
+    // README.md:162: a shell line whose comment names a command with words after it.
+    const shell = [
+      '```sh',
+      'claude plugin install ghostframe@ghostframe',
+      'claude plugin update ghostframe@ghostframe       # then /ghostframe-statusline install again',
+      '```',
+      '',
+      'In prose, /plugin install elsewhere@nowhere is not a command.',
+      ''
+    ].join('\n')
+    const root = repoWith(r => writeFileSync(join(r, 'README.md'), `${readme()}\n${shell}`))
+    expect(readFacts(root).commands).toEqual([
+      '/plugin marketplace add tashfiqul-islam/ghostframe',
+      '/plugin install ghostframe@ghostframe',
+      '/ghostframe-statusline install',
+      '/ghostframe-statusline uninstall'
+    ])
+  })
+
   test('names the plugin install command, the one the landing page shows', () => {
     expect(readFacts(fixture).installCommand).toBe('/plugin install ghostframe@ghostframe')
   })
@@ -210,7 +243,11 @@ describe('readFacts, privacy', () => {
     ['hooks/dial.ts', 'await Bun.connect({ hostname, port })'],
     ['hooks/load.ts', "const { request } = await import('node:http')"],
     ['statusline/dgram.ts', "const dgram = require('node:dgram')"],
-    ['statusline/tls.ts', "import tls from 'node:tls'"]
+    ['statusline/tls.ts', "import tls from 'node:tls'"],
+    ['hooks/serve.ts', 'Bun.serve({ fetch: handle })'],
+    ['statusline/udp.ts', 'const socket = await Bun.udpSocket({})'],
+    ['hooks/xhr.ts', 'const request = new XMLHttpRequest()'],
+    ['statusline/undici.ts', "import { request } from 'undici'"]
   ])('fails when %s opens the network', (path, line) => {
     const root = repoWith(r => {
       mkdirSync(dirname(join(r, path)), { recursive: true })

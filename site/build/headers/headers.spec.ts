@@ -28,6 +28,16 @@ describe('JSON-LD is not an inline script', () => {
     expect(inlineScripts(page)).toEqual(['a()'])
   })
 
+  test('inlineScripts skips JSON data in any case, quote or attribute order, and keeps every other type', () => {
+    const html = [
+      `<script id="ld" type='application/LD+JSON'>${ld}</script>`,
+      '<script type="application/json" data-x>{"a":1}</script>',
+      '<script type="application/javascript">b()</script>',
+      '<script type="importmap">{"imports":{}}</script>'
+    ].join('')
+    expect(inlineScripts(html)).toEqual(['b()', '{"imports":{}}'])
+  })
+
   test('the CSP adds no hash for it', () => {
     const csp = /Content-Security-Policy: (.+)/.exec(siteHeaders(distWith({ 'index.html': page })))?.[1] ?? ''
     expect(csp).toContain(`script-src 'self' ${sha('a()')};`)
