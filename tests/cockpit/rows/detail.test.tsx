@@ -27,7 +27,7 @@ test('8. docked, a failed `ls`: its detail line is `ls: cannot access …`, neve
   const rows = (await pane.findAll({ type: 'Text' })).filter(t => t.props['wrap'] === 'truncate').map(t => t.text)
   await pane.unmount()
 
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}└ ls: cannot access '\/nope1': No such file or directory *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}└─ ls: cannot access '\/nope1': No such file or directory *$/))
   expect(rows.some(r => /Exit code/.test(r))).toBe(false)
 })
 

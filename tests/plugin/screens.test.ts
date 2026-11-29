@@ -103,7 +103,7 @@ test('screen 01, the pane: tabs, the DONE head card, the ruler, turn 7`s groups 
   expect(shown(rows)).toEqual(want)
   expect(find(rows, 'TIMELINE')).toMatchObject({ color: TOKEN.textBright, bold: true })
   expect(find(rows, ' ✓ DONE ')).toMatchObject({ color: TOKEN.ok, bold: true, bg: PILL.done })
-  expect(find(rows, '┬────┬────┬────┬───┬')?.color).toBe(TOKEN.hairline)
+  expect(rows.flat().find(p => p.t.startsWith('┬') && p.t.endsWith('┬'))?.color).toBe(TOKEN.hairline)
   expect(rows[12]?.find(p => p.t === '━')?.color).toBe(TOKEN.err)
   expect(rows[14]?.find(p => p.t === '━')?.color).toBe(TOKEN.barDone)
   expect(find(rows, 'ghostframe')?.color).toBe(TOKEN.wordmark)
@@ -132,7 +132,8 @@ test('screen 13, the pane: the blocked commit as ⊘ in warn with its detail lin
 
   expect(shown(rows)).toEqual(want)
   expect(find(rows, '⊘')?.color).toBe(TOKEN.warn)
-  expect(find(rows, 'blocked')?.color).toBe(TOKEN.warn)
+  // Its status: `⊘` and its time in warn (8.3); `blocked` is the label's dim suffix.
+  expect(rows.find(r => r.some(p => p.t === '⊘'))?.at(-2)?.color).toBe(TOKEN.warn)
 })
 
 test('screen 16, the pane: four groups, the commit`s bar in accent', () => {

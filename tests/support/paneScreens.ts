@@ -33,7 +33,7 @@ const blank: Part[] = []
 
 /** The pane's top: the tabs, a blank row, the head card, a blank row, the ruler. */
 function top(tab: Tab, counts: TabCounts, head: Head, from: string, to: string): Part[][] {
-  return [...tabRows(tab, counts), blank, ...headCard(head, P), blank, ...rulerRows(from, to, P)]
+  return [...tabRows(tab, counts), blank, ...headCard(head, P), blank, ...rulerRows(from, to, P, SPAN)]
 }
 
 const ok = (title: string, cells: string, result: string, extra: Partial<Group> = {}): Group => ({

@@ -155,7 +155,7 @@ test('a dialog opening mid-turn moves nothing: the rows stay put while bodyRows 
 
   // The head card, the ruler and the to-do count are all there before the dialog opens.
   expect(before.some(t => /● LIVE/.test(t))).toBe(true)
-  expect(before.some(t => /┬────┬/.test(t))).toBe(true)
+  expect(before.some(t => /┬[─┬]+┬/.test(t))).toBe(true)
   expect(before.some(t => /TODO \d+\/\d+/.test(t))).toBe(true)
   expect(open).toEqual(before)
   expect(after).toEqual(before)

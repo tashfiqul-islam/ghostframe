@@ -50,7 +50,10 @@ test('5. turn 1: the first `bun test` failed and stays ×, though a later run fi
   const rows = await paneRows($)
   const tests = rows.filter(r => / test bun test /.test(r))
 
-  expect(tests).toEqual([expect.stringMatching(/^ {2}× test bun test .* 2 of 3 *$/), expect.stringMatching(/^ {2}✓ test bun test .* 3 pass *$/)])
+  expect(tests).toEqual([
+    expect.stringMatching(/^ {2}test bun test · 2 of 3 .* × +\S+(?: \S+)? *$/),
+    expect.stringMatching(/^ {2}test bun test · 3 pass .* ✓ +\S+(?: \S+)? *$/)
+  ])
 })
 
 test('7. turn 1: the commit step reads `git commit …` and the head summary `↗ <sha>`', LONG, async ($, on) => {
@@ -58,7 +61,7 @@ test('7. turn 1: the commit step reads `git commit …` and the head summary `�
   await turns($, clock, 1)
   const rows = await paneRows($)
 
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}↗ shell git commit -m "fix… .* 078b71c *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}shell git com.*· 078b71c .* ↗ +\S+(?: \S+)? *$/))
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}↗ 078b71c *$/))
   expect(rows.some(r => /git add|±/.test(r))).toBe(false)
 })
@@ -68,7 +71,7 @@ test('6. turn 7: the failing step is `× test bun test … 3 of 3`, never `test 
   await turns($, clock, 7)
   const rows = await paneRows($)
 
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}× test bun test .* 3 of 3 *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}test bun test · 3 of 3 .* × +\S+(?: \S+)? *$/))
   expect(rows.some(r => /git mv/.test(r))).toBe(false)
 })
 
@@ -77,7 +80,7 @@ test('10. turn 3: the denied step is `▍` in err with the result `denied`, its 
   await turns($, clock, 3)
   const rows = await paneRows($)
 
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}▍ shell Remove-Item src\/wi… .* denied *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}shell Remove-I….*\.test\.ts · denied .* ▍ +\S+(?: \S+)? *$/))
   expect(rows.some(r => /✓ shell Remove-Item|LiteralPath/.test(r))).toBe(false)
 })
 

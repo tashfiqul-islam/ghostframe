@@ -229,6 +229,7 @@ function agentBars(launch: LogStep, roster: readonly RosterAgent[], startedAt: n
         isRunning,
         bar: { from, to, color: TOKEN.agent },
         result: duration((a.endedAt ?? now) - a.startedAt),
+        steps: a.steps,
         // Nothing under an agent until its first step (8.9): no invented one.
         sub:
           a.kind.length === 0
@@ -313,7 +314,8 @@ function timeline(i: PaneInput, shown: Shown, room: number): Line[] {
     rulerRows(
       shown.startedAt === null ? '' : rulerTime(shown.startedAt, span),
       shown.isLive || isWaiting || end === undefined ? 'now' : rulerTime(end, span),
-      i.width
+      i.width,
+      span
     )
   )
 
