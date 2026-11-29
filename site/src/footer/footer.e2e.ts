@@ -189,6 +189,20 @@ test.describe('the footer at 1440', () => {
     expect(canvas).toEqual({ width: 1120 * Math.min(2, canvas.dpr), box: 420, dpr: canvas.dpr })
   })
 
+  test('fails loudly when the glyph field finds no canvas to paint, instead of leaving the footer blank', async ({ page }) => {
+    await page.route(
+      url => url.pathname === '/',
+      async route => {
+        const response = await route.fetch()
+        await route.fulfill({ response, body: (await response.text()).replace('<canvas data-field', '<canvas') })
+      }
+    )
+    const error = page.waitForEvent('pageerror')
+    await page.goto('/')
+    await footer(page).scrollIntoViewIfNeeded()
+    expect((await error).message).toContain('canvas[data-field]')
+  })
+
   test.describe('without JavaScript', () => {
     test.use({ javaScriptEnabled: false })
 

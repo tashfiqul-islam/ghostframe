@@ -63,9 +63,9 @@ function internalNames(html: string): string[] {
     .map(m => m.name)
 }
 
-/** Every file under `dir`, sorted, leaving out folders named in `skip` (at any depth). */
+/** Every file under `dir`, sorted, leaving out folders named in `skip` (at any depth). A missing `dir` is an error. */
 function files(dir: string, skip = new Set<string>()): string[] {
-  if (!existsSync(dir)) return []
+  if (!existsSync(dir)) throw new Error(`no ${dir}: run the build first`)
   return readdirSync(dir, { withFileTypes: true })
     .filter(e => !(e.isDirectory() && skip.has(e.name)))
     .flatMap(e => (e.isDirectory() ? files(join(dir, e.name), skip) : [join(dir, e.name)]))

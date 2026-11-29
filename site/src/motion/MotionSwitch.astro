@@ -59,5 +59,6 @@ import { words } from '../content/words'
 <script>
   import { wireAmbientMotion } from './ambient-motion'
   const button = document.querySelector<HTMLButtonElement>('[data-motion-switch]')
-  if (button) wireAmbientMotion(button)
+  if (!button) throw new Error('the page has no [data-motion-switch]')
+  wireAmbientMotion(button)
 </script>

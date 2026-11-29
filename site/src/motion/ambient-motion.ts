@@ -7,11 +7,13 @@ const KEY = 'gf-motion'
 export function wireAmbientMotion(button: HTMLButtonElement): void {
   const state = button.querySelector<HTMLElement>('[data-motion-state]')
   if (!state) throw new Error('the motion switch has no state label')
+  const { on: onWord, off: offWord } = button.dataset
+  if (onWord === undefined || offWord === undefined) throw new Error('the motion switch needs its data-on and data-off words')
   const root = document.documentElement
   const show = () => {
     const on = root.dataset['motion'] !== 'off'
     button.setAttribute('aria-pressed', String(on))
-    state.textContent = (on ? button.dataset['on'] : button.dataset['off']) ?? ''
+    state.textContent = on ? onWord : offWord
   }
   button.addEventListener('click', () => {
     const turnOff = root.dataset['motion'] !== 'off'

@@ -25,7 +25,9 @@ import {
 
 const site = join(import.meta.dir, '..')
 const port = 4410
-const chrome = Bun.env['CHROME_PATH'] ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+// The Chrome to audit with: CI sets it, and the lighthouse task in site/mise.toml sets Windows' install path.
+const chrome = Bun.env['CHROME_PATH']
+if (!chrome) throw new Error('CHROME_PATH is not set: run mise run lighthouse, or set it to a Chrome binary')
 const pages = builtPages(join(site, 'dist'))
 if (pages.length === 0) throw new Error('no built pages: run the build first')
 // Lighthouse 13.6 will not audit a page that answers 404 (ERRORED_DOCUMENT_REQUEST, every category null), so the 404

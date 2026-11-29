@@ -107,6 +107,28 @@ test.describe('the ambient motion switch', () => {
     expect(styles.plain).toEqual({ animationName: 'k', transitionProperty: 'opacity' })
   })
 
+  /** Opens / with its HTML changed by `edit`, and returns the first uncaught error the page throws. */
+  const firstError = async (page: Page, edit: (html: string) => string): Promise<string> => {
+    await page.route(
+      url => url.pathname === '/',
+      async route => {
+        const response = await route.fetch()
+        await route.fulfill({ response, body: edit(await response.text()) })
+      }
+    )
+    const error = page.waitForEvent('pageerror')
+    await page.goto('/')
+    return (await error).message
+  }
+
+  test('fails loudly when the switch lacks its off word, instead of showing an empty state', async ({ page }) => {
+    expect(await firstError(page, html => html.replace(/ data-off="[^"]*"/, ''))).toContain('data-off')
+  })
+
+  test('fails loudly when its script finds no switch', async ({ page }) => {
+    expect(await firstError(page, html => html.replace('data-motion-switch', 'data-gone'))).toContain('[data-motion-switch]')
+  })
+
   test.describe('without JavaScript', () => {
     test.use({ javaScriptEnabled: false })
     test('the switch is not shown', async ({ page }) => {

@@ -1,9 +1,11 @@
 // The glyph field: the mascot set in JetBrains Mono on the 8 x 16 cell grid, drawn to <canvas>.
 // A canvas is not an LCP candidate, so the field never competes with the hero mascot or the headline.
-// Data: field.json, written by tools/build-field.py. Import it and call drawField() once from the hero's script.
-// Copied unchanged in behaviour from docs/design/website/handoff/build/field-render.ts, with field.json beside it.
+// Data: field.json, copied from the handoff (docs/design/website/handoff/build/field.json); field.spec.ts holds its
+// shape. The footer's script imports both when the footer nears view and calls drawField() once.
+// Copied unchanged in behaviour from docs/design/website/handoff/build/field-render.ts; the cell, the face and its size
+// are read from tokens.css (ADR 0015).
 
-/** The field as tools/build-field.py writes it. */
+/** The field as field.json holds it. */
 export interface Field {
   /** Cells across (140). */
   cols: number
@@ -19,11 +21,16 @@ export interface Field {
   v: string
 }
 
-const CELL_W = 8
-const CELL_H = 16
+/** A token's value from tokens.css, as the page computed it; a missing token is an error. */
+function token(name: string): string {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  if (value === '') throw new Error(`tokens.css has no ${name}`)
+  return value
+}
 
 /**
- * A cell's colour: warm within about 300 px of the eyes, cold phosphor everywhere else.
+ * A cell's colour: warm within about 300 px of the eyes, cold phosphor everywhere else. The handoff renderer's own
+ * colour maths, kept as it is: it computes a colour per cell, which no token can hold.
  * @param b the cell's brightness, 0 to 238
  * @param dist the cell's distance from the eyes, in px
  * @returns a CSS colour
@@ -38,29 +45,31 @@ function tint(b: number, dist: number): string {
   return `rgb(${r},${g},${bl})`
 }
 
+/** The field's face: the mono stack at its medium weight and the field's type size. */
+const face = (): string => `${token('--weight-mono-medium')} ${token('--type-field')} ${token('--mono')}`
+
 /**
  * Draws the field once into an offscreen canvas, then copies it into every `canvas[data-field]`.
- * Sets `data-field-ready="1"` on <html> when done. Call it after JetBrains Mono 500 has loaded.
+ * Sets `data-field-ready="1"` on <html> when done. Call it after the mono face has loaded.
  * @param field the data from field.json
  * @param root where to look for the canvases
  */
 export function paintField(field: Field, root: ParentNode = document): void {
   const targets = root.querySelectorAll<HTMLCanvasElement>('canvas[data-field]')
+  if (targets.length === 0) throw new Error('the page has no canvas[data-field] to paint the glyph field into')
 
-  if (targets.length === 0) return
-
-  const dpr = Math.min(2, globalThis.devicePixelRatio || 1)
+  const cellW = parseFloat(token('--cell-w'))
+  const cellH = parseFloat(token('--cell-h'))
+  const dpr = Math.min(2, globalThis.devicePixelRatio)
   const off = document.createElement('canvas')
 
-  off.width = field.cols * CELL_W * dpr
-  off.height = field.rows * CELL_H * dpr
+  off.width = field.cols * cellW * dpr
+  off.height = field.rows * cellH * dpr
 
-  const c = off.getContext('2d')
-
-  if (c === null) return
+  const c = context(off)
 
   c.scale(dpr, dpr)
-  c.font = '500 13.333px "JetBrains Mono", ui-monospace, monospace'
+  c.font = face()
   c.textAlign = 'center'
   c.textBaseline = 'middle'
 
@@ -68,40 +77,43 @@ export function paintField(field: Field, root: ParentNode = document): void {
   let i = 0
 
   for (let y = 0; y < field.rows; y++) {
-    const row = field.chars[y] ?? ''
+    const row = field.chars[y]!
 
     for (let x = 0; x < field.cols; x++, i++) {
-      const ch = row[x] ?? ' '
+      const ch = row[x]!
 
       if (ch === ' ') continue
 
-      const dist = Math.hypot((x - field.ex) * CELL_W, (y - field.ey) * CELL_H)
+      const dist = Math.hypot((x - field.ex) * cellW, (y - field.ey) * cellH)
 
       c.fillStyle = tint(v.charCodeAt(i), dist)
-      c.fillText(ch, x * CELL_W + CELL_W / 2, y * CELL_H + CELL_H / 2)
+      c.fillText(ch, x * cellW + cellW / 2, y * cellH + cellH / 2)
     }
   }
 
   for (const target of targets) {
     target.width = off.width
     target.height = off.height
-    target.getContext('2d')?.drawImage(off, 0, 0)
+    context(target).drawImage(off, 0, 0)
   }
 
-  document.documentElement.dataset.fieldReady = '1'
+  document.documentElement.dataset['fieldReady'] = '1'
+}
+
+/** A canvas's 2D context. A fresh canvas never refuses one, so a refusal is an error, not a field left unpainted. */
+function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const c = canvas.getContext('2d')
+  if (c === null) throw new Error('a canvas refused its 2d context')
+  return c
 }
 
 /**
- * Waits for the mono face, then paints. A font that fails to load still paints, in the fallback face.
+ * Waits for the mono face, then paints. A face that fails to load still paints, in the fallback face: the font
+ * loading API resolves with no faces then, and rejects only on a malformed font string, which is an error.
  * @param field the data from field.json
  * @returns a promise that settles once the field is painted
  */
 export async function drawField(field: Field): Promise<void> {
-  try {
-    await document.fonts.load('500 13.333px "JetBrains Mono"')
-  } catch {
-    // Paint anyway.
-  }
-
+  await document.fonts.load(face())
   paintField(field)
 }

@@ -100,6 +100,8 @@
   --track-sheet-row: -0.03em;
   /* the ambient motion switch at 390 (Page-390-b) */
   --type-switch-phone: 10.5px;
+  /* the glyph field's glyphs (handoff build/field-render.ts: '500 13.333px "JetBrains Mono"') */
+  --type-field: 13.333px;
 
   /* breakpoints: media queries cannot read custom properties, so these record each one and build/checks holds every
      @media width to them. narrow: the 390 layout below it. fluid: 20px margins below it. pair: two-column groups from

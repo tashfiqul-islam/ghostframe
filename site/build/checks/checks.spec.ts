@@ -32,6 +32,11 @@ describe('checkSite', () => {
     expect(checkSite({ site: siteWith(clean), repo })).toEqual([])
   })
 
+  test('fails on a site with no dist/ rather than passing with nothing to check', () => {
+    const { ['dist/index.html']: _page, ...rest } = clean
+    expect(() => checkSite({ site: siteWith(rest), repo })).toThrow(/no .*dist: run the build first/)
+  })
+
   test('names the page that states a wrong fact', () => {
     const site = siteWith({ ...clean, 'dist/releases/index.html': '<a>v1.0.1</a>' })
     expect(checkSite({ site, repo })).toEqual(['dist/releases/index.html: version 1.0.1 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)'])

@@ -101,6 +101,9 @@ sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts",
 description = "Run Lighthouse on every built page, mobile and desktop, against the budgets"
 depends = ["build"]
 run = "bun test ./tests/lighthouse.spec.ts"
+# The Chrome Lighthouse audits with: the caller's CHROME_PATH (CI sets it), else Windows' install path; elsewhere unset,
+# so the spec stops and says to set it.
+env = { CHROME_PATH = "{% if get_env(name='CHROME_PATH', default='') != '' %}{{ get_env(name='CHROME_PATH') }}{% elif os() == 'windows' %}C:/Program Files/Google/Chrome/Application/chrome.exe{% endif %}" }
 sources = ["dist/**/*", "tests/**/*", "package.json", "bun.lock"]
 
 [tasks.shots]
