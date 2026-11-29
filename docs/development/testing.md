@@ -80,3 +80,5 @@ checksum pinned in `ci.yml`, or for `latest` against the release's own manifest.
 ## The live checks
 
 The unit tests cannot see what Claude Code actually draws. The [live checks](live-checks.md) drive a real session.
+
+<!-- Throwaway probe: a docs-only change for the PR comment (never merged). -->
