@@ -260,17 +260,20 @@ Everything is laid out in character cells. The terminal is `C` columns wide; the
 ### 6.2 The pane
 
 ```text
-| select 1 | 1 | glyph 1 | 1 | title 25 | 2 | track 20 | result 20, right-aligned | 1 |
+| select 1 | 1 | label 32 | 2 | track 24 | 2 | status 9 | 1 |
 ```
 
-Counting from 0, at 72 cells: select at 0, glyph at 2, title 4–28, track 31–50, result 51–70.
+Counting from 0, at 72 cells: select at 0, label 2–33, track 36–59, status 62–70.
 
-- 72 cells when the terminal is 163 columns or wider. At 144–162 columns the engine allows 63–71 (correction B: the 45% cap includes the divider). Below 72 the result area shrinks first, to 14, then the track, to 12.
-- **The title takes the rest.** Measured from the pane's body columns, the track keeps 20 cells and the result 20 (at least 12 and 14 below 72); the title takes every cell they and the frame (7 cells: select, glyph and their spaces, 2 before the track, 1 at the end) leave: 25 at 72, 43 at 90, 73 at 120. Between 63 and 72 the title holds 25 while the result and the track shrink; narrower, it gives way too (17 at 50). The ruler, the bars and the agents' rows follow the track wherever it starts.
+- 72 cells when the terminal is 163 columns or wider. At 144–162 columns the engine allows 63–71 (correction B: the 45% cap includes the divider).
+- **The track** is the pane's width less 48, at most 28 cells: 24 at 72, 18 at 66, 16 at 64, 28 from 76. Under 64 columns there is no track and no ruler: the rows are the tree, the label and the status (the panes of 56 and 40 columns).
+- **The label takes the rest**, after the select column and its space, the track and the 2 cells either side of it, the status and 1 cell at the end: 32 at 72, 52 at 96, 42 at 56, 26 at 40.
 - **Select column.** Blank, or a half-cell accent bar `▐` for the selected row, whose whole width takes the `selected` tint, one background across the row; its text keeps its own colours.
-- **Indented rows** (agents under a group, sub-steps) put the tree guide `├ ` / `└ ` / `│ ` in the title's first two cells.
-- **Detail lines** start `└` under the glyph, with text under the title.
-- **The ruler** sits exactly over the track: `┬────┬────┬────┬───┬`, 20 cells, labels above its two ends.
+- **The tree.** Rows under a group (its agents, an agent's steps) put dim guides before their label, 3 cells a level: `├─ `, `└─ `, `│  `.
+- **The label** is a group's title, then `·` and what its result adds, dim (`2 of 14 fail`, `+4 −1`, `PR #12`, `a1f3c2e`), never a count of its steps or `done`; an agent's row adds its step count (`◇ Audit tests · 9 steps`). The title is cut at its end; a group titled by a step cuts the step's subject in the middle, so a path keeps its file name and a command its end; the suffix is cut in the middle to 14 cells, and goes when it would leave the title fewer than 8.
+- **The status column** is the outcome glyph, then the time right-aligned: `✓  1m 07s`, `●  9m 36s`, `×     21s`, `◼` for a step the person stopped. A fold has its time alone. An agent's step under it says its state there: `▸ running`, `×  1 high`.
+- **Detail lines** start `└─` under the label and run across the track, which they leave empty.
+- **The ruler** sits exactly over the track, its two ends labelled (8.3).
 - **The divider** between the left and the pane is the engine's. It is `bg` when the pane does not have the keyboard and `dividerFocused` when it does.
 
 ### 6.3 Rows
@@ -526,27 +529,29 @@ A `paneCard` card with half-block edges:
 ### 8.3 The timeline
 
 ```text
-                               10:14            now
-                               ┬────┬────┬────┬───┬
-  ┊ Earlier work               ━━━━━━━━━━━━━      ┊            31 steps
-  × Reproducing the failure                ╺━╸    ┊             2 of 14
-  └ width("e\u0301") · expected 1, received 2
-  ✓ Comparing Bun versions                   ━━   ┊       1.4.1 · 1.4.4
- ● Auditing in parallel                       ╺━━╸            3 agents
-  ├ ◇ Audit tests                               ━━╸              1m 10s
-  │ ▸ shell bun test hooks/width --rerun                        running
-  └ ◇ Audit dependencies                        ━╸               1m 02s
-    × shell npm audit --omit dev                                 1 high
+                                    10:14                now
+                                    ┬───┬───┬──┬───┬───┬───┬
+  Earlier work · 31 steps           ━━━━━━━━━━━━━━━━       ┊     8m 14s
+  Reproducing the failu… · 2 of 14            ━━━          ┊  ×  1m 16s
+  └─ width("e\u0301") · expected 1, received 2
+  Comparing Bun v… · 1.4.1 · 1.4.4               ━╸        ┊  ✓     36s
+  Auditing in parallel · 2 agents                  ━━━━━━━━━  ●  4m 45s
+  ├─ ◇ Audit tests · 9 steps                       ━━━━━━━━━  ●  4m 40s
+  │  ├─ +8 steps                                           ┊
+  │  └─ shell bun test … --rerun                           ┊  ▸ running
+  └─ ◇ Audit dependenci… · 6 steps                 ━━━━━━━╸┊  ×  3m 38s
+     ├─ +5 steps                                           ┊
+     └─ shell npm audit --omit dev                         ┊  ×  1 high
 ```
 
-- **Rows are groups**, not single steps. A group is one of Claude's working sentences, with the steps under it collapsed into its bar and result. Its title is the sentence's first sentence without its closing stop, cut at the end to the title column (6.2: 25 cells at 72, more in a wider pane; 13.5). The selected row shows its whole title, wrapped by words onto rows of its own under the title column, on the same tint, so a cut title can always be read; Cockpit never rewrites Claude's words, so the canvas's shorter titles ("Comparing Bun versions") are hand-written. Steps before Claude's first sentence form a group titled by the first step's kind and subject. The glyph is the group's outcome: `✓`, `×`, `◇` (it launched agents), `↗` (it pushed or published), `⊘`, `!`, or `●` on the live group.
+- **Rows are groups**, not single steps, drawn as a tree (6.2). A group is one of Claude's working sentences, with the steps under it collapsed into its bar and its status. Its title is the sentence's first sentence without its closing stop, cut at the end to the label (6.2: 32 cells at 72, less what its result adds; 13.5). The selected row shows its whole title, wrapped by words onto rows of its own under the label, on the same tint, so a cut title can always be read; Cockpit never rewrites Claude's words. Steps before Claude's first sentence form a group titled by the first step's kind and subject, the subject cut in the middle. A group that shipped is titled by what it shipped, never the narration near it (item 4): a pull request's title, else the commit's subject (for a push, the last commit before it), its result the sha, the branch or `PR #n`.
+- **The status** at the right is the group's outcome and its time: `✓`, `×`, `◇` (it launched agents), `↗` (it pushed or published), `⊘`, `!`, `◼` (the person stopped its last step: as the receipt says, never `✓`), or `●` on the live group and on a launch while any of its agents runs. Its time is its bar's: a launch's runs to its last agent's end.
 - **The track** is the turn's time from left to right. A bar starts and ends at its group's first and last step (`━`, with `╺` / `╸` half-cell ends). Finished bars are `barDone`, a failed group's bar is `err`, the live group's is `accent`, agents' bars are `agent`, a push is `accent`, a wait is `warn`.
-- **The ruler** above the track: the turn's start label on the track's first cell, its end label ending on the track's last, then `┬────┬────┬────┬───┬` exactly under them. The end label is `now` while the turn is live, waiting on its agents included (8.2), and the track then runs to now, as the agents' bars do; once it ends, the end's clock. A track too short for both `HH:MM:SS` labels (a pane under 72 columns) shows them as `HH:MM`; no label runs past the track.
+- **The ruler** above the track labels only its two ends: the turn's start on the track's first cell, and `now` (or the end's clock) ending on its last. Under them a tick every interval, unlabelled: the smallest of 10 s, 15 s, 30 s, 1, 2, 5, 10, 15 and 30 minutes, 1 and 2 hours whose ticks fall at least 3 cells apart (every 2 minutes on a 12-minute turn), and one on the last cell. The end label is `now` while the turn is live, waiting on its agents included (8.2), and the track then runs to now, as the agents' bars do. A track too short for both `HH:MM:SS` labels shows them as `HH:MM`; no label runs past the track. No track (under 64 columns), no ruler.
 - **The now-line** `┊` (spine colour) runs down the track at the current time only while the turn is `LIVE`: not while it is NEEDS YOU (screen 04), and not for an agent in view, whose timeline is the agent's (screen 27). It fills the empty track cells at that time; a bar over that cell hides it.
-- **Agents** sit under their launch group as `├ ◇ name` rows with their own bars (parallel bars). The running or last sub-step goes under each: `│ ▸ shell bun test …  running`. This replaces amendment 1 for the timeline only; the flat step list keeps one `agent  3 launched` row, its kind in its own column. A launch group with no sentence of its own is titled `3 agents launched` (`1 agent launched`), never the kind and subject run together. Each agent's time at the right is its elapsed time so far: `accent`, the live colour, while it runs; `ok` once it is done, `err` when it failed.
-- **Detail lines** `└` under a failed group: the decisive line of output.
-- **The result** is at most 14 cells (5.7), right-aligned; one that does not fit is cut in the middle (13.5), so a branch or a path keeps both ends: `docs/r…shots`.
-- **Folding.** When the groups do not fit, the oldest fold into one row from the top: `┊ Earlier work · batches 1–5 · 214 steps`. Never fold the live group or an open failure. A failure that was fixed keeps its `×` row and detail, followed by its passing rerun.
+- **Agents** sit under their launch group as `├─ ◇ name · n steps` rows with their own bars (parallel bars) and statuses. Under each, its earlier steps fold to `+n steps`, then its running or last step, `└─ shell bun test …` with its state in the status column. This replaces amendment 1 for the timeline only; the flat step list keeps one `agent  3 launched` row, its kind in its own column. A launch group with no sentence of its own is titled `3 agents launched` (`1 agent launched`), and takes no suffix of the count its title says. Each agent's time is its elapsed time so far: `accent`, the live colour, while it runs; `ok` once it is done, `err` when it failed.
+- **Detail lines** `└─` under a failed group: the decisive line of output, across the label and the track.
+- **Folding.** When the groups do not fit, the oldest fold into one row from the top: `Earlier work · 214 steps` (its count is all it says of what it holds). Never fold the live group or an open failure. A failure that was fixed keeps its `×` row and detail, followed by its passing rerun.
 - **Selecting.** `tab` moves the selection; `enter` opens the selected group's drawer (8.4).
 - **Order.** Start time. Nothing re-sorts until the turn ends.
 - **Empty states:** `Steps, files, sources and agents appear here as Claude works.` and `No steps in this turn.` with one dim line saying what would appear.
@@ -841,18 +846,18 @@ The pane (72 columns):
   23 steps    1 fixed    3 agents    3 files                     2m 44s
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-                               10:14          10:17
-                               ┬────┬────┬────┬───┬
-  × Reproducing the failure    ━━╸                              2 of 14
-  └ width("e\u0301") · expected 1, received 2
-  ✓ Comparing Bun versions       ━━                       1.4.1 · 1.4.4
-  ◇ Audit tests                    ━━━━━━                         clean
-  ◇ Audit CI setup                 ━━━━━╸                        no pin
-  ◇ Audit dependencies             ━━━━━                         1 high
-  ✓ Pinning Bun in ci.yml                ╺━━━                     +1 −1
-  ✓ Failing fast on old Bun                 ╺━━╸                    +12
-  ✓ Running the width tests                    ━━━              14 pass
-  ↗ Pushing the fix                              ╺━             a1f3c2e
+                                    10:14              10:17
+                                    ┬─────┬─────┬─────┬────┬
+  Reproducing the failu… · 2 of 14  ━━━                       ×      5s
+  └─ width("e\u0301") · expected 1, received 2
+  Comparing Bun v… · 1.4.1 · 1.4.4    ━━━                     ✓      4s
+  Audit tests · clean                   ╺━━━━━━━              ◇     12s
+  Audit CI setup · no pin               ╺━━━━━━╸              ◇     11s
+  Audit dependencies · 1 high           ╺━━━━━━               ◇     10s
+  Pinning Bun in ci.yml · +1 −1                 ╺━━━━         ✓      7s
+  Failing fast on old Bun · +12                     ━━━━      ✓      6s
+  Running the width tes… · 14 pass                     ━━━━   ✓      6s
+  Pushing the fix · a1f3c2e                               ━━  ↗      3s
 
 
 
@@ -934,20 +939,23 @@ The pane (72 columns):
   46 steps    1 open    3 agents                                12m 40s
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-                               10:14            now
-                               ┬────┬────┬────┬───┬
-  ┊ Earlier work               ━━━━━━━━━━━━━      ┊            31 steps
-  × Reproducing the failure                ╺━╸    ┊             2 of 14
-  └ width("e\u0301") · expected 1, received 2
-  ✓ Comparing Bun versions                   ━━   ┊       1.4.1 · 1.4.4
-  ✓ Reading the CI workflow                   ╺━  ┊             2 steps
-▐ ● Auditing in parallel                       ╺━━╸            3 agents
-  ├ ◇ Audit tests                               ━━╸              1m 10s
-  │ ▸ shell bun test hooks/width --rerun                        running
-  ├ ◇ Audit CI setup                            ━━╸                 58s
-  │ ▸ fetch docs.github.com/…/setup-bun                         running
-  └ ◇ Audit dependencies                        ━╸               1m 02s
-    × shell npm audit --omit dev                                 1 high
+                                    10:14                now
+                                    ┬───┬───┬──┬───┬───┬───┬
+  Earlier work · 31 steps           ━━━━━━━━━━━━━━━━       ┊     8m 14s
+  Reproducing the failu… · 2 of 14            ━━━          ┊  ×  1m 16s
+  └─ width("e\u0301") · expected 1, received 2
+  Comparing Bun v… · 1.4.1 · 1.4.4               ━╸        ┊  ✓     36s
+  Reading the CI workflow                        ╺━        ┊  ✓     38s
+▐ Auditing in parallel · 3 agents                  ━━━━━━━━━  ●  4m 45s
+  ├─ ◇ Audit tests · 9 steps                       ━━━━━━━━━  ●  4m 40s
+  │  ├─ +8 steps                                           ┊
+  │  └─ shell bun test … --rerun                           ┊  ▸ running
+  ├─ ◇ Audit CI setup · 4 steps                    ━━━━━━━━━  ●  4m 39s
+  │  ├─ +3 steps                                           ┊
+  │  └─ fetch docs.github.com/act…                         ┊  ▸ running
+  └─ ◇ Audit dependenci… · 6 steps                 ━━━━━━━╸┊  ×  3m 38s
+     ├─ +5 steps                                           ┊
+     └─ shell npm audit --omit dev                         ┊  ×  1 high
 
 
 
@@ -1011,11 +1019,11 @@ The pane (72 columns):
   12 steps    2 still failing    1 file                          3m 12s
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-                               10:31          10:34
-                               ┬────┬────┬────┬───┬
-  ✓ Adding a Windows job       ━━━                                   +9
-  ✓ Running on windows-latest    ━━━━━━━                        started
-▐ × Width tests on Windows             ╺━━━━                    2 of 14
+                                    10:31              10:34
+                                    ┬─────┬─────┬─────┬────┬
+  Adding a Windows job · +9         ━━━━                      ✓      6s
+  Running on windows-la… · started    ━━━━━━━━━               ✓     14s
+▐ Width tests on Windows · 2 of 14            ━━━━━━          ×      9s
     ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
       shell   bun test hooks/width                          exit 1
 
@@ -1024,9 +1032,9 @@ The pane (72 columns):
 
       c copy output   enter full output
     ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  ✓ Checking the locale                    ━━━               LANG unset
-  × Retrying with LANG set                   ╺━━━━              2 of 14
-  ✓ Writing up the options                       ╺━           2 options
+  Checking the locale · LANG unset                ━━━━        ✓      6s
+  Retrying with LANG set · 2 of 14                   ━━━━━━   ×      9s
+  Writing up the opti… · 2 options                        ━━  ✓      3s
 
 
 
@@ -1104,11 +1112,11 @@ The pane (72 columns):
   3 steps    1 waiting                                              41s
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-                               10:40            now
-                               ┬────┬────┬────┬───┬
-  ✓ Reading the build script   ━━━━━                       package.json
-  ✓ Checking dist/                  ━━╸                       214 files
-▐ ! Removing dist/                    ━━━━━━━━━━╸             needs you
+                                    10:40                now
+                                    ┬─────┬─────┬─────┬────┬
+  Reading the buil… · package.json  ━━━━━━                    ✓     10s
+  Checking dist/ · 214 files              ━━━                 ✓      5s
+▐ Removing dist/ · needs you                ━━━━━━━━━━━━━     !     21s
     ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
       shell   rm -rf dist
 
@@ -1519,16 +1527,16 @@ The pane (72 columns):
   Width tests fixed; CI now reads Bun from mise.toml
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-                               10:14          10:17
-                               ┬────┬────┬────┬───┬
-  × Reproducing the failure    ━━╸                              2 of 14
-  ✓ Comparing Bun versions       ━━                       1.4.1 · 1.4.4
-  ◇ Audit tests                    ━━━━━━                         clean
-  ◇ Audit CI setup                 ━━━━━╸                        no pin
-  ◇ Audit dependencies             ━━━━━                         1 high
-  ✓ Pinning Bun in ci.yml                ╺━━━                     +1 −1
-  ✓ Running the width tests                    ━━━              14 pass
-  ↗ Pushing the fix                              ╺━             a1f3c2e
+                                    10:14              10:17
+                                    ┬─────┬─────┬─────┬────┬
+  Reproducing the failu… · 2 of 14  ━━━                       ×      5s
+  Comparing Bun v… · 1.4.1 · 1.4.4    ━━━                     ✓      4s
+  Audit tests · clean                   ╺━━━━━━━              ◇     12s
+  Audit CI setup · no pin               ╺━━━━━━╸              ◇     11s
+  Audit dependencies · 1 high           ╺━━━━━━               ◇     10s
+  Pinning Bun in ci.yml · +1 −1                 ╺━━━━         ✓      7s
+  Running the width tes… · 14 pass                     ━━━━   ✓      6s
+  Pushing the fix · a1f3c2e                               ━━  ↗      3s
 
 
 
@@ -1818,13 +1826,13 @@ The pane (72 columns):
   5 steps    1 blocked    38 files                                  18s
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-                               16:20:40    16:20:58
-                               ┬────┬────┬────┬───┬
-  ✓ Formatting                 ━━━━━━━━━━                      38 files
-  ⊘ Committing to main                   ━━━╸                   blocked
-  └ PreToolUse hook guard-main.sh · exit 2
-  ✓ Creating chore/format                   ━━━━                 branch
-  ↗ Committing                                 ╺━━━             b72d0aa
+                                    16:20:40        16:20:58
+                                    ┬─────┬─────┬─────┬────┬
+  Formatting · 38 files             ━━━━━━━━━━━━              ✓     20s
+  Committing to main · blocked                  ━━━━╸         ⊘      7s
+  └─ PreToolUse hook guard-main.sh · exit 2
+  Creating chore/format · branch                   ╺━━━━╸     ✓      8s
+  Committing · b72d0aa                                 ╺━━━━  ↗      7s
 
 
 
@@ -2044,12 +2052,12 @@ The pane (72 columns):
   7 steps    2 files                                                48s
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-                               14:31:00    14:31:48
-                               ┬────┬────┬────┬───┬
-  ✓ Listing outdated packages  ━━━━━                         9 outdated
-  ✓ Updating 9 packages             ━━━━━━━━                      +9 −9
-  ✓ Running the tests                      ━━━━━╸              412 pass
-  ↗ Committing                                  ━━━             9f3e2b1
+                                    14:31:00        14:31:48
+                                    ┬─────┬─────┬─────┬────┬
+  Listing outdated p… · 9 outdated  ━━━━━━                    ✓     10s
+  Updating 9 packages · +9 −9             ━━━━━━━━━━          ✓     16s
+  Running the tests · 412 pass                    ━━━━━━━     ✓     11s
+  Committing · 9f3e2b1                                  ━━━━  ↗      6s
 
 
 
@@ -2479,18 +2487,18 @@ The pane (72 columns):
   23 steps    1 fixed    3 agents    3 files                     2m 44s
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-                               10:14          10:17
-                               ┬────┬────┬────┬───┬
-  × Reproducing the failure    ━━╸                              2 of 14
-  └ width("e\u0301") · expected 1, received 2
-  ✓ Comparing Bun versions       ━━                       1.4.1 · 1.4.4
-  ◇ Audit tests                    ━━━━━━                         clean
-  ◇ Audit CI setup                 ━━━━━╸                        no pin
-  ◇ Audit dependencies             ━━━━━                         1 high
-  ✓ Pinning Bun in ci.yml                ╺━━━                     +1 −1
-  ✓ Failing fast on old Bun                 ╺━━╸                    +12
-  ✓ Running the width tests                    ━━━              14 pass
-  ↗ Pushing the fix                              ╺━             a1f3c2e
+                                    10:14              10:17
+                                    ┬─────┬─────┬─────┬────┬
+  Reproducing the failu… · 2 of 14  ━━━                       ×      5s
+  └─ width("e\u0301") · expected 1, received 2
+  Comparing Bun v… · 1.4.1 · 1.4.4    ━━━                     ✓      4s
+  Audit tests · clean                   ╺━━━━━━━              ◇     12s
+  Audit CI setup · no pin               ╺━━━━━━╸              ◇     11s
+  Audit dependencies · 1 high           ╺━━━━━━               ◇     10s
+  Pinning Bun in ci.yml · +1 −1                 ╺━━━━         ✓      7s
+  Failing fast on old Bun · +12                     ━━━━      ✓      6s
+  Running the width tes… · 14 pass                     ━━━━   ✓      6s
+  Pushing the fix · a1f3c2e                               ━━  ↗      3s
 
 
 
@@ -2920,12 +2928,12 @@ The pane (72 columns):
   9 steps    0 files                                        from turn 7
  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-                               10:25            now
-                               ┬────┬────┬────┬───┬
-  ✓ Running the width tests    ━━━╸                             14 pass
-  ✓ Running them again            ━━━━                          14 pass
-  ✓ Installing Bun 1.4.1             ╺━━━━━━━━                    1.4.1
-▐ ● Rerunning on 1.4.1                        ━━━━━             running
+                                    10:25                now
+                                    ┬─────┬─────┬─────┬────┬
+  Running the width tes… · 14 pass  ━━━━╸                     ✓      7s
+  Running them again · 14 pass         ╺━━━━╸                 ✓      8s
+  Installing Bun 1.4.1                     ╺━━━━━━━━━━        ✓     17s
+▐ Rerunning on 1.4.1                                  ━━━━━━  ●     10s
 
 
 

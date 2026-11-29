@@ -189,7 +189,7 @@ test('3. the roster stays through the report turns, frozen once all are done, un
   engine(on, clock)
   const docked = await $.ui.mount(PANE)
   // The launch group's agents on the timeline (8.3).
-  const agents = async () => (await paneOf(docked)).filter(r => /^ {2}[├└] [◇×] /.test(r))
+  const agents = async () => (await paneOf(docked)).filter(r => /^ {2}[├└]─ ◇ /.test(r))
 
   await run($, clock, 1)
   await noticed($, 'ag-Read draw')
@@ -206,7 +206,7 @@ test('3. the roster stays through the report turns, frozen once all are done, un
   await report($, 'ag-Read switch', '42 lines')
   await $.turn.complete({ answer: 'x', durationMs: 2_000, isAborted: false, turnId: 'r2', reason: 'answer' })
   const frozen = await agents()
-  expect(frozen.map(r => /[├└] [◇×] (.+?) {2,}/.exec(r)?.[1])).toEqual(['Read seat', 'Read switch', 'Read draw'])
+  expect(frozen.map(r => /[├└]─ ◇ (.+?)(?: · \d+ steps?)? {2,}/.exec(r)?.[1])).toEqual(['Read seat', 'Read switch', 'Read draw'])
   clock.now += 60_000
   expect(await agents()).toEqual(frozen)
 
@@ -231,8 +231,8 @@ test('4. while a background agent runs, the head says it waits on them and no re
   expect(await pill()).toMatch(/^ {2}▐ ● LIVE ▌ {2}TURN 1 .*→ now$/)
   // The ruler says the same: its track runs to now, its end label `now` over the track's last cell (round 6, 7), never
   // the answer's time while the agents' bars run past it.
-  const ruler = (await paneOf(docked)).filter(r => /^ {31}\S/.test(r))
-  expect(ruler.map(r => r.trimEnd())).toEqual([expect.stringMatching(/^ {31}\d\d:\d\d:\d\d {9}now$/), `${' '.repeat(31)}┬────┬────┬────┬───┬`])
+  const ruler = [...new Set((await paneOf(docked)).filter(r => /^ {36}\S/.test(r)).map(r => r.trimEnd()))]
+  expect(ruler).toEqual([expect.stringMatching(/^ {36}\d\d:\d\d:\d\d {13}now$/), expect.stringMatching(/^ {36}┬[─┬]{22}┬$/)])
 
   await (async () => {
     clock.now += 4_000
@@ -304,7 +304,7 @@ test('5. turns are numbered by typed prompts: a report turn is part of the typed
   expect(await label()).toMatch(/▐ ✓ DONE ▌  TURN 1 +\d\d:\d\d:\d\d → \d\d:\d\d:\d\d/)
   // The launch and its settled count stay in the typed turn's own head and timeline.
   expect(await paneOf(docked)).toContainEqual(expect.stringMatching(/^ {2}1 step /))
-  expect(await paneOf(docked)).toContainEqual(expect.stringMatching(/^ {2}◇ 3 agents launched .* 3 agents *$/))
+  expect(await paneOf(docked)).toContainEqual(expect.stringMatching(/^ {2}3 agents launched .* [◇✓] +\S+(?: \S+)? *$/))
 
   await (async () => {
     await typed($, 'nest')
@@ -328,8 +328,8 @@ test('the nested agent of the sequence: inset under its parent, its launch settl
 
   const rows = await paneOf(docked)
   // The timeline lists the main loop's agent; its child is the parent's own (8.3).
-  expect(rows.filter(r => /◇ Nest/.test(r))).toEqual([expect.stringMatching(/^ {2}└ ◇ Nest parent /)])
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}◇ 1 agent launched .* 1 agent *$/))
+  expect(rows.filter(r => /◇ Nest/.test(r))).toEqual([expect.stringMatching(/^ {2}└─ ◇ Nest parent /)])
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}1 agent launched .* [◇✓] +\S+(?: \S+)? *$/))
   // Turn 2's one receipt counts it whole: the launch and its agent, 3s from the header.
   expect(await receiptsUnder($, 'It is 42.')).toEqual([expect.stringMatching(/^ +3s ✓  DONE   [⣀-⣿]+   1 step · 1 agent$/)])
   expect(await receiptsUnder($, 'Parent launched.')).toEqual([])
@@ -372,9 +372,9 @@ test('nested, to the end: parent launches child, child reports, parent is woken,
   expect(rows.some(r => /Waiting on/.test(r))).toBe(false)
   // The agents: the tab counts the main loop's one; its row says it is done, with its report's head.
   expect(rows).toContainEqual(expect.stringMatching(/AGENTS 1$/))
-  expect(rows.filter(r => /◇ Nest/.test(r))).toEqual([expect.stringMatching(/^ {2}└ ◇ Nest parent /)])
-  expect(rows).toContainEqual(expect.stringMatching(/^ {4}✓ reported · 1 step +done *$/))
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}◇ 1 agent launched .* 1 agent *$/))
+  expect(rows.filter(r => /◇ Nest/.test(r))).toEqual([expect.stringMatching(/^ {2}└─ ◇ Nest parent /)])
+  expect(rows).toContainEqual(expect.stringMatching(/^ {5}└─ reported · 1 step +[┊ ]*✓ +done *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}1 agent launched .* [◇✓] +\S+(?: \S+)? *$/))
   // One receipt: none while the parent ran, the whole turn's once it had reported (2s, 3s waiting, 1s).
   expect(await receiptsUnder($, 'Parent launched.')).toEqual([])
   expect(await receiptsUnder($, 'Agent "Nest parent" finished: 42.')).toEqual([expect.stringMatching(/^ +6s ✓  DONE   [⣀-⣿]+   1 step · 1 agent$/)])

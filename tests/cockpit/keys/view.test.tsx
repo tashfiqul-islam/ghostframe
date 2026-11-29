@@ -433,8 +433,8 @@ test('Enter on an agent opens its conversation (8.10); the pane shows its ◇ AG
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}The conversation on the left is this agent’s\./))
   // Its own steps, as one group on its own clock; the main loop's are not listed while the agent's are.
   // The agent wrote no working sentences: one row per step (8.3).
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}✓ read notes\.md +[━╸╺ ]+ +3 lines *$/))
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}✓ edit notes\.md +[━╸╺ ]+ +\+2 −1 *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}read notes\.md · 3 lines +[━╸╺ ]+ +✓ +\S+(?: \S+)? *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}edit notes\.md · \+2 −1 +[━╸╺ ]+ +✓ +\S+(?: \S+)? *$/))
   expect(rows.some(r => /bun test tests\/width/.test(r))).toBe(false)
 
   await ui.press({ key: 'key-m' })
@@ -485,7 +485,7 @@ test('a view the engine refuses (no agent under that id): the pane still shows t
   await ui.redraw()
   let rows = await texts(ui)
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}▐ ◇ AGENT ▌  Edit note/))
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}✓ read notes\.md /))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}read notes\.md .*✓ +\S+(?: \S+)? *$/))
 
   await ui.press({ key: 'key-b' })
   await ui.press({ key: 'key-1' })
@@ -596,11 +596,12 @@ test('6.2: the row under the ring draws selected; Tab passes over the hidden key
 
   // Tab from the last row onto a hidden key Button lands on the first row; from the first row back, on the last.
   await ring('step:e1')
-  expect((await selectedRows())[0]).toContain('hooks/shared/text.ts')
+  // Its path is cut in the middle beside its result, the file name kept (6.2).
+  expect((await selectedRows())[0]).toMatch(/edit hooks\/.*text\.ts · \+2 −1/)
   await ring('key-1')
-  expect(await selectedRows()).toEqual([expect.stringContaining('tests/width.test.tsx')])
+  expect(await selectedRows()).toEqual([expect.stringMatching(/^▐ read .*width\.test\.tsx/)])
   await ring('key-u')
-  expect(await selectedRows()).toEqual([expect.stringContaining('hooks/shared/text.ts')])
+  expect(await selectedRows()).toEqual([expect.stringMatching(/edit hooks\/.*text\.ts/)])
   await ui.unmount()
 })
 

@@ -26,10 +26,11 @@ test('8.1: `—` when there is no to-do list, `0` when there is nothing yet', ()
   expect(shown(tabRows('files', { files: 0, sources: 0, todo: undefined, agents: 0 }))[0]).toBe('  TIMELINE   FILES 0   SOURCES 0   TODO —   AGENTS 0')
 })
 
-test('6.2: below 72 columns the result shrinks first, to 14, then the track, to 12', () => {
-  expect(columns(72)).toEqual({ title: 25, track: 20, result: 20 })
-  expect(columns(66)).toEqual({ title: 25, track: 20, result: 14 })
-  expect(columns(63)).toEqual({ title: 25, track: 17, result: 14 })
+test('6.2: between 63 and 72 columns the track gives first, down to 16 at 64; at 63 it goes', () => {
+  expect(columns(72)).toEqual({ label: 32, track: 24, status: 9 })
+  expect(columns(66)).toEqual({ label: 32, track: 18, status: 9 })
+  expect(columns(64)).toEqual({ label: 32, track: 16, status: 9 })
+  expect(columns(63)).toEqual({ label: 49, track: 0, status: 9 })
 })
 
 test('8.3: bars on half cells; the now-line in the empty cells while live', () => {
@@ -90,7 +91,8 @@ test('8.3: folding from the top, never the live group or an open failure; the fo
     ['ok', 'd', ''],
     ['live', 'e', '']
   ])
-  expect(shown(timelineRows(folded.slice(0, 1), 40_000, 72, true))[0]).toBe('  ┊ Earlier work               ╸                  ┊           214 steps')
+  // The fold keeps its count, all the row says of what it holds; its status is its time alone.
+  expect(shown(timelineRows(folded.slice(0, 1), 40_000, 72, true))[0]).toBe('  Earlier work · 214 steps          ━                      ┊         1s')
 })
 
 test('8.3: a title drops the answer`s inline markers, as 7.4 does (live check, step 7)', () => {
@@ -151,15 +153,14 @@ test('round 6, 4. a launch row reads `3 agents launched`; an agent`s time is liv
 
 test('round 6, 7. the ruler: the start label on the track`s first cell, the end label ending on its last, at every pane width', () => {
   const at = (width: number) => {
-    const [labels = '', ticks = ''] = rulerRows('10:14:02', '10:31:07', width).map(row => row.map(p => p.t).join(''))
+    const [labels = '', ticks = ''] = rulerRows('10:14:02', '10:31:07', width, 1_025_000).map(row => row.map(p => p.t).join(''))
 
     return { labels: labels.trim(), from: labels.search(/\S/), to: labels.trimEnd().length - 1, first: ticks.indexOf('┬'), last: ticks.lastIndexOf('┬') }
   }
 
-  for (const width of [72, 60, 52]) {
+  for (const width of [72, 66, 64]) {
     const r = at(width)
-
-    const start = 4 + columns(width).title + 2
+    const start = 2 + columns(width).label + 2
 
     expect([r.first, r.last]).toEqual([start, start + columns(width).track - 1])
     // Never past the track's end, and never before its start.
@@ -167,11 +168,12 @@ test('round 6, 7. the ruler: the start label on the track`s first cell, the end 
     expect(r.from).toBeGreaterThanOrEqual(r.first)
   }
 
-  // 20 cells hold both whole; 14 and 12 only without their seconds.
-  expect(at(72)).toMatchObject({ labels: '10:14:02    10:31:07', from: 31 })
-  expect(at(60)).toMatchObject({ labels: '10:14    10:31', from: 31 })
-  // At 52 the title gives way to the track's and the result's minimums (6.2): the track starts at 25.
-  expect(at(52)).toMatchObject({ labels: '10:14  10:31', from: 25 })
+  // 24 and 18 cells hold both whole; 16 only without their seconds.
+  expect(at(72)).toMatchObject({ labels: '10:14:02        10:31:07', from: 36 })
+  expect(at(66)).toMatchObject({ labels: '10:14:02  10:31:07', from: 36 })
+  expect(at(64)).toMatchObject({ labels: '10:14      10:31', from: 36 })
+  // Under 64 columns there is no track, so no ruler.
+  expect(rulerRows('10:14:02', '10:31:07', 63, 1_025_000)).toEqual([])
 })
 
 test('5.7: a label cut to fit keeps at least one space before the column at its right; one that fits is not moved', () => {
@@ -205,4 +207,30 @@ test('8.2: a turn with no steps says `no steps` on the stats row, never `0 steps
   expect(rows.some(r => /✓ DONE ▌ {2}COMMAND\b/.test(r))).toBe(true)
   expect(rows.some(r => /TURN|1\.01/.test(r))).toBe(false)
   expect(shown(headCard({ ...head, turnNo: 2 }, 72)).some(r => /✓ DONE ▌ {2}TURN 2\b/.test(r))).toBe(true)
+})
+
+test('item 4: a push row says what was pushed, the commit subject (its branch the result); a PR row its title', () => {
+  const commit = step('c1', 'shell', 'a1f3c2e', {
+    mark: '±',
+    subject: 'git commit -m "fix(width): count graphemes"',
+    commit: { sha: 'a1f3c2e', subject: 'fix(width): count graphemes' }
+  })
+  const push = step('p1', 'shell', 'fix/width', { mark: '↗', subject: 'git push -u origin fix/width' })
+  const pr = step('g1', 'shell', 'PR #12', { mark: '↗', subject: 'gh pr create --title "Count graphemes, not code units" --body x' })
+  const groups = groupsOf(
+    [timed(commit, 0, 1_000), timed(push, 2_000, 3_000), timed(pr, 4_000, 5_000)],
+    [
+      { text: 'The tests pass now.', at: 0 },
+      { text: 'The push went through without a hitch.', at: 1 },
+      { text: 'Opening the pull request now.', at: 2 }
+    ],
+    6_000,
+    new Map()
+  )
+
+  expect(groups.map(g => [g.glyph, g.title, g.result])).toEqual([
+    ['shipped', 'fix(width): count graphemes', 'a1f3c2e'],
+    ['shipped', 'fix(width): count graphemes', 'fix/width'],
+    ['shipped', 'Count graphemes, not code units', 'PR #12']
+  ])
 })

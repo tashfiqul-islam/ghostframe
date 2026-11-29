@@ -141,15 +141,15 @@ test('9, 14. turn 7: Claude`s own `bun run test` is its own row, never the agent
   await liveTurn($, clock, 7, 200)
   const rows = await paneRows($)
 
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}◇ 3 agents launched .* 3 agents *$/))
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}× shell bun run test .* exit 1 *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}3 agents launched .* [◇✓] +\S+(?: \S+)? *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}shell bun run test · exit 1 .* × +\S+(?: \S+)? *$/))
   expect(rows.some(r => /◇ 3 agents launched .*exit 1/.test(r))).toBe(false)
 })
 
 test('14. turn 10, no working sentences: one row per step, each `ls` its own, its own failure', LONG, async ($, on) => {
   const clock = await session($, on, true)
   await liveTurn($, clock, 10, 200)
-  const rows = (await paneRows($)).filter(r => /^ {2}[×✓●] shell ls /.test(r))
+  const rows = (await paneRows($)).filter(r => /^ {2}shell ls .* [×✓●] +\S+(?: \S+)? ?$/.test(r))
 
   expect(rows.map(r => /ls (\/nope\d)/.exec(r)?.[1])).toEqual(['/nope1', '/nope2', '/nope3', '/nope4', '/nope5', '/nope1'])
 })
@@ -220,7 +220,7 @@ test('16. turn 8, interrupted: the head`s pill is ◼ INTERRUPTED, never FAILED;
 
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}▐ ◼ INTERRUPTED ▌  TURN 1 /))
   expect(rows.some(r => /× FAILED/.test(r))).toBe(false)
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}✓ search "width\\\.test" .* no matches *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}search "width\\\.tes… · no matches +[━╸╺ ┊]* +✓ +\S+(?: \S+)? *$/))
 })
 
 test('15. turn 7`s agents: nothing invented before a first step; done, `✓ reported · n steps` and `done`; the drawer`s brief', LONG, async ($, on) => {
@@ -229,6 +229,6 @@ test('15. turn 7`s agents: nothing invented before a first step; done, `✓ repo
   const rows = await paneRows($)
 
   expect(rows.some(r => /reading its brief/.test(r))).toBe(false)
-  expect(rows.filter(r => /^ {2}[│ ] ✓ reported · \d+ steps? +done *$/.test(r))).toHaveLength(3)
+  expect(rows.filter(r => /^ {2}[│ ] {2}└─ reported · \d+ steps? +✓ +done *$/.test(r))).toHaveLength(3)
   expect(rows.some(r => /D:\|\uFE0F/.test(r))).toBe(false)
 })

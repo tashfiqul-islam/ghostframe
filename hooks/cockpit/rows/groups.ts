@@ -28,6 +28,24 @@ export function titleOf(text: string): string {
   return first.replace(/[.!?…:]+$/, '')
 }
 
+// A pull request's title as the command gave it: `--title "…"`, `-t '…'`, `--title=…`.
+const PR_TITLE = /(?:--title|-t)(?:=|\s+)(?:"([^"]*)"|'([^']*)'|(\S+))/
+
+/**
+ * What a shipped group carries (item 4): a pull request's title, else the commit's subject (the commit it made, or for
+ * a push the last commit before it), never the narration near it. Its result says where: the sha, the branch, `PR #n`.
+ * @param ship the group's shipping step
+ * @param before the turn's steps up to it, in order
+ * @returns the label, or undefined when neither is known
+ */
+function shipTitle(ship: LogStep, before: readonly LogStep[]): string | undefined {
+  const title = /^PR #\d+/.test(ship.result) ? PR_TITLE.exec(ship.subject) : null
+
+  if (title !== null) return title[1] ?? title[2] ?? title[3]
+
+  return ship.commit?.subject ?? before.findLast(s => s.commit !== undefined)?.commit?.subject
+}
+
 /** A result for the pane (5.7): the left's long forms shortened (`2 of 14 fail` reads `2 of 14`). */
 export const paneResult = (result: string): string => result.replace(/^(\d+ of \d+) fail$/, '$1')
 
@@ -79,6 +97,8 @@ export function groupsOf(steps: readonly TimedStep[], sentences: readonly Senten
     const running = own.some(s => s.step.isRunning)
     const launch = own.find(s => s.step.kind === 'agent')
     const shipped = own.findLast(s => isShipMark(s.step))
+    // The person stopped its last step (13.1): `◼`, as the receipt says, never `✓`.
+    const isCut = own.at(-1)?.step.result === 'interrupted'
     const glyph: GroupGlyph = running
       ? 'live'
       : failed !== undefined
@@ -91,17 +111,24 @@ export function groupsOf(steps: readonly TimedStep[], sentences: readonly Senten
               ? 'agent'
               : shipped !== undefined
                 ? 'shipped'
-                : 'ok'
+                : isCut
+                  ? 'interrupted'
+                  : 'ok'
     const decisive = failed ?? blocked ?? denied ?? shipped ?? own.at(-1) ?? first
     // A group with no sentence of its own is named by the step that decides it: the failing one, if one fails; a launch
     // by its agents (`3 agents launched`). A fix's own row names its step, so it reads as the rerun of the × above it.
     const isOwnFix = to - from === 1 && isFix(from)
+    const shipLabel = glyph === 'shipped' && shipped !== undefined ? shipTitle(shipped.step, all.slice(0, all.indexOf(shipped.step) + 1)) : undefined
     const title =
-      !isOwnFix && said !== undefined && (said.at === from || (k > 0 && launch === undefined))
-        ? titleOf(said.text)
-        : decisive.step.kind === 'agent'
-          ? `${count(decisive.step.calls?.length ?? 1, 'agent')} launched`
-          : `${decisive.step.kind} ${decisive.step.subject}`
+      shipLabel !== undefined
+        ? shipLabel
+        : !isOwnFix && said !== undefined && (said.at === from || (k > 0 && launch === undefined))
+          ? titleOf(said.text)
+          : decisive.step.kind === 'agent'
+            ? `${count(decisive.step.calls?.length ?? 1, 'agent')} launched`
+            : `${decisive.step.kind} ${decisive.step.subject}`
+    // Titled by a step: its subject is cut in the middle, so a path keeps its file and a command its end (6.2).
+    const isStepTitle = title === `${decisive.step.kind} ${decisive.step.subject}` && decisive.step.kind !== 'agent'
     const tone: Tone = running
       ? 'accent'
       : failed !== undefined || (blocked === undefined && denied !== undefined)
@@ -135,6 +162,7 @@ export function groupsOf(steps: readonly TimedStep[], sentences: readonly Senten
         id: first.step.id,
         glyph,
         title,
+        ...(isStepTitle ? { step: { kind: decisive.step.kind, subject: decisive.step.subject } } : {}),
         bar: { from: first.start, to: end, color },
         result,
         tone,

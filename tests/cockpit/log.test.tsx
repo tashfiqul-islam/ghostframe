@@ -23,7 +23,7 @@ test('from tool.call to the pane: the main loop`s calls are the turn`s [ STEPS ]
   const ui = await $.ui.mount(PANE)
   // The head card counts the main loop's steps; the timeline has a group for them (8.2, 8.3).
   expect((await ui.find({ type: 'Text', text: /^ {2}2 steps/ }))?.text).toBeDefined()
-  expect((await ui.find({ type: 'Text', text: /read a\.ts/ }))?.text).toMatch(/^ {2}✓ read a\.ts +[━╸╺ ┊]+ +9 lines $/)
+  expect((await ui.find({ type: 'Text', text: /read a\.ts/ }))?.text).toMatch(/^ {2}read a\.ts · 9 lines +[━╸╺ ┊]+ +✓ +\S+(?: \S+)? ?$/)
   expect(await ui.find({ type: 'Text', text: /c\.ts/ })).toBeUndefined()
   await ui.unmount()
 

@@ -111,7 +111,7 @@ test('/steps n pins a past turn: STEPS, FILES and SOURCES show it, the head stay
   expect(await run($, 1)).toBe('pinned turn 1 · l in the pane or /steps for live')
   let rows = await paneText($)
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}PINNED  TURN 1 /))
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}✓ read one\.ts /))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}read one\.ts .*✓ +\S+(?: \S+)? *$/))
   expect(rows.some(r => /three-a\.ts/.test(r))).toBe(false)
   // The head is the present: the last turn, 3.
   expect(rows).toContainEqual(expect.stringMatching(/▐ ✓ DONE ▌  TURN 3 /))

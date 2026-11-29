@@ -323,7 +323,7 @@ test('resume after trimming: the next number is the kept turns` own, not their c
   const rows = (await pinned.findAll({ type: 'Text' })).map(t => t.text)
   await pinned.unmount()
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}PINNED  TURN 2 /))
-  expect(rows.join('\n')).toContain('✓ edit hooks/cockpit/some/')
+  expect(rows.join('\n')).toMatch(/edit hooks\/co.*✓/)
 
   await typed($, clock, 4)
   expect((await rowsOf($, promptRow('u4', 'prompt 4')))[0]).toMatch(/^ {4}\d\d:\d\d:\d\d ◆  TURN 4 · RESUMED /)

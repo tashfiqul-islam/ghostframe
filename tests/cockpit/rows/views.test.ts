@@ -84,7 +84,7 @@ test('8.10: an agent in view: the ◇ AGENT head and its own timeline, no now-li
       [],
       ...agentHead('Audit tests', 'running · 1m 10s', 9, 0, 7, P),
       [],
-      ...rulerRows('10:25', 'now', P),
+      ...rulerRows('10:25', 'now', P, SPAN),
       ...timelineRows(groups, SPAN, P, false)
     ],
     hintRow(
@@ -115,7 +115,7 @@ test('9.4: a pinned turn under the live one on one line (screen 09); an interrup
         P
       ),
       [],
-      ...rulerRows('10:14', '10:17', P),
+      ...rulerRows('10:14', '10:17', P, SPAN),
       ...timelineRows(pinned, SPAN, P, false)
     ],
     hintRow(

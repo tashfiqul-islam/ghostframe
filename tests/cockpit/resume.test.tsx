@@ -196,7 +196,7 @@ test(
     await ui.redraw()
     const rows = await rowsNow()
     expect(rows).toContainEqual(expect.stringMatching(/^ {2}▐ ◇ AGENT ▌  Edit note /))
-    expect(rows).toContainEqual(expect.stringMatching(/^ {2}✓ edit notes\.md +[━╸╺ ]+ +\+1 −1$/))
+    expect(rows).toContainEqual(expect.stringMatching(/^ {2}edit notes\.md · \+1 −1 +[━╸╺ ]+ +✓ +\S+(?: \S+)? ?$/))
     await ui.unmount()
   }
 )

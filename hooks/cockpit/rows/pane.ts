@@ -7,11 +7,12 @@ import type { PillState } from '../../shared/look/palette'
 import { isCommandTurn } from '../../shared/look/format'
 import { GLYPH } from '../../shared/look/glyphs'
 import { PILL, TINT, TOKEN } from '../../shared/look/palette'
-import { cutCommand, cutTitle } from '../../shared/look/paths'
+import { cutCommand, cutPath, cutTitle } from '../../shared/look/paths'
 import { sparkline } from '../../shared/look/trace'
 import { widthOf } from '../../shared/look/width'
 import { wrapWords } from '../../shared/look/wrap'
 import { clipMiddle } from '../../shared/text'
+import { count, duration } from '../../shared/look/format'
 
 /** The cells a row's parts take. */
 const partsWidth = (parts: readonly Part[]) => parts.reduce((n, p) => n + widthOf(p.t), 0)
@@ -187,32 +188,30 @@ export function headCard(h: Head, width: number): Part[][] {
 
 // ─── 8.3 The timeline ────────────────────────────────────────────────────────
 
-// The cells around the columns (6.2): select, space, glyph and space before the title, 2 after it, 1 at the row's end.
-const TITLE_AT = 4
-const ROW_FRAME = TITLE_AT + 2 + 1
-// The track and the result keep 20 cells each down to 72 columns, then shrink, the result first to 14, the track to 12.
-const TRACK_CELLS = 20
-const RESULT_CELLS = 20
-const TRACK_MIN = 12
-const RESULT_MIN = 14
-// The title holds 25 cells while the track and the result shrink (63 to 72 columns); past that, it gives way too.
-const TITLE_HELD = 25
+// The columns (6.2): the select column and its space, the label, 2 cells, the track, 2 cells, the status, 1 at the end.
+const LABEL_AT = 2
+// The status column: the state glyph, then the time right-aligned (`✓  1m 07s`, `●  9m 36s`, `×     21s`).
+const STATUS_CELLS = 9
+// The track takes what a 72-column pane leaves past a 32-cell label (24 cells), up to 28; under 64 columns it goes.
+const TRACK_MAX = 28
+const TRACK_FROM = 64
+const TRACK_SHARE = 48
 
 /**
- * Where the pane's columns fall at this width (6.2): the track's and the result's cells, and the title's, which takes
- * every cell they leave, so it grows with the pane.
+ * Where the pane's columns fall at this width (6.2): the track's cells (24 at 72, 28 from 76, none under 64), the
+ * status column's 9, and the label's, which takes every cell they leave.
  * @param width the pane's columns
  * @returns the cells of each
  */
-export function columns(width: number): { title: number; track: number; result: number } {
-  const result = width >= 72 ? RESULT_CELLS : Math.max(RESULT_MIN, width - 52)
-  const trackCells = Math.max(TRACK_MIN, Math.min(TRACK_CELLS, width - ROW_FRAME - TITLE_HELD - result))
+export function columns(width: number): { label: number; track: number; status: number } {
+  const trackCells = width < TRACK_FROM ? 0 : Math.min(TRACK_MAX, width - TRACK_SHARE)
+  const label = width - LABEL_AT - (trackCells > 0 ? trackCells + 2 : 0) - 2 - STATUS_CELLS - 1
 
-  return { title: Math.max(1, width - ROW_FRAME - trackCells - result), track: trackCells, result }
+  return { label: Math.max(1, label), track: trackCells, status: STATUS_CELLS }
 }
 
-/** The track's first cell, counting from 0: after the title column and its 2 cells. */
-const trackAt = (width: number): number => TITLE_AT + columns(width).title + 2
+/** The track's first cell, counting from 0: after the label column and its 2 cells. */
+const trackAt = (width: number): number => LABEL_AT + columns(width).label + 2
 
 /** A bar on the track (8.3): from and to, in ms into the turn, and its colour. */
 export type Bar = { from: number; to: number; color: string }
@@ -247,21 +246,33 @@ export function track(bar: Bar | undefined, spanMs: number, cells: number, nowAt
 /** A ruler label without its seconds: `10:14:02` reads `10:14`. */
 const short = (t: string): string => t.replace(/^(\d\d:\d\d):\d\d$/, '$1')
 
-/**
- * The ruler (8.3): its two end labels over the track, the start's on its first cell and the end's ending on its last,
- * then `┬────┬────┬────┬───┬` exactly over it. A track too short for both drops their seconds (`10:14`): no label
- * ever runs past the track's end.
- * @param from the left label (`10:14`)
- * @param to the right label (`10:17`, `now`)
- * @param width the pane's columns
- * @returns the two rows
- */
-export function rulerRows(from: string, to: string, width: number): Part[][] {
-  const cells = columns(width).track
-  const ticks = Array.from({ length: cells }, (_, i) => (i % 5 === 0 || i === cells - 1 ? GLYPH.tick : GLYPH.rule)).join('')
-  // The track is at least 12 cells: two `HH:MM` labels always fit.
-  const [left, right] = widthOf(from) + 1 + widthOf(to) <= cells ? [from, to] : [short(from), short(to)]
+// The ruler's tick intervals, the smallest one whose ticks fall at least 3 cells apart.
+const TICK_MS = [10, 15, 30, 60, 120, 300, 600, 900, 1_800, 3_600, 7_200].map(x => x * 1_000)
+const TICK_GAP = 3
 
+/**
+ * The ruler (8.3): only its two ends labelled, the turn's start on the track's first cell and `now` (or the end's
+ * clock) ending on its last; under them a tick every interval (the smallest of 10 s, 15 s, … 2 h at least 3 cells
+ * apart), unlabelled, and one on the last cell. A track too short for both labels drops their seconds (`10:14`).
+ * No track (a pane under 64 columns), no ruler.
+ * @param from the left label (`10:14:02`)
+ * @param to the right label (`10:17:31`, `now`)
+ * @param width the pane's columns
+ * @param spanMs the turn's length the track stands for
+ * @returns the two rows, or none
+ */
+export function rulerRows(from: string, to: string, width: number, spanMs = 0): Part[][] {
+  const cells = columns(width).track
+
+  if (cells === 0) return []
+
+  const every = spanMs > 0 ? (TICK_MS.find(e => (e / spanMs) * cells >= TICK_GAP) ?? spanMs) : 0
+  const marks = new Set<number>([0, cells - 1])
+
+  if (every > 0) for (let ms = every; ms < spanMs; ms += every) marks.add(Math.min(cells - 1, Math.round((ms / spanMs) * cells)))
+
+  const ticks = Array.from({ length: cells }, (_, i) => (marks.has(i) ? GLYPH.tick : GLYPH.rule)).join('')
+  const [left, right] = widthOf(from) + 1 + widthOf(to) <= cells ? [from, to] : [short(from), short(to)]
   const at = trackAt(width)
 
   return [
@@ -271,7 +282,7 @@ export function rulerRows(from: string, to: string, width: number): Part[][] {
 }
 
 /** A group's outcome glyph on the timeline (8.3). */
-export type GroupGlyph = 'ok' | 'failed' | 'agent' | 'shipped' | 'blocked' | 'denied' | 'waiting' | 'live' | 'folded'
+export type GroupGlyph = 'ok' | 'failed' | 'agent' | 'shipped' | 'blocked' | 'denied' | 'waiting' | 'live' | 'folded' | 'interrupted'
 
 const GROUP_GLYPH: Record<GroupGlyph, Part> = {
   ok: { t: GLYPH.ok, color: TOKEN.ok },
@@ -282,7 +293,9 @@ const GROUP_GLYPH: Record<GroupGlyph, Part> = {
   denied: { t: GLYPH.denied, color: TOKEN.err },
   waiting: { t: GLYPH.needs, color: TOKEN.warn },
   live: { t: GLYPH.live, color: TOKEN.accent },
-  folded: { t: GLYPH.folded, color: TOKEN.spine }
+  folded: { t: GLYPH.folded, color: TOKEN.spine },
+  // The person stopped it (8.3, 13.1): as the receipt says, never `✓`.
+  interrupted: { t: GLYPH.interrupted, color: TOKEN.muted }
 }
 
 /** A result's tone in the pane (5.7). */
@@ -291,7 +304,16 @@ const GROUP_GLYPH: Record<GroupGlyph, Part> = {
 export type SubStep = { glyph: 'current' | 'failed' | 'ok'; kind: string; subject: string; result: string; tone: Tone }
 
 /** An agent under its launch group (8.3): `├ ◇ name` with its own bar, and its running or last sub-step. */
-export type AgentBar = { name: string; isFailed: boolean; isRunning: boolean; bar?: Bar | undefined; result: string; sub?: SubStep | undefined }
+export type AgentBar = {
+  name: string
+  isFailed: boolean
+  isRunning: boolean
+  bar?: Bar | undefined
+  result: string
+  /** Its steps so far: the row says `· n steps`, and `+n steps` stands for those before its running or last one. */
+  steps?: number
+  sub?: SubStep | undefined
+}
 
 /** One timeline row (8.3): a group of steps under one of Claude's working sentences. */
 export type Group = {
@@ -303,6 +325,8 @@ export type Group = {
   tone: Tone
   /** The decisive line under a failed or blocked group. */
   detail?: string | undefined
+  /** The step a group is titled by, when no sentence names it: its subject is cut in the middle (6.2). */
+  step?: { kind: string; subject: string }
   /** A failed group whose failure a later step fixed: it keeps its ×, and may fold. */
   isFixed?: boolean
   agents?: readonly AgentBar[]
@@ -330,18 +354,58 @@ export function underRing(row: readonly Part[]): Part[] {
   return row.map(p => ({ ...p, color: p.bg ?? TINT.selected, bg: p.color }))
 }
 
-/** A row on the pane's grid (6.2): select, glyph, title, the track, the result. */
-function gridRow(glyph: Part, title: readonly Part[], trackParts: readonly Part[], result: Part, width: number): Part[] {
-  const { title: titleCells, result: resultCells } = columns(width)
-  // A result is at most 14 cells (5.7), right-aligned in its column, cut in the middle so a branch or a path keeps both
-  // ends; the row is never wider than the pane.
-  const r = { ...result, t: clipMiddle(result.t, Math.min(RESULT_MAX, resultCells)) }
+/** A suffix's most cells after a label (5.7): cut in the middle, so a branch or a path keeps both ends. */
+const RESULT_MAX = 14
+// A label keeps at least this many cells before its suffix; with less room the suffix goes.
+const LABEL_MIN = 8
 
-  return fit([sp(2), glyph, sp(1), ...fit(title, titleCells), sp(2), ...trackParts, sp(resultCells - widthOf(r.t)), r, sp(1)], width)
+/** The status cell (6.2): the state glyph, then the time right-aligned. */
+function statusCell(glyph: Part, time: Part): Part[] {
+  return [glyph, sp(STATUS_CELLS - 1 - widthOf(time.t)), time]
 }
 
-/** A result's most cells (5.7). */
-const RESULT_MAX = 14
+/**
+ * A row on the pane's grid (6.2): the select column, the tree lead and the label with its dim suffix, the track, the
+ * status. The label is cut at its end, the suffix in its middle; the row is never wider than the pane.
+ * @param lead the tree guide and glyph before the label (`├─ ◇ `), or none
+ * @param label the label's text and colour
+ * @param suffix what it adds after ` · ` (`2 of 14 fail`, `+4 −1`, `5 steps`), '' for none
+ * @param trackParts the track's cells, or none for an empty track
+ * @param status the status cell's parts, or none
+ * @param width the pane's columns
+ * @param spanMs the turn's length the track stands for
+ * @param nowAt the now-line's cell, while the turn is live
+ * @returns the row
+ */
+function gridRow(
+  lead: readonly Part[],
+  label: Part,
+  suffix: string,
+  trackParts: readonly Part[] | undefined,
+  status: readonly Part[],
+  width: number,
+  nowAt?: number,
+  step?: { kind: string; subject: string }
+): Part[] {
+  const { label: labelCells, track: trackCells } = columns(width)
+  const room = labelCells - widthOf(lead.map(p => p.t).join(''))
+  const tail = suffix.length === 0 ? '' : ` · ${clipMiddle(suffix, RESULT_MAX)}`
+  const hasTail = tail.length > 0 && room - widthOf(tail) >= LABEL_MIN
+  const space = room - (hasTail ? widthOf(tail) : 0)
+  const text = step !== undefined ? `${step.kind} ${cutSubject(step, space - widthOf(step.kind) - 1)}` : cutTitle(label.t, space)
+  const labelParts = fit([...lead, { ...label, t: text }, ...(hasTail ? [dim(tail)] : [])], labelCells)
+  const trackPart = trackCells === 0 ? [] : [sp(2), ...(trackParts ?? track(undefined, 1, trackCells, nowAt))]
+
+  return fit([sp(LABEL_AT), ...labelParts, ...trackPart, sp(2), ...fit([...status], STATUS_CELLS), sp(1)], width)
+}
+
+/** A step's subject cut to its room: a command keeps its end, a path its file name, a page its start. */
+const cutSubject = (s: { kind: string; subject: string }, room: number): string =>
+  s.kind === 'fetch' || s.kind === 'search'
+    ? cutTitle(s.subject, room)
+    : s.kind === 'shell' || s.kind === 'test'
+      ? cutCommand(s.subject, room)
+      : cutPath(s.subject, room)
 
 const SUB_GLYPH: Record<SubStep['glyph'], Part> = {
   current: { t: GLYPH.current, color: TOKEN.accent },
@@ -349,20 +413,25 @@ const SUB_GLYPH: Record<SubStep['glyph'], Part> = {
   ok: { t: GLYPH.ok, color: TOKEN.ok }
 }
 
-/** A sub-step row under an agent, its tree guide first (`│ ` or `  ` under the last agent). */
-function subRow(s: SubStep, guide: string, width: number): Part[] {
-  const { result: resultCells } = columns(width)
-  const room = width - 1 - 12 - resultCells
-  const head: Part[] = [sp(2), { t: guide, color: TOKEN.spine }, SUB_GLYPH[s.glyph], sp(1), { t: kindCell(s.kind), color: TOKEN.muted }]
-  const subject = { t: s.kind === 'fetch' ? s.subject : cutCommand(s.subject, room), color: TOKEN.text }
-
-  return spread([...head, subject], [{ t: clipMiddle(s.result, RESULT_MAX), color: TONE[s.tone] }, sp(1)], width)
-}
+// The tree's guides (6.2): a 3-cell indent per level.
+const tee = (isLast: boolean): Part => ({ t: isLast ? `${GLYPH.last}─ ` : `${GLYPH.branch}─ `, color: TOKEN.spine })
+const pipe = (isLast: boolean): Part => ({ t: isLast ? '   ' : `${GLYPH.spine}  `, color: TOKEN.spine })
+// A result that only counts a group's steps, or says it ran, adds nothing to its bar and its time: no suffix (8.3).
+const isNoResult = (r: string): boolean => /^\d+ steps?$/.test(r) || r === 'running' || r === 'done' || r === 'ok'
+const timeColor = (glyph: GroupGlyph): string =>
+  glyph === 'live'
+    ? TOKEN.accent
+    : glyph === 'failed' || glyph === 'denied'
+      ? TOKEN.err
+      : glyph === 'blocked' || glyph === 'waiting'
+        ? TOKEN.warn
+        : TOKEN.machineDim
 
 /**
- * The timeline (8.3): one row per group, its glyph, title, bar and result; a failed group's `└` detail line; agents
- * as `├ ◇ name` bars under their launch group, each with its running or last sub-step. The now-line runs down every
- * empty track cell at the current time while the turn is live.
+ * The timeline (8.3): a tree. One row per group, its label with what its result adds (`· 2 of 14 fail`), its bar, and
+ * its status (the outcome glyph and its time); a failed group's `└─` detail line; its agents under a launch as
+ * `├─ ◇ name · n steps` rows with their own bars, each folding its earlier steps to `+n steps` above its running or
+ * last one. The now-line runs down every empty track cell at the current time while the turn is live.
  * @param groups the groups, in start order
  * @param spanMs the turn's length so far
  * @param width the pane's columns
@@ -370,45 +439,82 @@ function subRow(s: SubStep, guide: string, width: number): Part[] {
  * @returns the rows
  */
 export function timelineRows(groups: readonly Group[], spanMs: number, width: number, isLive: boolean): Part[][] {
-  const { title: titleCells, track: cells } = columns(width)
-  const nowAt = isLive ? cells - 1 : undefined
+  const { label: labelCells, track: cells } = columns(width)
+  const nowAt = isLive && cells > 0 ? cells - 1 : undefined
+  const bar = (b: Bar | undefined) => (cells === 0 ? undefined : track(b, spanMs, cells, nowAt))
   const rows: Part[][] = []
 
   for (const g of groups) {
-    const titleColor = g.glyph === 'folded' ? TOKEN.dim : TOKEN.text
-    // The selected row shows its whole title, wrapped under the title column, so a cut title can always be read.
-    const lines = g.isSelected === true ? wrapWords(g.title, titleCells) : [cutTitle(g.title, titleCells)]
-    const head = gridRow(
-      GROUP_GLYPH[g.glyph],
-      [{ t: lines[0] ?? '', color: titleColor }],
-      track(g.bar, spanMs, cells, nowAt),
-      { t: g.result, color: TONE[g.tone] },
-      width
-    )
+    const labelColor = g.glyph === 'folded' ? TOKEN.dim : TOKEN.text
+    const agents = g.agents ?? []
+    // A launch's row runs until its last agent ends, live while any runs (8.3): its bar and its time are theirs too.
+    const ends = agents.flatMap(a => (a.bar === undefined ? [] : [a.bar.to]))
+    const groupBar = g.bar === undefined || ends.length === 0 ? g.bar : { ...g.bar, to: Math.max(g.bar.to, ...ends) }
+    const glyph: GroupGlyph = agents.some(a => a.isRunning) ? 'live' : g.glyph
+    // A title that already says its result (`3 agents launched`) takes no suffix of it.
+    const suffix = g.glyph === 'folded' || !(isNoResult(g.result) || g.title.includes(g.result)) ? g.result : ''
+    const ms = groupBar === undefined ? 0 : groupBar.to - groupBar.from
+    // A fold's status is its time alone: its `┊` there would read as the now-line beside it.
+    const status = statusCell(glyph === 'folded' ? sp(1) : GROUP_GLYPH[glyph], { t: duration(ms), color: glyph === 'folded' ? TOKEN.dim : timeColor(glyph) })
+    // The selected row shows its whole label, wrapped under the label column, so a cut one can always be read: its
+    // suffix goes when the two do not fit together.
+    const lines = g.isSelected === true ? wrapWords(g.title, labelCells) : [g.title]
+    const fitsWith = widthOf(lines[0] ?? '') + widthOf(` · ${clipMiddle(suffix, RESULT_MAX)}`) <= labelCells
+    const isWhole = g.isSelected === true && (lines.length > 1 || !fitsWith)
+    const head = gridRow([], { t: lines[0] ?? '', color: labelColor }, isWhole ? '' : suffix, bar(groupBar), status, width, nowAt, isWhole ? undefined : g.step)
 
     rows.push(g.isSelected === true ? selected(head) : head)
     // Its first part is the select column's 2 cells, as on a grid row, so `selected` puts its bar there.
-    for (const line of lines.slice(1)) rows.push(selected(fit([sp(2), sp(TITLE_AT - 2), { t: line, color: titleColor }], width)))
-    if (g.detail !== undefined) rows.push(fit([sp(2), { t: `${GLYPH.last} `, color: TOKEN.spine }, dim(g.detail)], width))
+    for (const line of lines.slice(1)) rows.push(selected(fit([sp(LABEL_AT), { t: line, color: labelColor }], width)))
+    // The decisive line has no bar: it takes the label's and the track's cells, so it can be read (8.3).
+    if (g.detail !== undefined) {
+      const room = labelCells + (cells > 0 ? cells + 2 : 0) - 3
 
-    const agents = g.agents ?? []
+      rows.push(fit([sp(LABEL_AT), tee(true), dim(cutTitle(g.detail, room))], width))
+    }
 
     agents.forEach((a, i) => {
       const isLast = i === agents.length - 1
-      const guide = isLast ? `${GLYPH.last} ` : `${GLYPH.branch} `
-      const glyph = a.isFailed ? GROUP_GLYPH.failed : GROUP_GLYPH.agent
+      const outcome = a.isRunning ? GROUP_GLYPH.live : a.isFailed ? GROUP_GLYPH.failed : GROUP_GLYPH.ok
+      // Its time so far while it runs, in the live colour; ok or err only once it ends.
+      const time = { t: a.result, color: a.isRunning ? TOKEN.accent : a.isFailed ? TOKEN.err : TOKEN.ok }
+      const steps = a.steps ?? 0
 
       rows.push(
         gridRow(
-          { t: guide.trimEnd(), color: TOKEN.spine },
-          [glyph, sp(1), { t: cutTitle(a.name, titleCells - 2), color: TOKEN.text }],
-          track(a.bar, spanMs, cells),
-          // Its time so far while it runs, in the live colour; ok or err only once it ends.
-          { t: a.result, color: a.isRunning ? TOKEN.accent : a.isFailed ? TOKEN.err : TOKEN.ok },
-          width
+          [tee(isLast), { t: `${GLYPH.agent} `, color: TOKEN.agent }],
+          { t: a.name, color: TOKEN.text },
+          steps > 0 ? count(steps, 'step') : '',
+          bar(a.bar),
+          statusCell(outcome, time),
+          width,
+          nowAt
         )
       )
-      if (a.sub !== undefined) rows.push(subRow(a.sub, isLast ? '  ' : `${GLYPH.spine} `, width))
+
+      const s = a.sub
+
+      if (s === undefined) return
+
+      const under = pipe(isLast)
+
+      if (steps > 1) rows.push(gridRow([under, tee(false)], { t: `+${count(steps - 1, 'step')}`, color: TOKEN.dim }, '', bar(undefined), [], width, nowAt))
+
+      const lead = [under, tee(true), { t: kindCell(s.kind), color: TOKEN.muted }]
+      const room = labelCells - widthOf(lead.map(p => p.t).join(''))
+      const subject = s.kind === 'fetch' ? cutTitle(s.subject, room) : cutCommand(s.subject, room)
+
+      rows.push(
+        gridRow(
+          lead,
+          { t: subject, color: TOKEN.text },
+          '',
+          bar(undefined),
+          statusCell(SUB_GLYPH[s.glyph], { t: clipMiddle(s.result, 7), color: TONE[s.tone] }),
+          width,
+          nowAt
+        )
+      )
     })
   }
 

@@ -66,7 +66,7 @@ for (const end of ['aborted', 'none'] as const) {
     const at = rows.findIndex(r => CUT.test(r))
     expect(at).toBeGreaterThan(0)
     // Above the ruler: the next rows are a blank one, then the ruler's times.
-    expect(rows.slice(at + 1).find(r => r.trim().length > 0)).toMatch(/^ {31}\d\d:\d\d:\d\d/)
+    expect(rows.slice(at + 1).find(r => r.trim().length > 0)).toMatch(/^ {36}\d\d:\d\d:\d\d/)
     expect(rows.find(r => r.includes('TURN 12'))).toBeDefined()
 
     // Turn 13 follows a turn that ended as it should: no line.
