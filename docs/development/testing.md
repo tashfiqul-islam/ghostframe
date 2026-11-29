@@ -17,7 +17,7 @@ Claude Code install dependencies on every user's machine.
 | ------------------------------------- | ------------------------------------------------------------------------------------ |
 | `bun run --cwd tools test`            | The plugin's tests against the built bundle: [The bundle](#the-bundle).              |
 | `bun run --cwd tools test:statusline` | The status line's specs: `bun test ./statusline`, every `statusline/*.spec.ts`.      |
-| `bun tools/dist/runtimes.ts`          | The built status line on Bun and on each Node `mise.toml` pins.                      |
+| `bun tools/dist/runtimes.ts`          | The built status line on Bun, and on Node when it is on `PATH` (CI: 22 and 24).      |
 | `bun run --cwd tools typecheck`       | tsrs over the plugin, the tests, the tools and the status line.                      |
 | `bun run --cwd tools lint`            | oxlint, type-aware.                                                                  |
 | `bun run --cwd tools fmt:check`       | oxfmt.                                                                               |

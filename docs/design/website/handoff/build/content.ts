@@ -137,7 +137,7 @@ export const sections = {
     ],
     needs: [
       { key: 'Claude Code', value: '2.1.329 up to 2.2.0 · dormant outside it' }, // plugin.json engines: ">=2.1.329 <2.2.0"; README requirements
-      { key: 'Bun or Node', value: 'Node 22.3+ · on your PATH · status line only' },
+      { key: 'Bun', value: 'on your PATH · status line only' },
       { key: 'Font', value: 'a Nerd Font for icons · or GF_ICONS=0' },
       { key: 'Colour', value: '24-bit · falls back to 256 · honours NO_COLOR' }
     ],
@@ -179,7 +179,7 @@ export const sections = {
       ],
       [
         ['claude code', 'the same session'],
-        ['statusLine command', 'prebuilt, run by Bun or Node'],
+        ['statusLine command', 'bundled, run by Bun'],
         ['status line', 'under the prompt']
       ]
     ]

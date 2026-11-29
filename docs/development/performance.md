@@ -24,7 +24,7 @@ there and nowhere else.
 | `longTurn`       | at the end of a 300-call turn, the same 5 ms                 | harness: the last 20 calls' `tool.call`, and the turn's `turn.complete` |
 | `firstDraw`      | session start to the pane's first draw under 300 ms          | live: `session.start: raised` to the first `Pane` draw in the debug log |
 | `statusline`     | one status line run on Bun under 50 ms on Windows            | `tools/bench/statusline.ts`: process start to its last byte             |
-| `statuslineNode` | one status line run on Node under 150 ms                     | the same, the same script on Node (mise.toml's first)                   |
+| `statuslineNode` | one status line run on Node under 150 ms                     | the same, the same script on Node (on CI, Node 22 by setup-node)        |
 | `idleCpu`        | idle CPU under 0.5% of a core over ghostframe off            | live: 30 s with nothing typed or streaming                              |
 | `memoryGrowth`   | under 20 MB more growth than off, minute 1 to 10             | live, `--memory`: working set every 30 s                                |
 | `session`        | the whole session within 1.2× of ghostframe off              | live: CPU of the scripted session, and a streamed turn's wall time      |

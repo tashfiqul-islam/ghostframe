@@ -1,14 +1,14 @@
-// The built status line on every runtime it supports (docs/development/testing.md): Bun, and each Node version
-// mise.toml pins, by the path mise installed it at. On each, the script the dist branch ships draws the same line as on Bun, and
-// its git refresh, which runs this same runtime again in a process of its own, writes git's answer, which the next
-// line draws. The specs (bun test ./statusline) test the source on Bun; this tests the built file everywhere.
+// The built status line on every runtime it supports (docs/development/testing.md): Bun, and Node from 22.3. On each,
+// the script the dist branch ships draws the same lines as on Bun, and its git refresh, which runs this same runtime
+// again in a process of its own, writes git's answer, which the next line draws. The specs (bun test ./statusline)
+// test the source on Bun; this tests the built file on each runtime.
 //
-//   bun tools/dist/runtimes.ts             Bun, then every Node in mise.toml
+//   bun tools/dist/runtimes.ts             Bun, then each Node in GF_NODES (CI: 22 and 24), or else the node on PATH
 //   bun tools/dist/runtimes.ts --self-test
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 
 import { buildStatusline } from './build'
 
@@ -21,19 +21,16 @@ const REFRESH_MS = 15_000
 type Runtime = { name: string; argv: string[] }
 
 /**
- * Each Node version mise.toml pins.
- * @param toml mise.toml's text
- * @returns the versions, in the file's order
+ * The environment that points the status line's cache folder (statusline/io.ts, cacheDir) at a folder of the caller's:
+ * LOCALAPPDATA on Windows, XDG_CACHE_HOME on Linux, and the home folder on macOS, whose cache is ~/Library/Caches.
+ * @param dir the folder
+ * @returns the variables to set
  */
-export function nodeVersions(toml: string): string[] {
-  const tools: unknown = (Bun.TOML.parse(toml) as Record<string, unknown>)['tools']
-  const node: unknown = typeof tools === 'object' && tools !== null ? (tools as Record<string, unknown>)['node'] : undefined
-  const versions = typeof node === 'string' ? [node] : Array.isArray(node) ? node : []
-
-  if (versions.length === 0 || !versions.every(v => typeof v === 'string')) throw new Error('mise.toml pins no node version under [tools]')
-
-  return versions
-}
+export const cacheEnv = (dir: string): Record<string, string> => ({
+  LOCALAPPDATA: dir,
+  XDG_CACHE_HOME: dir,
+  ...(process.platform === 'darwin' ? { HOME: dir } : {})
+})
 
 /**
  * Runs the script once, as Claude Code does: the session's JSON on stdin.
@@ -48,7 +45,7 @@ function draw(rt: Runtime, script: string, repo: string, cache: string): string 
   const r = spawnSync(rt.argv[0] ?? '', [...rt.argv.slice(1), script], {
     input: stdin,
     encoding: 'utf8',
-    env: { ...process.env, COLUMNS: '160', GF_ICONS: '0', LOCALAPPDATA: cache, XDG_CACHE_HOME: cache }
+    env: { ...process.env, COLUMNS: '160', GF_ICONS: '0', ...cacheEnv(cache) }
   })
 
   if (r.status !== 0 || r.stdout.trim() === '') throw new Error(`${rt.name}: the status line exited ${r.status}: ${r.stderr}`)
@@ -142,14 +139,90 @@ const fail = (what: string): never => {
   throw new Error(`runtimes self-test: ${what}`)
 }
 
+/** The oldest Node the status line runs on (hooks/statusline/command.ts, runtimeOf). */
+const NODE_MIN: readonly [number, number] = [22, 3]
+
+/**
+ * Whether a Node version is one the status line runs on.
+ * @param version `process.version`, such as `v22.22.2`
+ * @returns true from 22.3
+ */
+export function isSupported(version: string): boolean {
+  const [major = 0, minor = 0] = version.replace(/^v/, '').split('.').map(Number)
+
+  return major > NODE_MIN[0] || (major === NODE_MIN[0] && minor >= NODE_MIN[1])
+}
+
+const runtime = (p: { path: string; version: string }): Runtime => ({ name: `Node ${p.version.replace(/^v/, '')}`, argv: [p.path] })
+
+/**
+ * The Nodes to check: each in GF_NODES (CI sets it, one path per Node, split like PATH), which must all run; or else
+ * the `node` on PATH, skipped with a reason when there is none or it is older than 22.3.
+ * @param list GF_NODES
+ * @param onPath the `node` on PATH, or null
+ * @param probe a Node's own path and version, from running it
+ * @returns the runtimes, or why there are none
+ */
+export function nodesOf(
+  list: string | undefined,
+  onPath: string | null,
+  probe: (node: string) => { path: string; version: string } | null
+): { nodes: Runtime[] } | { skip: string } {
+  if (list !== undefined && list !== '') {
+    return {
+      nodes: list.split(delimiter).map(n => {
+        const p = probe(n)
+
+        if (p === null) throw new Error(`GF_NODES names ${n}, which does not run`)
+        if (!isSupported(p.version)) throw new Error(`GF_NODES names ${n}, Node ${p.version}, older than the status line's 22.3`)
+
+        return runtime(p)
+      })
+    }
+  }
+  const p = onPath === null ? null : probe(onPath)
+
+  if (p === null) return { skip: 'no node on PATH, so the status line runs on Bun alone here; CI runs it on Node 22 and 24' }
+  if (!isSupported(p.version)) return { skip: `node on PATH is ${p.version}, older than the status line's 22.3, so it is skipped` }
+
+  return { nodes: [runtime(p)] }
+}
+
+/**
+ * A Node's real path and version, from running it: a version manager's shim resolves to the Node behind it, so a draw
+ * that points LOCALAPPDATA at a scratch cache never runs the shim, which would look for its installs there.
+ * @param node the command or path
+ * @returns its path and version, or null when it does not run
+ */
+function probeNode(node: string): { path: string; version: string } | null {
+  const r = spawnSync(node, ['-p', 'JSON.stringify([process.execPath, process.version])'], { encoding: 'utf8' })
+  const out: unknown = r.status === 0 ? JSON.parse(r.stdout) : null
+
+  return Array.isArray(out) && typeof out[0] === 'string' && typeof out[1] === 'string' ? { path: out[0], version: out[1] } : null
+}
+
+// The self-test's Nodes, by name, and how it prints what nodesOf found.
+const FAKE: Readonly<Record<string, { path: string; version: string }>> = {
+  old: { path: '/n/old', version: 'v22.2.0' },
+  a: { path: '/n/22', version: 'v22.22.2' },
+  b: { path: '/n/24', version: 'v24.22.3' }
+}
+const probe = (n: string): { path: string; version: string } | null => FAKE[n] ?? null
+const names = (r: ReturnType<typeof nodesOf>): string => ('skip' in r ? `skip: ${r.skip}` : r.nodes.map(n => `${n.name}@${n.argv[0]}`).join())
+
 function selfTest(): void {
-  if (nodeVersions('[tools]\nbun = "1.4.4"\nnode = ["22.22.2", "24.22.3"]\n').join() !== '22.22.2,24.22.3') fail('two node versions')
-  if (nodeVersions('[tools]\nnode = "24.22.3"\n').join() !== '24.22.3') fail('one node version')
-  try {
-    nodeVersions('[tools]\nbun = "1.4.4"\n')
-    fail('a mise.toml with no node passed')
-  } catch (error: unknown) {
-    if (String(error).includes('self-test')) throw error
+  if (names(nodesOf(['a', 'b'].join(delimiter), null, probe)) !== 'Node 22.22.2@/n/22,Node 24.22.3@/n/24') fail('GF_NODES with two nodes')
+  if (names(nodesOf(undefined, 'b', probe)) !== 'Node 24.22.3@/n/24') fail('the node on PATH')
+  if (!names(nodesOf(undefined, null, probe)).startsWith('skip: no node on PATH')) fail('no node: skip')
+  if (!names(nodesOf('', 'old', probe)).startsWith('skip: node on PATH is v22.2.0')) fail('an old node on PATH: skip')
+  if (!isSupported('v22.3.0') || isSupported('v22.2.9') || !isSupported('v23.0.0') || isSupported('v20.19.0')) fail('the 22.3 floor')
+  for (const list of ['old', 'missing']) {
+    try {
+      nodesOf(list, null, probe)
+      fail(`GF_NODES=${list} passed`)
+    } catch (error: unknown) {
+      if (String(error).includes('self-test')) throw error
+    }
   }
   console.log('runtimes self-test: ok')
 }
@@ -158,16 +231,11 @@ if (import.meta.main) {
   if (process.argv[2] === '--self-test') {
     selfTest()
   } else {
-    // Each node by its path, found once: a draw points LOCALAPPDATA at a scratch cache, and mise run under that would
-    // look for its installs there.
-    const node = nodeVersions(readFileSync(join(REPO, 'mise.toml'), 'utf8')).map(v => {
-      const r = spawnSync('mise', ['which', 'node', '--tool', `node@${v}`], { encoding: 'utf8', shell: process.platform === 'win32' })
+    const found = nodesOf(process.env['GF_NODES'], Bun.which('node'), probeNode)
 
-      if (r.status !== 0) throw new Error(`node ${v} is not installed: run \`mise install\` (${r.stderr.trim()})`)
+    if ('skip' in found) console.log(`runtimes: ${found.skip}`)
+    const nodes = 'skip' in found ? [] : found.nodes
 
-      return { name: `Node ${v}`, argv: [r.stdout.trim()] }
-    })
-
-    for (const line of await check([{ name: `Bun ${Bun.version}`, argv: [process.execPath] }, ...node])) console.log(line)
+    for (const line of await check([{ name: `Bun ${Bun.version}`, argv: [process.execPath] }, ...nodes])) console.log(line)
   }
 }

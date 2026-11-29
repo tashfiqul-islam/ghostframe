@@ -1,6 +1,6 @@
 # 0010. The status line runs on Bun, not compiled executables
 
-Status: accepted; amended by [0029](0029-status-line-on-bun-or-node.md), which ships the bundle prebuilt and adds Node.
+Status: accepted; amended by [0030](0030-status-line-on-bun-or-node.md), which ships the bundle prebuilt and adds Node.
 
 ## Context
 

@@ -106,7 +106,7 @@ loads: 10 files and 0.95 MB, the hooks module and the status line among them, ea
   (`hooks/register.tsx` and everything it imports) into `hooks/register.js` with [rolldown](https://rolldown.rs),
   writes its source map beside it and a `hooks/hooks.json` naming it. It bundles the status line
   (`statusline/main.ts`) into `statusline/statusline.js` the same way, which `/ghostframe-statusline install` copies
-  and Bun or Node runs ([0029](../decisions/0029-status-line-on-bun-or-node.md)). It copies the files
+  and Bun or Node runs ([0030](../decisions/0030-status-line-on-bun-or-node.md)). It copies the files
   [`tools/dist/manifest.json`](../../tools/dist/manifest.json) lists under `include` as they are: `plugin.json`
   (the same `version`), the engine's types and the licence. It writes
   `.claude-plugin/marketplace.json` from `main`'s with the entry's `source` set to `"./"`, and a short

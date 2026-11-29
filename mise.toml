@@ -2,7 +2,6 @@
 # The Claude Code CLI is pinned in .github/workflows/ci.yml with its checksum.
 [tools]
 bun = "1.4.4"
-node = ["22.22.2", "24.22.3"] # the status line on Node: the oldest supported and the current LTS (tools/dist/runtimes.ts)
 hk = "2.12.0"
 pkl = "0.33.0"
 actionlint = "1.7.12" # workflow syntax, expressions, shellcheck

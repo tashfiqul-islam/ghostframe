@@ -1,4 +1,4 @@
-# 0029. The status line is prebuilt, and runs on Bun or on Node
+# 0030. The status line is prebuilt, and runs on Bun or on Node
 
 Status: accepted. Amends [0010](0010-status-line-on-bun.md): Bun stays the runtime install prefers.
 
@@ -24,6 +24,6 @@ Node (`statuslineNode`), both held in the benchmarks. Deno is not supported.
 ## Consequences
 
 - Install builds nothing, and needs Bun or Node; `tools/dist/runtimes.ts` runs the built file on Bun and on each
-  Node `mise.toml` pins, on all three systems.
+  Node in CI (22 and 24, by setup-node), on all three systems; locally, on the `node` on `PATH` when there is one.
 - The git refresh runs the same runtime again with the flags it was started with.
 - A source checkout has no prebuilt script: `bun tools/dist/build.ts --statusline` writes one for install to copy.

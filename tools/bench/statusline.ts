@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { buildStatusline } from '../dist/build.ts'
+import { cacheEnv } from '../dist/runtimes.ts'
 import { BUDGETS } from './budgets.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..')
@@ -79,7 +80,7 @@ const time = (argv: readonly string[], stdin: string, env: Record<string, string
 export const BUN_FORM = 'bun statusline.js (installed today)'
 export const NODE_FORM = 'node statusline.js (installed without Bun)'
 
-/** The Node the benchmark times: BENCH_NODE, or the first `node` on PATH (on CI, mise.toml's first). */
+/** The Node the benchmark times: BENCH_NODE, or the first `node` on PATH (on CI, Node 22, by setup-node). */
 const NODE = process.env['BENCH_NODE'] ?? Bun.which('node')
 
 /**
@@ -143,7 +144,7 @@ export async function measureStatusline(repos: readonly string[], plugin: string
         const cache = join(dir, 'cold', `${f.form.length}-${i}-${out.length}`)
 
         mkdirSync(cache, { recursive: true })
-        const ms = time(f.run, stdin, { LOCALAPPDATA: cache, XDG_CACHE_HOME: cache, COLUMNS: '200' })
+        const ms = time(f.run, stdin, { ...cacheEnv(cache), COLUMNS: '200' })
 
         settle(cache)
 
@@ -152,10 +153,10 @@ export async function measureStatusline(repos: readonly string[], plugin: string
       const warmCache = join(dir, 'warm', String(out.length))
 
       mkdirSync(warmCache, { recursive: true })
-      time(f.run, stdin, { LOCALAPPDATA: warmCache, XDG_CACHE_HOME: warmCache, COLUMNS: '200' })
+      time(f.run, stdin, { ...cacheEnv(warmCache), COLUMNS: '200' })
       // Warm means git's answer is cached: wait for the first run's refresh to write it.
       settle(warmCache)
-      const warm = Array.from({ length: RUNS }, () => time(f.run, stdin, { LOCALAPPDATA: warmCache, XDG_CACHE_HOME: warmCache, COLUMNS: '200' }))
+      const warm = Array.from({ length: RUNS }, () => time(f.run, stdin, { ...cacheEnv(warmCache), COLUMNS: '200' }))
 
       out.push({
         form: f.form,
