@@ -14,6 +14,13 @@ test('a missing page answers with a real 404 status', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(words.notFound.heading)
 })
 
+test('the test server refuses a path that climbs out of dist/, answering with the 404 page', async ({ request }) => {
+  // The slash encoded, so the URL parser keeps ..%2f as one segment and the server's decoding makes it a climb.
+  const response = await request.get('/..%2fpackage.json')
+  expect(response.status()).toBe(404)
+  expect(await response.text()).not.toContain('"name": "ghostframe-site"')
+})
+
 test('llms.txt is served as UTF-8 text, opens with the H1 and links the landing page on the site origin', async ({ request }) => {
   const response = await request.get('/llms.txt')
   expect(response.status()).toBe(200)

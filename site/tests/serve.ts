@@ -2,11 +2,11 @@
 // 404 page with a 404 status, and the headers in dist/_headers, so the tests run under the CSP that ships.
 // Usage: bun tests/serve.ts <distDir> <port>. GET /__health answers "ok" once the server is up.
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { extname, join } from 'node:path'
+import { extname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path'
 
 const [dirArg, portArg] = Bun.argv.slice(2)
 if (!dirArg || !portArg) throw new Error('usage: bun tests/serve.ts <distDir> <port>')
-const dir: string = dirArg
+const dir: string = resolvePath(dirArg)
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -44,8 +44,11 @@ function readRules(path: string): Rule[] {
 const rules = readRules(join(dir, '_headers'))
 const matches = (pattern: string, path: string) => (pattern.endsWith('*') ? path.startsWith(pattern.slice(0, -1)) : path === pattern)
 
+/** The file under dist/ a path names, or undefined: a decoded path that climbs out of dist/ names nothing. */
 function resolve(pathname: string): string | undefined {
-  const p = join(dir, decodeURIComponent(pathname))
+  const p = resolvePath(dir, `.${decodeURIComponent(pathname)}`)
+  const inside = relative(dir, p)
+  if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return undefined
   for (const c of [p, join(p, 'index.html'), `${p}.html`]) if (existsSync(c) && statSync(c).isFile()) return c
   return undefined
 }
