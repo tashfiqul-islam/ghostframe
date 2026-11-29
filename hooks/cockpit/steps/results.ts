@@ -123,6 +123,11 @@ function failure(kind: string, tool: string, outcome: Outcome): { result: string
 
 /** A finished call's result and mark; `fixes` says a failed step with the same key is still open. */
 export function outcomeOf(kind: string, tool: string, input: unknown, outcome: Outcome, fixes: boolean): { result: string; mark: StepMark } {
+  // A test piped into a search exits as the search did (13.1): its runner's summary, when the output kept it, decides.
+  const passed = kind === 'test' && outcome.isError === true && outcome.deny === undefined ? parseTests(outcome.text ?? '') : undefined
+
+  if (passed !== undefined && passed.failed === 0 && passed.passed > 0 && !INTERRUPTED.test(outcome.text ?? ''))
+    return { result: `${passed.passed} pass`, mark: fixes ? '✓' : '' }
   if (outcome.isError === true || outcome.deny !== undefined) return failure(kind, tool, outcome)
 
   const out = outcome.result

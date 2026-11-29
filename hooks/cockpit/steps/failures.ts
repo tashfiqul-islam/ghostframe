@@ -321,26 +321,80 @@ export function ruledStatement(command: string, rule: string): string | undefine
 }
 
 // The commands whose exit 1 is an answer, not an error (13.1): `no match` from a search, `differs` from a compare.
-const NO_MATCH = new Set(['grep', 'egrep', 'fgrep', 'rg', 'test', '['])
+// PowerShell's cmdlets and aliases are matched without case.
+const NO_MATCH = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'findstr', 'select-string', 'sls', 'where-object', '?', 'test', '['])
 const DIFFERS = new Set(['diff', 'cmp'])
 
 /**
  * A negative answer (13.1): a search or a compare that exited 1 with nothing on stderr means "no" or "differs". Its
- * step is `✓`, its result the word this returns. Exit 2 and up are these tools' errors.
+ * step is `✓`, its result the word this returns. Exit 2 and up are these tools' errors. The command that answers is
+ * the one whose exit the step reports: a pipeline's last stage (`cat a | grep x`, `Get-ChildItem | Where-Object …`),
+ * a wrapper's command (`timeout 10 rg x`); a command joined after a search with `&&` or `;` answers for itself.
  * @param command the command, `cd` prefix and all
  * @param exit its exit code
  * @param stderr what it wrote to stderr, when that is known apart from stdout
+ * @param shell the shell that ran it, so a PowerShell assignment's left side is not the command
  * @returns `no match`, `differs`, or undefined when the exit is an error
  */
-export function negativeAnswer(command: string, exit: number | undefined, stderr?: string): 'no match' | 'differs' | undefined {
+export function negativeAnswer(
+  command: string,
+  exit: number | undefined,
+  stderr?: string,
+  shell: 'pwsh' | 'bash' = 'bash'
+): 'no match' | 'differs' | undefined {
   if (exit !== 1 || (stderr !== undefined && stderr.trim().length > 0)) return undefined
 
-  const words = wordsOf(firstCommand(stripCd(command).command)).filter(w => !isAssignment(w))
-  const program = (words[0] ?? '').replace(/^.*[/\\]/, '')
+  const chain = statementsOf(stripCd(command).command, false)
+  const tail = chain.at(-1) ?? ''
+  const last = shell === 'pwsh' ? tail.replace(PS_ASSIGNMENT, '') : tail
+  const stage = statementsOf(last).at(-1) ?? ''
+  const words = unwrapped(withoutRedirects(wordsOf(stage)).filter((w, i, all) => !(isAssignment(w) && all.slice(0, i).every(isAssignment))))
+  const program = (words[0] ?? '')
+    .replace(/^.*[/\\]/, '')
+    .replace(/\.exe$/i, '')
+    .toLowerCase()
 
-  if (NO_MATCH.has(program)) return 'no match'
+  if (NO_MATCH.has(program) || (program === 'git' && words.includes('grep'))) return 'no match'
   if (DIFFERS.has(program)) return 'differs'
   if (program === 'git' && words.includes('diff') && (words.includes('--exit-code') || words.includes('--quiet'))) return 'differs'
 
   return undefined
+}
+
+// A shell step that rules on the work (13.1): a build, a lint, a type check, a format check, a test runner the test
+// kind does not catch. Its words after any wrapper and runner (`npx`, `bunx`, `pnpm exec`); a script or task name
+// may carry a `:suffix` (`lint:fix`, `typecheck:all`).
+const SCRIPT = String.raw`(?:check|build|lint|typecheck|test|verify)(?::[\w-]+)?`
+const CHECKS: readonly RegExp[] = [
+  /^(?:tsc|eslint|oxlint|ruff|mypy|pyright|biome|actionlint|zizmor|make|gradle|gradlew|mvn|mvnw|invoke-pester)$/i,
+  new RegExp(String.raw`^mise (?:run |r )?${SCRIPT}$`),
+  new RegExp(String.raw`^(?:bun|npm|pnpm|yarn) (?:run )?${SCRIPT}$`),
+  /^cargo (?:build|check|test|clippy)$/,
+  /^go (?:build|test|vet)$/,
+  /^dotnet (?:build|test)$/,
+  /^deno (?:check|lint|test)$/
+]
+const RUNNER = /^(?:npx|bunx|uvx|pnpm exec|pnpm dlx|yarn dlx|bun x|uv run|poetry run|python3? -m)\s+/
+
+/**
+ * Whether a shell command is a check (13.1): its first statement, its `cd` prefix, wrappers and runner removed, is a
+ * build, a lint, a type check or a test runner from the spec's list (`mise run check`, `bun run lint`, `npx tsc`,
+ * `cargo clippy`, `prettier --check`). A check still failing at a turn's end makes the turn FAILED.
+ * @param command the command, or a step's subject
+ * @returns whether it is
+ */
+export function isCheckCommand(command: string): boolean {
+  const stated = firstCommand(stripCd(command).command).replace(PS_ASSIGNMENT, '')
+  const words = unwrapped(withoutRedirects(wordsOf(stated)).filter((w, i, all) => !(isAssignment(w) && all.slice(0, i).every(isAssignment))))
+  const line = words
+    .join(' ')
+    .replace(RUNNER, '')
+    .replace(/^\S*[/\\]/, '')
+  const [program = '', ...rest] = line.split(' ')
+  // Flags out, so `mvn -q verify` reads `mvn verify` and `mise run --quiet check` reads `mise run check`.
+  const head = [program, ...rest.filter(w => !w.startsWith('-')).slice(0, 2)]
+
+  if (/^prettier$/i.test(program)) return rest.includes('--check') || rest.includes('-c')
+
+  return CHECKS.some(re => re.test(program) || re.test(head.slice(0, 2).join(' ')) || re.test(head.join(' ')))
 }

@@ -65,7 +65,10 @@ async function floodTurn($: Engine, clock: Clock): Promise<void> {
 const answerRows = async ($: Engine, columns: number) => rowsOf($, site('AssistantMessage', 'm-answer', columns, { text: ANSWER, isFirstOfReply: true }))
 // 455 calls through the engine take longer than a test's usual 5 seconds.
 const LONG = { ...ON, timeoutMs: 120_000 }
-const RECEIPT = /×  FAILED   [⣀-⣿]+   455 steps · 14 fixed · 4 still failing · 56 files$/
+// Of the 4 keys left open, only the test run is a check (13.1): `1 still failing`, the 3 others failed steps. At 100
+// columns the failed steps and the files drop (7.12); docked at 200 only the files do.
+const RECEIPT = /×  FAILED   [⣀-⣿]+   455 steps · 14 fixed · 1 still failing$/
+const DOCKED_RECEIPT = /×  FAILED   [⣀-⣿]+   455 steps · 14 fixed · 1 still failing · 3 failed steps$/
 
 test('fallback, 100 columns: three failure rows as they happen, then each stretch counts the rest above its worked node', LONG, async ($, on) => {
   const clock = { now: T0 }
@@ -104,7 +107,7 @@ test('fallback, 100 columns: three failure rows as they happen, then each stretc
   expect(answer.at(-1)).toMatch(RECEIPT)
 })
 
-test('docked, 200 columns: one failure card for the 4 keys still failing, two shown and `+ 2 more`; the same receipt', LONG, async ($, on) => {
+test('docked, 200 columns: one failure card for the 1 check still failing, none for the 3 failed steps; the same receipt', LONG, async ($, on) => {
   const clock = { now: T0 }
   floodEngine(on, clock, true)
   await $.command.run({ command: 'cockpit', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 200 } })
@@ -118,12 +121,10 @@ test('docked, 200 columns: one failure card for the 4 keys still failing, two sh
 
   const card = answer.filter(r => r.includes('×') || r.includes('more · /steps'))
   expect(card.map(r => r.trim())).toEqual([
-    '│    × 4 still failing',
-    // The statement the key came from, not the joined line and its output plumbing; its result at the right.
+    '│    × 1 still failing',
+    // The statement the key came from, not the joined line and its output plumbing; its result at the right. The
+    // edits refused and never made again with an edit tool are failed steps: the card leaves them out (7.8).
     expect.stringMatching(/^│    × test claude plugin test \. +exit 1$/),
-    // An edit refused because the file changed since it was read, and never made again with an edit tool.
-    expect.stringMatching(/^│    × edit D:\/Projects\/ghostframe-v8\/tests\/plugin\/screens\.test\.ts +file changed$/),
-    '│    + 2 more · /steps 1',
-    expect.stringMatching(RECEIPT)
+    expect.stringMatching(DOCKED_RECEIPT)
   ])
 })

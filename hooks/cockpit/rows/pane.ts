@@ -123,7 +123,7 @@ export function pill(state: PillState): Part[] {
 }
 
 /** One count on the head card's stats row (8.2): its number in `text`, its words `dim`. */
-export type Stat = { n: number; word: string }
+export type Stat = { n: number; word: string; color?: string }
 
 /** The head card's facts (8.2). */
 export type Head = {
@@ -149,7 +149,11 @@ export type Head = {
 export function headCard(h: Head, width: number): Part[][] {
   const inner = width - 3
   const timeColor = h.state === 'live' ? TOKEN.accent : h.state === 'needsYou' ? TOKEN.warn : TOKEN.machineDim
-  const stats = h.stats.flatMap((s, i): Part[] => [...(i > 0 ? [sp(4)] : []), { t: String(s.n), color: TOKEN.text }, dim(` ${s.word}`)])
+  const stats = h.stats.flatMap((s, i): Part[] => [
+    ...(i > 0 ? [sp(4)] : []),
+    { t: String(s.n), color: s.color ?? TOKEN.text },
+    s.color === undefined ? dim(` ${s.word}`) : { t: ` ${s.word}`, color: s.color }
+  ])
 
   return paneCard(
     [

@@ -128,7 +128,7 @@ test('docked: a failure nothing fixed gets the failure card above the FAILED rec
   await pane.unmount()
 })
 
-test('docked: a still-failing result that only repeats its subject is said once: `shell · exit 3`', ON, async ($, on) => {
+test('docked: a command that is no check, left failing, draws no failure card: `✓ DONE · 1 failed step` (13.1)', ON, async ($, on) => {
   const clock = { now: T0 }
   const exit3: Call = { id: 'x1', tool: 'Bash', input: { command: 'exit 3' }, result: { isError: true, text: 'Exit code 3', result: 'Exit code 3' }, ms: 1_000 }
   engine(on, [exit3], clock)
@@ -141,8 +141,9 @@ test('docked: a still-failing result that only repeats its subject is said once:
   await $.turn.complete({ answer: 'x', durationMs: 3_000, isAborted: false, turnId: 't1', reason: 'answer' })
 
   const ui = await $.ui.mount(message('It exits 3.'))
-  const card = (await rowsIn(ui)).filter(r => /│ {4}×/.test(r))
-  expect(card).toEqual(['             │    × 1 still failing', '             │    × shell exit 3'])
+  const rows = await rowsIn(ui)
+  expect(rows.filter(r => /│ {4}×/.test(r))).toEqual([])
+  expect(rows.find(r => /DONE/.test(r))).toMatch(/^ {10}3s ✓  DONE   [⣀-⣿]+   1 step · 1 failed step$/)
   await ui.unmount()
   await pane.unmount()
 })

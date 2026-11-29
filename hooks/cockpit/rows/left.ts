@@ -20,6 +20,10 @@ export type TurnCounts = {
   steps: number
   fixed: number
   open: number
+  /** Failures left unfixed that are not checks or agents (13.1): the failed steps, counted in `warn`. */
+  stray?: number
+  /** The turn ended in an error (13.1). */
+  isError?: true
   blocked: number
   files: number
   sources: number
@@ -35,15 +39,22 @@ export type TurnCounts = {
   waiting?: number
 }
 
+/** A count on a receipt: its text, the rank it drops at when the row is too narrow (E.32: higher goes first), its colour. */
+type Field = [string, number] | [string, number, string]
+
 /** A receipt's counts, each with the rank it drops at when the row is too narrow (E.32: higher goes first). */
-function receiptFields(c: TurnCounts): [string, number][] {
-  const named = ['browser', 'mcp'].flatMap(k => ((c.kinds[k] ?? 0) > 0 ? [[`${c.kinds[k] ?? 0} ${k}`, 3] as [string, number]] : []))
+function receiptFields(c: TurnCounts): Field[] {
+  const named = ['browser', 'mcp'].flatMap(k => ((c.kinds[k] ?? 0) > 0 ? [[`${c.kinds[k] ?? 0} ${k}`, 3] as Field] : []))
+  const stray = c.stray ?? 0
 
   return [
     [c.steps > 0 ? count(c.steps, 'step') : 'no steps', 1],
-    ...(c.fixed > 0 ? [[`${c.fixed} fixed`, 0] as [string, number]] : []),
-    ...(c.open > 0 ? [[`${c.open} still failing`, 0] as [string, number]] : []),
-    ...(c.files > 0 ? [[count(c.files, 'file'), 3] as [string, number]] : []),
+    ...(c.isError === true ? [['ended in an error', 0] as Field] : []),
+    ...(c.fixed > 0 ? [[`${c.fixed} fixed`, 0] as Field] : []),
+    ...(c.open > 0 ? [[`${c.open} still failing`, 0] as Field] : []),
+    // Failed steps drop right after the files (7.12): between the files' rank and the agents'.
+    ...(stray > 0 ? [[`${stray} failed ${stray === 1 ? 'step' : 'steps'}`, 2.5, TOKEN.warn] as Field] : []),
+    ...(c.files > 0 ? [[count(c.files, 'file'), 3] as Field] : []),
     ...(c.blocked > 0 ? [[`${c.blocked} blocked`, 0] as [string, number]] : []),
     ...(c.sources > 0
       ? [[c.cited > 0 && c.cited < c.sources ? `${count(c.sources, 'source')}, ${c.cited} cited` : count(c.sources, 'source'), 4] as [string, number]]
@@ -55,7 +66,7 @@ function receiptFields(c: TurnCounts): [string, number][] {
 }
 
 /** A node row: label, glyph, word, trace, counts; the counts drop by rank until the row fits. */
-function nodeRow(label: string, glyph: Part, word: Part, levels: readonly number[], fields: [string, number][], width: number): Part[] {
+function nodeRow(label: string, glyph: Part, word: Part, levels: readonly number[], fields: Field[], width: number): Part[] {
   const lead = widthOf(word.t) + 3 + levels.length + 3
   let kept = fields
 
@@ -65,7 +76,28 @@ function nodeRow(label: string, glyph: Part, word: Part, levels: readonly number
     kept = kept.filter(([, r]) => r !== top)
   }
 
-  return spineRow({ t: label, color: TOKEN.machineDim }, glyph, [word, dim('   '), ...trace(levels), dim('   '), dim(kept.map(([t]) => t).join(' · '))])
+  // Runs of dim counts stay one part; a coloured count (`3 failed steps`, warn) is a part of its own.
+  const joined: Part[] = []
+  let run = ''
+
+  for (const [i, [t, , color]] of kept.entries()) {
+    const sep = i > 0 ? ' · ' : ''
+
+    if (color === undefined) run += `${sep}${t}`
+    else {
+      joined.push(dim(run + sep), { t, color })
+      run = ''
+    }
+  }
+
+  return spineRow({ t: label, color: TOKEN.machineDim }, glyph, [
+    word,
+    dim('   '),
+    ...trace(levels),
+    dim('   '),
+    ...joined,
+    ...(run.length > 0 ? [dim(run)] : [])
+  ])
 }
 
 /**
@@ -91,7 +123,7 @@ export function receiptRow(c: TurnCounts, width: number): Part[] {
     glyph,
     { t: word, color, bold: true },
     c.levels,
-    waiting > 0 ? [...fields, [`${count(waiting, 'agent')} running`, 0]] : fields,
+    waiting > 0 ? [...fields, [`${count(waiting, 'agent')} running`, 0] as Field] : fields,
     width
   )
 }

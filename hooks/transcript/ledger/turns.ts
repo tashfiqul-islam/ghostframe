@@ -222,7 +222,7 @@ export function registerTurns(on: On): void {
 
           try {
             // The turn's last answer row: its receipt is drawn under it, and again there after a resume.
-            await logTurnEnd($, e.durationMs, e.isAborted, answerRowOf(e.turnId))
+            await logTurnEnd($, e.durationMs, e.isAborted, answerRowOf(e.turnId), e.reason === 'error')
           } catch {
             // A step left running reads `running` until the next turn starts.
           }

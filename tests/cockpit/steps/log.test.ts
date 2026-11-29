@@ -85,10 +85,10 @@ test('a failed fetch or search is a source problem: ✕ in [ STEPS ], but no ope
   expect(log.last?.state).toBe('done')
   expect(receiptOf(log)).toMatchObject({ state: 'done', failures: 0, open: [] })
 
-  // A failing command is still the turn's failure.
+  // A failing check is still the turn's failure (13.1).
   let shell = newTurn(newLog(null, null), 't2', 0)
-  shell = startStep(shell, { id: 'b1', tool: 'Bash', input: { command: 'exit 3' }, at: 1_000 })
-  shell = settleStep(shell, { id: 'b1', tool: 'Bash', input: { command: 'exit 3' }, outcome: { isError: true, text: 'Exit code 3' }, at: 2_000 })
+  shell = startStep(shell, { id: 'b1', tool: 'Bash', input: { command: 'bun run check' }, at: 1_000 })
+  shell = settleStep(shell, { id: 'b1', tool: 'Bash', input: { command: 'bun run check' }, outcome: { isError: true, text: 'Exit code 3' }, at: 2_000 })
   shell = endTurn(shell, 2_000, false, 2_000)
   expect(receiptOf(shell)).toMatchObject({ state: 'failed', failures: 1 })
 })

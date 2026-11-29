@@ -96,7 +96,15 @@ export type LogStep = {
 }
 
 /** How a finished turn ended, for `[ LAST ]`: its state word, the story in a few words, what waits (or ''), its time, and when it ended (wall clock, ms). */
-export type LastTurn = { state: 'done' | 'failed' | 'interrupted'; story: string; wait: string; durationMs: number; endedAt: number | null }
+export type LastTurn = {
+  state: 'done' | 'failed' | 'interrupted'
+  story: string
+  wait: string
+  durationMs: number
+  endedAt: number | null
+  /** The turn ended in an error (an API or engine error), not an interrupt: FAILED (spec 13.1). */
+  isError?: true
+}
 
 /**
  * Cockpit's own slash commands as they ran (spec 7.15); `turnNo` is the turn a `/steps … all` printed, resolved when
@@ -172,6 +180,13 @@ export type Receipt = {
   /** Failures and fixes counted by key (spec 13.1), not by attempt. */
   failures: number
   fixed: number
+  /**
+   * Failures left unfixed that are not checks or agents (spec 13.1): the turn's failed steps, counted in `warn`; absent
+   * in a receipt kept before this rule, whose unfixed failures all count as still failing.
+   */
+  stray?: number
+  /** The turn ended in an error, not an interrupt (spec 13.1): FAILED, `ended in an error`. */
+  isError?: true
   /** Steps a system refused (spec 13.7); absent in a receipt kept before phase 12. */
   blocked?: number
   /** The turn's activity as the receipt's braille trace draws it (spec 7.12), levels 0 to 6; absent before phase 12. */

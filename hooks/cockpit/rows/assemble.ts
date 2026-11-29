@@ -67,6 +67,8 @@ type Shown = {
   isLive: boolean
   /** The turn ended interrupted: its head says so, never FAILED (8.2). */
   isCut: boolean
+  /** The turn ended in an error (13.1): FAILED. */
+  isError?: boolean
   files: TurnWork['files']
   sources: TurnWork['sources']
   cited: TurnWork['cited']
@@ -97,6 +99,7 @@ function shownOf(i: PaneInput): Shown {
       durationMs: p.durationMs,
       isLive: false,
       isCut: p.last?.state === 'interrupted',
+      isError: p.last?.isError === true,
       files: p.files,
       sources: p.sources,
       cited: p.cited
@@ -113,6 +116,7 @@ function shownOf(i: PaneInput): Shown {
     durationMs,
     isLive,
     isCut: !isLive && log.last?.state === 'interrupted',
+    isError: !isLive && log.last?.isError === true,
     files: i.work.files,
     sources: i.work.sources,
     cited: i.work.cited
@@ -159,7 +163,7 @@ function headOf(i: PaneInput, shown: Shown): Head {
       : 'live'
     : shown.isCut
       ? 'interrupted'
-      : counts.open.length > 0
+      : counts.open.length > 0 || shown.isError === true
         ? 'failed'
         : planned
           ? 'plan'
@@ -177,8 +181,14 @@ function headOf(i: PaneInput, shown: Shown): Head {
   const launched = steps.filter(s => s.kind === 'agent').reduce((n, s) => n + (s.calls?.length ?? 1), 0)
   const stats: Stat[] = [
     { n: steps.length, word: steps.length === 1 ? 'step' : 'steps' },
-    ...(counts.failed.length - counts.open.length > 0 ? [{ n: counts.failed.length - counts.open.length, word: 'fixed' }] : []),
+    ...(counts.failed.length - counts.open.length - counts.stray.length > 0
+      ? [{ n: counts.failed.length - counts.open.length - counts.stray.length, word: 'fixed' }]
+      : []),
     ...(counts.open.length > 0 ? [{ n: counts.open.length, word: shown.isLive ? 'open' : 'still failing' }] : []),
+    // While the turn runs a failure may still be fixed: only a finished turn counts its failed steps (8.2, 13.1).
+    ...(!shown.isLive && counts.stray.length > 0
+      ? [{ n: counts.stray.length, word: counts.stray.length === 1 ? 'failed step' : 'failed steps', color: TOKEN.warn }]
+      : []),
     ...(asked ? [{ n: 1, word: 'waiting' }] : []),
     ...(steps.some(s => s.state === 'blocked') ? [{ n: steps.filter(s => s.state === 'blocked').length, word: 'blocked' }] : []),
     ...(launched > 0 ? [{ n: launched, word: launched === 1 ? 'agent' : 'agents' }] : []),
