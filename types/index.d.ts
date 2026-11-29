@@ -160,6 +160,11 @@ export type StepLog = {
   agentWork?: { pages: string[] }
   /** A turn of no typed prompt shown as its own (8.2): `REPORT · Fix wave · from turn 1`, where a typed one reads `TURN n`. */
   label?: string
+  /**
+   * Every engine turn of the typed turn, oldest first: its own and the report turns that carried it on (#132). Its
+   * narration's flow stamps are its first engine turn's. Absent in a log kept before this: `turn` alone stands.
+   */
+  engineTurns?: string[]
 }
 
 /** A failure nothing fixed by the end of its turn: its `still failing` row above the receipt (spec E.5). */

@@ -32,7 +32,8 @@ export type RecordParts = {
  */
 export function recordOf(parts: RecordParts): TurnRecord {
   const { log, work } = parts
-  const turns = [...new Set(parts.receipts.map(r => r.turn).filter((t): t is string => t !== null))]
+  // Its engine turns from its receipts and from its log: a report turn's receipt names only the last (#132).
+  const turns = [...new Set([...(log.engineTurns ?? []), ...parts.receipts.map(r => r.turn).filter((t): t is string => t !== null)])]
   // The agents' own steps are kept with the turn's roster, their details with the turn's (they trim together).
   const roster = parts.roster.map(a => (a.log === undefined ? a : { ...a, log: a.log.map(short) }))
   const ids = new Set([...log.steps, ...roster.flatMap(a => a.log ?? [])].map(s => s.id))
