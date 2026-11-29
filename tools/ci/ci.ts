@@ -798,7 +798,7 @@ if (import.meta.main) {
     const repo = argOf('--repo')
 
     if (repo === undefined || !/^[\w.-]+\/[\w.-]+$/.test(repo))
-      throw new Error('usage: ci.ts labels --repo <owner/name> --pr <n> [--assign] | labels-sync --repo <owner/name>')
+      throw new Error('usage: ci.ts labels --repo <owner/name> (--pr <n> [--assign] | --all) | labels-sync --repo <owner/name>')
     const config = labelConfigOf()
 
     if (cmd === 'labels-sync') {
@@ -822,32 +822,41 @@ if (import.meta.main) {
       )
     } else {
       const pr = argOf('--pr')
+      const isAll = args.includes('--all')
 
-      if (pr === undefined || !/^\d+$/.test(pr)) throw new Error('usage: ci.ts labels --repo <owner/name> --pr <n> [--assign]')
-      const got = ghJson(['api', `repos/${repo}/pulls/${pr}`])
-      const filesRaw = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr}/files?per_page=100`])
-      const files = (Array.isArray(filesRaw) ? filesRaw.flat() : []).map(f => ({
-        path: text(field(f, 'filename')),
-        additions: Number(field(f, 'additions') ?? 0),
-        deletions: Number(field(f, 'deletions') ?? 0)
-      }))
-      const labelsRaw = field(got, 'labels')
-      const has = Array.isArray(labelsRaw) ? labelsRaw.map(l => text(field(l, 'name'))) : []
-      const wanted = labelsFor({ title: await titleOf(text(field(got, 'title'))), body: text(field(got, 'body')), files }, config)
-      const change = labelChange(has, wanted, config)
+      if (!isAll && (pr === undefined || !/^\d+$/.test(pr))) throw new Error('usage: ci.ts labels --repo <owner/name> (--pr <n> [--assign] | --all)')
+      // Every open pull request (the label set changed), or the one an event names.
+      const open = isAll ? ghJson(['api', '--paginate', '--slurp', `repos/${repo}/pulls?state=open&per_page=100`]) : undefined
+      const numbers = isAll ? (Array.isArray(open) ? open.flat() : []).map(p => String(field(p, 'number'))) : [pr ?? '']
 
-      if (change.add.length > 0) gh(['api', '--method', 'POST', `repos/${repo}/issues/${pr}/labels`, '--input', '-'], JSON.stringify({ labels: change.add }))
-      for (const name of change.remove) gh(['api', '--method', 'DELETE', `repos/${repo}/issues/${pr}/labels/${encodeURIComponent(name)}`])
-      console.log(
-        `#${pr}: ${wanted.join(', ') || 'no labels'}${change.add.length > 0 ? `; added ${change.add.join(', ')}` : ''}${change.remove.length > 0 ? `; removed ${change.remove.join(', ')}` : ''}`
-      )
+      for (const n of numbers) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- one pull request after another, each with its own few calls
+        const got = ghJson(['api', `repos/${repo}/pulls/${n}`])
+        const filesRaw = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${n}/files?per_page=100`])
+        const files = (Array.isArray(filesRaw) ? filesRaw.flat() : []).map(f => ({
+          path: text(field(f, 'filename')),
+          additions: Number(field(f, 'additions') ?? 0),
+          deletions: Number(field(f, 'deletions') ?? 0)
+        }))
+        const labelsRaw = field(got, 'labels')
+        const has = Array.isArray(labelsRaw) ? labelsRaw.map(l => text(field(l, 'name'))) : []
+        // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+        const wanted = labelsFor({ title: await titleOf(text(field(got, 'title'))), files }, config)
+        const change = labelChange(has, wanted, config)
 
-      // The author, assigned once, when the pull request opens; never a bot.
-      const author = field(got, 'user')
+        if (change.add.length > 0) gh(['api', '--method', 'POST', `repos/${repo}/issues/${n}/labels`, '--input', '-'], JSON.stringify({ labels: change.add }))
+        for (const name of change.remove) gh(['api', '--method', 'DELETE', `repos/${repo}/issues/${n}/labels/${encodeURIComponent(name)}`])
+        console.log(
+          `#${n}: ${wanted.join(', ') || 'no labels'}${change.add.length > 0 ? `; added ${change.add.join(', ')}` : ''}${change.remove.length > 0 ? `; removed ${change.remove.join(', ')}` : ''}`
+        )
 
-      if (args.includes('--assign') && text(field(author, 'type')) === 'User') {
-        gh(['api', '--method', 'POST', `repos/${repo}/issues/${pr}/assignees`, '--input', '-'], JSON.stringify({ assignees: [text(field(author, 'login'))] }))
-        console.log(`#${pr}: assigned to ${text(field(author, 'login'))}`)
+        // The author, assigned once, when the pull request opens; never a bot.
+        const author = field(got, 'user')
+
+        if (!isAll && args.includes('--assign') && text(field(author, 'type')) === 'User') {
+          gh(['api', '--method', 'POST', `repos/${repo}/issues/${n}/assignees`, '--input', '-'], JSON.stringify({ assignees: [text(field(author, 'login'))] }))
+          console.log(`#${n}: assigned to ${text(field(author, 'login'))}`)
+        }
       }
     }
   } else if (cmd === 'markers') {

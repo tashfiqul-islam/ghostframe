@@ -1,16 +1,16 @@
-// The PR labeller (docs/development/ci.md, "Labels"): the labels a pull request should carry, worked out from its title,
-// its body and its files, and the change from the labels it has. The label set is `.github/labels.yml`; the title is
-// read by commitlint's own parser and config (tools/commitlint.config.ts), the files by CI's map (map.ts) in the
-// comment's words (comment.ts), so none of them is written twice. The labeller adds and removes only the labels the
-// file lists: any other label, set by hand or by a bot, is never touched.
+// The PR labeller (docs/development/ci.md, "Labels"): the labels a pull request should carry, at most four (its type,
+// scope and size, and a risk label only when one applies), worked out from its title and its files, and the change from
+// the labels it has. The label set is `.github/labels.yml`; the title is read by commitlint's own parser and config
+// (tools/commitlint.config.ts), the files by CI's map (map.ts) for what needs a maintainer, so neither is written twice.
+// The labeller adds and removes only the labels of the file's groups and of its retired ones: any other label, set by
+// hand or by a bot, is never touched.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import load from '@commitlint/load'
 import { parse } from '@commitlint/parse'
 
-import { areaWords } from './comment'
-import { AREAS, planOf } from './map'
+import { planOf } from './map'
 
 /** One label, as the file and GitHub's API spell it. */
 export type Label = { name: string; color: string; description: string }
@@ -18,12 +18,14 @@ export type Label = { name: string; color: string; description: string }
 /** A group of labels: the prefixes that mark a label as the group's, and its labels. */
 export type Group = { prefixes: string[]; labels: Label[] }
 
-export const GROUP_IDS = ['type', 'scope', 'area', 'size', 'risk'] as const
+export const GROUP_IDS = ['type', 'scope', 'size', 'risk'] as const
 export type GroupId = (typeof GROUP_IDS)[number]
 
 /** `.github/labels.yml`, read and checked. */
 export type LabelConfig = {
   groups: Record<GroupId, Group>
+  /** The prefixes of groups that are gone: their labels are deleted and taken off. */
+  retired: string[]
   size: { thresholds: { label: string; below?: number }[]; exclude: string[] }
   maintainer: { areas: string[]; paths: string[] }
 }
@@ -32,7 +34,7 @@ export type LabelConfig = {
 export type Title = { type: string | null; scope: string | null; isBreaking: boolean }
 
 /** What the labeller reads of a pull request. */
-export type PullRequest = { title: Title; body: string; files: { path: string; additions: number; deletions: number }[] }
+export type PullRequest = { title: Title; files: { path: string; additions: number; deletions: number }[] }
 
 const REPO = join(import.meta.dirname, '..', '..')
 
@@ -86,11 +88,14 @@ export function labelConfigOf(text: string = readFileSync(join(REPO, '.github', 
 
     return { prefixes: stringsOf(g['prefixes'], `${id}.prefixes`), labels }
   }
-  const groups: Record<GroupId, Group> = { type: groupOf('type'), scope: groupOf('scope'), area: groupOf('area'), size: groupOf('size'), risk: groupOf('risk') }
+  const groups: Record<GroupId, Group> = { type: groupOf('type'), scope: groupOf('scope'), size: groupOf('size'), risk: groupOf('risk') }
   const size = raw['size']
   const maintainer = raw['maintainer']
+  const retired = raw['retired']
 
-  if (!isRecord(size) || !Array.isArray(size['thresholds']) || !isRecord(maintainer)) throw new Error('labels.yml: size or maintainer is missing')
+  if (!isRecord(size) || !Array.isArray(size['thresholds']) || !isRecord(maintainer) || !isRecord(retired)) {
+    throw new Error('labels.yml: size, maintainer or retired is missing')
+  }
   const thresholds = size['thresholds'].map((t: unknown) => {
     const label = isRecord(t) ? t['label'] : undefined
     const below = isRecord(t) ? t['below'] : undefined
@@ -103,6 +108,7 @@ export function labelConfigOf(text: string = readFileSync(join(REPO, '.github', 
 
   return {
     groups,
+    retired: stringsOf(retired['prefixes'], 'retired.prefixes'),
     size: { thresholds, exclude: stringsOf(size['exclude'], 'size.exclude') },
     maintainer: { areas: stringsOf(maintainer['areas'], 'maintainer.areas'), paths: stringsOf(maintainer['paths'], 'maintainer.paths') }
   }
@@ -132,18 +138,6 @@ export async function commitlintEnums(): Promise<{ types: string[]; scopes: stri
 }
 
 /**
- * The door a body's Merge Danger section names: `**Door:** one-way` or `two-way`, in that section only.
- * @param body the pull request's body
- * @returns the door, or undefined when the section or its door is missing
- */
-export function doorOf(body: string): 'one-way' | 'two-way' | undefined {
-  const section = /^##\s*Merge Danger\s*$([\s\S]*?)(?=^##\s|$(?![\s\S]))/m.exec(body)?.[1] ?? ''
-  const door = /\*\*Door:\*\*\s*(one-way|two-way)\b/i.exec(section)?.[1]?.toLowerCase()
-
-  return door === 'one-way' || door === 'two-way' ? door : undefined
-}
-
-/**
  * The lines a pull request changes, its excluded files (lockfiles, generated files) left out.
  * @param pr the pull request's files
  * @param exclude the globs left out
@@ -156,7 +150,7 @@ export function linesOf(pr: Pick<PullRequest, 'files'>, exclude: readonly string
 }
 
 /**
- * The labels a pull request should carry, from its title, body and files.
+ * The labels a pull request should carry, from its title and files: its type, scope and size, and its risk labels.
  * @param pr the pull request
  * @param config the label set
  * @returns the labels, by name
@@ -168,24 +162,23 @@ export function labelsFor(pr: PullRequest, config: LabelConfig): string[] {
   const size = config.size.thresholds.find(t => t.below === undefined || lines < t.below)?.label
   const paths = config.maintainer.paths.map(p => new Bun.Glob(p))
   const isMaintainers = plan.areas.some(a => config.maintainer.areas.includes(a)) || pr.files.some(f => paths.some(g => g.match(f.path)))
-  const door = doorOf(pr.body)
+  // One scope label: the title's first scope, so a scope list (`a,b`) never adds more.
+  const scope = pr.title.scope?.split(/[,/]/)[0]?.trim()
   const wanted = [
     ...(pr.title.type === null ? [] : [`type: ${pr.title.type}`]),
-    ...(pr.title.scope === null ? [] : pr.title.scope.split(/[,/]/).map(s => `scope: ${s.trim()}`)),
-    ...areaWords(plan.areas.filter(a => a !== 'all' || plan.files.some(f => f.rule !== 'unclassified'))).map(w => `area: ${w}`),
+    ...(scope === undefined || scope === '' ? [] : [`scope: ${scope}`]),
     ...(size === undefined ? [] : [size]),
     ...(pr.title.isBreaking ? ['breaking'] : []),
-    ...(door === undefined ? [] : [`door: ${door}`]),
     ...(isMaintainers ? ['needs: maintainer'] : [])
   ]
 
-  // A label the file does not list (a scope commitlint refuses, an area with no label) is left off, not made up.
+  // A label the file does not list (a scope commitlint refuses) is left off, not made up.
   return [...new Set(wanted)].filter(l => known.has(l))
 }
 
 /**
- * The change from the labels a pull request has to the ones it should: only labels the file lists are added or
- * removed, so a label set by hand or by a bot stays.
+ * The change from the labels a pull request has to the ones it should: only labels the file lists, or of a retired
+ * group, are added or removed, so a label set by hand or by a bot stays.
  * @param has the labels it has
  * @param wanted the labels it should carry (`labelsFor`)
  * @param config the label set
@@ -194,11 +187,14 @@ export function labelsFor(pr: PullRequest, config: LabelConfig): string[] {
 export function labelChange(has: readonly string[], wanted: readonly string[], config: LabelConfig): { add: string[]; remove: string[] } {
   const managed = new Set(GROUP_IDS.flatMap(id => config.groups[id].labels.map(l => l.name)))
 
-  return { add: wanted.filter(l => !has.includes(l)), remove: has.filter(l => managed.has(l) && !wanted.includes(l)) }
+  const isRetired = (l: string): boolean => config.retired.some(p => l.startsWith(p))
+
+  return { add: wanted.filter(l => !has.includes(l)), remove: has.filter(l => (managed.has(l) || isRetired(l)) && !wanted.includes(l)) }
 }
 
-/** Whether a label belongs to a managed group: one the file lists, or one with a group's prefix. */
+/** Whether a label belongs to a managed group (one the file lists, or one with a group's prefix) or a retired one. */
 const isGroups = (name: string, config: LabelConfig): boolean =>
+  config.retired.some(p => name.startsWith(p)) ||
   GROUP_IDS.some(id => config.groups[id].labels.some(l => l.name === name) || config.groups[id].prefixes.some(p => name.startsWith(p)))
 
 /**
@@ -224,8 +220,8 @@ export function labelSync(repo: readonly Label[], config: LabelConfig): { create
 }
 
 /**
- * What `ci.ts --check` holds the file to: every type and scope commitlint allows has its label and no other, every area
- * the map sorts files into has its label, and each group's labels carry its prefix.
+ * What `ci.ts --check` holds the file to: every type and scope commitlint allows has its label and no other, each
+ * group's labels carry its prefix, and each size threshold names a size label.
  * @param config the label set
  * @returns each problem, empty when there are none
  */
@@ -240,6 +236,11 @@ export async function labelProblems(config: LabelConfig): Promise<string[]> {
           .map(l => `labels.yml: ${l.name} lacks its group's prefix`)
   )
   const thresholds = config.size.thresholds.filter(t => !namesOf('size').includes(t.label)).map(t => `labels.yml: the size threshold ${t.label} has no label`)
+  const revived = GROUP_IDS.flatMap(id =>
+    namesOf(id)
+      .filter(n => config.retired.some(p => n.startsWith(p)))
+      .map(n => `labels.yml: ${n} is in a retired group`)
+  )
 
   return [
     ...sameLabels(
@@ -252,70 +253,66 @@ export async function labelProblems(config: LabelConfig): Promise<string[]> {
       namesOf('scope'),
       scopes.map(s => `scope: ${s}`)
     ),
-    ...sameLabels(
-      'area',
-      namesOf('area'),
-      areaWords(AREAS).map(w => `area: ${w}`)
-    ),
     ...prefixed,
-    ...thresholds
+    ...thresholds,
+    ...revived
   ]
 }
 
 /** A self-test's files, each changing `lines` lines. */
 const files = (paths: string[], lines = 1) => paths.map(path => ({ path, additions: lines, deletions: 0 }))
-/** A self-test's body with a Merge Danger section naming its door. */
-const body = (door: string) => `## Summary\n\nx\n\n## Merge Danger\n\n**Door:** ${door}\n\n**Blast Radius:** y\n`
 
 /** The module's own checks, run by `bun tools/ci/ci.ts --self-test`. */
 export async function selfTest(eq: (a: unknown, b: unknown, what: string) => void): Promise<void> {
   const config = labelConfigOf()
 
-  eq(await labelProblems(config), [], 'labels: the file matches commitlint and the map')
+  eq(await labelProblems(config), [], 'labels: the file matches commitlint')
   eq(await titleOf('feat(cockpit)!: a new pane'), { type: 'feat', scope: 'cockpit', isBreaking: true }, 'title: type, scope and "!"')
   eq(await titleOf('docs: words'), { type: 'docs', scope: null, isBreaking: false }, 'title: no scope')
 
-  const feat = labelsFor(
-    { title: { type: 'feat', scope: 'cockpit', isBreaking: false }, body: body('two-way'), files: files(['hooks/cockpit/pane.tsx'], 60) },
-    config
-  )
-  eq(feat, ['type: feat', 'scope: cockpit', 'area: performance', 'area: plugin', 'size: M', 'door: two-way'], 'labels: a feat in cockpit')
+  const feat = labelsFor({ title: { type: 'feat', scope: 'cockpit', isBreaking: false }, files: files(['hooks/cockpit/pane.tsx'], 60) }, config)
+  eq(feat, ['type: feat', 'scope: cockpit', 'size: M'], 'labels: a feat in cockpit, no risk')
 
-  const docs = labelsFor({ title: { type: 'docs', scope: 'docs', isBreaking: false }, body: '', files: files(['docs/guide/configuration.md'], 3) }, config)
-  eq(docs, ['type: docs', 'scope: docs', 'area: docs', 'size: XS'], 'labels: docs only, no door without a Merge Danger section')
+  const docs = labelsFor({ title: { type: 'docs', scope: 'docs', isBreaking: false }, files: files(['docs/guide/configuration.md'], 3) }, config)
+  eq(docs, ['type: docs', 'scope: docs', 'size: XS'], 'labels: docs only')
 
-  const workflow = labelsFor(
-    { title: { type: 'ci', scope: 'ci', isBreaking: false }, body: body('one-way'), files: files(['.github/workflows/canary.yml'], 20) },
-    config
-  )
+  const workflow = labelsFor({ title: { type: 'ci', scope: 'ci', isBreaking: false }, files: files(['.github/workflows/canary.yml'], 20) }, config)
+  eq(workflow, ['type: ci', 'scope: ci', 'size: S', 'needs: maintainer'], 'labels: a workflow change, one risk label')
+
+  const breaking = labelsFor({ title: { type: 'fix', scope: null, isBreaking: true }, files: files(['hooks/shared/held.ts'], 600) }, config)
+  eq(breaking, ['type: fix', 'size: XL', 'breaking'], 'labels: "!" is breaking; 600 lines is XL; no scope, no scope label')
+
+  const both = labelsFor({ title: { type: 'feat', scope: 'ci,docs', isBreaking: true }, files: files(['.github/workflows/ci.yml', 'docs/a.md'], 5) }, config)
+  eq(both, ['type: feat', 'scope: ci', 'size: S', 'breaking', 'needs: maintainer'], 'labels: both risks, the one case of five; one scope from a list')
   eq(
-    workflow.includes('area: workflows') && workflow.includes('needs: maintainer') && workflow.includes('door: one-way') && workflow.includes('size: S'),
+    [feat, docs, workflow, breaking].every(l => l.length <= 4),
     true,
-    'labels: a workflow change needs a maintainer'
+    'labels: at most four but for both risks'
   )
-
-  const breaking = labelsFor({ title: { type: 'fix', scope: null, isBreaking: true }, body: '', files: files(['hooks/shared/held.ts'], 600) }, config)
-  eq([breaking.includes('breaking'), breaking.includes('size: XL')], [true, true], 'labels: "!" is breaking; 600 lines is XL')
 
   eq(linesOf({ files: [...files(['tools/bun.lock'], 900), ...files(['tools/ci/ci.ts'], 4)] }, config.size.exclude), 4, 'size: a lockfile is not counted')
-  eq(doorOf('**Door:** one-way\n\n## Merge Danger\n\n**Door:** two-way'), 'two-way', 'door: read only in its section')
-  eq(doorOf('## Summary\n\n**Door:** one-way'), undefined, 'door: none outside Merge Danger')
   eq(
-    labelChange(['type: fix', 'size: S', 'needs-spec', 'autorelease: pending', 'dependencies'], ['type: feat', 'size: S'], config),
-    { add: ['type: feat'], remove: ['type: fix'] },
-    'change: managed labels only; hand-set and bot labels stay'
+    labelChange(
+      ['type: fix', 'size: S', 'area: docs', 'door: two-way', 'needs-spec', 'autorelease: pending', 'dependencies'],
+      ['type: feat', 'size: S'],
+      config
+    ),
+    { add: ['type: feat'], remove: ['type: fix', 'area: docs', 'door: two-way'] },
+    'change: managed and retired labels only; hand-set and bot labels stay'
   )
   eq(
     labelSync(
       [
         { name: 'type: feat', color: '000000', description: 'old' },
         { name: 'type: gone', color: '000000', description: '' },
+        { name: 'area: plugin', color: '0e6027', description: '' },
+        { name: 'door: one-way', color: 'd93f0b', description: '' },
         { name: 'needs-spec', color: '000000', description: '' },
         { name: 'bug', color: 'd73a4a', description: '' }
       ],
       config
     ).remove,
-    ['type: gone'],
-    "sync: deletes only a managed group's label the file no longer lists"
+    ['type: gone', 'area: plugin', 'door: one-way'],
+    "sync: deletes a managed group's label the file no longer lists, and every retired group's"
   )
 }

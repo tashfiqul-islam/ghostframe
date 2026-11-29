@@ -1,11 +1,12 @@
 # Every label the PR labeller manages (tools/ci/labels.ts, docs/development/ci.md "Labels"): its name, colour and
-# description, by group, one colour family per group. LABELS syncs the repo's labels to this file on each push to main
-# that changes it: it creates and updates them, and deletes only a label of a managed group (by its prefix) that is no
-# longer here. Labels in no group (GitHub's defaults, the hand-set needs-spec, ready, agent-feedback and perf-accepted,
-# the bots' dependencies and autorelease: *) are never touched.
+# description, by group, one colour family per group. A pull request carries at most four: its type, its scope, its
+# size and, only when one applies, a risk label (both risk labels in the one case where both apply). LABELS syncs the
+# repo's labels to this file on each push to main that changes it: it creates and updates them, deletes a label of a
+# managed or retired group (by its prefix) that is no longer here, and labels every open pull request again. Labels in
+# no group (GitHub's defaults, the hand-set needs-spec, ready, agent-feedback and perf-accepted, the bots' dependencies
+# and autorelease: *) are never touched.
 #
-# `ci.ts --check` holds the type and scope labels to the commitlint config's lists, and the area labels to the areas
-# tools/ci/map.ts sorts files into, in the words the PR comment uses: add one there and here together.
+# `ci.ts --check` holds the type and scope labels to the commitlint config's lists: add one there and here together.
 
 groups:
   type:
@@ -41,23 +42,6 @@ groups:
       - { name: 'scope: cockpit', color: 'c5a3f5', description: 'Cockpit, the pane and the transcript' }
       - { name: 'scope: statusline', color: 'd8c6fb', description: 'The status line' }
 
-  area:
-    # From the files changed, sorted by tools/ci/map.ts as CI sorts them.
-    prefixes: ['area: ']
-    labels:
-      - { name: 'area: plugin', color: '0e6027', description: 'The plugin runtime' }
-      - { name: 'area: status line', color: '116329', description: 'The status line' }
-      - { name: 'area: tests', color: '1a7f37', description: 'Tests' }
-      - { name: 'area: performance', color: '22863a', description: 'A measured path or the benchmarks' }
-      - { name: 'area: tools', color: '2da44e', description: 'Developer tools' }
-      - { name: 'area: website', color: '3fb950', description: 'The website' }
-      - { name: 'area: docs', color: '4ac26b', description: 'Documentation' }
-      - { name: 'area: README', color: '56d364', description: 'The README and its art' }
-      - { name: 'area: settings', color: '6fdd8b', description: 'Repo settings: rulesets, code owners, issue forms, labels' }
-      - { name: 'area: workflows', color: '7ee2a8', description: 'GitHub workflows' }
-      - { name: 'area: nightly benchmarks', color: '9be9a8', description: 'The nightly benchmarks workflow' }
-      - { name: 'area: shared setup', color: 'aceebb', description: 'A file every job uses: everything runs' }
-
   size:
     # From the lines changed (added and removed), generated files and lockfiles left out.
     prefixes: ['size: ']
@@ -69,13 +53,17 @@ groups:
       - { name: 'size: XL', color: '6e7781', description: '500 lines changed or more' }
 
   risk:
-    # breaking from a "!" in the title; the door from the body's Merge Danger section; needs: maintainer from what it touches.
-    prefixes: ['door: ', 'needs: ']
+    # At most one of these, and only when it applies: breaking from a "!" in the title, needs: maintainer from what it
+    # touches. A pull request that is both carries both.
+    prefixes: ['needs: ']
     labels:
       - { name: 'breaking', color: 'b60205', description: 'A breaking change: "!" in the title' }
-      - { name: 'door: one-way', color: 'd93f0b', description: 'Hard to walk back, by its Merge Danger' }
-      - { name: 'door: two-way', color: 'f9d0c4', description: 'Cheap to walk back, by its Merge Danger' }
       - { name: 'needs: maintainer', color: 'e99695', description: 'Touches visuals, security, releases, workflows, rulesets or agent settings' }
+
+# Groups that are gone: the sync deletes their labels from the repo and the labeller takes them off pull requests.
+# The areas a change touches are CI's own (tools/ci/map.ts), and the PR comment already says what changed.
+retired:
+  prefixes: ['area: ', 'door: ']
 
 # The size labels' thresholds: the first whose `below` the lines changed are under; the last has none.
 size:
