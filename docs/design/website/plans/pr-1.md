@@ -29,7 +29,9 @@ checkout, `D:\Projects\ghostframe\docs\design\website\reference\` (read, never c
 - Motion: `transform` and `opacity` only; `cubic-bezier(.2,.8,.2,1)` for responses, `cubic-bezier(.16,1,.3,1)` for
   weight; never `ease-in` or `transition: all`; nothing animates on a keyboard action; hover only inside
   `@media (hover: hover) and (pointer: fine)`; presses scale 0.97 in 140 ms.
-- Under reduced motion and with `data-motion="off"`: no slide, no decode, no dock transition, no loop; states still change.
+- Under reduced motion: no slide, no decode, no dock transition, no loop; states still change. With `data-motion="off"`
+  (HANDOFF section 10.4, the Task 5 ruling): every loop stops and the boot is skipped; slides and the dock transition
+  still move (the label decode stops too, as built).
 - Gold only for: the eyes, the primary button, focus rings, the frame's corners, the prompt mark (and the nav frame's
   corners and the progress line, which are frame corners and the frame's instrument).
 - Focus ring `outline: 2px solid var(--gold); outline-offset: 3px` on `:focus-visible`, never removed.

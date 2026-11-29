@@ -121,7 +121,7 @@ Commits and pull request titles follow [Conventional Commits](https://www.conven
 | `refactor`, `test`, `build` | Code users don't see      | Internal         |
 | `chore`, `ci`, `style`      | Upkeep                    | Not shown        |
 
-Scopes: `cockpit`, `statusline`, `hooks`, `tests`, `docs`, `release`, `tooling`, `ci`, `actions`, `deps`, `theme`.
+Scopes: `cockpit`, `statusline`, `site`, `hooks`, `tests`, `docs`, `release`, `tooling`, `ci`, `actions`, `deps`, `theme`.
 
 `main` takes squash merges only, so a pull request's title becomes its commit and its changelog line: write it for a
 user. The pull request template has the checklist.
