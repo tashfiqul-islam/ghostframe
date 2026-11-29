@@ -102,34 +102,38 @@ budget drift issue does the same.
 
 ## Labels
 
-Every pull request is labelled from its title, its body and its files by LABELS
-([`labels.yml`](../../.github/workflows/labels.yml), the logic in [`tools/ci/labels.ts`](../../tools/ci/labels.ts)).
+Every pull request is labelled from its title and its files by LABELS
+([`labels.yml`](../../.github/workflows/labels.yml), the logic in [`tools/ci/labels.ts`](../../tools/ci/labels.ts)),
+with at most four labels, each answering a different question:
+
+| Group          | Labels                                                    | Answers                              | From                                                                                                                                     |
+| -------------- | --------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| type (blue)    | `type: feat`, `type: fix`, … one per commitlint type      | what kind of change                  | the title's type, read by commitlint's own parser and config                                                                             |
+| scope (purple) | `scope: cockpit`, `scope: ci`, … one per commitlint scope | where                                | the title's scope (the first, when it names several)                                                                                     |
+| size (grey)    | `size: XS` to `size: XL`                                  | how big                              | the lines added and removed, lockfiles and generated files left out; under 10, 50, 200 and 500                                           |
+| risk (red)     | `breaking`, `needs: maintainer`                           | what to watch, only when one applies | a `!` in the title; a change to visuals, security, releases, workflows, rulesets or agent settings (the areas and paths are in the file) |
+
+A pull request that is both breaking and needs a maintainer carries both risk labels: the one case of five. The areas a
+change touches stay CI's own (`map.ts`) and the PR comment already says what changed, so no label repeats them.
+
 The label set is one file, [`.github/labels.yml`](../../.github/labels.yml): each label's name, colour and description,
-in five groups, one colour family each.
+one colour family per group. The labeller adds and removes only the labels of its groups, and those of a retired group
+(`area: `, `door: `), so a label set by hand (`needs-spec`, `ready`, `agent-feedback`, `perf-accepted`) or by a bot
+(`dependencies`, `autorelease: *`) stays. It runs when a pull request is opened, edited, reopened, pushed to or marked
+ready, and assigns the author when it opens, never a bot.
 
-| Group          | Labels                                                            | From                                                                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| type (blue)    | `type: feat`, `type: fix`, … one per commitlint type              | the title's conventional-commit type, read by commitlint's own parser and config                                                                                                         |
-| scope (purple) | `scope: cockpit`, `scope: ci`, … one per commitlint scope         | the title's scope; a scope list (`a,b`) gives each                                                                                                                                       |
-| area (green)   | `area: plugin`, `area: performance`, `area: workflows`, …         | the files changed, sorted by [`map.ts`](../../tools/ci/map.ts) as CI sorts them, in the PR comment's words                                                                               |
-| size (grey)    | `size: XS` to `size: XL`                                          | the lines added and removed, lockfiles and generated files left out; the thresholds are in the file (under 10, 50, 200, 500)                                                             |
-| risk (red)     | `breaking`, `door: one-way`, `door: two-way`, `needs: maintainer` | a `!` in the title; the body's Merge Danger section's `**Door:**`; any change to visuals, security, releases, workflows, rulesets or agent settings (the file lists the areas and paths) |
-
-The labeller adds and removes only the labels the file lists, so a label set by hand (`needs-spec`, `ready`,
-`agent-feedback`, `perf-accepted`) or by a bot (`dependencies`, `autorelease: *`) stays. It runs when a pull request is
-opened, edited, reopened, pushed to or marked ready, and assigns the author when it opens, never a bot.
-
-A push to main that changes `.github/labels.yml` syncs the repo's labels to it: each listed label created or updated,
-and a label of a managed group (by its prefix, such as `type: `) the file no longer lists deleted. GitHub's default
-labels and the hand-set and bot labels belong to no group and are never touched. `bun tools/ci/ci.ts --check` holds the
-file to the commitlint config's types and scopes and to the map's areas, so a new type, scope or area fails the check
-until it has its label.
+A push to main that changes `.github/labels.yml` syncs the repo's labels to it: each listed label created or updated, a
+label of a managed group (by its prefix, such as `type: `) the file no longer lists deleted, and every label of a
+retired group deleted. It then labels every open pull request again, so none keeps a label the file dropped. GitHub's
+default labels and the hand-set and bot labels belong to no group and are never touched. `bun tools/ci/ci.ts --check`
+holds the file to the commitlint config's types and scopes, so a new type or scope fails the check until it has its
+label.
 
 Both jobs post as ghostframe-ci, with a token for this repo alone: Pull requests and Issues for the labeller (a pull
-request's labels and assignees), Issues for the sync (the repo's labels). Without the app they do nothing. The labeller
-runs on `pull_request_target`, so it starts on title and body edits, pushes and drafts made ready alike, and runs main's
-workflow and main's code: it checks out main's tools and never the pull request's head, and reads the pull request from
-the API, so the token never meets code the pull request wrote.
+request's labels and assignees) and for the sync (the repo's labels, and every open pull request's). Without the app
+they do nothing. The labeller runs on `pull_request_target`, so it starts on title edits, pushes and drafts made ready
+alike, and runs main's workflow and main's code: it checks out main's tools and never the pull request's head, and
+reads the pull request from the API, so the token never meets code the pull request wrote.
 
 ## Reading a failure
 

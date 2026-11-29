@@ -110,7 +110,8 @@ jobs:
       - name: Install Bun and tools
         uses: $/.github/actions/setup
 
-      # This repo alone, with the one permission the sync uses: the repo's labels are Issues.
+      # This repo alone, with the two permissions the sync uses: the repo's labels (Issues), and every open pull
+      # request's labels, labelled again against the new set (Pull requests).
       - name: Mint the CI token
         id: ci
         if: vars.GHOSTFRAME_CI_CLIENT_ID != '' && env.HAS_CI_KEY == 'true'
@@ -120,6 +121,7 @@ jobs:
           private-key: ${{ secrets.GHOSTFRAME_CI_PRIVATE_KEY }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: write
           permission-issues: write
 
       - name: Sync the labels
@@ -128,3 +130,11 @@ jobs:
           GH_TOKEN: ${{ steps.ci.outputs.token }}
           REPO: ${{ github.repository }}
         run: bun tools/ci/ci.ts labels-sync --repo "$REPO"
+
+      # Every open pull request against the set as it is now, so none keeps a label the file dropped.
+      - name: Relabel open PRs
+        if: steps.ci.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.ci.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: bun tools/ci/ci.ts labels --repo "$REPO" --all
