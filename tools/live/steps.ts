@@ -686,11 +686,12 @@ function flood(id: string, width: number, stepId: string): Suite {
 
       if (table.length === 0) step.note('1. the table', 'Claude wrote no table this time')
       else {
-        const head = left.find(r => /#\s+Command/.test(r)) ?? ''
+        // Claude names the number column as it likes (`#`, `Run`, `Step`): the layout is checked, never its words.
+        const head = left.find(r => /\S\s+Command\b/.test(r)) ?? ''
 
         step.expect(
-          '1. the table: `#` right-aligned in its own width, 3 cells before Command; no `1ls`',
-          /# {3}Command/.test(head) && !table.some(r => /\dls \//.test(r)) && table.every(r => /\d {3}ls \//.test(r)),
+          '1. the table: the number column right-aligned in its own width, 3 cells before Command; no `1ls`',
+          /\S {3}Command\b/.test(head) && !table.some(r => /\dls \//.test(r)) && table.every(r => /\d {3}ls \//.test(r)),
           quote([head, ...table], 3)
         )
       }
