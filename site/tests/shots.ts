@@ -1,0 +1,289 @@
+// Screenshots of every state PR 1 built, each beside the same frame of its artboard, for the design review.
+// Usage, after `mise run build`: bun tests/shots.ts [outDir]. It builds nothing: it serves dist/ with tests/serve.ts on a
+// free port (never 4400, the browser tests' port), drives Chrome, and writes <state>-<width>-site.png and
+// <state>-<width>-ref.png. The reference pages are read from the owner's main checkout (GF_REFERENCE overrides it).
+import { existsSync, mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { chromium, type Browser, type Page } from '@playwright/test'
+
+const site = join(import.meta.dir, '..')
+const outDir = resolve(site, Bun.argv[2] ?? '../.superpowers/sdd/pr-1/shots/final')
+const referenceDir = Bun.env['GF_REFERENCE'] ?? 'D:/Projects/ghostframe/docs/design/website/reference'
+if (!existsSync(join(referenceDir, 'Nav.html'))) throw new Error(`no reference pages in ${referenceDir}: set GF_REFERENCE`)
+if (!existsSync(join(site, 'dist', 'index.html'))) throw new Error('no dist/index.html: run `mise run build` first')
+
+interface Clip {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** One side of a pair: the page, its window, and what to do before the shot; `act` returns the crop in window pixels. */
+interface Side {
+  url: string
+  width: number
+  act: (page: Page, clipWidth: number) => Promise<Clip>
+}
+
+interface Pair {
+  state: string
+  width: number
+  site: Side
+  ref: Side
+  /** The site's window as tall as the reference's crop (the menu sheet fills the artboard panel's height). */
+  siteHeightFromRef?: boolean
+}
+
+/** The page box of the first element matching `selector`, in window pixels; fails when it is missing or not drawn. */
+async function box(page: Page, selector: string): Promise<Clip> {
+  const found = await page.evaluate(sel => {
+    const el = document.querySelector(sel)
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return { x: r.x, y: r.y, width: r.width, height: r.height }
+  }, selector)
+  if (!found || found.width === 0 || found.height === 0) throw new Error(`${page.url()}: no drawn ${selector}`)
+  return found
+}
+
+/** Grows the window to the whole page so nothing scrolls and nothing fixed moves; the window keeps its width. */
+async function tall(page: Page): Promise<void> {
+  const width = page.viewportSize()?.width
+  if (width === undefined) throw new Error('the page has no window size')
+  const height = await page.evaluate(() => document.documentElement.scrollHeight)
+  await page.setViewportSize({ width, height })
+  const after = await page.evaluate(() => document.documentElement.scrollHeight)
+  if (after > height) throw new Error(`${page.url()}: the page grew from ${String(height)} to ${String(after)} px when the window did`)
+}
+
+/** Fonts loaded, then time for the script-driven steps the shot's `animations: 'disabled'` cannot finish (decode, rAF). */
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await page.waitForTimeout(600)
+}
+
+const band =
+  (y: number, height: number) =>
+  (_page: Page, clipWidth: number): Promise<Clip> =>
+    Promise.resolve({ x: 0, y, width: clipWidth, height })
+
+const pointerAt =
+  (x: number, y: number, then: Side['act']) =>
+  async (page: Page, clipWidth: number): Promise<Clip> => {
+    await page.mouse.move(x, y)
+    return then(page, clipWidth)
+  }
+
+const scrolledTo =
+  (y: number, then: Side['act']) =>
+  async (page: Page, clipWidth: number): Promise<Clip> => {
+    await page.evaluate(top => window.scrollTo(0, top), y)
+    return then(page, clipWidth)
+  }
+
+/** The band around the first element matching `selector`: 24 px above it, `height` tall. */
+const around =
+  (selector: string, height: number) =>
+  async (page: Page, clipWidth: number): Promise<Clip> => {
+    await tall(page)
+    const b = await box(page, selector)
+    return { x: 0, y: b.y - 24, width: clipWidth, height }
+  }
+
+/** The whole box of `selector` (the window grown first), and with `lightAt` the pointer at that share of `target`. */
+const whole =
+  (selector: string, lightAt?: { target: string; x: number; y: number }) =>
+  async (page: Page, clipWidth: number): Promise<Clip> => {
+    await tall(page)
+    if (lightAt) {
+      const t = await box(page, lightAt.target)
+      await page.mouse.move(t.x + t.width * lightAt.x, t.y + t.height * lightAt.y)
+    }
+    const b = await box(page, selector)
+    return { x: 0, y: b.y, width: clipWidth, height: b.height }
+  }
+
+/** The artboard's 390 menu panel: the outermost 390 px box around the menu bar of the Nav board. */
+async function menuPanel(page: Page): Promise<Clip> {
+  await tall(page)
+  const found = await page.evaluate(() => {
+    let el = document.querySelector('[data-mnav]')
+    while (el?.parentElement && el.parentElement.getBoundingClientRect().width <= 392) el = el.parentElement
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return { x: r.x, y: r.y, width: r.width, height: r.height }
+  })
+  if (!found) throw new Error('the Nav board has no [data-mnav] panel')
+  return found
+}
+
+function pairs(origin: string): Pair[] {
+  const at = (path: string) => `${origin}${path}`
+  const ref = (file: string) => pathToFileURL(join(referenceDir, file)).href
+  const landing1440 = ref('Page-1440-a.html')
+  const landing390 = ref('Page-390-a.html')
+  const list: Pair[] = [
+    // The nav at the top of the landing page, with the column ruler under it at 1440.
+    { state: 'nav-top', width: 1440, site: { url: at('/'), width: 1440, act: band(0, 96) }, ref: { url: landing1440, width: 1440, act: band(0, 96) } },
+    { state: 'nav-top', width: 390, site: { url: at('/'), width: 390, act: band(0, 80) }, ref: { url: landing390, width: 390, act: band(0, 80) } },
+    // The pointer on "02 Status line" (x 372 to 516 in both): the frame moves there and the label decodes once.
+    {
+      state: 'nav-hover',
+      width: 1440,
+      site: { url: at('/'), width: 1440, act: pointerAt(444, 40, band(0, 80)) },
+      ref: { url: landing1440, width: 1440, act: pointerAt(444, 40, band(0, 80)) }
+    },
+    // The frame on the current page: the release notes, against the Nav board's third row (its links sit 20 px lower).
+    {
+      state: 'nav-current',
+      width: 1440,
+      site: { url: at('/releases/'), width: 1440, act: band(0, 80) },
+      ref: { url: ref('Nav.html'), width: 1440, act: band(641, 80) }
+    },
+    // Docked after 200 px of scroll (the landing page here can scroll only 109 px at 900 px tall).
+    {
+      state: 'nav-docked',
+      width: 1440,
+      site: { url: at('/'), width: 1440, act: scrolledTo(200, band(0, 80)) },
+      ref: { url: landing1440, width: 1440, act: scrolledTo(200, band(0, 80)) }
+    },
+    // At 390 no bar docks: the 56 px bar scrolls away. The landing page cannot scroll at 390 yet, so the 404 stands in.
+    {
+      state: 'nav-docked',
+      width: 390,
+      site: { url: at('/does-not-exist/'), width: 390, act: scrolledTo(200, band(0, 80)) },
+      ref: { url: landing390, width: 390, act: scrolledTo(200, band(0, 80)) }
+    },
+    // The 390 menu sheet open on the release notes (the board marks Release notes current), in a window as tall as the
+    // board's panel.
+    {
+      state: 'menu-sheet',
+      width: 390,
+      siteHeightFromRef: true,
+      site: {
+        url: at('/releases/'),
+        width: 390,
+        act: async page => {
+          await page.click('[data-menu-button]')
+          return box(page, 'dialog[open]')
+        }
+      },
+      ref: { url: ref('Nav.html'), width: 1440, act: menuPanel }
+    },
+    // The 404 at rest with the pointer on the frame's centre (searching), then on the ghost (found).
+    {
+      state: 'not-found-searching',
+      width: 1440,
+      site: { url: at('/does-not-exist/'), width: 1440, act: pointerAt(1024, 384, band(0, 900)) },
+      ref: { url: ref('NotFound.html'), width: 1440, act: pointerAt(1024, 384, band(0, 900)) }
+    },
+    {
+      state: 'not-found-found',
+      width: 1440,
+      site: { url: at('/does-not-exist/'), width: 1440, act: pointerAt(1264, 302, band(0, 900)) },
+      ref: { url: ref('NotFound.html'), width: 1440, act: pointerAt(1264, 302, band(0, 900)) }
+    },
+    // No 390 board exists for the 404: the reference is the 1440 board in a 390 window, its left 390 px.
+    {
+      state: 'not-found',
+      width: 390,
+      site: { url: at('/does-not-exist/'), width: 390, act: band(0, 900) },
+      ref: { url: ref('NotFound.html'), width: 390, act: band(0, 900) }
+    }
+  ]
+  // The release notes' joined filter chips: the walking skeleton's page, drawn here for their outline colour, one of the
+  // colours stack.md left unplaced.
+  for (const width of [1440, 390]) {
+    list.push({
+      state: 'release-filters',
+      width,
+      site: { url: at('/releases/'), width, act: around('button[aria-pressed]', 96) },
+      ref: { url: ref(`Releases-${String(width)}.html`), width, act: around('button[aria-pressed]', 96) }
+    })
+  }
+  // The grid and the footer at 1440, 1024 and 390. No board is 1024 wide: its reference is the 1440 board's left 1024 px.
+  for (const width of [1440, 1024, 390]) {
+    const phone = width === 390
+    const refWidth = phone ? 390 : 1440
+    const refLanding = phone ? landing390 : landing1440
+    const refFooter = phone ? ref('Page-390-b.html') : ref('Footer.html')
+    const refFooterBox = phone ? 'section[data-sec]:last-of-type' : 'section[data-sec]'
+    list.push(
+      {
+        state: 'grid-rulers',
+        width,
+        site: { url: at('/'), width, act: band(phone ? 48 : 64, 176) },
+        ref: { url: refLanding, width: refWidth, act: band(phone ? 48 : 64, 176) }
+      },
+      {
+        state: 'title-block',
+        width,
+        site: { url: at('/'), width, act: around('[data-title-block]', 96) },
+        ref: { url: refLanding, width: refWidth, act: around('section[data-sec]', 96) }
+      },
+      {
+        state: 'footer-rest',
+        width,
+        site: { url: at('/'), width, act: whole('footer') },
+        ref: { url: refFooter, width: refWidth, act: whole(refFooterBox) }
+      },
+      {
+        state: 'footer-light',
+        width,
+        site: { url: at('/'), width, act: whole('footer', { target: '[data-wordmark]', x: 0.3, y: 0.5 }) },
+        ref: { url: refFooter, width: refWidth, act: whole(refFooterBox, { target: '[data-wm], .wm', x: 0.3, y: 0.5 }) }
+      }
+    )
+  }
+  return list
+}
+
+async function shoot(browser: Browser, side: Side, clipWidth: number, height: number, file: string): Promise<Clip> {
+  const page = await browser.newPage({ viewport: { width: side.width, height }, reducedMotion: 'no-preference' })
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto(side.url)
+  await settle(page)
+  const clip = await side.act(page, clipWidth)
+  await settle(page)
+  await page.screenshot({ path: file, clip, animations: 'disabled' })
+  await page.close()
+  if (errors.length > 0) throw new Error(`${side.url}: ${errors.join('; ')}`)
+  return clip
+}
+
+async function serverUp(port: number, left: number): Promise<void> {
+  const up = await fetch(`http://localhost:${String(port)}/__health`).then(
+    r => r.ok,
+    () => false
+  )
+  if (up) return
+  if (left === 0) throw new Error('the server did not start within 10 s')
+  await Bun.sleep(100)
+  return serverUp(port, left - 1)
+}
+
+// A free port: the system picks one; 4400 belongs to the browser tests.
+const probe = Bun.serve({ port: 0, fetch: () => new Response() })
+const port = probe.port
+await probe.stop()
+if (port === undefined || port === 4400) throw new Error(`no usable free port (got ${String(port)})`)
+
+mkdirSync(outDir, { recursive: true })
+const server = Bun.spawn(['bun', join(site, 'tests/serve.ts'), join(site, 'dist'), String(port)], { stdout: 'ignore' })
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  await serverUp(port, 100)
+  for (const pair of pairs(`http://localhost:${String(port)}`)) {
+    const name = `${pair.state}-${String(pair.width)}`
+    const refClip = await shoot(browser, pair.ref, pair.width, 900, join(outDir, `${name}-ref.png`))
+    await shoot(browser, pair.site, pair.width, pair.siteHeightFromRef ? refClip.height : 900, join(outDir, `${name}-site.png`))
+    console.log(name)
+  }
+} finally {
+  await browser.close()
+  server.kill()
+}
+console.log(`shots in ${outDir}`)

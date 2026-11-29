@@ -95,6 +95,12 @@ depends = ["build"]
 run = "bun test ./tests/lighthouse.spec.ts"
 sources = ["dist/**/*", "tests/**/*", "package.json", "bun.lock"]
 
+[tasks.shots]
+description = "Screenshot every built state beside its artboard (needs a build and the owner's reference pages)"
+# Not part of `check`: the reference pages live in the owner's main checkout, not in the repository. No sources: it
+# writes outside site/ (the folder given as an argument, ../.superpowers/sdd/pr-1/shots/final by default).
+run = "bun tests/shots.ts"
+
 [tasks.fonts]
 description = "Rebuild the font subsets, coverage.json and src/styles/fonts.css (needs mise's fontTools and the network)"
 run = "bun build/fonts/subset.ts"
