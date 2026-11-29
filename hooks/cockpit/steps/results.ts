@@ -134,9 +134,9 @@ function failure(kind: string, tool: string, outcome: Outcome): { result: string
 export function outcomeOf(kind: string, tool: string, input: unknown, outcome: Outcome, fixes: boolean): { result: string; mark: StepMark } {
   if (outcome.isCut === true) return { result: 'interrupted', mark: '' }
 
-  const said = `${outcome.text ?? ''}\n${shellText(outcome.result)}`
+  const output = `${outcome.text ?? ''}\n${shellText(outcome.result)}`
 
-  if (kind === 'test' && outcome.deny === undefined && parseTests(said)?.passed === 0 && NO_MODULE.test(said)) return { result: NOT_LOADED, mark: '✕' }
+  if (kind === 'test' && outcome.deny === undefined && parseTests(output)?.passed === 0 && NO_MODULE.test(output)) return { result: NOT_LOADED, mark: '✕' }
 
   // A test piped into a search exits as the search did (13.1): its runner's summary, when the output kept it, decides.
   const passed = kind === 'test' && outcome.isError === true && outcome.deny === undefined ? parseTests(outcome.text ?? '') : undefined
