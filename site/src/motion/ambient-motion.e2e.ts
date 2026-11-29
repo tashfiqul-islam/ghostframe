@@ -20,6 +20,14 @@ test.describe('the ambient motion switch', () => {
     await expect(button).toHaveText(label(motionOff))
   })
 
+  test('answers a press as Page-390-b and the Footer board mark it (press): scale 0.97 in 140 ms, none under reduced motion', async ({ page }) => {
+    await page.goto('/')
+    const button = switchButton(page)
+    await expect(button).toHaveCSS('transition', 'transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1)')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(button).toHaveCSS('transition-duration', '0s')
+  })
+
   // The e2e server sends dist/_headers (tests/serve.ts), so this runs under the shipped CSP: a blocked inline head
   // script or module would log a violation as a console error.
   test('runs under the shipped CSP through a load, a toggle and a reload with the choice stored, with no violation', async ({ page }) => {

@@ -21,6 +21,23 @@ test.describe('the copy button', () => {
     await expect(button).toHaveText('COPY', { timeout: 2000 })
   })
 
+  test('pressed again while copied, stays copied for a full 1.2 s from the second press', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.clock.install()
+    await page.goto('/')
+    const button = page.getByRole('button', { name: 'Copy the command' })
+    await button.click()
+    await expect(button).toHaveText('COPIED ✓')
+    await page.clock.runFor(1000)
+    await button.click()
+    await expect(button).toHaveText('COPIED ✓')
+    // The first press's 1.2 s has passed; the second's has not.
+    await page.clock.runFor(400)
+    await expect(button).toHaveText('COPIED ✓')
+    await page.clock.runFor(900)
+    await expect(button).toHaveText('COPY')
+  })
+
   test('selects the command when the clipboard refuses, and says how to copy it', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) } })

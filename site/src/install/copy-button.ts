@@ -7,6 +7,8 @@ const SAY = {
   blocked: 'The clipboard is blocked. The command is selected; copy it with your keyboard.'
 } as const
 const BACK_TO_IDLE_MS = 1200
+// A press while copied restarts the 1.2 s, so an earlier press never cuts the newer confirmation short.
+const backToIdle = new WeakMap<HTMLButtonElement, number>()
 
 export function wireCopyButtons(root: Document): void {
   root.addEventListener('click', event => {
@@ -31,11 +33,15 @@ async function copy(button: HTMLButtonElement): Promise<void> {
   block.dataset['state'] = state
   button.textContent = LABEL[state]
   status.textContent = SAY[state]
+  clearTimeout(backToIdle.get(button))
   if (state === 'copied') {
-    setTimeout(() => {
-      block.dataset['state'] = 'idle'
-      button.textContent = LABEL.idle
-      status.textContent = ''
-    }, BACK_TO_IDLE_MS)
+    backToIdle.set(
+      button,
+      window.setTimeout(() => {
+        block.dataset['state'] = 'idle'
+        button.textContent = LABEL.idle
+        status.textContent = ''
+      }, BACK_TO_IDLE_MS)
+    )
   }
 }
