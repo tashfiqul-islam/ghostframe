@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { FONT_FILES, GLYPH_FACE_POINTS, WORDS_POINTS } from './glyphs'
-import { inputsHash } from './inputs'
+import { FONT_FILES, GLYPHS, GLYPH_FACE_POINTS, WORDS_POINTS } from './glyphs'
+import { INSTANCER_AXES, inputsHash } from './inputs'
 
 const dir = join(import.meta.dirname, '..', '..', 'public', 'fonts')
 const coverage: Record<string, { sha256: string; codePoints: number[] }> = JSON.parse(readFileSync(join(dir, 'coverage.json'), 'utf8'))
@@ -28,6 +28,19 @@ describe('the font subsets', () => {
   test('JetBrains Mono holds box drawing, block elements and the prompt chevron', () => {
     const mono = held(FONT_FILES['JetBrains Mono'])
     for (const point of [0x2500, 0x2580, 0x276f]) expect(mono.has(point)).toBe(true)
+  })
+
+  // The demo's turn header draws ◆ (U+25C6) in the terminal's face.
+  test('the glyph list holds ◆', () => {
+    expect(GLYPHS).toContain(0x25c6)
+    expect(held(FONT_FILES['JetBrains Mono']).has(0x25c6)).toBe(true)
+  })
+
+  // ADR 0032: the terminal's bold draws in 700, so the mono subset keeps the weight axis up to 700, and its face says so.
+  test('the mono subset carries weight 700', () => {
+    expect(INSTANCER_AXES.jetbrains).toBe('wght=400:700')
+    const css = readFileSync(join(import.meta.dirname, '..', '..', 'src', 'styles', 'fonts.css'), 'utf8')
+    expect(css).toMatch(/font-family: 'JetBrains Mono';\s+src: [^;]+;\s+font-weight: 400 700;/)
   })
 
   // ADR 0017: U+2713 and the glyph face's other three are in neither main font, so the glyph face sets them

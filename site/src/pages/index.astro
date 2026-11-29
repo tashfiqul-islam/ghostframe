@@ -7,13 +7,47 @@ import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
 const install = siteData().facts.installCommand
+// Each section's heading and lede, in HANDOFF section 6's order and ids, until its own piece replaces it.
+const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, privacy, faq } = words
 ---
 
 <Page title={words.landing.title} description={words.landing.description}>
   <h1 translate="no">ghostframe</h1>
   <CommandBlock command={install} />
-  <section id="cockpit" data-demo>
-    <TitleBlock file="02" name={words.demo.name} count={words.demo.count} />
-    <p data-demo-lede><Words of={words.demo.lede} /></p>
+  <section id="anatomy">
+    <h2>{anatomy.heading.join(' ')}</h2>
+    <p data-lede>{anatomy.lede}</p>
+  </section>
+  <section id="demo" data-demo>
+    <TitleBlock file="02" name={demo.name} count={demo.count} />
+    <h2>{demo.heading.join(' ')}</h2>
+    <p data-demo-lede><Words of={demo.lede} /></p>
+  </section>
+  <section id="cockpit">
+    <h2>{features.heading.join(' ')}</h2>
+  </section>
+  <section id="status-line">
+    <h2>{statusLine.heading.join(' ')}</h2>
+    <p data-lede>{statusLine.lede}</p>
+  </section>
+  <section id="ghost">
+    <h2>{ghost.heading.join(' ')}</h2>
+  </section>
+  <section id="install">
+    <h2>{words.install.heading.join(' ')}</h2>
+  </section>
+  <section id="compatibility">
+    <h2>{compatibility.heading.join(' ')}</h2>
+    <p data-lede><Words of={compatibility.lede} /></p>
+  </section>
+  <section id="how-it-works">
+    <h2>{howItWorks.heading.join(' ')}</h2>
+    <p data-lede>{howItWorks.lede}</p>
+  </section>
+  <section id="privacy">
+    <h2>{privacy.heading.join(' ')}</h2>
+  </section>
+  <section id="faq">
+    <h2>{faq.heading.join(' ')}</h2>
   </section>
 </Page>

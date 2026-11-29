@@ -1,9 +1,14 @@
 // The site's words. One string wherever it fits both widths; where a phone really needs fewer words, the entry
 // carries a `short` variant too, and <Words> renders both with CSS showing one (display: none, so screen readers and
 // search engines read only the one shown). No JavaScript, no layout shift. Facts (versions, commands) never live here:
-// they come from build/site-data.
+// they come from build/site-data. Where a sentence states one, it holds a `{slot}` the piece fills from siteData().facts
+// (or renders as <StatusLineNeeds> for `{runtime}`); `{fullLast}` is facts.paneWidths.full - 1, `{hotLast}` is
+// facts.eyeThresholds.hot - 1. A heading is its lines, as the 1440 board breaks them.
 
 export type Wording = string | { text: string; short: string }
+
+/** Anything words holds: a wording, a list, or a record of them. */
+type Entry = Wording | readonly Entry[] | { readonly [key: string]: Entry }
 
 /** The nav link of a page: the `current` prop of Page.astro. */
 export type NavKey = 'cockpit' | 'status-line' | 'install' | 'releases'
@@ -70,10 +75,205 @@ export const words = {
     motionOn: 'on',
     motionOff: 'off'
   },
+  // From here to `faq`: the handoff's content.ts `hero` and `sections`, with the short forms the 390 boards print
+  // (handoff-vs-export rows 15 to 17). The hero's command is facts.statusLineCommand.
+  hero: {
+    heading: ['The cockpit', 'for Claude Code.'],
+    lede: 'A redesigned chat UI and a live status line, in one plugin. It runs inside your own session.',
+    primary: 'Install',
+    secondary: { text: 'View source', short: 'Source' },
+    // Page-390-a, under the command: the status line's one-line fallback.
+    narrow: 'under {oneLine} cols, one plain line',
+    railNote: 'the frame docks here when you scroll · sample session'
+  },
+  anatomy: {
+    name: 'anatomy',
+    count: '5 parts',
+    heading: ['A ghost', 'in the frame.'],
+    lede: 'A plugin that changes how Claude Code looks and feels in your terminal. Two parts, one window.',
+    parts: [
+      { key: 'A', name: 'timeline', text: { text: 'every step, in order, with its timing', short: 'every step, with its timing' } },
+      { key: 'B', name: 'conversation', text: { text: 'your messages and the answers, nothing else', short: 'messages and answers' } },
+      { key: 'C', name: 'pane', text: { text: 'timeline, files, sources, todo, agents', short: 'five tabs of the work behind it' } },
+      { key: 'D', name: 'status line', text: { text: 'context, 5-hour and week, in two rows', short: 'three budgets, two rows' } },
+      { key: 'E', name: 'ghost', text: { text: 'six cells; its eyes show the pressure', short: 'six cells; eyes show pressure' } }
+    ],
+    // The schematic's labels (Page-1440-a, Page-390-a). `{cols}`: the width the pane docks from; `{paneCols}`: its width.
+    cols: '{cols} cols',
+    pane: { text: 'pane · {paneCols} cols', short: 'pane · {paneCols}' },
+    scale: 'drawn to scale · 1 col = 5 px · 1 row = 9 px',
+    statusRows: 'status line · 2 rows'
+  },
   demo: {
     name: 'live session',
     count: 'scripted',
-    lede: { text: 'A scripted session on the real cell grid. The tabs respond.', short: 'Cropped to the conversation. Swipe for the pane.' }
+    heading: ['Watch one turn.'],
+    lede: { text: 'A scripted session on the real cell grid. The tabs respond.', short: 'Cropped to the conversation. Swipe for the pane.' },
+    grid: '160 cols · 41 rows',
+    pause: 'Pause',
+    // Page-390-a has no Replay (handoff-vs-export row 17).
+    replay: 'Replay',
+    readAsText: 'Read as text',
+    progress: 'step {step} of {steps} · tabs respond',
+    conversation: 'conversation',
+    pane: 'pane',
+    swipe: '{at} of {of} · swipe'
+  },
+  features: {
+    name: 'cockpit',
+    count: '5 parts',
+    heading: ['Cockpit, piece by piece.'],
+    items: [
+      { name: 'The turn timeline', keys: [{ text: 'turn header: clock time, number', short: 'turn header' }, 'thinking, collapsed', 'receipt'] },
+      { name: 'The docked pane', keys: ['five tabs; this one is Files', 'totals for the turn', 'changed by an agent'] },
+      {
+        name: 'Receipts and failure cards',
+        keys: [
+          'receipt, done',
+          'receipt, failed',
+          { text: 'what is still failing, and where', short: 'what is still failing' },
+          { text: "next step, in Claude's words", short: 'next step' }
+        ]
+      },
+      { name: 'Rewind', keys: ['the turn you land on is labelled'] },
+      { name: 'Fallback', keys: ['the whole turn as one node', 'failure row', { text: 'live step, with its tree', short: 'live step' }] }
+    ]
+  },
+  // `{busy}` and `{hot}` are facts.eyeThresholds.
+  statusLine: {
+    name: 'status line',
+    count: '2 rows',
+    heading: ['Three budgets.', 'One glance.'],
+    lede: 'Drag the handle. Tile, ghost and mascot change at the same two thresholds.',
+    sliderLabel: 'context usage · set by the handle',
+    // Page-1440-a only: the three states beside the slider.
+    thresholds: [
+      { range: 'under {busy}', text: 'calm. Teal meter, green eyes.' },
+      { range: '{busy} to {hotLast}', text: 'busy. Amber meter and tile.' },
+      { range: 'from {hot}', text: 'hot. The tile says what happens next.' }
+    ],
+    // Both boards: the eyes' legend.
+    eyes: [
+      { range: 'under {busy}%', text: 'green eyes' },
+      { range: '{busy} to {hotLast}%', text: 'amber eyes' },
+      { range: 'from {hot}%', text: 'red eyes' }
+    ],
+    tileNote: 'edge and surface = status · white block = even pace',
+    pressure: 'the same line under pressure',
+    pr: 'PR #23',
+    prState: 'changes requested',
+    pressureNotes: ['at 95%', 'ahead', '']
+  },
+  ghost: {
+    name: 'mascot to ghost',
+    count: '3 stages',
+    heading: ['The terminal can only draw text.', 'So the ghost becomes text.'],
+    stages: [
+      { name: 'vector', size: { text: 'viewBox 1000 × 1241', short: '1000 × 1241' } },
+      { name: 'text', size: '140 × 87 cells' },
+      { name: 'ghost', size: { text: '6 × 2 cells · 6 × 4 pixels', short: '6 × 2 cells' } }
+    ],
+    arrows: ['quantise', 'reduce']
+  },
+  // The commands are facts.commands, the status line's command and facts.undoCommand. The runtime's row is
+  // <StatusLineNeeds>; the other rows fill from facts.claudeCode, facts.iconsOption, facts.colour and facts.paneWidths.
+  install: {
+    name: 'install',
+    count: '3 steps',
+    heading: ['Install.'],
+    steps: ['Add the plugin', 'Install the status line', 'Set the line height to 1.5'],
+    chain: ['shows the diff', 'asks first', 'backs up', 'writes one key'],
+    tabs: [
+      {
+        id: 'windows-terminal',
+        label: { text: 'Windows Terminal', short: 'Win Terminal' },
+        lines: [
+          { text: 'Settings › your profile › Appearance › Line height 1.5', short: 'Profile › Appearance › Line height 1.5' },
+          'stored as font.cellHeight'
+        ]
+      },
+      { id: 'vs-code', label: 'VS Code', lines: ['Settings › terminal.integrated.lineHeight', 'set it to 1.5'] },
+      { id: 'other', label: 'Other', lines: ["Set the terminal's line height, or cell height, to 1.5.", 'Drawn and checked in GeistMono Nerd Font 11.5.'] }
+    ],
+    needs: 'What it needs',
+    claudeCode: { key: 'Claude Code', value: { text: '{from} up to {below} · dormant outside it', short: '{from} up to {below}' } },
+    runtime: 'on your PATH · status line only',
+    font: { key: 'Font', value: { text: 'a Nerd Font for icons · or {iconsOption} off', short: 'a Nerd Font · or {iconsOption} off' } },
+    colour: { key: 'Colour', value: { text: '{depth} · falls back to {fallback} · honours {noColor}', short: '{depth} · falls back to {fallback}' } },
+    width: 'Width, in columns',
+    widths: [
+      { range: 'under {oneLine}', text: { text: 'one plain line', short: 'one line' } },
+      { range: { text: '{oneLine} to {fullLast}', short: '{oneLine}–{fullLast}' }, text: 'narrow' },
+      { range: { text: '{full} and up', short: '{full} up' }, text: { text: 'the full line', short: 'full' } }
+    ],
+    undo: 'Undo it',
+    undoNote: 'restores the entry you had before',
+    after: 'after the copy, the meters draw in segment by segment'
+  },
+  // The marks are facts.compatibility; these are the rows' names and notes, in the board's order.
+  compatibility: {
+    name: 'compatibility',
+    count: { text: '7 environments', short: '7' },
+    heading: ['Where it runs.'],
+    lede: {
+      text: 'Wherever the official Claude Code CLI runs. The marks say how far each has been checked.',
+      short: 'Wherever the official Claude Code CLI runs.'
+    },
+    rows: [
+      { env: 'Windows 11 · Windows Terminal', note: { text: 'Developed and checked live here.', short: 'checked live' } },
+      { env: 'Windows 11 · Git Bash', note: { text: 'Where the timings were measured.', short: 'timings measured here' } },
+      { env: 'macOS', note: { text: 'Tests run in CI. No live check yet.', short: 'unit tests in CI' } },
+      { env: 'Linux · Ubuntu', note: { text: 'Tests run in CI. Checked live in WSL only.', short: 'CI, and live in WSL' } },
+      {
+        env: { text: 'VS Code, Cursor and JetBrains terminals', short: 'VS Code, Cursor, JetBrains' },
+        note: { text: 'No live check yet.', short: 'no live check yet' }
+      },
+      {
+        env: { text: 'Orca and other terminal-hosting IDEs', short: 'Orca and similar IDEs' },
+        note: { text: 'No live check yet.', short: 'no live check yet' }
+      },
+      {
+        env: { text: 'OpenCode, Codex and other agent harnesses', short: 'OpenCode, Codex and others' },
+        note: { text: 'It needs the official Claude Code CLI.', short: 'needs the Claude Code CLI' }
+      }
+    ],
+    // Page-1440-b only.
+    footnote: "Labels are taken from the status line's test notes. Cockpit's own tests run in CI on Ubuntu."
+  },
+  howItWorks: {
+    name: 'architecture',
+    count: '2 paths',
+    heading: ['How it works.'],
+    lede: 'Two paths out of one session.',
+    checked: { text: 'checked against the code · hooks/ and statusline/', short: 'checked against the code' },
+    paths: [
+      [
+        { name: 'claude code', text: 'your session' },
+        { name: 'engine hooks', text: 'what the agent did' },
+        { name: 'store', text: 'one record per turn' },
+        { name: 'renderers', text: { text: 'text on the cell grid', short: 'text on the grid' } },
+        { name: 'timeline · pane', text: 'Cockpit' }
+      ],
+      [
+        { name: 'claude code', text: 'the same session' },
+        { name: { text: 'statusLine command', short: 'statusLine cmd' }, text: { text: 'bundled, run by {runtime}', short: 'run by {runtime}' } },
+        { name: 'status line', text: 'under the prompt' }
+      ]
+    ]
+  },
+  // The statement is facts.privacy.statement.
+  privacy: {
+    name: 'privacy',
+    count: '1 statement',
+    heading: ['Privacy.'],
+    checked: 'checked against the code · no network calls',
+    diagram: ['your machine', 'claude code session', 'ghostframe', 'draws · does not send']
+  },
+  // The questions are faq.ts.
+  faq: {
+    name: 'faq',
+    count: '7 questions',
+    heading: ['Questions.']
   },
   // The command block's copy button (HANDOFF, the install section): its name, its three labels, and what it says.
   copy: {
@@ -119,4 +319,4 @@ export const words = {
     none: '—',
     unknown: '{tile}: unknown'
   }
-} satisfies Record<string, Record<string, Wording | readonly NavLink[] | Record<string, Wording>>>
+} satisfies Record<string, Record<string, Entry | readonly NavLink[]>>

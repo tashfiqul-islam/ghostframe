@@ -135,14 +135,15 @@ description = "Rebuild the font subsets, coverage.json, inputs.json and src/styl
 # `test` holds them to coverage.json and inputs.json without Python. woff = brotli, for --flavor=woff2.
 tools = { python = "3.14.5", uv = "0.11.19", "pipx:fonttools" = { version = "4.69.1", extras = "woff" } }
 run = "bun build/fonts/subset.ts"
-# The handoff files are GLYPH_INPUTS (build/site-data); build/checks/tasks.spec.ts holds this list to it.
+# The content files are GLYPH_INPUTS (build/site-data), named from the repository root; build/checks/tasks.spec.ts
+# holds this list to it.
 sources = [
   "build/fonts/glyphs.ts",
   "build/fonts/inputs.ts",
   "build/fonts/subset.ts",
-  "src/content/words.ts",
-  "../docs/design/website/handoff/build/session.ts",
-  "../docs/design/website/handoff/build/content.ts"
+  "../site/src/content/words.ts",
+  "../site/src/content/session.ts",
+  "../site/src/content/faq.ts"
 ]
 outputs = ["public/fonts/**/*", "src/styles/fonts.css"]
 

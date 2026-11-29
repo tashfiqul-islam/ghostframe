@@ -21,13 +21,21 @@ export const SITE_INPUTS = [
   'statusline'
 ] as const
 
-/** The brand files the site serves, by their path in docs/design/brand. build/brand/copy.ts copies them unchanged. */
+/** The brand files the site serves, by their path in docs/design/brand: the icons and manifest, the mascot and its three
+ * states (calm, busy, hot), the lockup and wordmark, and the two social cards (plan ruling 19). build/brand/copy.ts
+ * copies them unchanged. */
 export const BRAND_FILES = [
   'icons/favicon-32.png',
   'icons/apple-touch-icon.png',
+  'icons/site.webmanifest',
   'ghostframe-mascot.svg',
+  'ghostframe-mascot-green.svg',
+  'ghostframe-mascot-amber.svg',
+  'ghostframe-mascot-red.svg',
   'ghostframe-lockup-dark.svg',
-  'ghostframe-wordmark-white.svg'
+  'ghostframe-wordmark-white.svg',
+  'social/og-image.png',
+  'social/twitter-card.png'
 ] as const
 
 export interface SiteData {
@@ -75,10 +83,10 @@ export function lastChanged(repo: string, paths: readonly string[]): string {
 let cached: SiteData | undefined
 
 /**
- * The handoff files whose strings the font subsets must cover (build/fonts): the demo's session and the page's copy,
- * which later pieces set. Only the fonts task reads them, so it lists them as sources; the build does not.
+ * The site's own content files, whose strings the font subsets must cover (build/fonts; plan ruling 8): the words,
+ * the demo's session and the FAQ. Only the fonts task reads them through here, so it lists them as sources.
  */
-export const GLYPH_INPUTS = ['docs/design/website/handoff/build/session.ts', 'docs/design/website/handoff/build/content.ts'] as const
+export const GLYPH_INPUTS = ['site/src/content/words.ts', 'site/src/content/session.ts', 'site/src/content/faq.ts'] as const
 
 /** The text of each GLYPH_INPUTS file in the repository at `repo`, in that order. Throws, naming the file, when one is missing. */
 export function readGlyphInputs(repo: string): string[] {

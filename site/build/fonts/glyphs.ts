@@ -18,13 +18,14 @@ export const WORDS_POINTS = [...new Set(pointsOf(strings(words)))].toSorted((a, 
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
 export const BOX_AND_BLOCKS = range(0x2500, 0x259f)
-const SYMBOLS = pointsOf(['❯→↗←↑↓·×—–●○■□▸▾…’“”'])
+const SYMBOLS = pointsOf(['❯→↗←↑↓·×—–●○■□▸▾◆…’“”'])
 const PRINTABLE_ASCII = range(0x20, 0x7e)
-const HANDOFF = pointsOf(readGlyphInputs(siteRepo()))
+// The site's content files as text (GLYPH_INPUTS): the session and the FAQ, which words does not hold.
+const CONTENT = pointsOf(readGlyphInputs(siteRepo()))
 
 /** Every code point the mono subset keeps. */
 export const GLYPHS = [
-  ...new Set([...PRINTABLE_ASCII, ...BOX_AND_BLOCKS, ...SYMBOLS, ...WORDS_POINTS, ...HANDOFF].filter(p => p >= 0x20 && p !== 0x7f))
+  ...new Set([...PRINTABLE_ASCII, ...BOX_AND_BLOCKS, ...SYMBOLS, ...WORDS_POINTS, ...CONTENT].filter(p => p >= 0x20 && p !== 0x7f))
 ].toSorted((a, b) => a - b)
 
 /** The sans subset: the same, without the box and block ranges the proportional face never sets. */

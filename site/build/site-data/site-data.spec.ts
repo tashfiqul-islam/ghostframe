@@ -44,6 +44,22 @@ describe('readSiteData', () => {
 })
 
 describe('readSiteData, brand files', () => {
+  test('BRAND_FILES lists the state mascots, social cards and webmanifest', () => {
+    expect([...BRAND_FILES]).toEqual([
+      'icons/favicon-32.png',
+      'icons/apple-touch-icon.png',
+      'icons/site.webmanifest',
+      'ghostframe-mascot.svg',
+      'ghostframe-mascot-green.svg',
+      'ghostframe-mascot-amber.svg',
+      'ghostframe-mascot-red.svg',
+      'ghostframe-lockup-dark.svg',
+      'ghostframe-wordmark-white.svg',
+      'social/og-image.png',
+      'social/twitter-card.png'
+    ])
+  })
+
   test('holds the bytes of every listed brand file, as exported', () => {
     const { brand } = readSiteData(fixture)
     expect([...brand.keys()]).toEqual([...BRAND_FILES])
@@ -59,8 +75,16 @@ describe('readSiteData, brand files', () => {
 })
 
 describe('readGlyphInputs', () => {
-  test('reads each handoff file whose strings the font subsets cover, in GLYPH_INPUTS order', () => {
-    expect(readGlyphInputs(fixture)).toEqual(["export const line = '✓ done'\n", "export const boot = 'ghostframe --attach'\n"])
+  test("lists the site's own content files, whose strings the font subsets cover", () => {
+    expect([...GLYPH_INPUTS]).toEqual(['site/src/content/words.ts', 'site/src/content/session.ts', 'site/src/content/faq.ts'])
+  })
+
+  test('reads each glyph input, in GLYPH_INPUTS order', () => {
+    expect(readGlyphInputs(fixture)).toEqual([
+      "export const boot = 'ghostframe --attach'\n",
+      "export const line = '✓ done'\n",
+      "export const faq = [{ q: 'Why?', a: '◆ because' }]\n"
+    ])
   })
 
   test('fails, naming the file, when one is missing', () => {
