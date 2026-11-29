@@ -39,7 +39,9 @@ function turn(calls: readonly Call[]): StepLog {
   return log
 }
 
-const receipt = (calls: readonly Call[], isError = false) => receiptOf(endTurn(turn(calls), 0, false, 9_000, isError))
+// The files FILES would list for these calls: the edits that landed (a shell step here changes none).
+const filesOf = (calls: readonly Call[]) => new Set(calls.filter(c => c.tool === 'Edit' && c.outcome['isError'] !== true).map(c => c.input['file_path'])).size
+const receipt = (calls: readonly Call[], isError = false) => receiptOf(endTurn(turn(calls), 0, false, 9_000, isError), filesOf(calls))
 const text = (r: Receipt) =>
   receiptRow(receiptCounts(r), 120)
     .map(p => p.t)
@@ -99,7 +101,7 @@ test('7.12: a failed agent is FAILED', () => {
   let log = turn([])
   log = startStep(log, { id: 'a1', tool: 'Agent', input: { description: 'audit' }, at: 1_000 }, PROJECT)
   log = endLaunched(log, 'a1', true, 5_000)
-  const r = receiptOf(endTurn(log, 0, false, 9_000))
+  const r = receiptOf(endTurn(log, 0, false, 9_000), 0)
 
   expect(r.state).toBe('failed')
   expect(failureCounts(log.steps).open).toHaveLength(1)

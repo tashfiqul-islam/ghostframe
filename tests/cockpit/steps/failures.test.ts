@@ -107,7 +107,7 @@ test('13.1: counted by key, not by attempt; fixed by a later broader success', (
   // `npm audit` is no check (13.1): left unfixed it is a failed step, and the turn whose tests passed is DONE.
   expect(failureCounts(log.steps)).toEqual({ failed: ['bun · test · hooks/width', 'npm · audit ·'], open: [], stray: ['npm · audit ·'] })
 
-  const receipt = receiptOf(endTurn(log, 0, false, 9_000))
+  const receipt = receiptOf(endTurn(log, 0, false, 9_000), 0)
 
   expect(receipt).toMatchObject({ failures: 2, fixed: 1, stray: 1, state: 'done', blocked: 0, open: [] })
 })
@@ -152,14 +152,14 @@ test('13.7, 13.8: a check`s refusal is blocked, the person`s is denied; neither 
   // A denial names no reason (13.8): whatever its text says, none is kept.
   expect(log.steps[1]?.why).toBe('')
   expect(log.steps[2]?.why).toBe('by the classifier · The auto mode classifier refused this command')
-  expect(receiptOf(endTurn(log, 0, false, 100))).toMatchObject({ failures: 0, blocked: 2, state: 'done' })
+  expect(receiptOf(endTurn(log, 0, false, 100), 0)).toMatchObject({ failures: 0, blocked: 2, state: 'done' })
 })
 
 test('13.9: one clock: the receipt and the pane head read the same time, from the turn`s own start and end', () => {
   const log = endTurn(run([['a', 'ls', pass]]), 99_999, false, 164_000)
 
   expect(log.last?.durationMs).toBe(164_000)
-  expect(receiptOf(log).durationMs).toBe(164_000)
+  expect(receiptOf(log, 0).durationMs).toBe(164_000)
 })
 
 test('13.7: a hook`s refusal names its script and its own message; a rule names the statement it matched', () => {

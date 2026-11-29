@@ -38,7 +38,7 @@ import { commitIn, hookWords, ruledStatement } from './steps/failures'
 import { showPath } from '../shared/look/paths'
 import { parseShip, shellText } from '../shared/calls/ships'
 import { isOn, noticeSink } from './switch'
-import { noteCited, noteFetchStart, noteWork, readWork, restoreWork, startWork, workSettled } from './work'
+import { noteCited, noteFetchStart, noteShellStart, noteWork, readWork, restoreWork, startWork, workSettled } from './work'
 
 // The current (or last) main-loop turn's log, kept in three parts so a call writes only what it changed: the log
 // without its lists (`stepLog`), and in chunks (shared/chunks.ts) its steps and the turn before's. The log written
@@ -269,7 +269,9 @@ export async function logTurnStart($: EngineInterface, turn: string, at: number 
     // A rewind took the last turns out: they leave first, and the new turn follows the last that remains (7.1).
     await noteRewind($, true)
     await applyRewind($)
-    await updateLog($, log => newTurn({ ...log, turnNo: lastRemaining(log) }, turn, at))
+    // The turn before keeps its FILES count for its interrupted line (8.3): read before this turn's files start.
+    const files = (await readWork($)).files.length
+    await updateLog($, log => newTurn({ ...log, turnNo: lastRemaining(log) }, turn, at, files))
     rewound.clear()
     // A typed prompt means the person has moved on: the pin goes (E.45), and the new turn's files are read afresh.
     await setPin($, null, 0)
@@ -334,6 +336,7 @@ export async function logStepStart($: EngineInterface, e: ToolCallInput, at: num
 
   lastCwd = cwd ?? lastCwd
   await snapshotBefore($, e.tool, e, cwd)
+  await noteShellStart($, e.tool, e, cwd)
   noteFetchStart(e.tool, e)
 
   await updateLog($, log => startStep(log, { id: e.tool_use_id, tool: e.tool, input: e, at }, cwd))
@@ -540,7 +543,12 @@ export async function logTurnEnd($: EngineInterface, durationMs: number, isAbort
   if (waiting === 0 && (!isWritten || answer !== '')) {
     // A turn that wrote no answer row has its receipt drawn under its last call's row: that call is kept with it.
     const last = answer === '' ? ended.steps.slice(Math.max(0, ended.segmentFrom - ended.dropped)).at(-1) : undefined
-    const receipt = { ...receiptOf(ended), answer, ...(last === undefined ? {} : { lastCall: last.calls?.at(-1) ?? last.id }) }
+    // One count of the turn's files (8.5): the receipt's is the list FILES and the pane head read.
+    const receipt = {
+      ...receiptOf(ended, (await readWork($)).files.length),
+      answer,
+      ...(last === undefined ? {} : { lastCall: last.calls?.at(-1) ?? last.id })
+    }
     const had = (await receiptsHeld($)).find(r => r.turnNo === receipt.turnNo)
 
     // A later report turn's answer: the turn's receipt moves under it, the same receipt, its engine turn kept.
@@ -662,6 +670,7 @@ export async function logAgentStep($: EngineInterface, id: string, e: ToolCallIn
   lastCwd = cwd ?? lastCwd
   // A file's diff is the whole turn's change: an agent's call reads it first too (amendment 8).
   await snapshotBefore($, e.tool, e, cwd)
+  await noteShellStart($, e.tool, e, cwd)
   noteFetchStart(e.tool, e)
   await update($, roster, list => agentStep(list, id, e.tool, e, cwd, at, e.tool_use_id))
   await noteStart($, e.tool_use_id, e.tool, e, at, id)
@@ -683,7 +692,7 @@ export async function logAgentStepEnd($: EngineInterface, id: string, e: ToolCal
   const ran = outcome ?? { isError: true as const, text: 'failed' }
   await noteEnd($, e.tool_use_id, e, ran, at)
   await update($, roster, list => agentStepEnd(list, id, { id: e.tool_use_id, tool: e.tool, input: e, at, outcome: ran }))
-  await updateLog($, log => noteAgentWork(log, e.tool, e, ran, cwd))
+  await updateLog($, log => noteAgentWork(log, e.tool, e, cwd))
   afterCall($, e.tool, noteWork($, e.tool, e, ran, cwd, true))
 }
 

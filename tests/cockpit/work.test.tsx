@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { ON, PANE, SLOW, T0, VIEW, posixPath, statAsSpelled } from '../support/cockpit'
-import { text, use } from '../support/docked'
+import { message, text, use } from '../support/docked'
 import type { Engine, On } from '../support/engine'
 import { respond } from '../support/respond'
 import { holdTimers } from '../support/clock'
@@ -798,3 +798,164 @@ test('8.6: a file over the diff budget opens to its note in place of the diff; `
   expect((await after.findAll({ type: 'Text' })).some(t => t.text.includes('no diff'))).toBe(false)
   await after.unmount()
 })
+
+// One count of a turn's files (7.12, 8.2, 8.5): the receipt, the pane head and FILES read the same list, the one FILES
+// shows. Seen live: a receipt said `4 files` while its pane head and FILES said 32 (a shell step's changes), and
+// another said `4 files` while FILES said 0 (an agent's edits from the typed turn before).
+
+/** Git as it answers a work tree whose diff against HEAD is, in turn, each of `tracked` (the last one stays). */
+function gitTree(on: On, tracked: readonly string[]): void {
+  let diffs = 0
+  on('process.run', (_, e) => {
+    const argv = e.argv.join(' ')
+
+    if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
+    if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
+    if (argv === 'git rev-parse --show-prefix') return { value: { exitCode: 0, stdout: '\n', stderr: '' } } as never
+    if (argv.startsWith('git diff --numstat'))
+      return { value: { exitCode: 0, stdout: tracked[Math.min(diffs++, tracked.length - 1)] ?? '', stderr: '' } } as never
+
+    return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
+  })
+}
+
+/** The receipt row under the turn's answer. */
+async function receiptRow($: Engine): Promise<string> {
+  const ui = await $.ui.mount(message('Done.'))
+  const rows = (await ui.findAll({ type: 'Text' })).map(t => t.text.trimEnd())
+  await ui.unmount()
+
+  return rows.find(r => /DONE|FAILED/.test(r)) ?? ''
+}
+
+async function endTurn($: Engine, clock: { now: number }, turnId: string): Promise<void> {
+  await $.session.append(respond([text('Done.')], `m-${turnId}`))
+  clock.now += 1_000
+  await $.turn.complete({ answer: 'Done.', durationMs: 9_000, isAborted: false, turnId, reason: 'answer' })
+}
+
+test('7.12: the receipt counts the files FILES lists: a shell step`s changes too, not only the edits', ON, async ($, on) => {
+  const clock = { now: T0 }
+  engine(on, clock)
+  // At the turn's start, after the Edit, after the formatter: the formatter changes two more files.
+  gitTree(on, ['', '2\t1\tsrc/a.ts\0', '2\t1\tsrc/a.ts\x003\t0\tsrc/b.ts\x001\t1\tsrc/c.ts\0'])
+  statAsSpelled(on)
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: false })
+  await $.prompt.submit({ text: 'format', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'format', turnId: 't1' })
+  await call($, 'Edit', 'e1', { file_path: '/repo/src/a.ts', old_string: 'a', new_string: 'b' })
+  await call($, 'Bash', 'b1', { command: 'bun run fmt' })
+  await endTurn($, clock, 't1')
+
+  expect(await paneText($)).toContainEqual(expect.stringMatching(/^ {2}3 files changed /))
+  expect(await receiptRow($)).toMatch(/ · 3 files$/)
+})
+
+test('7.12: an agent`s edit in the typed turn before is that turn`s: the next receipt counts only what its FILES lists', ON, async ($, on) => {
+  const clock = { now: T0 }
+  engine(on, clock)
+  gitTree(on, [''])
+  on('agent.spawn', (_, e) => ({ model: 'haiku', agentId: `ag-${e.description}` }))
+  on('agent.report', (_, e) => ({ text: e.text }))
+  statAsSpelled(on)
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: false })
+  await $.prompt.submit({ text: 'notes', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'notes', turnId: 't1' })
+  await call($, 'Agent', 'c1', { description: 'Edit note', prompt: 'go', run_in_background: true })
+  await $.agent.spawn({
+    tool_use_id: 'c1',
+    prompt: 'go',
+    description: 'Edit note',
+    subagentType: 'general-purpose',
+    provider: { plugin: 'engine', tier: 'core' },
+    parentModel: 'haiku',
+    background: true,
+    fork: false
+  } as never)
+  // The agent edits a file in another worktree, then the turn ends with it still running: no receipt yet.
+  await call($, 'Edit', 'a1', { agentId: 'ag-Edit note', file_path: '/wt/other/notes.md', old_string: 'a', new_string: 'b' })
+  await endTurn($, clock, 't1')
+
+  // The next typed turn: the agent reports, the turn reads one file and changes none.
+  await $.prompt.submit({ text: 'next', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'next', turnId: 't2' })
+  await $.agent.report({
+    agentId: 'ag-Edit note',
+    subagentType: 'general-purpose',
+    provider: { plugin: 'engine', tier: 'core' },
+    status: 'completed',
+    text: 'ok'
+  } as never)
+  await call($, 'Read', 'r1', { file_path: '/repo/README.md' })
+  await endTurn($, clock, 't2')
+
+  expect(await paneText($)).toContainEqual(expect.stringMatching(/FILES 0 /))
+  expect(await receiptRow($)).not.toMatch(/file/)
+})
+
+test('8.3: an interrupted turn`s line counts the files its FILES listed, a shell step`s changes too', ON, async ($, on) => {
+  const clock = { now: T0 }
+  engine(on, clock)
+  // At the turn's start, then after the formatter: it changes two files.
+  gitTree(on, ['', '3\t0\tsrc/b.ts\x001\t1\tsrc/c.ts\0', '3\t0\tsrc/b.ts\x001\t1\tsrc/c.ts\0'])
+  statAsSpelled(on)
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: false })
+  await $.prompt.submit({ text: 'format', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'format', turnId: 't1' })
+  await call($, 'Bash', 'b1', { command: 'bun run fmt' })
+  // Esc: the turn never ends; the next prompt starts a turn.
+  await $.prompt.submit({ text: 'stop, do this instead', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'stop, do this instead', turnId: 't2' })
+
+  expect(await paneText($)).toContainEqual(expect.stringMatching(/after 1 step · 2 files changed/))
+})
+
+test(
+  '8.5: a shell step in another worktree it names (`cd <dir> &&`, `git -C`): the files it changed there are rows, outside, and counted',
+  ON,
+  async ($, on) => {
+    const clock = { now: T0 }
+    engine(on, clock)
+    // The session's tree never changes. The other worktree's diff, read before and after each shell step that names it:
+    // the formatter changes src/a.ts; the patch changes src/b.ts and adds src/new.ts.
+    const other = ['', '2\t1\tsrc/a.ts\0', '2\t1\tsrc/a.ts\0', '2\t1\tsrc/a.ts\x001\t0\tsrc/b.ts\0']
+    let otherDiffs = 0
+    const asked: string[] = []
+    on('process.run', (_, e) => {
+      const argv = e.argv.join(' ')
+      const isOther = posixPath(String(e.init?.cwd)).startsWith('/wt/other')
+      asked.push(`${posixPath(String(e.init?.cwd))}: ${argv}`)
+
+      if (argv === 'git rev-parse --show-toplevel') return ran(isOther ? '/wt/other\n' : '/repo\n')
+      if (argv === 'git rev-parse --verify --quiet HEAD') return ran('f00d\n')
+      if (argv === 'git rev-parse --show-prefix') return ran('\n')
+      if (argv.startsWith('git diff --numstat') && isOther) return ran(other[Math.min(otherDiffs++, other.length - 1)] ?? '')
+      if (argv.startsWith('git ls-files') && isOther && otherDiffs > 3) return ran('src/new.ts\0')
+
+      return ran('')
+    })
+    on('fs.read', (_, e) => {
+      asked.push(`read ${posixPath(e.path)}`)
+
+      return { value: 'x\n' }
+    })
+    statAsSpelled(on)
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: false })
+    await $.prompt.submit({ text: 'format the other worktree', wait: false, origin: { kind: 'composer' } })
+    await $.turn.start({ text: 'format the other worktree', turnId: 't1' })
+    await call($, 'Bash', 'b1', { command: 'cd /wt/other && bun run fmt' })
+    await call($, 'Bash', 'b2', { command: 'git -C /wt/other apply fix.patch' })
+    // A `cd` inside the session's folder is the session's own diff's: no other tree is asked about.
+    await call($, 'Bash', 'b3', { command: 'cd hooks && ls' })
+    await endTurn($, clock, 't1')
+
+    const rows = await paneText($)
+    expect(rows).toContainEqual(expect.stringMatching(/^ {2}3 files changed/))
+    for (const file of ['src/a.ts', 'src/b.ts', 'src/new.ts'])
+      expect(rows.some(r => r.startsWith(`    /wt/other/${file}  `) && r.endsWith('outside'))).toBe(true)
+    expect(await receiptRow($)).toMatch(/ · 3 files$/)
+    // Nothing outside the project is read, and `cd hooks` asked Git nothing in another folder.
+    expect(asked.filter(a => a.startsWith('read /wt/'))).toEqual([])
+    expect(asked.filter(a => a.startsWith('/repo/hooks'))).toEqual([])
+  }
+)

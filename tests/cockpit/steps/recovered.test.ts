@@ -31,7 +31,7 @@ function turn(calls: readonly Call[]): StepLog {
   return log
 }
 
-const receipt = (calls: readonly Call[]) => receiptOf(endTurn(turn(calls), 0, false, 9_000))
+const receipt = (calls: readonly Call[]) => receiptOf(endTurn(turn(calls), 0, false, 9_000), 0)
 
 test('13.1: a wrapper is not the command: `timeout`, `time`, `env`, `nice` and `nohup` key on the command they run', () => {
   expect(key('test', 'timeout 600 bun test hooks/width')).toBe('bun · test · hooks/width')
@@ -72,12 +72,22 @@ test('13.1: a failed edit is fixed by a later step that changed the file, a shel
   const steps = [edit('D:\\Projects\\ghostframe\\hooks\\a.ts', NOT_READ), bash("sed -i 's/a/b/' hooks/a.ts", green)]
   // The work tree's diff after the shell step names what it changed (`noteWork`); until it is read, nothing. An edit
   // left unfixed is a failed step, and the turn is DONE (13.1's verdict).
-  expect(receiptOf(endTurn(turn(steps), 0, false, 9_000))).toMatchObject({ failures: 1, fixed: 0, stray: 1, state: 'done' })
-  expect(receiptOf(endTurn(noteChanged(turn(steps), 'c1', ['hooks/a.ts']), 0, false, 9_000))).toMatchObject({ failures: 1, fixed: 1, stray: 0, state: 'done' })
-  expect(receiptOf(endTurn(noteChanged(turn(steps), 'c1', ['hooks/b.ts']), 0, false, 9_000))).toMatchObject({ failures: 1, fixed: 0, stray: 1, state: 'done' })
+  expect(receiptOf(endTurn(turn(steps), 0, false, 9_000), 0)).toMatchObject({ failures: 1, fixed: 0, stray: 1, state: 'done' })
+  expect(receiptOf(endTurn(noteChanged(turn(steps), 'c1', ['hooks/a.ts']), 0, false, 9_000), 0)).toMatchObject({
+    failures: 1,
+    fixed: 1,
+    stray: 0,
+    state: 'done'
+  })
+  expect(receiptOf(endTurn(noteChanged(turn(steps), 'c1', ['hooks/b.ts']), 0, false, 9_000), 0)).toMatchObject({
+    failures: 1,
+    fixed: 0,
+    stray: 1,
+    state: 'done'
+  })
   // Only an edit or a write is fixed so: a failed command stays failed when a later step changes a file it named.
   const shell = [bash('bun run build hooks/a.ts', red), bash("sed -i 's/a/b/' hooks/a.ts", green)]
-  expect(receiptOf(endTurn(noteChanged(turn(shell), 'c1', ['hooks/a.ts']), 0, false, 9_000))).toMatchObject({ fixed: 0, state: 'failed' })
+  expect(receiptOf(endTurn(noteChanged(turn(shell), 'c1', ['hooks/a.ts']), 0, false, 9_000), 0)).toMatchObject({ fixed: 0, state: 'failed' })
 
   const other = receipt([edit('D:\\Projects\\ghostframe\\hooks\\a.ts', NOT_READ), edit('D:\\Projects\\ghostframe\\hooks\\b.ts', EDITED)])
   expect(other).toMatchObject({ failures: 1, fixed: 0, stray: 1, state: 'done' })
