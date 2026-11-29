@@ -24,3 +24,4 @@ desktop.ini
 # The status line script `bun tools/dist/build.ts --statusline` writes for install from a checkout.
 /statusline/statusline.js
 /statusline/statusline.js.map
+/statusline/package.json

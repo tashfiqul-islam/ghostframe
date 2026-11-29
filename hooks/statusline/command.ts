@@ -86,6 +86,7 @@ const currentOf = (text: string): unknown => {
 
 /** The prebuilt script in the installed plugin, its source map beside it: the Release workflow builds both (tools/dist/build.ts). */
 const PREBUILT = 'statusline/statusline.js'
+const PREBUILT_PACKAGE = 'statusline/package.json'
 
 /** A program's `--version` answer, or null when it is not on PATH or fails. */
 async function versionOf($: EngineInterface, program: Runtime): Promise<string | null> {
@@ -153,9 +154,11 @@ async function install($: EngineInterface, confirm: Confirm): Promise<string> {
     return CANCELLED
   }
 
-  // The script, then its source map, so a stack trace from it maps back to the source (docs/development/testing.md).
+  // The script; its source map, so a stack trace from it maps back to the source (docs/development/testing.md); and
+  // the package.json beside it, which says it is CommonJS whatever a package.json above the config folder says.
   await $.fs.write(p.script, await $.fs.read(prebuilt))
   await $.fs.write(`${p.script}.map`, await $.fs.read(`${prebuilt}.map`))
+  await $.fs.write(`${p.dir}/package.json`, await $.fs.read(`${$.plugin.root}/${PREBUILT_PACKAGE}`))
 
   if (!plan.isChange) return `Copied ${p.script}. settings.json already runs it; nothing else changed.`
 

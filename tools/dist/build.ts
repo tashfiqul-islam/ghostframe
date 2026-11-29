@@ -96,9 +96,11 @@ function hooksEntry(root: string): string {
  * @param root the repository root
  * @param entry the entry point, repository-relative
  * @param file where to write the bundle, with its source map beside it; none to write nothing
+ * @param format `esm` for the hooks module, which the engine imports; `cjs` for the status line, which Node 22.3 to
+ *   22.6 reads as CommonJS from a `.js` file (they detect no module syntax)
  * @returns every file the bundle parsed, repository-relative, sorted
  */
-async function bundle(root: string, entry: string, file?: string): Promise<string[]> {
+async function bundle(root: string, entry: string, file?: string, format: 'esm' | 'cjs' = 'esm'): Promise<string[]> {
   const out = file ?? join(root, `${entry}.bundle.js`)
   // Every module the build parsed, kept or shaken out: an import must resolve to a shipped file either way.
   const parsed = new Set<string>()
@@ -116,7 +118,7 @@ async function bundle(root: string, entry: string, file?: string): Promise<strin
     },
     output: {
       file: out,
-      format: 'esm',
+      format,
       sourcemap: true,
       // The map names each source and leaves its text to main at the release tag: with the text it is 1.0 MB larger.
       sourcemapExcludeSources: true,
@@ -135,12 +137,25 @@ async function bundle(root: string, entry: string, file?: string): Promise<strin
 }
 
 /**
- * Writes the status line's script as the dist branch holds it, with its source map beside it.
+ * The package.json beside the status line's script, which /ghostframe-statusline install copies with it: Node reads a
+ * `.js` file by the nearest package.json above it, and one in a user's home folder that says `"type": "module"` would
+ * make it read this CommonJS script as an ES module, which fails.
+ */
+export const STATUS_LINE_PACKAGE: string = `${JSON.stringify({ type: 'commonjs' })}\n`
+
+/**
+ * Writes the status line's script as the dist branch holds it: CommonJS, with its source map and a package.json that
+ * says so beside it.
  * @param root the repository root
  * @param file where to write it
+ * @returns every file the bundle parsed, repository-relative, sorted
  */
-export async function buildStatusline(root: string, file: string): Promise<void> {
-  await bundle(root, STATUS_LINE, file)
+export async function buildStatusline(root: string, file: string): Promise<string[]> {
+  const inputs = await bundle(root, STATUS_LINE, file, 'cjs')
+
+  writeFileSync(join(dirname(file), 'package.json'), STATUS_LINE_PACKAGE)
+
+  return inputs
 }
 
 /**
@@ -174,7 +189,7 @@ export function strayInputs(root: string, inputs: readonly string[]): string[] {
  */
 export async function problemsOf(root: string): Promise<string[]> {
   const missing = missingFiles(root)
-  const stray = strayInputs(root, [...(await bundle(root, hooksEntry(root))), ...(await bundle(root, STATUS_LINE))])
+  const stray = strayInputs(root, [...(await bundle(root, hooksEntry(root))), ...(await bundle(root, STATUS_LINE, undefined, 'cjs'))])
 
   return [
     ...(missing.length > 0 ? [`${MANIFEST} leaves out what the engine or the hooks read: ${missing.join(', ')}`] : []),
@@ -241,10 +256,7 @@ export async function build(root: string, out: string): Promise<string[]> {
   if (missing.length > 0) throw new Error(`${MANIFEST} leaves out what the engine or the hooks read: ${missing.join(', ')}`)
   const entry = hooksEntry(root)
   const js = `${basename(entry, extname(entry))}.js`
-  const stray = strayInputs(root, [
-    ...(await bundle(root, entry, join(out, dirname(entry), js))),
-    ...(await bundle(root, STATUS_LINE, join(out, STATUS_LINE_JS)))
-  ])
+  const stray = strayInputs(root, [...(await bundle(root, entry, join(out, dirname(entry), js))), ...(await buildStatusline(root, join(out, STATUS_LINE_JS)))])
 
   if (stray.length > 0) throw new Error(`a bundle holds files that are not plugin sources: ${stray.join(', ')}`)
   const files = runtimeFiles(root)
@@ -258,7 +270,7 @@ export async function build(root: string, out: string): Promise<string[]> {
   writeFileSync(join(out, 'hooks', 'hooks.json'), `${JSON.stringify({ ...(isRecord(hooks) ? hooks : {}), modules: [`./${js}`] })}\n`)
   writeFileSync(join(out, '.claude-plugin', 'marketplace.json'), distMarketplace(readFileSync(join(root, '.claude-plugin', 'marketplace.json'), 'utf8')))
   writeFileSync(join(out, 'README.md'), distReadme(readFileSync(join(root, '.claude-plugin', 'plugin.json'), 'utf8')))
-  const bundled = [`hooks/${js}`, `hooks/${js}.map`, 'hooks/hooks.json', STATUS_LINE_JS, `${STATUS_LINE_JS}.map`]
+  const bundled = [`hooks/${js}`, `hooks/${js}.map`, 'hooks/hooks.json', STATUS_LINE_JS, `${STATUS_LINE_JS}.map`, 'statusline/package.json']
 
   return [...files, ...bundled, '.claude-plugin/marketplace.json', 'README.md'].toSorted()
 }
@@ -378,7 +390,7 @@ async function selfTest(): Promise<void> {
 
     if (
       written.join() !==
-      '.claude-plugin/marketplace.json,.claude-plugin/plugin.json,README.md,hooks/hooks.json,hooks/register.js,hooks/register.js.map,statusline/statusline.js,statusline/statusline.js.map,types/index.d.ts'
+      '.claude-plugin/marketplace.json,.claude-plugin/plugin.json,README.md,hooks/hooks.json,hooks/register.js,hooks/register.js.map,statusline/package.json,statusline/statusline.js,statusline/statusline.js.map,types/index.d.ts'
     )
       fail(`the build wrote ${written.join(', ')}`)
     if (readFileSync(join(out, 'hooks', 'hooks.json'), 'utf8') !== '{"modules":["./register.js"]}\n') fail("the branch's hooks.json doesn't name the bundle")

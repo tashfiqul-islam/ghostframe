@@ -99,14 +99,15 @@ environment secrets there.
 `dist` is the install source the README is moving to (`tashfiqul-islam/ghostframe#dist`). Claude Code clones a
 marketplace whole (`git clone --depth 1`) and copies the plugin's folder into its cache, so installing `main`
 downloads the whole repository, docs and tests included, and keeps it twice. `dist` holds only what the plugin
-loads: 10 files and 0.95 MB, the hooks module and the status line among them, each bundled into one file.
+loads: 11 files and 0.95 MB, the hooks module and the status line among them, each bundled into one file.
 [plans/install-size.md](plans/install-size.md) has the measurements and the options that were weighed.
 
 - **What goes in.** `bun tools/dist/build.ts --out <dir>` bundles the hooks module `hooks/hooks.json` names
   (`hooks/register.tsx` and everything it imports) into `hooks/register.js` with [rolldown](https://rolldown.rs),
   writes its source map beside it and a `hooks/hooks.json` naming it. It bundles the status line
-  (`statusline/main.ts`) into `statusline/statusline.js` the same way, which `/ghostframe-statusline install` copies
-  and Bun or Node runs ([0030](../decisions/0030-status-line-on-bun-or-node.md)). It copies the files
+  (`statusline/main.ts`) into `statusline/statusline.js` the same way, as CommonJS with a `package.json` saying so:
+  Node 22.3 to 22.6 read a `.js` file as CommonJS, and a `"type": "module"` above it must not change that.
+  `/ghostframe-statusline install` copies the three files, and Bun or Node runs the script ([0030](../decisions/0030-status-line-on-bun-or-node.md)). It copies the files
   [`tools/dist/manifest.json`](../../tools/dist/manifest.json) lists under `include` as they are: `plugin.json`
   (the same `version`), the engine's types and the licence. It writes
   `.claude-plugin/marketplace.json` from `main`'s with the entry's `source` set to `"./"`, and a short

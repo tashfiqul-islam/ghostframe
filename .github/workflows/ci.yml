@@ -262,13 +262,14 @@ jobs:
           tools: bun
           install: 'true' # rolldown, which builds the bundle the plugin tests run against
 
-      # The status line runs on Node from 22.3 when Bun is absent: the oldest supported Node and the current LTS. Each
-      # one's path goes into GF_NODES, split like PATH, for tools/dist/runtimes.ts; the second install shadows the first.
+      # The status line runs on Node from 22.3 when Bun is absent: 22.3.0, the floor (the first with
+      # process.getBuiltinModule), and the latest 24. Each one's path goes into GF_NODES, split like PATH, for
+      # tools/dist/runtimes.ts; the second install shadows the first.
       - name: Install Node 22
         if: needs.changes.outputs.tests == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22.22.2
+          node-version: 22.3.0
           package-manager-cache: false
 
       - name: Note Node 22

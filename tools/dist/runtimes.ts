@@ -3,12 +3,12 @@
 // again in a process of its own, writes git's answer, which the next line draws. The specs (bun test ./statusline)
 // test the source on Bun; this tests the built file on each runtime.
 //
-//   bun tools/dist/runtimes.ts             Bun, then each Node in GF_NODES (CI: 22 and 24), or else the node on PATH
+//   bun tools/dist/runtimes.ts             Bun, then each Node in GF_NODES (CI: 22.3.0 and 24), or else the node on PATH
 //   bun tools/dist/runtimes.ts --self-test
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 
 import { buildStatusline } from './build'
 
@@ -96,7 +96,27 @@ function dirtyRepo(dir: string): string {
 }
 
 /**
- * Checks the built script on each runtime against Bun's lines.
+ * How Node reads a `.js` file: by the `type` of the nearest package.json above it (CommonJS when there is none).
+ * @param file the file
+ * @returns `module` or `commonjs`, and the package.json that decides it
+ */
+export function moduleTypeOf(file: string): { type: 'module' | 'commonjs'; from: string | null } {
+  for (let dir = dirname(file); ; dir = dirname(dir)) {
+    const pkg = join(dir, 'package.json')
+
+    if (existsSync(pkg)) {
+      const p: unknown = JSON.parse(readFileSync(pkg, 'utf8'))
+
+      return { type: typeof p === 'object' && p !== null && 'type' in p && p.type === 'module' ? 'module' : 'commonjs', from: pkg }
+    }
+    if (dirname(dir) === dir) return { type: 'commonjs', from: null }
+  }
+}
+
+/**
+ * Checks the built script on each runtime against Bun's lines. It sits where an install puts it, a folder of its own
+ * with its package.json, under a folder whose package.json says `"type": "module"`, as a user's home folder may: the
+ * script is CommonJS, and must be read as CommonJS there.
  * @param runtimes Bun first, then the others
  * @returns one line per runtime
  */
@@ -104,9 +124,14 @@ async function check(runtimes: readonly Runtime[]): Promise<string[]> {
   const dir = mkdtempSync(join(tmpdir(), 'gf-runtimes-'))
 
   try {
-    const script = join(dir, 'statusline.js')
+    const script = join(dir, 'ghostframe', 'statusline.js')
 
+    writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ type: 'module' })}\n`)
+    mkdirSync(dirname(script))
     await buildStatusline(REPO, script)
+    const read = moduleTypeOf(script)
+
+    if (read.type !== 'commonjs') throw new Error(`Node would read the built status line as an ES module, by ${read.from ?? 'no package.json'}`)
     const repo = dirtyRepo(dir)
     const lines: string[] = []
     let expected: { first: string; second: string } | undefined
@@ -182,7 +207,7 @@ export function nodesOf(
   }
   const p = onPath === null ? null : probe(onPath)
 
-  if (p === null) return { skip: 'no node on PATH, so the status line runs on Bun alone here; CI runs it on Node 22 and 24' }
+  if (p === null) return { skip: 'no node on PATH, so the status line runs on Bun alone here; CI runs it on Node 22.3.0 and 24' }
   if (!isSupported(p.version)) return { skip: `node on PATH is ${p.version}, older than the status line's 22.3, so it is skipped` }
 
   return { nodes: [runtime(p)] }
@@ -211,6 +236,19 @@ const probe = (n: string): { path: string; version: string } | null => FAKE[n] ?
 const names = (r: ReturnType<typeof nodesOf>): string => ('skip' in r ? `skip: ${r.skip}` : r.nodes.map(n => `${n.name}@${n.argv[0]}`).join())
 
 function selfTest(): void {
+  const tmp = mkdtempSync(join(tmpdir(), 'gf-runtimes-self-'))
+
+  try {
+    mkdirSync(join(tmp, 'a', 'b'), { recursive: true })
+    writeFileSync(join(tmp, 'package.json'), '{"type":"module"}')
+    if (moduleTypeOf(join(tmp, 'a', 'b', 's.js')).type !== 'module') fail('a "type": "module" two folders up was not found')
+    writeFileSync(join(tmp, 'a', 'b', 'package.json'), '{"type":"commonjs"}')
+    if (moduleTypeOf(join(tmp, 'a', 'b', 's.js')).type !== 'commonjs') fail('the package.json beside the file did not decide')
+    writeFileSync(join(tmp, 'a', 'b', 'package.json'), '{}')
+    if (moduleTypeOf(join(tmp, 'a', 'b', 's.js')).type !== 'commonjs') fail('a package.json with no type is not CommonJS')
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
   if (names(nodesOf(['a', 'b'].join(delimiter), null, probe)) !== 'Node 22.22.2@/n/22,Node 24.22.3@/n/24') fail('GF_NODES with two nodes')
   if (names(nodesOf(undefined, 'b', probe)) !== 'Node 24.22.3@/n/24') fail('the node on PATH')
   if (!names(nodesOf(undefined, null, probe)).startsWith('skip: no node on PATH')) fail('no node: skip')

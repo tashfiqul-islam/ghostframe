@@ -32,8 +32,9 @@ nothing. Otherwise it:
 
 1. shows the change to your user `settings.json` as a diff and asks before writing;
 2. on **Cancel** or `esc`, changes nothing;
-3. copies the plugin's prebuilt status line, `statusline/statusline.js` and its source map, into `ghostframe/` in your
-   Claude Code config folder (`~/.claude`, or `CLAUDE_CONFIG_DIR`); it builds nothing on your machine;
+3. copies the plugin's prebuilt status line, `statusline/statusline.js`, with its source map and a `package.json` that
+   marks it CommonJS, into `ghostframe/` in your Claude Code config folder (`~/.claude`, or `CLAUDE_CONFIG_DIR`); it
+   builds nothing on your machine;
 4. backs up `settings.json` beside it (`settings.json.bak-<time>`) and changes only its `statusLine` entry.
 
 If you had a status line before, it keeps that entry so you can go back to it.

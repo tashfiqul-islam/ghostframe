@@ -11,11 +11,12 @@ const PERSONAL = { type: 'command', command: 'bun ~/.claude/ghostframe-statuslin
 
 type Disk = Map<string, string>
 
-/** The installed plugin's prebuilt script and its map (the dist branch's statusline/), apart from the user's disk. */
+/** The installed plugin's prebuilt script, its map and its package.json (the dist branch's statusline/), apart from the user's disk. */
 const ROOT = 'D:/plugins/ghostframe'
 const PREBUILT = new Map([
   [`${ROOT}/statusline/statusline.js`, '// prebuilt'],
-  [`${ROOT}/statusline/statusline.js.map`, '{"version":3}']
+  [`${ROOT}/statusline/statusline.js.map`, '{"version":3}'],
+  [`${ROOT}/statusline/package.json`, '{"type":"commonjs"}\n']
 ])
 
 /** What is on PATH: Bun's version, Node's (`v24.22.3`), or null for not there; and whether the plugin has its script. */
@@ -131,6 +132,8 @@ test('install: copies the prebuilt script and its map, backs up settings.json, s
 
   expect(disk.get(`${HOME}/.claude/ghostframe/statusline.js`)).toBe('// prebuilt')
   expect(disk.get(`${HOME}/.claude/ghostframe/statusline.js.map`)).toBe('{"version":3}')
+  // Beside the script, so a package.json above the config folder that says "type": "module" never applies to it.
+  expect(disk.get(`${HOME}/.claude/ghostframe/package.json`)).toBe('{"type":"commonjs"}\n')
   // It builds nothing: the only programs it runs are the runtimes' --version.
   expect(runs.every(r => r[1] === '--version')).toBe(true)
   expect(after).toEqual({
