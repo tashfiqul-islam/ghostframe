@@ -24,13 +24,15 @@ export interface Facts {
   undoCommand: string
   /** Below `oneLine` columns the status line prints one plain line (README); from `full` it draws the wide layout (render.ts). */
   paneWidths: { oneLine: number; full: number }
+  /** Cockpit's pane docks from `full` columns in fullscreen, and from `afterCockpit` after `/cockpit` (README). */
+  paneDock: { full: number; afterCockpit: number }
   colour: { depth: '24-bit'; fallback: 256; noColor: true }
   /** The name of the option that turns the status line's icons off, as the README writes it. */
   iconsOption: string
   /** The README's own sentence; readFacts also proves no file under hooks/ or statusline/ opens the network. */
   privacy: { statement: string }
-  /** How far each surface in docs/guide/compatibility.md has been checked. */
-  compatibility: readonly { surface: string; mark: Mark }[]
+  /** How far each surface in docs/guide/compatibility.md has been checked, with its Notes cell where the table has one. */
+  compatibility: readonly { surface: string; mark: Mark; note?: string }[]
 }
 
 export type Mark = 'TESTED' | 'CI ONLY' | 'UNTESTED' | 'DOES NOT RUN'
@@ -59,6 +61,7 @@ const MARKED = 'status-line-needs'
 const version = /\bv?(\d+\.\d+\.\d+)\b/g
 const undo = /To uninstall, run `(\/[^`]+)`/
 const twoRows = /The status line draws two rows from (\d+)\b/
+const paneDocks = /The pane docks from (\d+) columns, or from (\d+) after `\/cockpit`/
 const wideWidth = /^export const WIDE_W = (\d+)$/m
 const colourRule = 'True colour is best; the status line falls back to 256 colours and honours `NO_COLOR`'
 const iconsRule = /or turn \*\*([^*]+)\*\* off/
@@ -125,7 +128,7 @@ function markOf(surface: string, cells: string[]): Mark {
 function readCompatibility(root: string): Facts['compatibility'] {
   const guide = readFileSync(join(root, COMPATIBILITY), 'utf8')
   const systems = tableUnder(guide, 'Systems').map(([surface, ...cells]) => ({ surface: surface!, mark: markOf(surface!, cells) }))
-  const terminals = tableUnder(guide, 'Terminals').map(cells => ({ surface: cells[0]!, mark: markOf(cells[0]!, [cells.at(-1)!]) }))
+  const terminals = tableUnder(guide, 'Terminals').map(cells => ({ surface: cells[0]!, mark: markOf(cells[0]!, [cells.at(-1)!]), note: cells.at(-1)! }))
   const tools = agentTools.exec(guide)
   if (!tools) throw new Error(`fact "compatibility": ${COMPATIBILITY} has no sentence "ghostframe does not run in other agent tools such as ...:"`)
   return [...systems, ...terminals, { surface: tools[1]!, mark: 'DOES NOT RUN' }]
@@ -159,6 +162,8 @@ export function readFacts(root: string): Facts {
   if (!statusLineCommand) throw new Error('fact "statusLineCommand": README.md gives no /ghostframe-statusline install command')
   const undoCommand = undo.exec(readme)?.[1]
   if (!undoCommand) throw new Error('fact "undoCommand": README.md has no sentence "To uninstall, run `/...`"')
+  const dock = paneDocks.exec(readme)
+  if (!dock) throw new Error('fact "paneDock": README.md has no sentence "The pane docks from N columns, or from M after `/cockpit`"')
   const oneLine = twoRows.exec(readme)
   if (!oneLine) throw new Error('fact "paneWidths": README.md has no sentence "The status line draws two rows from N"')
   const full = wideWidth.exec(renderer)
@@ -185,6 +190,7 @@ export function readFacts(root: string): Facts {
     statusLineCommand,
     undoCommand,
     paneWidths: { oneLine: Number(oneLine[1]), full: Number(full[1]) },
+    paneDock: { full: Number(dock[1]), afterCockpit: Number(dock[2]) },
     colour: { depth: '24-bit', fallback: 256, noColor: true },
     iconsOption: icons[1]!,
     privacy: { statement },

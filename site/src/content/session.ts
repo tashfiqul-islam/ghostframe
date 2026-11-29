@@ -179,7 +179,7 @@ export const session: Session = {
 }
 
 /** The sample session the status rails show outside the demo: the hero's rail at rest, the status section's slider start
- * and its line under pressure (the handoff's content.ts `hero.rail` and `sections.status`). */
+ * and its line under pressure and the anatomy schematic (the handoff's content.ts `hero.rail` and `sections.status`). */
 export const samples = {
   rail: {
     model: 'Opus 5.5',
@@ -200,5 +200,8 @@ export const samples = {
     weekPace: 22
   },
   sliderStart: 72,
-  pressure: { context: 88, fiveHour: 91, week: 76, resets: ['', '37m', 'Mon'] }
+  // The line under pressure: its PR number, and the 95 of the context tile's "at 95%" note.
+  pressure: { context: 88, fiveHour: 91, week: 76, resets: ['', '37m', 'Mon'], pr: 23, contextAt: 95 },
+  // The anatomy schematic is drawn with a 72-column pane (content.ts `sections.anatomy.schematic`).
+  schematic: { paneCols: 72 }
 } as const

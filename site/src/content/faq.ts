@@ -1,6 +1,6 @@
 // The FAQ's questions and answers: the handoff's content.ts `sections.faq.items`, in its order. Facts are slots, as in
 // words.ts: `{undoCommand}`, `{iconsOption}`, and the widths `{full}`, `{oneLine}`, `{fullLast}` (facts.paneWidths.full
-// - 1) and `{paneDock}` (the width the pane docks from). Answer 1's short form is what Page-390-b prints. Answer 7 keeps
+// - 1) and `{paneDock}` (facts.paneDock.full). Answer 1's short form is what Page-390-b prints. Answer 7 keeps
 // its timings and names no runtime (plan ruling 3): the status line runs on Bun or Node (ADR 0030).
 import type { Wording } from './words'
 

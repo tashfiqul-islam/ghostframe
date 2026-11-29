@@ -17,6 +17,11 @@ describe('the font subsets', () => {
     expect(coverage[file]?.sha256).toBe(sha256)
   })
 
+  // The committed licences are LF; the fonts task must write them so, on Windows too, or a rerun shows a diff.
+  test.each(['OFL-hanken-grotesk.txt', 'OFL-jetbrains-mono.txt', 'OFL-julia-mono.txt'])('%s has LF line endings, no CR', file => {
+    expect(readFileSync(join(dir, file), 'utf8')).not.toContain('\r')
+  })
+
   test('coverage.json lists the three files and no other', () => {
     expect(Object.keys(coverage).toSorted()).toEqual(Object.values(FONT_FILES).toSorted())
   })

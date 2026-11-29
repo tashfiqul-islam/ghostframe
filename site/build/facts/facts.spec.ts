@@ -262,21 +262,50 @@ describe('readFacts, privacy', () => {
   })
 })
 
+describe('readFacts, the pane dock widths', () => {
+  test('reads the widths the pane docks from, in fullscreen and after /cockpit', () => {
+    expect(readFacts(fixture).paneDock).toEqual({ full: 144, afterCockpit: 110 })
+  })
+
+  test('fails when the README no longer says from which width the pane docks', () => {
+    const root = repoWith(r => writeFileSync(join(r, 'README.md'), readme().replace('The pane docks from 144 columns', 'The pane docks when it fits')))
+    expect(() => readFacts(root)).toThrow('fact "paneDock": README.md has no sentence "The pane docks from N columns, or from M after `/cockpit`"')
+  })
+})
+
 describe('readFacts, compatibility', () => {
-  test('reads compatibility marks', () => {
+  test('reads compatibility marks, and the Notes of the terminals table', () => {
     expect(readFacts(fixture).compatibility).toEqual([
       { surface: 'Windows', mark: 'TESTED' },
       { surface: 'Linux', mark: 'CI ONLY' },
       { surface: 'macOS', mark: 'CI ONLY' },
-      { surface: 'Windows Terminal (PowerShell, cmd)', mark: 'TESTED' },
-      { surface: 'macOS Terminal.app', mark: 'UNTESTED' },
-      { surface: 'iTerm2, WezTerm, Ghostty, kitty', mark: 'UNTESTED' },
-      { surface: 'Linux terminals (GNOME, Konsole, foot…)', mark: 'UNTESTED' },
-      { surface: 'VS Code and Cursor integrated terminals', mark: 'UNTESTED' },
-      { surface: 'JetBrains IDE terminals', mark: 'UNTESTED' },
-      { surface: 'Terminal-hosting tools such as Orca', mark: 'UNTESTED' },
+      {
+        surface: 'Windows Terminal (PowerShell, cmd)',
+        mark: 'TESTED',
+        note: 'Tested live. Fragments after a fast redraw: set `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT=1`.'
+      },
+      { surface: 'macOS Terminal.app', mark: 'UNTESTED', note: 'Untested. `Fn`-drag for a native selection.' },
+      { surface: 'iTerm2, WezTerm, Ghostty, kitty', mark: 'UNTESTED', note: 'Untested. iTerm2: turn on mouse reporting; not in `tmux -CC`.' },
+      { surface: 'Linux terminals (GNOME, Konsole, foot…)', mark: 'UNTESTED', note: 'Untested live, apart from the WSL checks.' },
+      {
+        surface: 'VS Code and Cursor integrated terminals',
+        mark: 'UNTESTED',
+        note: 'Untested. The editor may take `ctrl+x` (Cut) and other chords before the terminal sees them.'
+      },
+      { surface: 'JetBrains IDE terminals', mark: 'UNTESTED', note: "Untested. Claude Code handles this terminal's scrolling itself." },
+      {
+        surface: 'Terminal-hosting tools such as Orca',
+        mark: 'UNTESTED',
+        note: 'Untested. They run the real `claude` binary in their own terminal panes, so ghostframe loads as it does anywhere else.'
+      },
       { surface: 'OpenCode, Codex, Cline, OpenClaw or Goose', mark: 'DOES NOT RUN' }
     ])
+    // The systems and the agent tools have no Notes column: their rows carry no note at all.
+    expect(
+      readFacts(fixture)
+        .compatibility.filter(row => !('note' in row))
+        .map(row => row.surface)
+    ).toEqual(['Windows', 'Linux', 'macOS', 'OpenCode, Codex, Cline, OpenClaw or Goose'])
   })
 
   test('fails loudly on a mark it does not know', () => {

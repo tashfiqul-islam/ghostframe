@@ -3,7 +3,9 @@
 // search engines read only the one shown). No JavaScript, no layout shift. Facts (versions, commands) never live here:
 // they come from build/site-data. Where a sentence states one, it holds a `{slot}` the piece fills from siteData().facts
 // (or renders as <StatusLineNeeds> for `{runtime}`); `{fullLast}` is facts.paneWidths.full - 1, `{hotLast}` is
-// facts.eyeThresholds.hot - 1. A heading is its lines, as the 1440 board breaks them.
+// facts.eyeThresholds.hot - 1. A heading is its lines, as the 1440 board breaks them. Story numbers (the demo's drawing,
+// the sample readings) are session.ts `samples`.
+import type { Mark } from '#build/facts/facts'
 
 export type Wording = string | { text: string; short: string }
 
@@ -98,7 +100,8 @@ export const words = {
       { key: 'D', name: 'status line', text: { text: 'context, 5-hour and week, in two rows', short: 'three budgets, two rows' } },
       { key: 'E', name: 'ghost', text: { text: 'six cells; its eyes show the pressure', short: 'six cells; eyes show pressure' } }
     ],
-    // The schematic's labels (Page-1440-a, Page-390-a). `{cols}`: the width the pane docks from; `{paneCols}`: its width.
+    // The schematic's labels (Page-1440-a, Page-390-a). `{cols}`: facts.paneDock.full; `{paneCols}`: the drawing's pane
+    // width, samples.schematic.paneCols.
     cols: '{cols} cols',
     pane: { text: 'pane · {paneCols} cols', short: 'pane · {paneCols}' },
     scale: 'drawn to scale · 1 col = 5 px · 1 row = 9 px',
@@ -160,9 +163,10 @@ export const words = {
     ],
     tileNote: 'edge and surface = status · white block = even pace',
     pressure: 'the same line under pressure',
-    pr: 'PR #23',
+    // `{pr}` and `{contextAt}` (the context tile's note): samples.pressure.
+    pr: 'PR #{pr}',
     prState: 'changes requested',
-    pressureNotes: ['at 95%', 'ahead', '']
+    pressureNotes: ['at {contextAt}%', 'ahead', '']
   },
   ghost: {
     name: 'mascot to ghost',
@@ -213,32 +217,34 @@ export const words = {
   // The marks are facts.compatibility; these are the rows' names and notes, in the board's order.
   compatibility: {
     name: 'compatibility',
-    count: { text: '7 environments', short: '7' },
+    // `{count}`: the rows rendered.
+    count: { text: '{count} environments', short: '{count}' },
     heading: ['Where it runs.'],
     lede: {
       text: 'Wherever the official Claude Code CLI runs. The marks say how far each has been checked.',
       short: 'Wherever the official Claude Code CLI runs.'
     },
+    // The board's rows: its labels, each naming the surface in facts.compatibility that gives its mark and note
+    // (compatibility.ts). The board's Git Bash row has no surface in the guide, so it is left out.
     rows: [
-      { env: 'Windows 11 · Windows Terminal', note: { text: 'Developed and checked live here.', short: 'checked live' } },
-      { env: 'Windows 11 · Git Bash', note: { text: 'Where the timings were measured.', short: 'timings measured here' } },
-      { env: 'macOS', note: { text: 'Tests run in CI. No live check yet.', short: 'unit tests in CI' } },
-      { env: 'Linux · Ubuntu', note: { text: 'Tests run in CI. Checked live in WSL only.', short: 'CI, and live in WSL' } },
+      { label: 'Windows 11 · Windows Terminal', surface: 'Windows Terminal (PowerShell, cmd)' },
+      { label: 'macOS', surface: 'macOS' },
+      { label: 'Linux · Ubuntu', surface: 'Linux' },
+      { label: { text: 'VS Code and Cursor terminals', short: 'VS Code, Cursor' }, surface: 'VS Code and Cursor integrated terminals' },
+      { label: { text: 'JetBrains terminals', short: 'JetBrains' }, surface: 'JetBrains IDE terminals' },
+      { label: { text: 'Orca and other terminal-hosting IDEs', short: 'Orca and similar IDEs' }, surface: 'Terminal-hosting tools such as Orca' },
       {
-        env: { text: 'VS Code, Cursor and JetBrains terminals', short: 'VS Code, Cursor, JetBrains' },
-        note: { text: 'No live check yet.', short: 'no live check yet' }
-      },
-      {
-        env: { text: 'Orca and other terminal-hosting IDEs', short: 'Orca and similar IDEs' },
-        note: { text: 'No live check yet.', short: 'no live check yet' }
-      },
-      {
-        env: { text: 'OpenCode, Codex and other agent harnesses', short: 'OpenCode, Codex and others' },
-        note: { text: 'It needs the official Claude Code CLI.', short: 'needs the Claude Code CLI' }
+        label: { text: 'OpenCode, Codex and other agent harnesses', short: 'OpenCode, Codex and others' },
+        surface: 'OpenCode, Codex, Cline, OpenClaw or Goose'
       }
     ],
-    // Page-1440-b only.
-    footnote: "Labels are taken from the status line's test notes. Cockpit's own tests run in CI on Ubuntu."
+    // A row whose surface has no Notes cell in the guide says what its mark means.
+    notes: {
+      TESTED: { text: 'Checked live.', short: 'checked live' },
+      'CI ONLY': { text: 'Tests run in CI.', short: 'tests in CI' },
+      UNTESTED: { text: 'No live check yet.', short: 'no live check yet' },
+      'DOES NOT RUN': { text: 'It needs the official Claude Code CLI.', short: 'needs the Claude Code CLI' }
+    } satisfies Record<Mark, Wording>
   },
   howItWorks: {
     name: 'architecture',
