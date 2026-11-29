@@ -272,7 +272,7 @@ describe('the rate-limit cache', () => {
       file
     )
     // A new session's first frame: no rate_limits in the JSON yet.
-    const f = factsOf({}, null, limitsOf(undefined, readLimits(file), NOW), NOW)
+    const f = factsOf({}, null, limitsOf(undefined, readLimits(file)), NOW)
 
     expect([f.five.pct, f.week.pct]).toEqual([34, 8])
     expect(text(render(f, 200, { icons: true, slab: false })[0])).toContain('34%')
@@ -286,7 +286,7 @@ describe('the rate-limit cache', () => {
     expect(readLimits(join(dir, 'missing.json'))).toBeNull()
     writeFileSync(file, '[1,2]')
     expect(readLimits(file)).toBeNull()
-    expect(factsOf({}, null, limitsOf(undefined, readLimits(file), NOW), NOW).five.pct).toBeNull()
+    expect(factsOf({}, null, limitsOf(undefined, readLimits(file)), NOW).five.pct).toBeNull()
   })
 })
 

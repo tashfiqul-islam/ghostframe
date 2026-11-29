@@ -11,8 +11,12 @@ export type Seg = { t: string; fg?: string; bg?: string; b?: boolean }
 /** A rendered status line: two rows of segments, or one plain line below the narrow layout's minimum width. */
 export type Rows = Seg[][]
 
-/** A tile's reading: the percentage used, or null when it is not known yet. */
-export type Reading = { pct: number | null; reset: string | null; pace: number | null }
+/**
+ * A tile's reading: the percentage used, or null when it is not known yet. A rate limit's also says what is left from
+ * 85% (`left`, from the unrounded reading), and its state: `reached` at 100%, `new` once its reset time has passed and
+ * before a reading of the new window has come (spec: docs/design/statusline.md, Limit states).
+ */
+export type Reading = { pct: number | null; reset: string | null; pace: number | null; left?: number; state?: 'reached' | 'new' }
 
 /** A pull request that needs the person: its number and review state. */
 export type Pr = { n: number; state: 'changes requested' | 'pending' }
@@ -59,6 +63,9 @@ const TG = 1 // the gap between tiles
 const EFFORT: Record<string, number> = { low: 1, medium: 2, high: 3, xhigh: 4, max: 5 }
 
 type Tone = 'calm' | 'warm' | 'hot'
+/** From here a budget is red: the meter, the ghost's eyes, and a rate limit's `n% left` (almost out). */
+export const HOT = 85
+// Its thresholds stay literal numbers: the website reads them from this line (site/build/facts/facts.ts); HOT is the 85.
 const toneOf = (p: number): Tone => (p < 60 ? 'calm' : p < 85 ? 'warm' : 'hot')
 const COLOR: Record<Tone, string> = { calm: TOKEN.machine, warm: TOKEN.warn, hot: TOKEN.err }
 const TILE: Record<Tone, string> = { calm: STATUS.tileCalm, warm: STATUS.tileWarm, hot: STATUS.tileHot }
@@ -303,7 +310,11 @@ export function render(f: Facts, w: number, o: Options): Rows {
     const known = r.pct !== null
     const p = r.pct ?? 0
     const reset = known ? r.reset : null
-    const pace = known ? r.pace : null
+    const isLimit = name !== 'context'
+    const isReached = isLimit && known && r.state === 'reached'
+    // Almost out: what is left replaces the pace, which says nothing this close to the limit.
+    const isAlmost = isLimit && known && !isReached && p >= HOT
+    const pace = known && !isAlmost && !isReached ? r.pace : null
     const tone = toneOf(p)
     const bg = TILE[tone]
     const inner = tileW - 5
@@ -322,14 +333,22 @@ export function render(f: Facts, w: number, o: Options): Rows {
     const resetSegs = (full: boolean): Seg[] => (reset !== null ? [{ t: full ? `↻ ${reset}` : `↻${reset.split(' ')[0] ?? ''}`, fg: STATUS.faint }] : [])
     const notes: Seg[][] = []
 
-    if (p >= 85 && name === 'context') notes.push([{ t: 'compacts at 95%', fg: TOKEN.warn }], [{ t: 'at 95%', fg: TOKEN.warn }])
-    if (p >= 85 && pace !== null && p > pace) {
+    if (p >= HOT && name === 'context') notes.push([{ t: 'compacts at 95%', fg: TOKEN.warn }], [{ t: 'at 95%', fg: TOKEN.warn }])
+    if (isAlmost) {
+      const leftSeg: Seg = { t: `${leftText(r.left ?? 100 - p)} left`, fg: TOKEN.err }
+
       notes.push(
-        [{ t: 'ahead of pace', fg: TOKEN.err }, { t: '  ', fg: STATUS.faint }, ...resetSegs(true)],
-        [{ t: 'ahead', fg: TOKEN.err }, { t: ' ', fg: STATUS.faint }, ...resetSegs(false)]
+        ...(reset === null
+          ? []
+          : [
+              [leftSeg, { t: ' ', fg: STATUS.faint }, ...resetSegs(true)],
+              [leftSeg, { t: ' ', fg: STATUS.faint }, ...resetSegs(false)]
+            ]),
+        [leftSeg]
       )
     }
-    if (reset !== null && (wide || p >= 85)) notes.push(resetSegs(true), resetSegs(false))
+    if (reset !== null && (wide || p >= HOT)) notes.push(resetSegs(true), resetSegs(false))
+    if (isLimit && r.state === 'new') notes.push([{ t: 'new window', fg: STATUS.faint }])
     notes.push([])
 
     let lab: Seg[] = []
@@ -339,17 +358,20 @@ export function render(f: Facts, w: number, o: Options): Rows {
       for (const m of notes) {
         // lr keeps at least one cell between the label and the note, even when there is no note.
         if (len(val) + l.length + 1 + len(m) <= inner) {
-          lab = [{ t: l, fg: p < 85 ? STATUS.label : TOKEN.err }]
+          lab = [{ t: l, fg: p < HOT ? STATUS.label : TOKEN.err }]
           meta = m
           break pick
         }
       }
     }
 
+    // At the limit the tile says so, with when it resets, in place of the number, the label and the notes.
+    const head = isReached ? reachedSegs(reset, inner) : lr([...val, ...lab], meta, inner)
+
     const sep = i > 0 ? sp(TG) : []
     const edge: Seg = { t: '▏', fg: EDGE[tone], bg }
 
-    l1.push(...sep, edge, ...onbg([...sp(2), ...lr([...val, ...lab], meta, inner), ...sp(2)], bg))
+    l1.push(...sep, edge, ...onbg([...sp(2), ...head, ...sp(2)], bg))
     l2.push(...sep, edge, ...onbg(sp(2), bg), ...meter(p, inner, pace, bg), ...onbg(sp(2), bg))
   }
 
@@ -358,7 +380,37 @@ export function render(f: Facts, w: number, o: Options): Rows {
   return o.slab ? [onbg(l1, STATUS.slab), onbg(l2, STATUS.slab)] : [l1, l2]
 }
 
-const pctText = (r: Reading): string => (r.pct === null ? '—' : `${r.pct}%`)
+/**
+ * What is left of a rate limit, almost out: whole points, rounded up so it never reads 0% before the limit.
+ * @param points the points left, unrounded
+ * @returns `3%`, or `<1%` under one point
+ */
+const leftText = (points: number): string => (points < 1 ? '<1%' : `${Math.ceil(points)}%`)
+
+const limitWord = (t: string): Seg => ({ t, fg: TOKEN.err, b: true })
+const limitWhen = (t: string): Seg => ({ t, fg: TOKEN.err })
+
+/**
+ * A rate-limit tile at its limit: `LIMIT REACHED · resets in 1h 12m`, the longest form that fits, down to `LIMIT`.
+ * @param reset when the window resets, or null when it is not known
+ * @param inner the tile's cells inside its padding
+ * @returns exactly `inner` cells
+ */
+function reachedSegs(reset: string | null, inner: number): Seg[] {
+  const forms: Seg[][] =
+    reset === null
+      ? [[limitWord('LIMIT REACHED')]]
+      : [
+          [limitWord('LIMIT REACHED'), limitWhen(` · resets ${/\d/.test(reset) ? 'in ' : ''}${reset}`)],
+          [limitWord('LIMIT REACHED'), limitWhen(` · ↻ ${reset}`)],
+          [limitWord('LIMIT'), limitWhen(` ↻ ${reset}`)],
+          [limitWord('LIMIT'), limitWhen(` ↻${reset.split(' ')[0] ?? ''}`)]
+        ]
+
+  return fit(forms.find(f => len(f) <= inner) ?? [limitWord('LIMIT')], inner)
+}
+
+const pctText = (r: Reading): string => (r.state === 'reached' ? 'LIMIT' : r.pct === null ? '—' : `${r.pct}%`)
 
 /**
  * The one plain line drawn below the narrow layout's minimum, cut to `w`.

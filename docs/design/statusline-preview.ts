@@ -154,7 +154,9 @@ function statusline(d: Data, w: number): [Seg[], Seg[]] {
     const notes: Seg[][] = [];
     const reset = (full: boolean): Seg[] => (rs ? [{ t: full ? '↻ ' + rs : '↻' + rs.split(' ')[0], fg: GREY2 }] : []);
     if (p >= 85 && name === 'context') notes.push([{ t: 'compacts at 95%', fg: WARN }], [{ t: 'at 95%', fg: WARN }]);
-    if (p >= 85 && pace !== null && p > pace) notes.push([{ t: 'ahead of pace', fg: ERR }, { t: '  ', fg: GREY2 }, ...reset(true)], [{ t: 'ahead', fg: ERR }, { t: ' ', fg: GREY2 }, ...reset(false)]);
+    // almost out (a rate limit from 85%): what is left replaces the pace, block and note
+    const almost = p >= 85 && name !== 'context';
+    if (almost) notes.push(...(rs ? [[{ t: `${100 - p}% left`, fg: ERR }, { t: ' ', fg: GREY2 }, ...reset(true)], [{ t: `${100 - p}% left`, fg: ERR }, { t: ' ', fg: GREY2 }, ...reset(false)]] : []), [{ t: `${100 - p}% left`, fg: ERR }]);
     if (rs && (wide || p >= 85)) notes.push(reset(true), reset(false));
     notes.push([]);
     let lab: Seg[] = [], meta: Seg[] = [];
@@ -163,7 +165,7 @@ function statusline(d: Data, w: number): [Seg[], Seg[]] {
     }
     const sep = i ? sp(TG) : [];
     L1 = [...L1, ...sep, { t: '▏', fg: edge, bg }, ...onbg([...sp(2), ...lr([...val, ...lab], meta, inner), ...sp(2)], bg)];
-    L2 = [...L2, ...sep, { t: '▏', fg: edge, bg }, ...onbg(sp(2), bg), ...meter(p, inner, pace, bg), ...onbg(sp(2), bg)];
+    L2 = [...L2, ...sep, { t: '▏', fg: edge, bg }, ...onbg(sp(2), bg), ...meter(p, inner, almost ? null : pace, bg), ...onbg(sp(2), bg)];
   });
   if (len(L1) !== w || len(L2) !== w) throw new Error(`row width ${len(L1)}/${len(L2)} != ${w}`);
   return [onbg(L1, SLAB), onbg(L2, SLAB)];

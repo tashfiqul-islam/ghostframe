@@ -110,12 +110,24 @@ Nothing here changes your terminal's settings.
 ### States and notes
 
 - **Context at 85% and up:** "compacts at 95%" in amber; it shortens to "at 95%".
-- **A limit at 85% and up and ahead of pace:** "ahead of pace ↻ 38m" in red; it shortens to "ahead ↻38m", then
-  "↻ 38m", then "↻38m".
+- **Limit states** (the 5-hour and the week tile alike). Claude Code sends no limit-reached signal: its status line
+  JSON (2.1.332) gives each window `used_percentage` and `resets_at` only, and drops a window once its reset time
+  passes. So the state is read from the percentage as sent, unrounded, and from the reset time:
+  - **Normal**, under 85%: the percentage, the label, the pace block and the reset, as above.
+  - **Almost out**, from 85% (the same constant that turns the meter and the ghost's eyes red) to under 100%: red, and
+    what is left replaces the pace, note and block: "3% left ↻ 1h 12m", shortening to "3% left ↻1h", then "3% left".
+    The number never rounds up to the limit: 99.6% reads "99%" with "<1% left".
+  - **Limit reached**, at 100%: "LIMIT REACHED · resets in 1h 12m" (a weekday past a day: "resets Wed") in red, with
+    no percentage, no label and no pace, over a full red bar; the ghost's eyes are red. It shortens to
+    "LIMIT REACHED · ↻ 1h 12m", then "LIMIT ↻ 1h 12m", then "LIMIT ↻1h". The one-line fallback says "5h LIMIT".
+  - **After the reset:** once the reset time passes, the old reading is dropped at once, never a stale 100%. Until
+    Claude Code sends the new window's first reading, the tile shows "—" with "new window" over an unlit bar, never a
+    made-up 0%; then it is normal again.
 - **Labels:** CONTEXT, 5-HOUR and WEEK shorten to CTX, 5H and WK before any note is dropped.
 - **The rate limits** of the last session are kept in your cache folder (`limits.json`; see
   [SECURITY.md, T7](../../SECURITY.md#threats-and-mitigations)) and fill the 5-hour and week tiles on a new session's
-  first frame, until their reset time passes.
+  first frame. A window past its reset time is kept there, so the tile reads "new window" until the new window's
+  first reading comes.
 
 ### The mark
 

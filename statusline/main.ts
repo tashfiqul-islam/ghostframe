@@ -44,20 +44,17 @@ function main(): string {
   const w = widthOf(env)
   const j = (typeof json === 'object' && json !== null ? json : {}) as { workspace?: { current_dir?: unknown }; cwd?: unknown; rate_limits?: unknown }
   const dir = [j.workspace?.current_dir, j.cwd].find((d): d is string => typeof d === 'string') ?? process.cwd()
-  const live = limitsOf(j.rate_limits, null, now)
+  const live = limitsOf(j.rate_limits, null)
+  // A window Claude Code did not send (dropped at its reset, or before the first reply) is read from the cache.
+  const limits = live.five_hour && live.seven_day ? live : limitsOf(j.rate_limits, readLimits())
 
-  if (live.five_hour || live.seven_day) writeLimits(live)
+  if (live.five_hour || live.seven_day) writeLimits(limits)
 
   let facts: Facts | null = null
 
   try {
     // Git's answer is asked for in a process of its own, this same program run again (argv[1]: the script or main.ts).
-    facts = factsOf(
-      json,
-      gitOf(dir, now, undefined, spawnRefresh(process.argv[1] ?? '')),
-      live.five_hour || live.seven_day ? live : limitsOf(null, readLimits(), now),
-      now
-    )
+    facts = factsOf(json, gitOf(dir, now, undefined, spawnRefresh(process.argv[1] ?? '')), limits, now)
     debug(`COLUMNS=${env['COLUMNS']} W=${w}`)
 
     return render(facts, w, { icons: iconsOn(env), slab: env['GF_SLAB'] === '1' })

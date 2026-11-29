@@ -136,8 +136,9 @@ turn.
 </p>
 
 The model and its effort, the repository and branch, your changes or the pull request that needs you, then context and
-the 5-hour and weekly budgets, each with its pace and reset time. The ghost's eyes show the highest of the three:
-green under 60%, amber from 60%, red from 85%. [The design →](docs/design/statusline.md)
+the 5-hour and weekly budgets, each with its pace and reset time. From 85% a budget is red and shows what is left in
+place of the pace; at its limit it says `LIMIT REACHED` and when it resets, and after the reset it waits for the new
+window's first reading. The ghost's eyes show the highest of the three: green under 60%, amber from 60%, red from 85%. [The design →](docs/design/statusline.md)
 
 **And the details.** The left stays quiet: a header for each turn, your message, Claude's answer, a row for anything
 that left the machine, and a receipt with how long the turn took and whether it passed. Narrow terminals get a

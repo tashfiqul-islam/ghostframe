@@ -132,7 +132,7 @@ export const statusline: Suite = {
     const label = hot.cells[y]?.[row.indexOf('CTX')]
     step.expect(
       'pressure: the alert text shows',
-      cols >= 144 ? row.includes('compacts at 95%') && row.includes('ahead of pace') : label?.fg === TOKEN.err && row.includes('↻'),
+      cols >= 144 ? row.includes('compacts at 95%') && row.includes('9% left') && !row.includes('ahead') : label?.fg === TOKEN.err && row.includes('↻'),
       `“${row.trim().slice(0, 150)}”; CTX in ${label?.fg ?? 'none'}`
     )
     step.expect("pressure: the mark's eyes are red", hot.cells[y]?.[INDENT + 1]?.bg === STATUS.eyeHot, `eye ${hot.cells[y]?.[INDENT + 1]?.bg}`)
