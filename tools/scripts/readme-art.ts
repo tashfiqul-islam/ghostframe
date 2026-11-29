@@ -266,6 +266,12 @@ const RULER = {
   light: { dormant: '#dde2e7', label: '#59636e', value: '#1f2328' }
 } as const
 
+/** The band's colours, per theme; the gold segment is the eyes' gold in both. Captions take the ruler's label colour. */
+const BAND = {
+  dark: { path: '#1a2029', git: '#151a21', caption: '#141920', muted: '#6e7681', bright: '#f0f3f6', green: '#5DCAA5', capText: RULER.dark.label },
+  light: { path: '#e8ebef', git: '#eef0f3', caption: '#eef0f3', muted: '#818b98', bright: '#1f2328', green: '#1a7f37', capText: RULER.light.label }
+} as const
+
 const fail = (what: string): never => {
   throw new Error(`readme-art self-test: ${what}`)
 }
@@ -314,6 +320,7 @@ function selfTest(): void {
     const r = RULER[t]
 
     if (contrast(r.label, r.dormant) < 4.5) fail(`the ${t} ruler's labels are under 4.5:1 on its dormant segments`)
+    if (contrast(BAND[t].capText, BAND[t].caption) < 4.5) fail(`the ${t} band captions are under 4.5:1 on their segment`)
   }
   console.log('readme-art self-test: ok')
 }
@@ -1043,12 +1050,6 @@ const SLANT = BAR_H * Math.tan((18 * Math.PI) / 180)
 const SLIT = (3 * BAR_H) / 34
 /** A segment's padding: 14px on a 40px bar, scaled to this one. */
 const SEG_PAD = 18
-
-/** The band's colours, per theme; the gold segment is the eyes' gold in both. */
-const BAND = {
-  dark: { path: '#1a2029', git: '#151a21', caption: '#141920', muted: '#6e7681', bright: '#f0f3f6', green: '#5DCAA5', capText: '#6e7681' },
-  light: { path: '#e8ebef', git: '#eef0f3', caption: '#eef0f3', muted: '#818b98', bright: '#1f2328', green: '#1a7f37', capText: '#818b98' }
-} as const
 const NUMBER_FACE = { family: 'mono', weight: 700 } as const
 /** The gold segment's gradient, the eyes' gold, in both themes. */
 const GOLD =
