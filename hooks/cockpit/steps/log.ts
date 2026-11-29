@@ -90,6 +90,8 @@ export function continueTurn(log: StepLog, turn: string, at: number): StepLog {
   return {
     ...log,
     turn,
+    // A report turn carries the typed turn on: its engine turns are all the typed turn's (#132).
+    engineTurns: [...new Set([...engineTurnsOf(log), turn])],
     isTurnRunning: true,
     segmentStart: at,
     segmentFrom: log.steps.length + log.dropped,
@@ -100,6 +102,13 @@ export function continueTurn(log: StepLog, turn: string, at: number): StepLog {
     asking: []
   }
 }
+
+/**
+ * The engine turns of the log's typed turn, oldest first (#132): its own, then the report turns that carried it on.
+ * @param log the step log
+ * @returns their ids
+ */
+export const engineTurnsOf = (log: StepLog): string[] => log.engineTurns ?? (log.turn === null ? [] : [log.turn])
 
 /** Claude said something in this turn: its first sentence is `[ NOW ]`'s row 1. */
 export function noteSaid(log: StepLog, text: string): StepLog {

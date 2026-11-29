@@ -11,7 +11,7 @@ import { TOKEN } from '../../shared/look/palette'
 import { levelsOf } from '../../shared/look/trace'
 import type { Part } from '../../shared/parts'
 import type { Line } from '../line'
-import { failureCounts, isFailedMark, isOpen, isShipMark } from '../steps/log'
+import { engineTurnsOf, failureCounts, isFailedMark, isOpen, isShipMark } from '../steps/log'
 import type { Tab, View } from '../keys/view'
 import { foldGroups, groupsOf, paneResult } from './groups'
 import type { TimedStep } from './groups'
@@ -279,7 +279,8 @@ function timeline(i: PaneInput, shown: Shown, room: number): Line[] {
     )
   }
 
-  const turns = new Set<string>([...(i.pinned?.turns ?? []), ...(i.pinned === undefined && i.log.turn !== null ? [i.log.turn] : [])])
+  // Every engine turn of the typed turn shown: its narration is its first's, though a report turn now carries it (#132).
+  const turns = new Set<string>([...(i.pinned?.turns ?? []), ...(i.pinned === undefined ? engineTurnsOf(i.log) : [])])
   // Waiting on agents after the answer, the turn is still live (8.2): its track runs to now and its end label says so,
   // as the agents' bars do.
   const isWaiting = !shown.isLive && i.pinned === undefined && !shown.isCut && waitingOn(i.roster, i.log.turnNo) > 0
