@@ -1,10 +1,12 @@
 {
-  "about": "The plugin's runtime set: every file Claude Code loads or the plugin reads at run time, as globs from the repository root. tools/dist/build.ts copies them to the dist branch; its --check fails when a runtime import falls outside them. docs/development/releasing.md.",
+  "about": "The dist branch's contents (docs/development/releasing.md). tools/dist/build.ts bundles the hooks module hooks/hooks.json names into hooks/register.js, with its source map; every file the bundle parses must match a \"bundle\" glob and no \"exclude\" glob. It copies the \"include\" files as they are: what the engine and the hooks read by path, and the status line with the hooks sources it imports, which /ghostframe-statusline install builds from source. Its --check fails when the status line imports a file outside them.",
+  "bundle": ["hooks/**/*.ts", "hooks/**/*.tsx"],
   "include": [
     ".claude-plugin/plugin.json",
-    "hooks/hooks.json",
-    "hooks/**/*.ts",
-    "hooks/**/*.tsx",
+    "hooks/shared/calls/fields.ts",
+    "hooks/shared/look/palette.ts",
+    "hooks/shared/look/paths.ts",
+    "hooks/shared/look/width.ts",
     "statusline/ansi.ts",
     "statusline/facts.ts",
     "statusline/io.ts",

@@ -1,13 +1,22 @@
-// The dist branch's contents (docs/development/releasing.md, "The dist branch"): the plugin's runtime set, named in
-// tools/dist/manifest.json, plus a marketplace.json and a README written for that branch. Users add the branch
-// (`tashfiqul-islam/ghostframe#dist`), so an install downloads about 0.4 MB instead of the whole repository.
+// The dist branch's contents (docs/development/releasing.md, "The dist branch"): the hooks module bundled into one file
+// with its source map, the files tools/dist/manifest.json names copied as they are, and a marketplace.json and a
+// README written for that branch. Users add the branch (`tashfiqul-islam/ghostframe#dist`), so an install downloads
+// the released plugin alone, and Claude Code loads one module instead of each file under hooks/.
 //
-//   bun tools/dist/build.ts --check        every file the runtime imports is in the manifest (the gate runs this)
-//   bun tools/dist/build.ts --out <dir>    writes the branch's files into <dir>, which must be empty or missing
-//   bun tools/dist/build.ts --self-test    the check catches what it should
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+//   bun tools/dist/build.ts --check                  every bundled file is a hooks source, and the manifest holds what
+//                                                    the status line imports and the engine reads (the gate runs this)
+//   bun tools/dist/build.ts --out <dir>              writes the branch's files into <dir>, which must be empty or missing
+//   bun tools/dist/build.ts --test                   runs the plugin's tests (claude plugin test) against the built bundle
+//   bun tools/dist/build.ts --where <map> <line>[:<column>]
+//                                                    the source line a bundle line came from (docs/development/testing.md)
+//   bun tools/dist/build.ts --self-test              the build and the check do what they should
+import { spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { SourceMap } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
+
+import { build as rolldown } from 'rolldown'
 
 import { isRecord } from '../../hooks/shared/calls/fields'
 
@@ -17,10 +26,13 @@ const MANIFEST = join('tools', 'dist', 'manifest.json')
 /** The status line's entry point: not a component, `/ghostframe-statusline install` bundles it (hooks/statusline/command.ts). */
 const STATUS_LINE = 'statusline/main.ts'
 
-/** Files the runtime reads by path rather than by import: the engine reads both, and the hooks read plugin.json's version. */
-const REQUIRED = ['.claude-plugin/plugin.json', 'hooks/hooks.json']
+/** Files the runtime reads by path rather than by import: the hooks read plugin.json's version, the engine reads the types. */
+const REQUIRED = ['.claude-plugin/plugin.json', 'types/index.d.ts']
 
-type Manifest = { include: string[]; exclude: string[] }
+/** What `claude plugin test` needs beside the built plugin: the tests, and the sources and tools they import. */
+const TEST_SUPPORT = ['tests/**', 'hooks/**', 'tools/perf/**', 'tsconfig.json', 'tsconfig.base.json']
+
+type Manifest = { bundle: string[]; include: string[]; exclude: string[] }
 
 const posix = (path: string): string => path.replaceAll('\\', '/')
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(s => typeof s === 'string')
@@ -28,19 +40,19 @@ const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(s => 
 /**
  * The manifest at a repository root.
  * @param root the repository root
- * @returns its include and exclude globs
+ * @returns the globs a bundled file must match, and the include and exclude globs of the files copied as they are
  */
 function manifestOf(root: string): Manifest {
   const m: unknown = JSON.parse(readFileSync(join(root, MANIFEST), 'utf8'))
 
-  if (typeof m !== 'object' || m === null || !('include' in m) || !('exclude' in m) || !strings(m.include) || !strings(m.exclude))
-    throw new Error(`${MANIFEST} needs "include" and "exclude" arrays of globs`)
+  if (!isRecord(m) || !strings(m['bundle']) || !strings(m['include']) || !strings(m['exclude']))
+    throw new Error(`${MANIFEST} needs "bundle", "include" and "exclude" arrays of globs`)
 
-  return { include: m.include, exclude: m.exclude }
+  return { bundle: m['bundle'], include: m['include'], exclude: m['exclude'] }
 }
 
 /**
- * The runtime set: every file an include glob matches and no exclude glob does.
+ * The files copied as they are: every file an include glob matches and no exclude glob does.
  * @param root the repository root
  * @returns repository-relative paths, sorted
  */
@@ -59,54 +71,102 @@ export function runtimeFiles(root: string): string[] {
 }
 
 /**
- * The plugin's entry points: each hooks module hooks/hooks.json names, and the status line.
+ * The hooks module hooks/hooks.json names: the bundle's entry point. One module, so the bundle is one file.
  * @param root the repository root
- * @returns repository-relative paths
+ * @returns its repository-relative path
  */
-function entriesOf(root: string): string[] {
+function hooksEntry(root: string): string {
   const hooks: unknown = JSON.parse(readFileSync(join(root, 'hooks', 'hooks.json'), 'utf8'))
-  const modules = typeof hooks === 'object' && hooks !== null && 'modules' in hooks && Array.isArray(hooks.modules) ? hooks.modules : []
+  const modules = isRecord(hooks) && strings(hooks['modules']) ? hooks['modules'] : []
 
-  if (modules.length === 0 || !modules.every(m => typeof m === 'string')) throw new Error('hooks/hooks.json names no hooks module')
+  if (modules.length !== 1) throw new Error(`hooks/hooks.json must name one hooks module to bundle, not ${modules.length}`)
 
-  return [...modules.map(m => posix(join('hooks', m))), STATUS_LINE]
+  return posix(join('hooks', modules[0] ?? ''))
 }
 
 /**
- * Every file reached by following relative imports (value and type) from the entry points.
+ * Bundles an entry point with rolldown, which keeps each top-level `const` a `const` and each function declaration a
+ * declaration: Claude Code's static check of a hooks module needs `register`, and every function `$` is passed to, to
+ * be one or the other (Bun's and esbuild's bundlers turn top-level `const` into `var`). JSX compiles to `h`, the
+ * engine's global (.claude-plugin/types/tsconfig.json), and `claude-code` stays an import the engine answers. An
+ * import rolldown cannot resolve fails the build.
  * @param root the repository root
- * @returns repository-relative paths, sorted
+ * @param entry the entry point, repository-relative
+ * @param file where to write the bundle, with its source map beside it; none to write nothing
+ * @returns every file the bundle parsed, repository-relative, sorted
  */
-export function importClosure(root: string): string[] {
-  const seen = new Set<string>()
-  const resolveSpec = (from: string, spec: string): string => {
-    const base = resolve(root, dirname(from), spec)
+async function bundle(root: string, entry: string, file?: string): Promise<string[]> {
+  const out = file ?? join(root, `${entry}.bundle.js`)
+  // Every module the build parsed, kept or shaken out: an import must resolve to a shipped file either way.
+  const parsed = new Set<string>()
+  const result = await rolldown({
+    input: join(root, entry),
+    // Each module's header comment names its path from here (`// hooks/cockpit/feature.ts`), never the build machine's.
+    cwd: root,
+    plugins: [{ name: 'inputs', moduleParsed: info => void parsed.add(info.id) }],
+    platform: 'node',
+    external: ['claude-code'],
+    tsconfig: false,
+    transform: { target: 'es2023', jsx: { runtime: 'classic', pragma: 'h', pragmaFrag: 'Fragment' } },
+    onwarn: warning => {
+      throw new Error(`bundling ${entry}: ${warning.message}`)
+    },
+    output: {
+      file: out,
+      format: 'esm',
+      sourcemap: true,
+      // The map names each source and leaves its text to main at the release tag: with the text it is 1.0 MB larger.
+      sourcemapExcludeSources: true,
+      comments: false,
+      // Each source as main's path from the map's folder: hooks/register.js.map names `cockpit/feature.ts`.
+      sourcemapPathTransform: (source, map) => posix(relative(dirname(join(root, entry)), resolve(dirname(map), source)))
+    },
+    write: file !== undefined
+  })
+  if (!result.output.some(o => o.type === 'chunk')) throw new Error(`bundling ${entry} wrote no chunk`)
 
-    for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}.d.ts`, join(base, 'index.ts'), join(base, 'index.tsx'), join(base, 'index.d.ts')])
-      if (existsSync(c) && statSync(c).isFile()) return posix(relative(root, c))
-
-    throw new Error(`${from} imports "${spec}", which resolves to no file`)
-  }
-  const walk = (file: string): void => {
-    if (seen.has(file)) return
-    seen.add(file)
-    for (const m of readFileSync(join(root, file), 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g)) walk(resolveSpec(file, m[1] ?? ''))
-  }
-
-  for (const entry of entriesOf(root)) walk(entry)
-
-  return [...seen].toSorted()
+  return [...parsed]
+    .filter(id => isAbsolute(id))
+    .map(id => posix(relative(root, id)))
+    .toSorted()
 }
 
 /**
- * What the runtime needs that the manifest leaves out.
+ * What the build needs that the manifest leaves out: a file the engine reads, or one the status line imports.
  * @param root the repository root
- * @returns the missing paths, empty when the manifest covers the runtime
+ * @returns the missing paths, empty when the manifest covers them
  */
-export function missingFiles(root: string): string[] {
+export async function missingFiles(root: string): Promise<string[]> {
   const set = new Set(runtimeFiles(root))
 
-  return [...REQUIRED, ...importClosure(root)].filter(f => !set.has(f))
+  return [...REQUIRED, ...(await bundle(root, STATUS_LINE))].filter(f => !set.has(f))
+}
+
+/**
+ * The bundled files that are not hooks sources: a hook importing a test, a spec or a dev tool would ship it.
+ * @param root the repository root
+ * @param inputs the files the hooks bundle holds
+ * @returns those outside the manifest's bundle globs, or inside its exclude globs
+ */
+export function strayInputs(root: string, inputs: readonly string[]): string[] {
+  const { bundle: globs, exclude } = manifestOf(root)
+
+  return inputs.filter(f => !globs.some(g => new Bun.Glob(g).match(f)) || exclude.some(x => new Bun.Glob(x).match(f)))
+}
+
+/**
+ * Everything the check finds wrong, each as one line.
+ * @param root the repository root
+ * @returns the problems, empty when there are none
+ */
+export async function problemsOf(root: string): Promise<string[]> {
+  const missing = await missingFiles(root)
+  const stray = strayInputs(root, await bundle(root, hooksEntry(root)))
+
+  return [
+    ...(missing.length > 0 ? [`${MANIFEST} leaves out what the status line imports or the engine reads: ${missing.join(', ')}`] : []),
+    ...(stray.length > 0 ? [`the hooks bundle holds files that are not hooks sources (${MANIFEST}, "bundle"): ${stray.join(', ')}`] : [])
+  ]
 }
 
 /**
@@ -149,7 +209,8 @@ This branch is the released plugin and nothing else: the Release workflow builds
 Code session with \`/plugin marketplace add tashfiqul-islam/ghostframe#dist\`, then
 \`/plugin install ghostframe@ghostframe\`.
 
-The source, the tests, the documentation and the changelog are on \`main\`: ${field('homepage')}
+\`hooks/register.js\` is the hooks module bundled into one file; \`hooks/register.js.map\` maps it back to the source on
+\`main\`. The source, the tests, the documentation and the changelog are on \`main\`: ${field('homepage')}
 `
 }
 
@@ -159,62 +220,114 @@ The source, the tests, the documentation and the changelog are on \`main\`: ${fi
  * @param out an empty or missing folder
  * @returns the paths written, relative to out
  */
-export function build(root: string, out: string): string[] {
+export async function build(root: string, out: string): Promise<string[]> {
   if (existsSync(out) && readdirSync(out).length > 0) throw new Error(`${out} is not empty`)
-  const missing = missingFiles(root)
+  const missing = await missingFiles(root)
 
-  if (missing.length > 0) throw new Error(`${MANIFEST} leaves out what the runtime imports: ${missing.join(', ')}`)
+  if (missing.length > 0) throw new Error(`${MANIFEST} leaves out what the status line imports or the engine reads: ${missing.join(', ')}`)
+  const entry = hooksEntry(root)
+  const js = `${basename(entry, extname(entry))}.js`
+  const stray = strayInputs(root, await bundle(root, entry, join(out, dirname(entry), js)))
+
+  if (stray.length > 0) throw new Error(`the hooks bundle holds files that are not hooks sources: ${stray.join(', ')}`)
   const files = runtimeFiles(root)
 
   for (const f of files) {
     mkdirSync(dirname(join(out, f)), { recursive: true })
     cpSync(join(root, f), join(out, f))
   }
+  const hooks: unknown = JSON.parse(readFileSync(join(root, 'hooks', 'hooks.json'), 'utf8'))
+
+  writeFileSync(join(out, 'hooks', 'hooks.json'), `${JSON.stringify({ ...(isRecord(hooks) ? hooks : {}), modules: [`./${js}`] })}\n`)
   writeFileSync(join(out, '.claude-plugin', 'marketplace.json'), distMarketplace(readFileSync(join(root, '.claude-plugin', 'marketplace.json'), 'utf8')))
   writeFileSync(join(out, 'README.md'), distReadme(readFileSync(join(root, '.claude-plugin', 'plugin.json'), 'utf8')))
+  const bundled = [`hooks/${js}`, `hooks/${js}.map`, 'hooks/hooks.json']
 
-  return [...files, '.claude-plugin/marketplace.json', 'README.md'].toSorted()
+  return [...files, ...bundled, '.claude-plugin/marketplace.json', 'README.md'].toSorted()
+}
+
+/**
+ * The source position a bundle position came from, by its source map.
+ * @param map the source map file
+ * @param line the bundle's line, from 1
+ * @param column the bundle's column, from 1
+ * @returns the source file (as the map names it, from the map's folder), line and column, each from 1
+ */
+export function where(map: string, line: number, column: number): { source: string; line: number; column: number } {
+  const entry = new SourceMap(JSON.parse(readFileSync(map, 'utf8'))).findEntry(line - 1, column - 1)
+
+  if (!('originalSource' in entry)) throw new Error(`${map} maps nothing at ${line}:${column}`)
+
+  return { source: entry.originalSource, line: entry.originalLine + 1, column: entry.originalColumn + 1 }
+}
+
+/** The tracked files, with forward slashes. */
+function tracked(root: string): string[] {
+  const r = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+
+  if (r.status !== 0) throw new Error(`git ls-files failed: ${r.stderr}`)
+
+  return r.stdout.split('\0').filter(f => f !== '')
+}
+
+/**
+ * Runs the plugin's tests against the built bundle: the dist branch's files in a temporary folder, the tests and the
+ * sources they import beside them (never over a built file), then `claude plugin test` on that folder.
+ * @param root the repository root
+ * @returns claude's exit code
+ */
+async function suite(root: string): Promise<number> {
+  const dir = mkdtempSync(join(tmpdir(), 'gf-suite-'))
+
+  try {
+    await build(root, dir)
+    const support = TEST_SUPPORT.map(g => new Bun.Glob(g))
+
+    for (const f of tracked(root)) {
+      if (!support.some(g => g.match(f)) || existsSync(join(dir, f))) continue
+      mkdirSync(dirname(join(dir, f)), { recursive: true })
+      cpSync(join(root, f), join(dir, f))
+    }
+    console.log(`dist: the plugin's tests against ${join(dir, 'hooks', 'register.js')}`)
+
+    return spawnSync('claude', ['plugin', 'test', dir], { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 const fail = (what: string): never => {
   throw new Error(`dist self-test: ${what}`)
 }
 
-/** A repository with a two-file runtime, a spec beside it, and the manifest given. */
-function fixture(include: string[]): string {
+/** A repository with a small hooks module, a spec beside it, a status line, and the manifest and hooks module given. */
+function fixture(include: string[], register = "import { a } from './shared/a'\nimport type { T } from '../types'\n"): string {
   const root = mkdtempSync(join(tmpdir(), 'gf-dist-'))
   const put = (path: string, text: string): void => {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)
   }
 
-  put(MANIFEST, JSON.stringify({ include, exclude: ['**/*.spec.ts'] }))
+  put(MANIFEST, JSON.stringify({ bundle: ['hooks/**/*.ts', 'hooks/**/*.tsx'], include, exclude: ['**/*.spec.ts'] }))
   put('.claude-plugin/plugin.json', JSON.stringify({ name: 'ghostframe', version: '9.9.9', description: 'd', homepage: 'h' }))
   put('.claude-plugin/marketplace.json', JSON.stringify({ name: 'ghostframe', plugins: [{ name: 'ghostframe', source: { source: 'github', ref: 'dist' } }] }))
   put('hooks/hooks.json', JSON.stringify({ modules: ['./register.tsx'] }))
-  put('hooks/register.tsx', "import { a } from './shared/a'\nimport type { T } from '../types'\n")
-  put('hooks/shared/a.ts', 'export const a = 1\n')
+  put('hooks/register.tsx', `${register}\nexport const register = (on: (t: T) => void): void => {\n  on(a())\n}\n`)
+  put('hooks/shared/a.ts', "export const a = (): 'a' => 'a'\n")
   put('hooks/shared/a.spec.ts', "import { a } from './a'\n")
-  put('statusline/main.ts', "import { r } from './render'\n")
+  put('statusline/main.ts', "import { r } from './render'\nconsole.log(r)\n")
   put('statusline/render.ts', 'export const r = 1\n')
-  put('types/index.d.ts', 'export type T = 1\n')
+  put('types/index.d.ts', "export type T = 'a'\n")
+  put('tools/x.ts', 'export const x = 1\n')
 
   return root
 }
 
-function selfTest(): void {
-  const all = [
-    '.claude-plugin/plugin.json',
-    'hooks/hooks.json',
-    'hooks/**/*.ts',
-    'hooks/**/*.tsx',
-    'statusline/main.ts',
-    'statusline/render.ts',
-    'types/index.d.ts'
-  ]
+async function selfTest(): Promise<void> {
+  const all = ['.claude-plugin/plugin.json', 'statusline/main.ts', 'statusline/render.ts', 'types/index.d.ts']
   const roots: string[] = []
-  const at = (include: string[]): string => {
-    const root = fixture(include)
+  const at = (include: string[], register?: string): string => {
+    const root = fixture(include, register)
 
     roots.push(root)
 
@@ -224,11 +337,13 @@ function selfTest(): void {
   try {
     const full = at(all)
 
-    if (missingFiles(full).length > 0) fail(`a complete manifest missed ${missingFiles(full).join(', ')}`)
-    if (runtimeFiles(full).includes('hooks/shared/a.spec.ts')) fail('a spec file was kept')
-    if (missingFiles(at(all.filter(g => g !== 'statusline/render.ts'))).join() !== 'statusline/render.ts') fail("the status line's import was not missed")
-    if (missingFiles(at(all.filter(g => g !== 'types/index.d.ts'))).join() !== 'types/index.d.ts') fail('a type-only import was not missed')
-    if (missingFiles(at(all.filter(g => g !== 'hooks/hooks.json'))).join() !== 'hooks/hooks.json') fail('hooks.json was not missed')
+    if ((await problemsOf(full)).length > 0) fail(`a complete manifest found ${(await problemsOf(full)).join('; ')}`)
+    if ((await missingFiles(at(all.filter(g => g !== 'statusline/render.ts')))).join() !== 'statusline/render.ts')
+      fail("the status line's import was not missed")
+    if ((await missingFiles(at(all.filter(g => g !== 'types/index.d.ts')))).join() !== 'types/index.d.ts') fail('the types were not missed')
+    const tooling = at(all, "import { a } from './shared/a'\nimport { x } from '../tools/x'\nimport type { T } from '../types'\nconsole.log(x)\n")
+
+    if (!(await problemsOf(tooling)).some(p => p.endsWith(': tools/x.ts'))) fail('a hook importing a dev tool passed')
     try {
       runtimeFiles(at([...all, 'skills/**']))
       fail('a glob that matches nothing passed')
@@ -236,17 +351,31 @@ function selfTest(): void {
       if (String(error).includes('self-test')) throw error
     }
     const out = join(full, 'out')
-    const written = build(full, out)
+    const written = await build(full, out)
+    const js = readFileSync(join(out, 'hooks', 'register.js'), 'utf8')
     const market: unknown = JSON.parse(readFileSync(join(out, '.claude-plugin', 'marketplace.json'), 'utf8'))
 
-    if (written.includes('hooks/shared/a.spec.ts') || !written.includes('README.md')) fail(`the build wrote ${written.join(', ')}`)
+    if (
+      written.join() !==
+      '.claude-plugin/marketplace.json,.claude-plugin/plugin.json,README.md,hooks/hooks.json,hooks/register.js,hooks/register.js.map,statusline/main.ts,statusline/render.ts,types/index.d.ts'
+    )
+      fail(`the build wrote ${written.join(', ')}`)
+    if (readFileSync(join(out, 'hooks', 'hooks.json'), 'utf8') !== '{"modules":["./register.js"]}\n') fail("the branch's hooks.json doesn't name the bundle")
+    // What the engine's static check needs: top-level const kept, and register exported as a const bound to a function.
+    if (!js.includes('const a = () => "a";') || /^var /m.test(js) || !/^const register = /m.test(js) || !/^export \{ register \};$/m.test(js))
+      fail(`the bundle lost a top-level const:\n${js}`)
+    if (js.includes('a.spec')) fail('the bundle holds a spec')
+    const line = js.split('\n').findIndex(l => l.startsWith('const register')) + 1
+    const from = where(join(out, 'hooks', 'register.js.map'), line, 'const '.length + 1)
+
+    if (JSON.stringify(from) !== '{"source":"register.tsx","line":4,"column":14}') fail(`register maps to ${JSON.stringify(from)}`)
     if (JSON.stringify(market) !== JSON.stringify({ name: 'ghostframe', plugins: [{ name: 'ghostframe', source: './' }] }))
       fail("the branch's marketplace.json is wrong")
     if (readFileSync(join(out, '.claude-plugin', 'plugin.json'), 'utf8') !== readFileSync(join(full, '.claude-plugin', 'plugin.json'), 'utf8'))
       fail('plugin.json was not copied as it is')
     if (!readFileSync(join(out, 'README.md'), 'utf8').startsWith('# ghostframe 9.9.9')) fail("the README doesn't name the version")
     try {
-      build(full, out)
+      await build(full, out)
       fail('a build into a folder that is not empty passed')
     } catch (error: unknown) {
       if (String(error).includes('self-test')) throw error
@@ -257,25 +386,33 @@ function selfTest(): void {
   console.log('dist self-test: ok')
 }
 
-const [mode, arg] = process.argv.slice(2)
+const [mode, arg, at] = process.argv.slice(2)
 
 if (!import.meta.main) {
-  // Imported: tools/bench/live.ts installs the built set, and runs no command here.
+  // Imported: tools/bench/live.ts installs the built plugin, and runs no command here.
 } else if (mode === '--self-test') {
-  selfTest()
+  await selfTest()
 } else if (mode === '--check') {
-  const missing = missingFiles(REPO)
+  const problems = await problemsOf(REPO)
 
-  if (missing.length > 0) {
-    console.error(`dist: ${MANIFEST} leaves out what the runtime imports or reads: ${missing.join(', ')}`)
+  if (problems.length > 0) {
+    for (const p of problems) console.error(`dist: ${p}`)
     process.exit(1)
   }
-  console.log(`dist: ${runtimeFiles(REPO).length} runtime files, and the manifest covers every import from ${entriesOf(REPO).join(' and ')}.`)
+  console.log(`dist: ${hooksEntry(REPO)} bundles hooks sources only, and the manifest's ${runtimeFiles(REPO).length} files cover ${STATUS_LINE}'s imports.`)
 } else if (mode === '--out' && arg !== undefined) {
-  const written = build(REPO, resolve(arg))
+  const written = await build(REPO, resolve(arg))
 
   console.log(`dist: wrote ${written.length} files to ${resolve(arg)}`)
+} else if (mode === '--test') {
+  process.exit(await suite(REPO))
+} else if (mode === '--where' && arg !== undefined && at !== undefined && /^\d+(:\d+)?$/.test(at)) {
+  const [line, column] = at.split(':').map(Number)
+  const from = where(resolve(arg), line ?? 1, column ?? 1)
+
+  // The bundle sits in hooks/, as its entry point does on main, so a source the map names from there is main's path.
+  console.log(`hooks/${from.source}:${from.line}:${from.column}`)
 } else {
-  console.error('usage: bun tools/dist/build.ts --check | --out <dir> | --self-test')
+  console.error('usage: bun tools/dist/build.ts --check | --out <dir> | --test | --where <map> <line>[:<column>] | --self-test')
   process.exit(2)
 }

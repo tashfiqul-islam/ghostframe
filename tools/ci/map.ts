@@ -324,7 +324,7 @@ export const JOBS: readonly Job[] = [
     runs: 'tests',
     why: DECISIONS.tests.guards,
     steps: [
-      { id: 'plugin', name: 'Run the plugin tests', when: 'plugin_tests', run: 'claude plugin test .' },
+      { id: 'plugin', name: 'Run the plugin tests', when: 'plugin_tests', run: 'bun tools/dist/build.ts --test' },
       { id: 'statusline', name: 'Run the status line specs', run: 'bun test ./statusline' }
     ]
   },

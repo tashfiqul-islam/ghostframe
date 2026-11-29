@@ -15,7 +15,7 @@
     "commitlint": "commitlint --config commitlint.config.ts",
     "mockgen": "bun mockgen/gen/build.ts ../docs/design/history/cockpit-v7.md",
     "validate": "cd .. && claude plugin validate .",
-    "test": "cd .. && claude plugin test .",
+    "test": "cd .. && bun tools/dist/build.ts --test",
     "check": "bun run typecheck && bun run boundaries && bun run lint && bun run fmt:check && bun run validate && bun run test && bun run test:statusline && bun run test:properties",
     "typecheck:statusline": "cd .. && tsrs -p statusline",
     "test:statusline": "cd .. && bun test ./statusline",
@@ -33,6 +33,7 @@
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2007",
+    "rolldown": "1.3.2",
     "tsrs": "7.1.0-beta.tsrs2"
   }
 }

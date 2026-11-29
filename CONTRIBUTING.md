@@ -50,10 +50,10 @@ claude --plugin-dir .              # try your copy in a real session
 
 `hooks/README.md` has the full layout and the import rules the gate enforces.
 
-On each release the Release workflow builds the `dist` branch, the released plugin alone, from the files
-[`tools/dist/manifest.json`](tools/dist/manifest.json) names. A file the plugin loads from outside `hooks/`, such as
-a new status line module, goes in that manifest too; the gate's **Check the dist branch** step names any import it
-misses.
+On each release the Release workflow builds the `dist` branch, the released plugin alone: the hooks module bundled
+into one file, and the files [`tools/dist/manifest.json`](tools/dist/manifest.json) names. A file the plugin loads
+from outside `hooks/`, such as a new status line module, goes in that manifest too; the gate's **Check the dist
+branch** step names any import it misses.
 
 ## Make a change
 

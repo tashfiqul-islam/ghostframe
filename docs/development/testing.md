@@ -15,7 +15,7 @@ Claude Code install dependencies on every user's machine.
 
 | Command                               | Runs                                                                                 |
 | ------------------------------------- | ------------------------------------------------------------------------------------ |
-| `bun run --cwd tools test`            | The plugin's tests: `claude plugin test .`, every `tests/**/*.test.ts(x)`.           |
+| `bun run --cwd tools test`            | The plugin's tests against the built bundle: [The bundle](#the-bundle).              |
 | `bun run --cwd tools test:statusline` | The status line's specs: `bun test ./statusline`, every `statusline/*.spec.ts`.      |
 | `bun run --cwd tools typecheck`       | tsrs over the plugin, the tests, the tools and the status line.                      |
 | `bun run --cwd tools lint`            | oxlint, type-aware.                                                                  |
@@ -27,6 +27,31 @@ Claude Code install dependencies on every user's machine.
 The plugin's tests run in Claude Code's own harness, so `claude` must be on your `PATH`. The engine's type
 declarations come from a local session (`.claude-plugin/types/`, never committed), so the plugin's type-check and the
 type-aware lint run locally only; CI runs the syntax lint and type-checks the dev tools.
+
+## The bundle
+
+Users load the hooks module as one bundled file, `hooks/register.js` on the `dist` branch
+([releasing.md](releasing.md#the-dist-branch)), so the plugin's tests run against that file:
+`bun tools/dist/build.ts --test` (`bun run --cwd tools test`, and CI's **Run the plugin tests**) builds the dist
+branch into a temporary folder, copies `tests/` and the sources the tests import beside it, and runs
+`claude plugin test` there. The tests that import a module from `hooks/` still import its source; the plugin each
+test loads is the bundle. `claude plugin test .` still runs the same tests against the source, which is quicker to
+iterate on for one file.
+
+A hook that throws reads the same from the bundle as from the source: `ghostframe: Error: <message>`, with no file or
+line in either. What names a bundle line is a load error, such as the engine refusing the module
+(`hooks/register.js:8843: ...`), or a stack trace in the debug log. To find the source line:
+
+```sh
+bun tools/dist/build.ts --out "$TMPDIR/dist"     # the bundle as the release builds it, from this checkout
+bun tools/dist/build.ts --where "$TMPDIR/dist/hooks/register.js.map" 8843:7
+# hooks/statusline/command.ts:50:14
+```
+
+For an installed release, build from its tag (`git switch --detach vX.Y.Z`), or pass the map Claude Code installed:
+`~/.claude/plugins/cache/ghostframe/ghostframe/<version>/hooks/register.js.map`. The map names each source by its
+path on `main` and leaves out the source text, so read the file at the release's tag. Each module in the bundle also
+starts with a comment naming its source (`// hooks/cockpit/version.ts`), so a search back from the line finds it.
 
 ## Where tests go
 
