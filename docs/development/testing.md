@@ -17,6 +17,7 @@ Claude Code install dependencies on every user's machine.
 | ------------------------------------- | ------------------------------------------------------------------------------------ |
 | `bun run --cwd tools test`            | The plugin's tests against the built bundle: [The bundle](#the-bundle).              |
 | `bun run --cwd tools test:statusline` | The status line's specs: `bun test ./statusline`, every `statusline/*.spec.ts`.      |
+| `bun tools/dist/runtimes.ts`          | The built status line on Bun and on each Node `mise.toml` pins.                      |
 | `bun run --cwd tools typecheck`       | tsrs over the plugin, the tests, the tools and the status line.                      |
 | `bun run --cwd tools lint`            | oxlint, type-aware.                                                                  |
 | `bun run --cwd tools fmt:check`       | oxfmt.                                                                               |
@@ -89,7 +90,8 @@ feed the renderers each screen's data and compare their rows with it. `boundarie
 ## CI
 
 `.github/workflows/ci.yml` runs **Lint, types and format** on Ubuntu with a pinned, checksum-verified Claude Code, and **Test suite** on
-Ubuntu, Windows and macOS: the plugin's tests with the same pinned CLI, and the status line's specs. `pr.yml` checks the
+Ubuntu, Windows and macOS: the plugin's tests with the same pinned CLI, the status line's specs, and the built status
+line on Bun and on Node 22 and 24 (`tools/dist/runtimes.ts`). `pr.yml` checks the
 PR title against the commit rules. A pull request runs only the jobs its files need, decided by `tools/ci/map.ts`, and
 the required **Merge gate** job reports for all of them: [ci.md](ci.md). Run `mise run ci:plan` before pushing.
 

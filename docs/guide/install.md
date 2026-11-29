@@ -26,12 +26,14 @@ Claude Code reads its status line only from settings, so it has its own one-time
 /ghostframe-statusline install
 ```
 
-It needs [Bun](https://bun.sh) on your `PATH`; without it, it says so and changes nothing. Otherwise it:
+It needs [Bun](https://bun.sh) or [Node](https://nodejs.org) 22.3 or newer on your `PATH`, and takes Bun when both are
+there: a status line run takes 20 to 55 ms on Bun and 40 to 100 ms on Node. With neither, it says so and changes
+nothing. Otherwise it:
 
 1. shows the change to your user `settings.json` as a diff and asks before writing;
 2. on **Cancel** or `esc`, changes nothing;
-3. builds the status line with `bun build` into `ghostframe/statusline.js` in your Claude Code config folder
-   (`~/.claude`, or `CLAUDE_CONFIG_DIR`);
+3. copies the plugin's prebuilt status line, `statusline/statusline.js` and its source map, into `ghostframe/` in your
+   Claude Code config folder (`~/.claude`, or `CLAUDE_CONFIG_DIR`); it builds nothing on your machine;
 4. backs up `settings.json` beside it (`settings.json.bak-<time>`) and changes only its `statusLine` entry.
 
 If you had a status line before, it keeps that entry so you can go back to it.
@@ -73,4 +75,4 @@ claude plugin marketplace remove ghostframe
 | System      | Windows is tested live; Linux in CI and WSL; macOS in CI only. [Compatibility](compatibility.md) has more.                                                    |
 | Font        | A Nerd Font for the status line's icons, or turn the icons off ([Configuration](configuration.md)).                                                           |
 | Width       | The pane docks from 144 columns, or from 110 after `/cockpit`. The status line needs 90 for two rows.                                                         |
-| Bun         | For the status line only.                                                                                                                                     |
+| Bun or Node | For the status line only: Bun, or Node 22.3 or newer.                                                                                                         |

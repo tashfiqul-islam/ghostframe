@@ -3,7 +3,10 @@
 ghostframe's status line: the program Claude Code runs as its `statusLine` command. The design and how to install
 it: [docs/design/statusline.md](../docs/design/statusline.md). The install command is `hooks/statusline/`.
 
-It runs on Bun, outside the plugin's hooks: `/ghostframe-statusline install` bundles `main.ts` into one file.
+It runs outside the plugin's hooks, on Bun or on Node 22.3 or newer: the Release workflow bundles `main.ts` into
+`statusline.js` on the dist branch (`tools/dist/build.ts`), and `/ghostframe-statusline install` copies that file. It
+uses `node:` modules only, never Bun's own API, and `tools/dist/runtimes.ts` runs the built file on Bun and on each
+Node `mise.toml` pins.
 
 ## Files
 

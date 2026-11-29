@@ -11,17 +11,29 @@ const PERSONAL = { type: 'command', command: 'bun ~/.claude/ghostframe-statuslin
 
 type Disk = Map<string, string>
 
+/** The installed plugin's prebuilt script and its map (the dist branch's statusline/), apart from the user's disk. */
+const ROOT = 'D:/plugins/ghostframe'
+const PREBUILT = new Map([
+  [`${ROOT}/statusline/statusline.js`, '// prebuilt'],
+  [`${ROOT}/statusline/statusline.js.map`, '{"version":3}']
+])
+
+/** What is on PATH: Bun's version, Node's (`v24.22.3`), or null for not there; and whether the plugin has its script. */
+type Machine = { bun?: string | null; node?: string | null; prebuilt?: boolean }
+
 // The engine interface as the command uses it, on an in-memory disk: env, fs, process.run and ui.log.
-function machine(disk: Disk, hasBun = true, buildError = ''): { $: EngineInterface; runs: string[][]; logs: string[] } {
+function machine(disk: Disk, m: Machine = {}): { $: EngineInterface; runs: string[][]; logs: string[] } {
+  const { bun = '1.4.4', node = 'v24.22.3', prebuilt = true } = m
   const runs: string[][] = []
   const logs: string[] = []
+  const plugin = (path: string): string | undefined => (prebuilt ? PREBUILT.get(path) : undefined)
   const $ = {
-    plugin: { root: 'D:/plugins/ghostframe' },
+    plugin: { root: ROOT },
     env: { get: async (name: string) => (name === 'USERPROFILE' ? HOME : undefined) },
     fs: {
-      exists: async (path: string) => disk.has(path),
+      exists: async (path: string) => disk.has(path) || plugin(path) !== undefined,
       read: async (path: string) => {
-        const text = disk.get(path)
+        const text = disk.get(path) ?? plugin(path)
 
         if (text === undefined) throw new Error(`ENOENT ${path}`)
 
@@ -34,11 +46,11 @@ function machine(disk: Disk, hasBun = true, buildError = ''): { $: EngineInterfa
     process: {
       run: async (argv: string[]) => {
         runs.push([...argv])
-        if (!hasBun) throw new Error('spawn bun ENOENT')
-        if (argv[1] === 'build' && buildError !== '') return { exitCode: 1, stdout: '', stderr: buildError }
-        if (argv[1] === 'build') disk.set(argv.at(-1) ?? '', '// bundled')
+        const version = argv[0] === 'bun' ? bun : argv[0] === 'node' ? node : null
 
-        return { exitCode: 0, stdout: '1.4.4', stderr: '' }
+        if (version === null || argv[1] !== '--version') throw new Error(`spawn ${argv[0]} ENOENT`)
+
+        return { exitCode: 0, stdout: `${version}\n`, stderr: '' }
       }
     },
     ui: {
@@ -55,13 +67,48 @@ const settings = (statusLine: unknown): string => `${JSON.stringify({ model: 'op
 const yes = async (): Promise<boolean> => true
 const no = async (): Promise<boolean> => false
 
-test('install with no bun on PATH stops before touching anything', async () => {
+test('install with neither bun nor node on PATH stops before touching anything, and names both', async () => {
   const disk: Disk = new Map([[SETTINGS, settings(PERSONAL)]])
 
-  const { $ } = machine(disk, false)
+  const { $ } = machine(disk, { bun: null, node: null })
   const out = await runStatusline($, 'install', yes)
 
-  expect(out).toContain('`bun` is not on PATH')
+  expect(out).toContain('neither `bun` nor `node` is on PATH')
+  expect(out).toContain('https://bun.sh')
+  expect(out).toContain('https://nodejs.org')
+  expect([...disk.keys()]).toEqual([SETTINGS])
+})
+
+test('install with no bun and a node older than 22.3 says which node it found, and touches nothing', async () => {
+  for (const node of ['v20.19.0', 'v22.2.0']) {
+    const disk: Disk = new Map([[SETTINGS, settings(PERSONAL)]])
+    const out = await runStatusline(machine(disk, { bun: null, node }).$, 'install', yes)
+
+    expect(out).toContain(`\`bun\` is not on PATH, and \`node\` is ${node}`)
+    expect(out).toContain('Node 22.3 or newer')
+    expect([...disk.keys()]).toEqual([SETTINGS])
+  }
+})
+
+test('install takes bun when it is on PATH, and node 22.3 or newer only without it', async () => {
+  const command = async (m: Machine): Promise<string> => {
+    const disk: Disk = new Map([[SETTINGS, settings(PERSONAL)]])
+
+    await runStatusline(machine(disk, m).$, 'install', yes)
+
+    return (JSON.parse(disk.get(SETTINGS) ?? '{}') as { statusLine: { command: string } }).statusLine.command
+  }
+
+  expect(await command({})).toBe(`bun '${HOME}/.claude/ghostframe/statusline.js'`)
+  expect(await command({ bun: null })).toBe(`node '${HOME}/.claude/ghostframe/statusline.js'`)
+  expect(await command({ bun: null, node: 'v22.3.0' })).toBe(`node '${HOME}/.claude/ghostframe/statusline.js'`)
+})
+
+test('install from a copy with no prebuilt script (a source checkout) says how to build it, and touches nothing', async () => {
+  const disk: Disk = new Map([[SETTINGS, settings(PERSONAL)]])
+  const out = await runStatusline(machine(disk, { prebuilt: false }).$, 'install', yes)
+
+  expect(out).toContain('bun tools/dist/build.ts --statusline')
   expect([...disk.keys()]).toEqual([SETTINGS])
 })
 
@@ -75,14 +122,17 @@ test('install, cancelled: settings.json is not changed', async () => {
   expect(disk.get(SETTINGS)).toBe(settings(PERSONAL))
 })
 
-test('install: builds the bundle, backs up settings.json, sets only statusLine, keeps the personal entry for uninstall', async () => {
+test('install: copies the prebuilt script and its map, backs up settings.json, sets only statusLine, keeps the personal entry for uninstall', async () => {
   const disk: Disk = new Map([[SETTINGS, settings(PERSONAL)]])
   const { $, runs } = machine(disk)
   const out = await runStatusline($, 'install', yes)
   const after = JSON.parse(disk.get(SETTINGS) ?? '{}') as Record<string, unknown>
   const backups = [...disk.keys()].filter(k => k.includes('settings.json.bak-'))
 
-  expect(runs.some(r => r[1] === 'build' && r.at(-1) === `${HOME}/.claude/ghostframe/statusline.js`)).toBe(true)
+  expect(disk.get(`${HOME}/.claude/ghostframe/statusline.js`)).toBe('// prebuilt')
+  expect(disk.get(`${HOME}/.claude/ghostframe/statusline.js.map`)).toBe('{"version":3}')
+  // It builds nothing: the only programs it runs are the runtimes' --version.
+  expect(runs.every(r => r[1] === '--version')).toBe(true)
   expect(after).toEqual({
     model: 'opus',
     statusLine: { type: 'command', command: `bun '${HOME}/.claude/ghostframe/statusline.js'`, padding: 0, refreshInterval: 10 },
@@ -139,22 +189,24 @@ const CONTROL = /[\u0000-\u001f\u007f]/
 test('every message is one line with no control characters, and none adds its own "ghostframe:"', async () => {
   const messages: string[] = []
   const tabbed = '{\r\n\t"model": "opus",\r\n\t"statusLine": {"type": "command", "command": "bun ~/.claude/ghostframe-statusline.ts"}\r\n}\r\n'
-  const cases: [Disk, boolean, string, string, () => Promise<boolean>][] = [
-    [new Map([[SETTINGS, settings(PERSONAL)]]), true, '', 'install', yes],
-    [new Map([[SETTINGS, settings(PERSONAL)]]), true, '', 'install', no],
-    [new Map([[SETTINGS, tabbed]]), true, '', 'install', yes],
-    [new Map([[SETTINGS, settings(PERSONAL)]]), false, '', 'install', yes],
-    [new Map([[SETTINGS, settings(PERSONAL)]]), true, 'error: a\n  at main.ts:1\n\tsecond', 'install', yes],
-    [new Map([[SETTINGS, '{ "model": ']]), true, '', 'install', yes],
-    [new Map([[SETTINGS, settings(PERSONAL)]]), true, '', 'status', yes],
-    [new Map([[SETTINGS, settings(PERSONAL)]]), true, '', 'bogus', yes]
+  const cases: [Disk, Machine, string, () => Promise<boolean>][] = [
+    [new Map([[SETTINGS, settings(PERSONAL)]]), {}, 'install', yes],
+    [new Map([[SETTINGS, settings(PERSONAL)]]), {}, 'install', no],
+    [new Map([[SETTINGS, tabbed]]), {}, 'install', yes],
+    [new Map([[SETTINGS, settings(PERSONAL)]]), { bun: null }, 'install', yes],
+    [new Map([[SETTINGS, settings(PERSONAL)]]), { bun: null, node: null }, 'install', yes],
+    [new Map([[SETTINGS, settings(PERSONAL)]]), { bun: null, node: 'v20.19.0\n' }, 'install', yes],
+    [new Map([[SETTINGS, settings(PERSONAL)]]), { prebuilt: false }, 'install', yes],
+    [new Map([[SETTINGS, '{ "model": ']]), {}, 'install', yes],
+    [new Map([[SETTINGS, settings(PERSONAL)]]), {}, 'status', yes],
+    [new Map([[SETTINGS, settings(PERSONAL)]]), {}, 'bogus', yes]
   ]
 
-  for (const [disk, hasBun, buildError, verb, confirm] of cases) {
-    const { $, logs } = machine(disk, hasBun, buildError)
+  for (const [disk, m, verb, confirm] of cases) {
+    const { $, logs } = machine(disk, m)
 
     messages.push(await runStatusline($, verb, confirm), ...logs)
-    if (verb === 'install' && confirm === yes && hasBun && buildError === '' && disk.get(SETTINGS)?.includes('statusline.js') === true) {
+    if (verb === 'install' && confirm === yes && disk.get(SETTINGS)?.includes('statusline.js') === true) {
       messages.push(await runStatusline($, 'uninstall', yes), ...logs)
     }
   }
@@ -181,15 +233,14 @@ test('the diff is one transcript row per line, its - and + prefixes kept', async
 const DIR = `${HOME}/.claude/ghostframe/`
 const folder = (disk: Disk): [string, string][] => [...disk.entries()].filter(([k]) => k.startsWith(DIR)).toSorted(([a], [b]) => a.localeCompare(b))
 
-test('install, cancelled, with no ghostframe folder yet: no folder, no build, settings.json unchanged', async () => {
+test('install, cancelled, with no ghostframe folder yet: no folder, no script, settings.json unchanged', async () => {
   const disk: Disk = new Map([[SETTINGS, settings(PERSONAL)]])
-  const { $, runs } = machine(disk)
+  const { $ } = machine(disk)
 
   expect(await runStatusline($, 'install', no)).toBe('Cancelled. Nothing was changed.')
   expect(folder(disk)).toEqual([])
   expect([...disk.keys()]).toEqual([SETTINGS])
   expect(disk.get(SETTINGS)).toBe(settings(PERSONAL))
-  expect(runs.some(r => r[1] === 'build')).toBe(false)
 })
 
 test('install, cancelled, over an earlier install and uninstall: the folder keeps the same files and contents', async () => {
@@ -198,8 +249,8 @@ test('install, cancelled, over an earlier install and uninstall: the folder keep
 
   await runStatusline($, 'install', yes)
   await runStatusline($, 'uninstall', yes)
-  // The folder now holds a bundle, the previous entry and backups; mark the bundle to see a rebuild.
-  disk.set(`${DIR}statusline.js`, '// an older bundle')
+  // The folder now holds the script, the previous entry and backups; mark the script to see a copy.
+  disk.set(`${DIR}statusline.js`, '// an older script')
   const before = folder(disk)
   const text = disk.get(SETTINGS)
 
@@ -221,18 +272,18 @@ test('uninstall, cancelled: the folder and settings.json are unchanged', async (
   expect(disk.get(SETTINGS)).toBe(text)
 })
 
-test('install when settings.json already runs it asks before rebuilding, and Cancel keeps the old bundle', async () => {
+test('install when settings.json already runs it asks before copying again, and Cancel keeps the old script', async () => {
   const disk: Disk = new Map([[SETTINGS, settings(PERSONAL)]])
   const { $ } = machine(disk)
 
   await runStatusline($, 'install', yes)
-  disk.set(`${DIR}statusline.js`, '// an older bundle')
+  disk.set(`${DIR}statusline.js`, '// an older script')
   const before = folder(disk)
 
   expect(await runStatusline($, 'install', no)).toBe('Cancelled. Nothing was changed.')
   expect(folder(disk)).toEqual(before)
-  expect(await runStatusline($, 'install', yes)).toContain('Built')
-  expect(disk.get(`${DIR}statusline.js`)).toBe('// bundled')
+  expect(await runStatusline($, 'install', yes)).toContain('Copied')
+  expect(disk.get(`${DIR}statusline.js`)).toBe('// prebuilt')
 })
 
 test('status on Windows says in one line when the installed path needs Git Bash, and only then', async () => {

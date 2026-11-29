@@ -60,7 +60,8 @@ WezTerm, VS Code, Ghostty and others), and the nearest of 256 colours elsewhere.
 
 ## The `statusLine` entry
 
-The installer writes this entry, with the path of the script it built:
+The installer writes this entry, with the path of the script it copied, and `node` in place of `bun` when it found
+Node and no Bun:
 
 ```json
 { "type": "command", "command": "bun <config>/ghostframe/statusline.js", "padding": 0, "refreshInterval": 10 }

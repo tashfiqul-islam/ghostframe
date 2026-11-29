@@ -32,3 +32,4 @@ Short records of decisions already made: the context, the decision, and what fol
 | [0026](0026-website-welcomes-ai-crawlers.md)           | The website welcomes every crawler, AI training included                         |
 | [0027](0027-website-404-status-and-lighthouse.md)      | The 404 answers with a real 404 status, and Lighthouse audits its file           |
 | [0028](0028-website-agentic-browsing.md)               | The website passes Agentic Browsing with llms.txt, and registers no WebMCP tools |
+| [0029](0029-status-line-on-bun-or-node.md)             | The status line is prebuilt, and runs on Bun or on Node                          |

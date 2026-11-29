@@ -51,8 +51,13 @@ function main(): string {
   let facts: Facts | null = null
 
   try {
-    // Git's answer is asked for in a process of its own, this same program run again (Bun.main: the bundle or main.ts).
-    facts = factsOf(json, gitOf(dir, now, undefined, spawnRefresh(Bun.main)), live.five_hour || live.seven_day ? live : limitsOf(null, readLimits(), now), now)
+    // Git's answer is asked for in a process of its own, this same program run again (argv[1]: the script or main.ts).
+    facts = factsOf(
+      json,
+      gitOf(dir, now, undefined, spawnRefresh(process.argv[1] ?? '')),
+      live.five_hour || live.seven_day ? live : limitsOf(null, readLimits(), now),
+      now
+    )
     debug(`COLUMNS=${env['COLUMNS']} W=${w}`)
 
     return render(facts, w, { icons: iconsOn(env), slab: env['GF_SLAB'] === '1' })

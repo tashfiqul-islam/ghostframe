@@ -5,6 +5,10 @@ import { describe, test } from 'bun:test'
 import * as fc from 'fast-check'
 
 import { commandOf, entryOf, needsBash, withStatusLine } from '../../hooks/statusline/settings'
+import type { Runtime } from '../../hooks/statusline/settings'
+
+// Either runtime install writes the command for.
+const runtime = fc.constantFrom<Runtime>('bun', 'node')
 
 /**
  * A POSIX shell's words for a command line made of plain words and quoted strings: '…' takes everything literally,
@@ -48,13 +52,13 @@ const path = fc.string({ minLength: 1, maxLength: 40, unit: fc.constantFrom(...'
 
 describe('the status line command', () => {
   test('names the script exactly, with forward slashes, whatever its path holds', () => {
-    fc.assert(fc.property(path, p => JSON.stringify(shellWords(commandOf(p))) === JSON.stringify(['bun', p.replaceAll('\\', '/')])))
+    fc.assert(fc.property(path, runtime, (p, rt) => JSON.stringify(shellWords(commandOf(p, rt))) === JSON.stringify([rt, p.replaceAll('\\', '/')])))
   })
 
   test('PowerShell can run it unless it needs bash, and it needs bash only for a path with a quote and a special character', () => {
     fc.assert(
-      fc.property(path, p => {
-        const line = commandOf(p)
+      fc.property(path, runtime, (p, rt) => {
+        const line = commandOf(p, rt)
 
         return needsBash(line) === (p.includes("'") && /[$`"!]/.test(p))
       })
@@ -63,11 +67,11 @@ describe('the status line command', () => {
 
   test('in a form that is not bash-only, nothing in the path is left where a shell would expand it', () => {
     fc.assert(
-      fc.property(path, p => {
-        const line = commandOf(p)
+      fc.property(path, runtime, (p, rt) => {
+        const line = commandOf(p, rt)
 
         if (needsBash(line)) return true
-        const quoted = line.slice(4)
+        const quoted = line.slice(rt.length + 1)
 
         return (quoted.startsWith("'") && quoted.endsWith("'")) || (quoted.startsWith('"') && !/[$`"!]/.test(quoted.slice(1, -1)))
       })
@@ -86,7 +90,7 @@ describe('the settings.json edit', () => {
   test('sets the status line, and leaves every other setting as it was', () => {
     fc.assert(
       fc.property(settings, fc.integer({ min: 0, max: 4 }), path, (s, indent, p) => {
-        const entry = entryOf(p)
+        const entry = entryOf(p, 'node')
         const after: unknown = JSON.parse(withStatusLine(JSON.stringify(s, null, indent), entry))
 
         if (typeof after !== 'object' || after === null) return false
@@ -107,7 +111,7 @@ describe('the settings.json edit', () => {
       fc.property(settings, path, (s, p) => {
         const before = JSON.stringify(s, null, 2)
 
-        return JSON.stringify(JSON.parse(withStatusLine(withStatusLine(before, entryOf(p)), null))) === JSON.stringify(JSON.parse(before))
+        return JSON.stringify(JSON.parse(withStatusLine(withStatusLine(before, entryOf(p, 'bun')), null))) === JSON.stringify(JSON.parse(before))
       })
     )
   })

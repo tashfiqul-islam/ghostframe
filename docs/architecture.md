@@ -47,7 +47,8 @@ Cockpit. The transcript keeps its own palette (`hooks/shared/tokens.ts`) for tha
 `statusline/main.ts` reads the JSON Claude Code writes on its input, gathers git's answer and the cached rate limits,
 renders two rows of styled segments and prints them. It never throws and never writes an error: on any failure it
 draws what it has. Its colours come from the same palette module as Cockpit's. The installer
-(`hooks/statusline/`) builds it with `bun build` into the Claude Code config folder and writes the `statusLine` entry.
+(`hooks/statusline/`) copies the prebuilt `statusline/statusline.js` into the Claude Code config folder and writes the
+`statusLine` entry, run by Bun or by Node ([0029](decisions/0029-status-line-on-bun-or-node.md)).
 
 ## Budgets
 

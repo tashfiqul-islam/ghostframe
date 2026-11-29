@@ -17,7 +17,7 @@ import { join, resolve } from 'node:path'
 import { BUDGETS, CI_HEADROOM, limitOf, shortName, type BudgetName, type NameParts } from './budgets.ts'
 import { buildRepo } from './fixtures.ts'
 import { runInRoot } from './root.ts'
-import { measureStatusline } from './statusline.ts'
+import { BUN_FORM, measureStatusline, NODE_FORM } from './statusline.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..')
 const args = process.argv.slice(2)
@@ -150,20 +150,27 @@ for (const [name, hook] of [
   )
 }
 
-// The status line: the form `/ghostframe-statusline install` writes, cold and warm, in each repo. BENCH_REPO is the
-// 40,000-file fixture, built here first on a fresh checkout (a no-op when it is already built), since git runs in it.
+// The status line: the script `/ghostframe-statusline install` copies, on Bun and on Node, cold and warm, in each repo.
+// BENCH_REPO is the 40,000-file fixture, built here first on a fresh checkout (a no-op when it is already built), since
+// git runs in it.
 const bigRepo = process.env['BENCH_REPO']
 
 if (bigRepo !== undefined && !args.includes('--no-statusline')) buildRepo(bigRepo)
 const statusline = args.includes('--no-statusline')
   ? []
-  : measureStatusline([REPO, ...(bigRepo === undefined ? [] : [bigRepo])], plugin, isOnOnly ? ['bun statusline.js (installed today)'] : undefined)
+  : await measureStatusline([REPO, ...(bigRepo === undefined ? [] : [bigRepo])], plugin, isOnOnly ? [BUN_FORM, NODE_FORM] : undefined)
 // Named by kind, not path, so a comparison of two checkouts lines the same measure up.
 const repoName = (repo: string): string => (repo === bigRepo ? 'the 40,000-file repo' : 'this repo')
+const formBudgets: [string, BudgetName][] = [
+  [BUN_FORM, 'statusline'],
+  [NODE_FORM, 'statuslineNode']
+]
 
-for (const s of statusline.filter(x => x.form.startsWith('bun statusline.js'))) {
-  check('statusline', `${s.form}, cold p50 (${repoName(s.repo)})`, { phase: 'cold', detail: repoName(s.repo) }, s.coldP50, s.cold, 0.5)
-  check('statusline', `${s.form}, warm p50 (${repoName(s.repo)})`, { phase: 'warm', detail: repoName(s.repo) }, s.warmP50, s.warm, 0.5)
+for (const [form, budget] of formBudgets) {
+  for (const s of statusline.filter(x => x.form === form)) {
+    check(budget, `${s.form}, cold p50 (${repoName(s.repo)})`, { phase: 'cold', detail: repoName(s.repo) }, s.coldP50, s.cold, 0.5)
+    check(budget, `${s.form}, warm p50 (${repoName(s.repo)})`, { phase: 'warm', detail: repoName(s.repo) }, s.warmP50, s.warm, 0.5)
+  }
 }
 
 // The real session.

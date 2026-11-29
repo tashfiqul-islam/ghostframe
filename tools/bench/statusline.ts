@@ -1,13 +1,14 @@
-// The status line's run time (docs/development/performance.md): one run from process start to its last byte, in three
-// forms: the source under `bun run`, the bundle `/ghostframe-statusline install` writes (`bun build --target=bun`,
-// run by `bun`), and a `bun build --compile` single-file executable. Each cold (its git cache empty, so git runs)
-// and warm (git's answer cached), in this repo and in the 40,000-file fixture repo. Process start alone (an empty
-// program of the same form) and git alone are timed beside them, so the remainder is the render.
+// The status line's run time (docs/development/performance.md): one run from process start to its last byte, in its
+// forms: the source under `bun run`; the script `/ghostframe-statusline install` copies (the dist branch's, built by
+// tools/dist/build.ts), run by Bun and by Node. Each cold (its git cache empty, so git runs) and warm (git's answer
+// cached), in this repo and in the 40,000-file fixture repo. Process start alone (an empty program of the same form)
+// and git alone are timed beside them, so the remainder is the render.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { buildStatusline } from '../dist/build.ts'
 import { BUDGETS } from './budgets.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..')
@@ -74,43 +75,36 @@ const time = (argv: readonly string[], stdin: string, env: Record<string, string
   return performance.now() - t0
 }
 
+/** The script `/ghostframe-statusline install` copies, run by Bun, and by Node where Bun is not installed. */
+export const BUN_FORM = 'bun statusline.js (installed today)'
+export const NODE_FORM = 'node statusline.js (installed without Bun)'
+
+/** The Node the benchmark times: BENCH_NODE, or the first `node` on PATH (on CI, mise.toml's first). */
+const NODE = process.env['BENCH_NODE'] ?? Bun.which('node')
+
 /**
  * Builds the forms into a scratch folder.
  * @param dir the scratch folder
- * @param main the status line's entry point
+ * @param plugin the checkout whose status line is built
  * @param only the forms to build, every one when not given
  * @returns each form's command line, and an empty program of the same form
  */
-function build(dir: string, main: string, only?: readonly string[]): { form: string; run: string[]; empty: string[] }[] {
+async function build(dir: string, plugin: string, only?: readonly string[]): Promise<{ form: string; run: string[]; empty: string[] }[]> {
+  const main = join(plugin, 'statusline', 'main.ts')
   const bundle = join(dir, 'statusline.js')
-  const exe = join(dir, process.platform === 'win32' ? 'statusline.exe' : 'statusline')
   const empty = join(dir, 'empty.ts')
-  const emptyExe = join(dir, process.platform === 'win32' ? 'empty.exe' : 'empty')
+  const emptyJs = join(dir, 'empty.mjs')
   const forms = [
-    { form: 'bun run main.ts', run: [process.execPath, 'run', main], empty: [process.execPath, 'run', empty], builds: [] },
-    {
-      form: 'bun statusline.js (installed today)',
-      run: [process.execPath, bundle],
-      empty: [process.execPath, empty],
-      builds: [['build', main, '--target=bun', '--outfile', bundle]]
-    },
-    {
-      form: 'compiled .exe',
-      run: [exe],
-      empty: [emptyExe],
-      builds: [
-        ['build', main, '--compile', '--outfile', exe],
-        ['build', empty, '--compile', '--outfile', emptyExe]
-      ]
-    }
+    { form: 'bun run main.ts', run: [process.execPath, 'run', main], empty: [process.execPath, 'run', empty] },
+    // The dist branch's script, built as the Release workflow builds it.
+    { form: BUN_FORM, run: [process.execPath, bundle], empty: [process.execPath, emptyJs] },
+    ...(NODE === null ? [] : [{ form: NODE_FORM, run: [NODE, bundle], empty: [NODE, emptyJs] }])
   ].filter(f => only === undefined || only.includes(f.form))
 
+  if (NODE === null && only?.includes(NODE_FORM) === true) throw new Error('no node on PATH for the Node row: install it, or set BENCH_NODE')
   writeFileSync(empty, '\n')
-  for (const args of forms.flatMap(f => f.builds)) {
-    const r = spawnSync(process.execPath, args, { encoding: 'utf8' })
-
-    if (r.status !== 0) throw new Error(`bun ${args.join(' ')}: ${r.stderr}`)
-  }
+  writeFileSync(emptyJs, '\n')
+  if (forms.some(f => f.run.includes(bundle))) await buildStatusline(plugin, bundle)
 
   return forms
 }
@@ -122,10 +116,20 @@ function build(dir: string, main: string, only?: readonly string[]): { form: str
  * @param only the forms to time, every one when not given
  * @returns each form's numbers per repo
  */
-export function measureStatusline(repos: readonly string[], plugin: string = REPO, only?: readonly string[]): FormTimes[] {
+export async function measureStatusline(repos: readonly string[], plugin: string = REPO, only?: readonly string[]): Promise<FormTimes[]> {
   const dir = mkdtempSync(join(tmpdir(), 'gf-statusline-'))
-  const forms = build(dir, join(plugin, 'statusline', 'main.ts'), only)
   const out: FormTimes[] = []
+  const forms = (await build(dir, plugin, only)).filter(f => {
+    // A checkout from before the status line ran on Node (main, until this lands): its script calls Bun's own API.
+    // shortcut: drop once main's status line runs on Node.
+    if (f.form !== NODE_FORM) return true
+    const r = spawnSync(f.run[0] ?? '', f.run.slice(1), { input: '{}', encoding: 'utf8' })
+    const isBunOnly = r.status !== 0 && r.stderr.includes('Bun is not defined')
+
+    if (isBunOnly) console.log(`status line: ${plugin}'s runs on Bun only, so it has no Node row`)
+
+    return !isBunOnly
+  })
 
   for (const repo of repos) {
     const stdin = JSON.stringify({ workspace: { current_dir: repo }, context_window: { used_percentage: 41 }, model: { display_name: 'Opus' } })
@@ -173,12 +177,12 @@ export function measureStatusline(repos: readonly string[], plugin: string = REP
 
 if (import.meta.main) {
   const repos = [REPO, ...process.argv.slice(2)]
-  const rows = measureStatusline(repos)
+  const rows = await measureStatusline(repos)
 
-  console.log(`status line, ms (budget ${BUDGETS.statusline.limit} ms per run), ${RUNS} runs each:`)
+  console.log(`status line, ms (budget ${BUDGETS.statusline.limit} ms per run on Bun, ${BUDGETS.statuslineNode.limit} ms on Node), ${RUNS} runs each:`)
   for (const r of rows) {
     console.log(
-      `${r.form.padEnd(36)} ${r.repo.padEnd(34)} start ${r.startP50.toFixed(0).padStart(4)}  git ${r.gitP50.toFixed(0).padStart(4)}  cold p50 ${r.coldP50.toFixed(0).padStart(4)} p95 ${r.coldP95.toFixed(0).padStart(4)}  warm p50 ${r.warmP50.toFixed(0).padStart(4)} p95 ${r.warmP95.toFixed(0).padStart(4)}`
+      `${r.form.padEnd(44)} ${r.repo.padEnd(34)} start ${r.startP50.toFixed(0).padStart(4)}  git ${r.gitP50.toFixed(0).padStart(4)}  cold p50 ${r.coldP50.toFixed(0).padStart(4)} p95 ${r.coldP95.toFixed(0).padStart(4)}  warm p50 ${r.warmP50.toFixed(0).padStart(4)} p95 ${r.warmP95.toFixed(0).padStart(4)}`
     )
   }
   console.log(`BENCH ${JSON.stringify({ statusline: rows })}`)

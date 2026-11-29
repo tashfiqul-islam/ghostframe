@@ -65,7 +65,7 @@ jobs:
         if: steps.changes.outputs.perf == 'true'
         uses: $/.github/actions/setup
         with:
-          tools: bun
+          tools: bun node # node: the status line's Node row
           install: 'false'
 
       - name: Install Claude Code

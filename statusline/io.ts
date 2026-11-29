@@ -189,10 +189,17 @@ export function headOf(dir: string): string | null {
  * @returns true when something is uncommitted, false when nothing is, null when git failed
  */
 export function dirtyOf(dir: string): boolean | null {
+  // Loaded here, not at the top: node:child_process costs a render 1.5 ms to load, and only a refresh runs git.
+  const { spawnSync } = process.getBuiltinModule('node:child_process')
   const git = (...args: string[]): { code: number | null; out: string } => {
-    const r = Bun.spawnSync(['git', '-C', dir, '--no-optional-locks', ...args], { stdout: 'pipe', stderr: 'ignore', timeout: GIT_TIMEOUT_MS })
+    const r = spawnSync('git', ['-C', dir, '--no-optional-locks', ...args], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      encoding: 'utf8',
+      timeout: GIT_TIMEOUT_MS,
+      windowsHide: true
+    })
 
-    return { code: r.exitCode, out: r.stdout.toString() }
+    return { code: r.status, out: r.stdout ?? '' }
   }
   const tracked = git('diff-index', '--quiet', 'HEAD', '--')
 
@@ -206,7 +213,20 @@ export function dirtyOf(dir: string): boolean | null {
   return rest.code === 0 ? rest.out.trim().length > 0 : null
 }
 
-const hash = (s: string): string => Bun.hash(s).toString(16)
+/**
+ * FNV-1a, 32 bits, of a string's UTF-16 code units: a cache file's name, run on every render, so no module is loaded
+ * for it (node:crypto costs Bun 5 ms on Windows). Two folders that share a name are told apart by the `dir` the file
+ * holds (gitOf).
+ * @param s the string
+ * @returns eight hex digits
+ */
+export function hash(s: string): string {
+  let h = 0x811c9dc5
+
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
+
+  return (h >>> 0).toString(16).padStart(8, '0')
+}
 /** A folder's git answer's cache file name. */
 const gitName = (dir: string): string => `git-${hash(dir)}.json`
 
@@ -217,9 +237,9 @@ const REFRESH_WAIT_MS = 10_000
 export type Refresh = (dir: string, cacheDir: string) => void
 
 /**
- * A refresh in a process of its own, so the render that asks for it never waits on git: `bun <entry> --git-refresh
- * <dir> <cache>`, detached, its output ignored.
- * @param entry the status line's entry point (the bundle the installed command runs, or main.ts)
+ * A refresh in a process of its own, so the render that asks for it never waits on git: this same runtime, with the
+ * flags it was started with, on `<entry> --git-refresh <dir> <cache>`, detached, its output ignored.
+ * @param entry the status line's entry point (the script the installed command runs, or main.ts)
  * @returns the refresh
  */
 export function spawnRefresh(entry: string): Refresh {
@@ -228,7 +248,7 @@ export function spawnRefresh(entry: string): Refresh {
       // Loaded here, not at the top: node:child_process costs a render 1.5 ms to load, and few renders start a refresh.
       const { spawn } = process.getBuiltinModule('node:child_process')
 
-      spawn(process.execPath, [entry, '--git-refresh', dir, cache], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+      spawn(process.execPath, [...process.execArgv, entry, '--git-refresh', dir, cache], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
     } catch (e) {
       debug(`git refresh not started: ${String(e)}`)
     }

@@ -259,7 +259,7 @@ jobs:
         if: needs.changes.outputs.tests == 'true'
         uses: $/.github/actions/setup
         with:
-          tools: bun
+          tools: bun node # node: the status line on each Node mise.toml pins
           install: 'true' # rolldown, which builds the bundle the plugin tests run against
 
       - name: Install Claude Code
@@ -276,6 +276,10 @@ jobs:
       - name: Run the status line specs
         if: ${{ !cancelled() && needs.changes.outputs.tests == 'true' }}
         run: bun tools/ci/ci.ts step tests statusline
+
+      - name: Test the Node status line
+        if: ${{ !cancelled() && needs.changes.outputs.tests == 'true' }}
+        run: bun tools/ci/ci.ts step tests runtimes
 
   # The benchmarks run in their own workflows: benchmarks.yml (the live run, on main) and performance.yml (the
   # Performance check, on pull requests).

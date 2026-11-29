@@ -2,13 +2,14 @@
 // it out. A plugin cannot ship a status line (Claude Code reads `statusLine` from settings files only), so this
 // command writes it, and never silently: it shows the exact diff, asks, and writes no file before a yes; then it
 // backs up settings.json and changes only the `statusLine` entry. Uninstall restores the entry that was there before.
-// The bundled script lives in <config>/ghostframe/; a personal script elsewhere is never touched.
+// The script is prebuilt (the dist branch's statusline/statusline.js) and copied to <config>/ghostframe/, run by Bun
+// or, without Bun, by Node 22.3 or newer; a personal script elsewhere is never touched.
 import type { EngineInterface, Register } from 'claude-code'
 import { noteOwnTime } from '../shared/budget'
 
 import { isRecord } from '../shared/calls/fields'
 import { entryOf, needsBash, planOf } from './settings'
-import type { StatusLineEntry } from './settings'
+import type { Runtime, StatusLineEntry } from './settings'
 
 type On = Parameters<Register>[0]
 
@@ -83,12 +84,34 @@ const currentOf = (text: string): unknown => {
   return isRecord(s) ? (s['statusLine'] ?? null) : null
 }
 
-async function hasBun($: EngineInterface): Promise<boolean> {
+/** The prebuilt script in the installed plugin, its source map beside it: the Release workflow builds both (tools/dist/build.ts). */
+const PREBUILT = 'statusline/statusline.js'
+
+/** A program's `--version` answer, or null when it is not on PATH or fails. */
+async function versionOf($: EngineInterface, program: Runtime): Promise<string | null> {
   try {
-    return (await $.process.run(['bun', '--version'])).exitCode === 0
+    const r = await $.process.run([program, '--version'])
+
+    return r.exitCode === 0 ? r.stdout.trim() : null
   } catch {
-    return false
+    return null
   }
+}
+
+/**
+ * The runtime the status line will run on: Bun, the faster, when it is on PATH; otherwise Node from 22.3, the first
+ * release with process.getBuiltinModule, which the script loads node:child_process with.
+ * @param $ the engine interface
+ * @returns the runtime, or why there is none
+ */
+export async function runtimeOf($: EngineInterface): Promise<{ runtime: Runtime } | { missing: string }> {
+  if ((await versionOf($, 'bun')) !== null) return { runtime: 'bun' }
+  const node = await versionOf($, 'node')
+  const [major = 0, minor = 0] = (node ?? '').replace(/^v/, '').split('.').map(Number)
+
+  if (major > 22 || (major === 22 && minor >= 3)) return { runtime: 'node' }
+
+  return { missing: node === null ? 'neither `bun` nor `node` is on PATH' : `\`bun\` is not on PATH, and \`node\` is ${node}` }
 }
 
 const CANCELLED = 'Cancelled. Nothing was changed.'
@@ -106,32 +129,35 @@ async function writeSettings($: EngineInterface, p: Paths, text: string, next: s
 // Install asks first, from the target path alone, and writes nothing before "Write it": the bundle, the previous entry
 // and settings.json all come after it.
 async function install($: EngineInterface, confirm: Confirm): Promise<string> {
-  if (!(await hasBun($))) {
-    return 'The status line runs on Bun, and `bun` is not on PATH. Install it (https://bun.sh), then run /ghostframe-statusline install again.'
+  const found = await runtimeOf($)
+
+  if ('missing' in found) {
+    return `The status line runs on Bun, or on Node 22.3 or newer, and ${found.missing}. Install Bun (https://bun.sh) or Node (https://nodejs.org), then run /ghostframe-statusline install again.`
+  }
+  const prebuilt = `${$.plugin.root}/${PREBUILT}`
+
+  if (!(await $.fs.exists(prebuilt))) {
+    return `This copy of ghostframe has no prebuilt status line (${prebuilt}), as in a source checkout: run \`bun tools/dist/build.ts --statusline\` there, then install again.`
   }
 
   const p = await pathsOf($)
   const text = await readSettings($, p)
   const current = currentOf(text)
-  const plan = planOf(text, entryOf(p.script))
+  const plan = planOf(text, entryOf(p.script, found.runtime))
   const what = 'Installing ghostframe’s status line'
 
   if (plan.isChange) {
     say($, `${what} changes ${p.settings}:\n${plan.diff}`)
-    if (!(await confirm(`${what}: build ${p.script} and write this change to your user settings? A backup is kept.`))) return CANCELLED
-  } else if (!(await confirm(`settings.json already runs ghostframe’s status line. Build ${p.script} again?`))) {
+    if (!(await confirm(`${what}: copy ${p.script}, run by ${found.runtime}, and write this change to your user settings? A backup is kept.`))) return CANCELLED
+  } else if (!(await confirm(`settings.json already runs ghostframe’s status line. Copy ${p.script} again?`))) {
     return CANCELLED
   }
 
-  const built = await $.process.run(['bun', 'build', `${$.plugin.root}/statusline/main.ts`, '--target=bun', '--outfile', p.script])
+  // The script, then its source map, so a stack trace from it maps back to the source (docs/development/testing.md).
+  await $.fs.write(p.script, await $.fs.read(prebuilt))
+  await $.fs.write(`${p.script}.map`, await $.fs.read(`${prebuilt}.map`))
 
-  if (built.exitCode !== 0) {
-    say($, built.stderr || built.stdout)
-
-    return 'The status line did not build (the build output is above), so nothing was changed.'
-  }
-
-  if (!plan.isChange) return `Built ${p.script}. settings.json already runs it; nothing else changed.`
+  if (!plan.isChange) return `Copied ${p.script}. settings.json already runs it; nothing else changed.`
 
   // Keep what was there before, once: a second install must not overwrite it with ghostframe's own entry.
   if (!isOurs(current)) await $.fs.write(p.previous, `${JSON.stringify({ statusLine: current }, null, 2)}\n`)
@@ -139,7 +165,7 @@ async function install($: EngineInterface, confirm: Confirm): Promise<string> {
   // The outcome first: the engine's command row shows only the start of the text.
   return [
     await writeSettings($, p, text, plan.text),
-    `Built ${p.script}.`,
+    `Copied ${p.script}, run by ${found.runtime}.`,
     'Project settings (.claude/settings.json) can also set statusLine, and win over user settings.'
   ].join(' ')
 }

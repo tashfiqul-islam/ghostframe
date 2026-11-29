@@ -4,7 +4,7 @@ import { commandOf, diffOf, entryOf, planOf, spanOf, withStatusLine } from '../.
 
 // The installer's plan: only the `statusLine` entry's bytes change; every other key, its order, the indentation and
 // the line endings stay as the person wrote them.
-const ENTRY = entryOf('C:/Users/me/.claude/ghostframe/statusline.js')
+const ENTRY = entryOf('C:/Users/me/.claude/ghostframe/statusline.js', 'bun')
 const SETTINGS = `{
   "model": "opus",
   "statusLine": {
@@ -16,7 +16,7 @@ const SETTINGS = `{
 }
 `
 
-test('the entry: bun on the bundled script, padding 0, refresh 10 s; forward slashes, single-quoted', async () => {
+test('the entry: the runtime on the prebuilt script, padding 0, refresh 10 s; forward slashes, single-quoted', async () => {
   expect(ENTRY).toEqual({ type: 'command', command: "bun 'C:/Users/me/.claude/ghostframe/statusline.js'", padding: 0, refreshInterval: 10 })
 })
 
@@ -34,7 +34,9 @@ test('the command quotes paths with a quote, brackets, spaces and $ so bash and 
     ['/home/$USER/.claude/ghostframe/statusline.js', "bun '/home/$USER/.claude/ghostframe/statusline.js'"]
   ]
 
-  for (const [script, command] of cases) expect(commandOf(script)).toBe(command)
+  for (const [script, command] of cases) expect(commandOf(script, 'bun')).toBe(command)
+  // Node, where Bun is not installed: the same quoting, with node in front.
+  for (const [script, command] of cases) expect(commandOf(script, 'node')).toBe(command.replace(/^bun /, 'node '))
 })
 
 test('finds a top-level key past strings that hold braces and quotes', async () => {

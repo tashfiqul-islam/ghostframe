@@ -200,7 +200,7 @@ export const releases: Release[] = [
     requirements: [
       'Claude Code 2.1.329 up to, not including, 2.2.0, in a terminal. Outside that range ghostframe stays dormant.',
       'Windows is tested live. Linux in CI and WSL. macOS in CI only.',
-      "A Nerd Font for the status line's icons (optional), and Bun for the status line."
+      "A Nerd Font for the status line's icons (optional), and Bun or Node 22.3 or newer for the status line."
     ],
     limits: [
       "The Files tab keeps the counts tallied from the turn's steps. Only the selected file is diffed.",

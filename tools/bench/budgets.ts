@@ -14,6 +14,7 @@ export type BudgetName =
   | 'longTurn'
   | 'firstDraw'
   | 'statusline'
+  | 'statuslineNode'
   | 'idleCpu'
   | 'memoryGrowth'
   | 'session'
@@ -63,7 +64,13 @@ export const BUDGETS: Readonly<Record<BudgetName, Budget>> = {
     label: 'status line',
     limit: 50,
     unit: 'ms',
-    why: 'One status line run, process start to the last byte, in 50 ms on Windows, where process start is slowest. Claude Code runs it after each message and on a timer; 50 ms keeps it from ever being seen redrawing late.'
+    why: 'One status line run on Bun, process start to the last byte, in 50 ms on Windows, where process start is slowest. Claude Code runs it after each message and on a timer; 50 ms keeps it from ever being seen redrawing late. Bun is the runtime install prefers.'
+  },
+  statuslineNode: {
+    label: 'status line on Node',
+    limit: 150,
+    unit: 'ms',
+    why: 'One status line run on Node, for users without Bun, in 150 ms: Node starts in 35 to 55 ms on Windows against Bun’s 15 to 20, and its runs measured 92 to 99 ms there (docs/development/performance.md). 150 ms still redraws well inside the 300 ms people read as instant.'
   },
   idleCpu: {
     label: 'idle CPU',

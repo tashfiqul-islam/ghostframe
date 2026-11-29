@@ -75,7 +75,7 @@ jobs:
       - name: Install the toolchain
         uses: $/.github/actions/setup
         with:
-          tools: bun
+          tools: bun node # node: the status line's Node row
           install: 'false'
 
       - name: Install Claude Code
@@ -128,7 +128,7 @@ jobs:
       - name: Install the toolchain
         uses: $/.github/actions/setup
         with:
-          tools: bun
+          tools: bun node # node: the status line's Node row
           install: 'false'
 
       - name: Install Claude Code

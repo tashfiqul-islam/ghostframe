@@ -325,7 +325,8 @@ export const JOBS: readonly Job[] = [
     why: DECISIONS.tests.guards,
     steps: [
       { id: 'plugin', name: 'Run the plugin tests', when: 'plugin_tests', run: 'bun tools/dist/build.ts --test' },
-      { id: 'statusline', name: 'Run the status line specs', run: 'bun test ./statusline' }
+      { id: 'statusline', name: 'Run the status line specs', run: 'bun test ./statusline' },
+      { id: 'runtimes', name: 'Test the Node status line', run: 'bun tools/dist/runtimes.ts --self-test && bun tools/dist/runtimes.ts' }
     ]
   },
   {

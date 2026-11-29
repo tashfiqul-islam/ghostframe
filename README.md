@@ -69,7 +69,7 @@
 </p>
 
 **Install** in a Claude Code session ([every step](#install)). The third command adds the status line; it needs
-[Bun](https://bun.sh), nothing else does:
+[Bun](https://bun.sh) or [Node](https://nodejs.org) 22.3 or newer, nothing else does:
 
 1. ```text
    /plugin marketplace add tashfiqul-islam/ghostframe

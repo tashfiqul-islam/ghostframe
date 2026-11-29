@@ -48,7 +48,7 @@ jobs:
       - name: Install the toolchain
         uses: $/.github/actions/setup
         with:
-          tools: bun
+          tools: bun node # node: the built status line on Node
           install: 'true' # rolldown, which builds the bundle the plugin tests run against
 
       - name: Install latest Claude Code
@@ -67,6 +67,10 @@ jobs:
       - name: Run the status line specs
         if: ${{ !cancelled() }}
         run: bun test ./statusline
+
+      - name: Test the Node status line
+        if: ${{ !cancelled() }}
+        run: bun tools/dist/runtimes.ts
 
       - name: Run the live check tests
         if: ${{ !cancelled() && runner.os == 'Linux' }}
