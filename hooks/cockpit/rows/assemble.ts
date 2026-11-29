@@ -1,10 +1,11 @@
 // The pane, assembled (spec 8, 9.4, 9.5): the step log, the roster, the turn's work and history read into the views,
 // each openable row under its id, and the keys the view offers. Pure: cockpit/pane.tsx reads the state and draws this.
-import { waitingOn } from '../agents/roster'
+import { runningFromEarlier, waitingOn } from '../agents/roster'
 import { decisive as decisiveLines } from '../fallback/events'
 import { urlHost } from '../../shared/url'
 import type { FlowStamp, LogStep, RosterAgent, StepDetail, StepLog, TurnRecord, TurnWork } from '../../../types'
 import { isNarrationAt } from '../../shared/flow'
+import { dim, sp } from '../../shared/look/bits'
 import { clockTime, count, dayWord, duration, rulerTime, timeRange } from '../../shared/look/format'
 import { TOKEN } from '../../shared/look/palette'
 import { levelsOf } from '../../shared/look/trace'
@@ -146,6 +147,17 @@ function sentencesOf(flow: readonly FlowStamp[], steps: readonly LogStep[], turn
   })
 }
 
+/**
+ * The turns some agents came from, as a row names them: `turn 5`, `turns 3 and 5`, `turns 2, 3 and 5`.
+ * @param turnNos the turns, any order, repeats allowed
+ * @returns the words
+ */
+function turnsText(turnNos: readonly number[]): string {
+  const all = [...new Set(turnNos)].toSorted((a, b) => a - b).map(String)
+
+  return all.length === 1 ? `turn ${all[0] ?? ''}` : `turns ${all.slice(0, -1).join(', ')} and ${all.at(-1) ?? ''}`
+}
+
 /** The head card's facts (8.2). */
 function headOf(i: PaneInput, shown: Shown): Head {
   const steps = shown.steps
@@ -154,7 +166,7 @@ function headOf(i: PaneInput, shown: Shown): Head {
   const planned = steps.some(s => s.kind === 'plan' && s.subject === 'plan for review')
   // A turn that ended with its background agents still running waits on them (amendment 1, 8.2): it is live until
   // its receipt draws, so its pill is `● LIVE` and its range ends `now`.
-  const waiting = i.pinned === undefined && !shown.isCut ? waitingOn(i.roster) : 0
+  const waiting = i.pinned === undefined && !shown.isCut ? waitingOn(i.roster, i.log.turnNo) : 0
   const isLive = shown.isLive || waiting > 0
   // An interrupted turn is that, whatever its steps said: a failure in it never makes its head FAILED (8.2).
   const state: Head['state'] = isLive
@@ -265,7 +277,7 @@ function timeline(i: PaneInput, shown: Shown, room: number): Line[] {
   const turns = new Set<string>([...(i.pinned?.turns ?? []), ...(i.pinned === undefined && i.log.turn !== null ? [i.log.turn] : [])])
   // Waiting on agents after the answer, the turn is still live (8.2): its track runs to now and its end label says so,
   // as the agents' bars do.
-  const isWaiting = !shown.isLive && i.pinned === undefined && !shown.isCut && waitingOn(i.roster) > 0
+  const isWaiting = !shown.isLive && i.pinned === undefined && !shown.isCut && waitingOn(i.roster, i.log.turnNo) > 0
   const span = Math.max(1, isWaiting && shown.startedAt !== null ? i.now - shown.startedAt : shown.durationMs)
   const decisive = new Map(
     i.details.flatMap(d =>
@@ -633,6 +645,8 @@ export function assemblePane(i: PaneInput): Pane {
           name: a.name,
           isFailed: a.state === 'failed',
           isRunning,
+          // Launched by an earlier typed turn, it ran on into this one (8.9).
+          ...(a.turnNo !== undefined && a.turnNo < i.log.turnNo ? { from: a.turnNo } : {}),
           open,
           steps: a.steps,
           ms: (a.endedAt ?? i.now) - a.startedAt,
@@ -694,7 +708,12 @@ export function assemblePane(i: PaneInput): Pane {
             []
           ]
 
-    body = [...plainLines([...head, [], ...cutRows]), ...timeline(i, shown, i.rows - 3 - head.length - 4 - cutRows.length)]
+    // Agents an earlier typed turn launched, still running (8.2): one quiet line under the card, whatever this turn's state.
+    const earlier = i.pinned === undefined ? runningFromEarlier(i.roster, i.log.turnNo) : []
+    const earlierRows =
+      earlier.length === 0 ? [] : [[sp(2), dim(`${count(earlier.length, 'agent')} running · from ${turnsText(earlier.map(a => a.turnNo ?? 0))}`)]]
+
+    body = [...plainLines([...head, ...earlierRows, [], ...cutRows]), ...timeline(i, shown, i.rows - 3 - head.length - earlierRows.length - 4 - cutRows.length)]
   }
 
   const lines = [...top, ...body]

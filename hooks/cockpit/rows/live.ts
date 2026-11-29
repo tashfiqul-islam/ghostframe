@@ -48,7 +48,7 @@ export function liveArea(
   const steps = log.steps.length + log.dropped
   // Claude answered and its background agents still run: the turn is not over, and its receipt waits for them (7.12).
   // The left stays quiet: docked the pane head says so, with no pane the band above the prompt does (7.11).
-  if (!log.isTurnRunning && waitingOn(roster) > 0) return []
+  if (!log.isTurnRunning && waitingOn(roster, log.turnNo) > 0) return []
 
   const said = log.said.length > 0 ? log.said.replace(/[.!?…:]+$/, '') : steps === 0 ? 'Thinking' : 'Working'
   const rows = liveRows({ elapsedMs: elapsed, frame, sentence: said, agents: running, steps }, width)

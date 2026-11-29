@@ -241,6 +241,8 @@ export type RosterAgent = {
   /** The other names a row may give it: its own name and its type (`Explore`), as a peer's message names its sender. */
   called?: string[]
   isBackground: boolean
+  /** The typed turn that launched it (8.9): a background agent can run on through later turns. Absent before this. */
+  turnNo?: number
   state: 'running' | 'done' | 'failed'
   kind: string
   subject: string
