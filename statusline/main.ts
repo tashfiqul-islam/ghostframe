@@ -1,3 +1,4 @@
+// Throwaway probe for the PR labeller (never merged).
 // ghostframe's status line: Claude Code runs this on each update with the session's JSON on stdin and draws what it
 // prints. Installed by `/ghostframe-statusline install`, which bundles it to ~/.claude/ghostframe/statusline.js.
 // It never throws and never prints an error: on any failure it draws what it has.
