@@ -1,7 +1,8 @@
 # tests/
 
-The plugin's tests, run by the engine's own harness: `claude plugin test .` from the repository root (or
-`bun run --cwd tools test`). It finds every `*.test.ts` and `*.test.tsx` under this folder.
+The plugin's tests, run by the engine's own harness: `bun run --cwd tools test` runs them against the built bundle
+([testing.md](../docs/development/testing.md#the-bundle)), `claude plugin test .` from the repository root against
+the source. It finds every `*.test.ts` and `*.test.tsx` under this folder.
 
 ## Layout
 

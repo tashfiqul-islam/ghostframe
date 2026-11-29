@@ -260,7 +260,7 @@ jobs:
         uses: $/.github/actions/setup
         with:
           tools: bun
-          install: 'false'
+          install: 'true' # rolldown, which builds the bundle the plugin tests run against
 
       - name: Install Claude Code
         if: needs.changes.outputs.plugin_tests == 'true'

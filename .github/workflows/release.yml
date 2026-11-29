@@ -81,10 +81,10 @@ jobs:
           ref: ${{ needs.release-please.outputs.sha || github.sha }}
           persist-credentials: false
 
-      - name: Install Bun
+      - name: Install the dev tools
         uses: $/.github/actions/setup
         with:
-          install: 'false'
+          install: 'true' # rolldown, which bundles the hooks module
 
       - name: Build the runtime set
         run: bun tools/dist/build.ts --out "$RUNNER_TEMP/dist"

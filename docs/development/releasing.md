@@ -99,15 +99,27 @@ environment secrets there.
 `dist` is the install source the README is moving to (`tashfiqul-islam/ghostframe#dist`). Claude Code clones a
 marketplace whole (`git clone --depth 1`) and copies the plugin's folder into its cache, so installing `main`
 downloads the whole repository, docs and tests included, and keeps it twice. `dist` holds only what the plugin
-loads: about 150 files and 1 MB.
+loads: 17 files and 0.95 MB, the hooks module among them as one bundled file.
 [plans/install-size.md](plans/install-size.md) has the measurements and the options that were weighed.
 
-- **What goes in.** [`tools/dist/manifest.json`](../../tools/dist/manifest.json) names the runtime set as globs.
-  `bun tools/dist/build.ts --out <dir>` copies it, writes `.claude-plugin/marketplace.json` from `main`'s with the
-  entry's `source` set to `"./"`, copies `plugin.json` as it is (the same `version`), and writes a short `README.md`.
-  The gate's **Check the dist branch** step runs `--check`, which fails when an import from `hooks/register.tsx` or
-  `statusline/main.ts` (value or type) falls outside the manifest, then builds the branch and runs
-  `claude plugin validate` on it.
+- **What goes in.** `bun tools/dist/build.ts --out <dir>` bundles the hooks module `hooks/hooks.json` names
+  (`hooks/register.tsx` and everything it imports) into `hooks/register.js` with [rolldown](https://rolldown.rs),
+  writes its source map beside it and a `hooks/hooks.json` naming it. It copies the files
+  [`tools/dist/manifest.json`](../../tools/dist/manifest.json) lists under `include` as they are: `plugin.json`
+  (the same `version`), the engine's types, and the status line's source with the four `hooks/shared` files it
+  imports, which `/ghostframe-statusline install` builds on the user's machine. It writes
+  `.claude-plugin/marketplace.json` from `main`'s with the entry's `source` set to `"./"`, and a short
+  `README.md`. Claude Code then loads one module instead of 142 files: the plugin's start falls from about 260 ms to about
+  80 ms of the engine's time.
+- **Why rolldown.** Claude Code checks a hooks module before it loads it: `register`, and every function `$` is
+  passed to, must be a function declaration or a top-level `const` bound to one. Bun's and esbuild's bundlers turn
+  top-level `const` into `var`, which fails that check; rolldown keeps the source's declarations, so the build
+  changes no line it bundles and its source map is rolldown's own.
+- **The checks.** The gate's **Check the dist branch** step runs `--self-test`, then `--check`, which fails when the
+  bundle parses a file outside the manifest's `bundle` globs (a test, a spec, a dev tool) or the status line imports
+  a file `include` leaves out, then builds the branch and runs `claude plugin validate` on it. `validate` runs the
+  engine's own check of the bundle, so a bundle Claude Code would refuse to load fails the gate. The plugin's tests
+  run against the built bundle too ([testing.md](testing.md#the-bundle)).
 - **How it gets there.** The Dist job mints its own app token with `contents: write` only, after the build, and
   runs `tools/dist/push.ts`: it uploads the files as blobs, makes one commit whose parent is the branch's previous
   head, and moves the branch only if GitHub marks that commit Verified. A commit the app creates through the API with

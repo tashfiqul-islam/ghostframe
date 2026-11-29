@@ -63,11 +63,11 @@ function usage(pid: number): { cpuMs: number; rssMb: number } {
  * idle here and an install never pays.
  * @param dir the config folder
  */
-function install(dir: string): void {
+async function install(dir: string): Promise<void> {
   const market = mkdtempSync(join(tmpdir(), 'gf-bench-market-'))
 
   mkdirSync(join(market, '.claude-plugin'), { recursive: true })
-  build(REPO, join(market, 'ghostframe'))
+  await build(REPO, join(market, 'ghostframe'))
   writeFileSync(
     join(market, '.claude-plugin', 'marketplace.json'),
     JSON.stringify({ name: 'gf-bench', owner: { name: 'bench' }, plugins: [{ name: 'ghostframe', source: './ghostframe', description: 'this checkout' }] })
@@ -83,7 +83,7 @@ function install(dir: string): void {
 }
 
 /** A throwaway config folder: onboarding done, the repos trusted, ghostframe installed or not. */
-function configFor(mode: Mode, probe: boolean): string {
+async function configFor(mode: Mode, probe: boolean): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), `gf-bench-${mode}-`))
   const trusted = Object.fromEntries([SMALL, BIG].flatMap(r => [r, r.replaceAll('\\', '/')]).map(r => [r, { hasTrustDialogAccepted: true }]))
   // The profiler is a mod of its own above ghostframe (prependPlugins), so a probe run loads both as folders.
@@ -101,7 +101,7 @@ function configFor(mode: Mode, probe: boolean): string {
       ...(probe ? { prependPlugins: ['ghostframe-perf@inline'] } : {})
     })
   )
-  if (mode === 'on' && !probe) install(dir)
+  if (mode === 'on' && !probe) await install(dir)
 
   return dir
 }
@@ -197,7 +197,7 @@ export type LiveResult = {
  * @param repo the folder it runs in
  */
 export async function runSession(mode: Mode, size: Size, repo: string): Promise<LiveResult> {
-  const config = configFor(mode, false)
+  const config = await configFor(mode, false)
   const api = startMockApi()
   const log = join(config, 'debug.log')
   writeSession(repo, config)
@@ -299,7 +299,7 @@ export async function runSession(mode: Mode, size: Size, repo: string): Promise<
  * working set sampled every 30 s.
  */
 export async function runMemory(mode: Mode, size: Size, repo: string): Promise<{ mode: Mode; samples: { atS: number; rssMb: number }[]; growthMb: number }> {
-  const config = configFor(mode, false)
+  const config = await configFor(mode, false)
   const api = startMockApi()
   writeSession(repo, config)
   const pty = new Pty({
@@ -337,7 +337,7 @@ export async function runMemory(mode: Mode, size: Size, repo: string): Promise<{
  * per-hook times and rates are what it is for.
  */
 export async function runProbe(size: Size, repo: string): Promise<Record<string, unknown>> {
-  const config = configFor('on', true)
+  const config = await configFor('on', true)
   const api = startMockApi()
   writeSession(repo, config)
   const pty = new Pty({
