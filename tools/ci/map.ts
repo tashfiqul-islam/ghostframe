@@ -287,7 +287,7 @@ const GATE_STEPS: readonly Step[] = [
     name: 'Check the Cockpit spec',
     run: 'bun tools/mockgen/gen/build.ts "$CI_TMP/cockpit-v7.md" && cmp docs/design/history/cockpit-v7.md "$CI_TMP/cockpit-v7.md"'
   },
-  { id: 'validate', name: 'Validate the plugin', run: 'claude plugin validate .' },
+  { id: 'validate', name: 'Validate the plugin', run: 'claude plugin validate --strict .' },
   {
     id: 'dist',
     name: 'Check the dist branch',
