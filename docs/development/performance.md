@@ -21,6 +21,7 @@ there and nowhere else.
 | `unchangedRow` | a row drawn again unchanged in under 0.5 ms (cached)         | harness: every row drawn a second time, same id, width and text         |
 | `pane`         | the whole pane under 8 ms                                    | harness: `Pane` own time per draw                                       |
 | `eventHook`    | each `turn.step`, `tool.call` and `turn.complete` under 5 ms | harness: own time per call while the session streams                    |
+| `longTurn`     | at the end of a 300-call turn, the same 5 ms                 | harness: the last 20 calls' `tool.call`, and the turn's `turn.complete` |
 | `firstDraw`    | session start to the pane's first draw under 300 ms          | live: `session.start: raised` to the first `Pane` draw in the debug log |
 | `statusline`   | one status line run under 50 ms on Windows                   | `tools/bench/statusline.ts`: process start to its last byte             |
 | `idleCpu`      | idle CPU under 0.5% of a core over ghostframe off            | live: 30 s with nothing typed or streaming                              |

@@ -132,6 +132,24 @@ for (const { config, columns } of [
   }
 }
 
+// One turn of 300 calls (on-280x70 only): the last 20 calls' tool.call, and the turn's turn.complete.
+for (const [name, hook] of [
+  ['long-turn', 'tool.call'],
+  ['long-turn-end', 'turn.complete']
+] as const) {
+  const p = phaseOf('on-280x70', name)
+  const h = p?.hooks.find(x => (hook === 'tool.call' ? x.hook.startsWith('tool.call') : x.hook === hook))
+  const subject = hook === 'tool.call' ? 'tool.call at call 300' : 'turn.complete after 300 calls'
+
+  check(
+    'longTurn',
+    `on-280x70 ${name}: ${subject} p95`,
+    { subject, columns: 280 },
+    h !== undefined && h.calls > h.overlapped ? h.p95 : null,
+    h !== undefined && h.calls > h.overlapped ? h.samples : undefined
+  )
+}
+
 // The status line: the form `/ghostframe-statusline install` writes, cold and warm, in each repo. BENCH_REPO is the
 // 40,000-file fixture, built here first on a fresh checkout (a no-op when it is already built), since git runs in it.
 const bigRepo = process.env['BENCH_REPO']
