@@ -20,20 +20,46 @@ async function paintFooterField(page: Page): Promise<string[]> {
 
 test.describe('the glyph field waits only for its own font', () => {
   test('paints when the local fallback face is unavailable on the machine (no Courier New, as on Linux)', async ({ page }) => {
+    let rewritten = false
     await page.route(
       url => url.pathname.endsWith('.css'),
       async route => {
         const response = await route.fetch()
-        const css = (await response.text()).replace(/local\(Courier New\),\s*local\(CourierNewPSMT\)/, 'local(No Such Face Anywhere)')
+        const original = await response.text()
+        const css = original.replace(/local\(Courier New\),\s*local\(CourierNewPSMT\)/, 'local(No Such Face Anywhere)')
+        rewritten ||= css !== original
         await route.fulfill({ response, body: css })
       }
     )
     expect(await paintFooterField(page)).toEqual([])
+    // The rewrite took: a page whose CSS no longer names Courier New is what this test stands for.
+    expect(rewritten).toBe(true)
   })
 
   test('paints in the browser fallback face when the JetBrains Mono download fails', async ({ page }) => {
     await page.route('**/fonts/jetbrains-mono.woff2', route => route.abort())
     expect(await paintFooterField(page)).toEqual([])
+  })
+
+  test('raises a font-load failure other than a failed download, instead of painting anyway', async ({ page }) => {
+    // A field size the font loader cannot parse makes the load reject with a SyntaxError, not a NetworkError.
+    let rewritten = false
+    await page.route(
+      url => url.pathname.endsWith('.css'),
+      async route => {
+        const response = await route.fetch()
+        const original = await response.text()
+        const css = original.replace('--type-field:13.333px', '--type-field:no-size')
+        rewritten ||= css !== original
+        await route.fulfill({ response, body: css })
+      }
+    )
+    const error = page.waitForEvent('pageerror')
+    await page.goto('/')
+    await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
+    expect((await error).message).toContain(`SyntaxError: Could not resolve '500 no-size "JetBrains Mono"' as a font`)
+    await expect(page.locator('html')).not.toHaveAttribute('data-field-ready')
+    expect(rewritten).toBe(true)
   })
 })
 

@@ -18,6 +18,7 @@ import {
   medianIndex,
   presetOf,
   reportSchema,
+  networkScriptBytes,
   sameEntries,
   scriptBytes,
   shortfalls,
@@ -110,7 +111,7 @@ function passes(run: Report, path: string, preset: Preset): boolean {
     clean &&
     agenticOk &&
     agentic(run)['webmcp-registered-tools'] === 'informative' &&
-    scriptBytes(run, html(path)) > 0 &&
+    networkScriptBytes(run) > 0 &&
     scriptBytes(run, html(path)) < JS_CEILING_BYTES &&
     run.audits['cumulative-layout-shift']?.numericValue === 0 &&
     (preset === 'desktop' || (lcp !== undefined && lcp < LCP_BUDGET_MS))
@@ -191,8 +192,9 @@ describe(`Lighthouse, ${preset}`, () => {
     '%s brings under 120 KB of JavaScript, inline and loaded, gzipped, and never shifts',
     path => {
       const run = report(path, preset)
-      // Above 0: every page carries the head script and loads the footer's, so a 0 means the count went blind.
-      expect(scriptBytes(run, html(path))).toBeGreaterThan(0)
+      // The network's share above 0: every page loads the footer's script, so a 0 means the network count went blind.
+      // The inline share is never 0 (the head script), so the total alone could not show it.
+      expect(networkScriptBytes(run)).toBeGreaterThan(0)
       expect(scriptBytes(run, html(path))).toBeLessThan(JS_CEILING_BYTES)
       expect(run.audits['cumulative-layout-shift']?.numericValue).toBe(0)
     },
