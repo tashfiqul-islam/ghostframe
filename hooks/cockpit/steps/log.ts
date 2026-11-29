@@ -392,8 +392,11 @@ export function settleStep(log: StepLog, end: StepEnd): StepLog {
   // A gate that passed (13.1), decided once here: a task runner's check or test script, a test run with no target
   // (`bun test`, `claude plugin test .`), or a gate anywhere in a chain whose summary says it passed.
   const isShellTool = end.tool === 'Bash' || end.tool === 'PowerShell'
+  // A command sent to the background returned before it ran: it is no gate now (its notice says how it ended).
+  const isBackgrounded = typeof rec(end.outcome.result)['backgroundTaskId'] === 'string'
   const isGatePass =
     mark !== '✕' &&
+    !isBackgrounded &&
     ((row.kind === 'shell' && isGateCommand(row.subject)) ||
       (row.kind === 'test' && keyOf(row.key).target === '') ||
       (isShellTool && passesGate(command(end.input), `${said}\n${shellText(end.outcome.result)}`)))

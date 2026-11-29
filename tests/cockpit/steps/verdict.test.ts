@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { isCheckCommand, isGateCommand, negativeAnswer } from '../../../hooks/cockpit/steps/failures'
+import { isCheckCommand, isGateCommand, keyOf, negativeAnswer, passesGate } from '../../../hooks/cockpit/steps/failures'
 import { endLaunched, endTurn, failureCounts, newLog, newTurn, noteSaid, receiptOf, settleStep, startStep } from '../../../hooks/cockpit/steps/log'
 import { receiptRow } from '../../../hooks/cockpit/rows/left'
 import { receiptCounts } from '../../../hooks/cockpit/rows/receipt'
@@ -405,4 +405,51 @@ test('13.1: a gate is a task runner`s check or test script, never a test runner 
     expect([c, isGateCommand(c)]).toEqual([c, true])
   for (const c of ['bun test hooks/b.test.ts', 'timeout 600 bun test hooks/b.test.ts', 'npm test -- hooks/a.test.ts', 'mise run build', 'bun run lint'])
     expect([c, isGateCommand(c)]).toEqual([c, false])
+})
+
+// The gate flag `settleStep` records (cd4f380) against what `isGate` worked out for every pair of steps before it, a
+// parse of the step's command each time (afd4c92): the same steps are gates, so the same failures are fixed.
+test('13.1: the gate flag recorded at settle is the old per-pair parse, step by step', () => {
+  const PASS = ok(' 974 pass\n 0 fail')
+  const cases: Call[] = [
+    bash('mise run check', ok('')),
+    bash('mise run ci:run -- check 2>&1 | tail -3', ok('ci:run: every step passed.')),
+    bash('bun run --cwd tools check', ok('')),
+    bash('npm test', ok('')),
+    bash('mise run check', exit(1, 'check failed')),
+    bash('bun test', PASS),
+    bash('claude plugin test .', PASS),
+    bash('bun test hooks/a.test.ts', PASS),
+    bash('mise run build', ok('')),
+    bash('bun run lint', ok('')),
+    bash('echo hi', ok('hi')),
+    bash(GATE_CHAIN, ok('exit 0\n 974 pass\n 0 fail')),
+    bash(GATE_CHAIN, ok('exit 1\n 973 pass\n 1 fail')),
+    bash(GATE_CHAIN, ok('exit 0'))
+  ]
+  // The old predicate, as afd4c92's isGate read it, for a step that succeeded.
+  const oldGate = (kind: string, subject: string, key: string, c: Call): boolean => {
+    const said = typeof c.outcome['text'] === 'string' ? c.outcome['text'] : ''
+    const output = `${said}\n${(c.outcome['result'] as { stdout?: string } | undefined)?.stdout ?? ''}`
+
+    return passesGate(String(c.input['command']), output) || (kind === 'shell' && isGateCommand(subject)) || (kind === 'test' && keyOf(key).target === '')
+  }
+
+  for (const c of cases) {
+    const step = turn([c]).steps[0]
+
+    expect([c.input['command'], step?.gate === true]).toEqual([
+      c.input['command'],
+      step !== undefined && step.mark !== '✕' && oldGate(step.kind, step.subject, step.key, c)
+    ])
+  }
+})
+
+test('13.1: a gate run in the background is no gate at launch: its call returned before it ran', () => {
+  const background = { result: { stdout: '', stderr: '', backgroundTaskId: 'bxk1' }, text: 'Command running in background with ID: bxk1' }
+  const red = bash('claude plugin test . | grep -E "pass$|fail$"', ok(' 155 pass\n 1 fail'))
+  const log = endTurn(turn([red, { tool: 'Bash', input: { command: 'mise run check', run_in_background: true }, outcome: background }]), 0, false, 9_000)
+
+  expect(log.steps[1]?.gate).toBeUndefined()
+  expect(log.last?.state).toBe('failed')
 })
