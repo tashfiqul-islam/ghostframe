@@ -1,0 +1,130 @@
+name: LABELS
+run-name: "LABELS · ${{ github.event_name == 'pull_request_target' && format('#{0}', github.event.pull_request.number) || 'sync' }}"
+
+# The pull request labeller and the label sync (docs/development/ci.md, "Labels"). Both post as the repo's CI app,
+# ghostframe-ci, with a token for this repo and only the permissions they use; without the app they do nothing.
+#
+# The labeller runs on pull_request_target: in the base repository, with main's workflow and main's code, never the
+# pull request's. It checks out main's tools alone (never the pull request's head) and reads the pull request's title,
+# body and files from the API, so the token never meets code the pull request wrote. It starts on the events that
+# change what it reads (a title or body edit, a push, a draft made ready), which a workflow_run would reach only through
+# another workflow that ran on each of them.
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] -- main's code alone, the head never checked out; the pull request is read from the API
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+    paths: ['.github/labels.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  label:
+    name: PR labels
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # A newer event replaces an older one: the labels follow the pull request as it is now.
+    concurrency:
+      group: labels-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read # check out main's tools, never the pull request's
+    env:
+      # Whether the app's key is set: a step's if: cannot read secrets.
+      HAS_CI_KEY: ${{ secrets.GHOSTFRAME_CI_PRIVATE_KEY != '' }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
+    steps:
+      # The default branch's tools: a pull_request_target job's own checkout would be the base, and its head is never
+      # checked out here.
+      - name: Check out main's tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            /tools/
+            /mise.toml
+            /.github/actions/
+            /.github/labels.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Install Bun and tools
+        uses: $/.github/actions/setup
+
+      # This repo alone, with the two permissions labelling uses: a pull request's labels and its assignee.
+      - name: Mint the CI token
+        id: ci
+        if: vars.GHOSTFRAME_CI_CLIENT_ID != '' && env.HAS_CI_KEY == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.GHOSTFRAME_CI_CLIENT_ID }}
+          private-key: ${{ secrets.GHOSTFRAME_CI_PRIVATE_KEY }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: write
+          permission-issues: write
+
+      - name: Label the pull request
+        if: steps.ci.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.ci.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          set -euo pipefail
+          # The author is assigned once, when the pull request opens.
+          assign=()
+          if [ "$ACTION" = opened ]; then assign=(--assign); fi
+          bun tools/ci/ci.ts labels --repo "$REPO" --pr "$PR" "${assign[@]}"
+
+  sync:
+    name: Label sync
+    if: github.event_name != 'pull_request_target' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: labels-sync
+      cancel-in-progress: false
+    permissions:
+      contents: read # check out the label set and the tools that apply it
+    env:
+      HAS_CI_KEY: ${{ secrets.GHOSTFRAME_CI_PRIVATE_KEY != '' }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
+    steps:
+      - name: Check out the label set
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /tools/
+            /mise.toml
+            /.github/actions/
+            /.github/labels.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Install Bun and tools
+        uses: $/.github/actions/setup
+
+      # This repo alone, with the one permission the sync uses: the repo's labels are Issues.
+      - name: Mint the CI token
+        id: ci
+        if: vars.GHOSTFRAME_CI_CLIENT_ID != '' && env.HAS_CI_KEY == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.GHOSTFRAME_CI_CLIENT_ID }}
+          private-key: ${{ secrets.GHOSTFRAME_CI_PRIVATE_KEY }} # zizmor: ignore[secrets-outside-env] -- the app's key, read only by a job that runs main's code, never a pull request's
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-issues: write
+
+      - name: Sync the labels
+        if: steps.ci.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.ci.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: bun tools/ci/ci.ts labels-sync --repo "$REPO"

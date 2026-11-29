@@ -4,21 +4,23 @@
 // file; nothing restates it. `bun tools/ci/ci.ts --check` fails when a workflow job is missing here, when this names a
 // job or step no workflow has, or when a tracked file matches no rule but the catch-all.
 
-/** What a changed file belongs to. `all` runs everything. */
-export type Area =
-  | 'docs'
-  | 'settings'
-  | 'readme'
-  | 'site'
-  | 'plugin'
-  | 'statusline'
-  | 'tests'
-  | 'perf'
-  | 'tools'
-  | 'ci-workflow'
-  | 'workflows'
-  | 'nightly'
-  | 'all'
+/** What a changed file belongs to. `all` runs everything. The PR labeller labels each (tools/ci/labels.ts). */
+export const AREAS = [
+  'docs',
+  'settings',
+  'readme',
+  'site',
+  'plugin',
+  'statusline',
+  'tests',
+  'perf',
+  'tools',
+  'ci-workflow',
+  'workflows',
+  'nightly',
+  'all'
+] as const
+export type Area = (typeof AREAS)[number]
 
 /** One rule: the paths it claims (Bun.Glob patterns), the areas they touch, and why. The first rule a path matches decides. */
 export type Rule = { id: string; paths: readonly string[]; areas: readonly Area[]; why: string }
@@ -27,6 +29,12 @@ export const RULES: readonly Rule[] = [
   // Moved out of shared setup: no workflow, action or tool reads these (a grep of .github/workflows, .github/actions,
   // tools/, hooks/, tests/, statusline/, mise.toml and hk.pkl for each name finds no reader). A path something reads
   // stays shared: .github/actionlint.yaml is actionlint's config.
+  {
+    id: 'labels',
+    paths: ['.github/labels.yml'],
+    areas: ['settings', 'tools'],
+    why: 'the PR labels: a repo setting the label sync applies, and data tools/ci/labels.ts reads and ci.ts --check holds to commitlint and this map'
+  },
   {
     id: 'repo-settings',
     paths: ['.github/rulesets/**', '.github/CODEOWNERS', '.github/ISSUE_TEMPLATE/**', '.github/dependabot.yml'],
@@ -367,7 +375,9 @@ export const JOBS: readonly Job[] = [
   { workflow: 'canary.yml', job: 'canary', name: 'Engine canary', runs: 'never', why: 'weekly, against the latest engine' },
   { workflow: 'release.yml', job: 'release-please', name: 'Release', runs: 'never', why: 'pushes to main' },
   { workflow: 'release.yml', job: 'dist', name: 'Dist', runs: 'never', why: 'after a release, or a dry run dispatched from main' },
-  { workflow: 'scorecard.yml', job: 'analysis', name: 'Scorecard analysis', runs: 'never', why: 'weekly and on pushes to main' }
+  { workflow: 'scorecard.yml', job: 'analysis', name: 'Scorecard analysis', runs: 'never', why: 'weekly and on pushes to main' },
+  { workflow: 'labels.yml', job: 'label', name: 'PR labels', runs: 'never', why: "on each pull request event, from main's tools: never a merge gate" },
+  { workflow: 'labels.yml', job: 'sync', name: 'Label sync', runs: 'never', why: 'on pushes to main that change the label set' }
 ]
 
 /**
@@ -389,7 +399,8 @@ export const WORKFLOW_TAGS: Readonly<Record<string, string>> = {
   'benchmarks.yml': 'NIGHTLY',
   'canary.yml': 'CANARY',
   'release.yml': 'RELEASE',
-  'scorecard.yml': 'SCORECARD'
+  'scorecard.yml': 'SCORECARD',
+  'labels.yml': 'LABELS'
 }
 
 const GLOBS = RULES.map(r => ({ rule: r, globs: r.paths.map(p => new Bun.Glob(p)) }))
