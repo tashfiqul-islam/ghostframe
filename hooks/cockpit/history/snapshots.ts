@@ -8,7 +8,8 @@ import type { FileDiff } from '../../../types'
 import { obj, s } from '../../shared/calls/fields'
 import { deleted, shownPath, writeTargets } from '../sections/files'
 import { isOffProject } from '../../shared/url'
-import { COUNT_BYTES_MAX, cwdNow, diskPath, ignoresCase, landsOutside, placeOf, wasChangedBefore, workDiff } from '../work'
+import { COUNT_BYTES_MAX, cwdNow, wasChangedBefore, workDiff } from '../work'
+import { diskPath, ignoresCase, landsOutside, placeOf } from '../guard'
 import { DIFF_CHANGES_MAX, DIFF_LINES_MAX, lineDiff } from './linediff'
 
 const EDITS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit'])

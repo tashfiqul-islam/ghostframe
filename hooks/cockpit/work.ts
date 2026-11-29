@@ -7,7 +7,8 @@ import type { EngineInterface } from 'claude-code'
 import type { FileChange, TurnRecord, TurnWork } from '../../types'
 import { filesFromCommand, filesFromDiff, noteFiles } from './sections/files'
 import type { Counted } from './sections/files'
-import { isAtHome, isOffProject, onDisk } from '../shared/url'
+import { isOffProject } from '../shared/url'
+import { asFolder, compared, diffArgs, diskPath, git, ignoresCase, isSame, landsOutside, realPath, slashed } from './guard'
 import { stripCd } from '../shared/look/command'
 import { noteSources, sameUrl } from './sections/sources'
 import type { SourcePage } from '../../types'
@@ -49,48 +50,6 @@ let startPaths = new Set<string>()
 /** A diff: the work tree, its changed and new files, and how many new files the listing left out (`many`: not known). */
 type Diff = Tree & { files: Counted[]; more: number | 'many' }
 
-/** A path with forward slashes and no trailing one; Windows' long forms (`\\?\D:\…`, `\\?\UNC\host\…`) as plain ones. */
-const slashed = (path: string): string =>
-  path
-    .replace(/^\\\\\?\\UNC\\/i, '\\\\')
-    .replace(/^\\\\\?\\/, '')
-    .replaceAll('\\', '/')
-    .replace(/\/+$/, '')
-
-/** A folder as a command's `cwd` takes it: a drive's or the filesystem's root keeps its slash (`C:/`, `/`). */
-const asFolder = (path: string): string => (path.length === 0 || /^[A-Za-z]:$/.test(path) ? `${path}/` : path)
-
-/**
- * Whether the session's disk ignores case in a path: Windows' and macOS's do. Linux and WSL compare exactly, and so
- * does a platform not known: a path that differs only in case is then another one, outside, never read.
- * @param $ the engine interface
- * @returns true on Windows and macOS
- */
-export async function ignoresCase($: EngineInterface): Promise<boolean> {
-  // The platform does not change in a session: asked once, so a call's snapshot waits on one round trip fewer.
-  caseAnswer ??= (async () => {
-    try {
-      const { platform } = await $.session.info()
-
-      return platform === 'windows' || platform === 'macos'
-    } catch {
-      return false // a platform that cannot be read is not known: exact, the side that reads nothing it should not
-    }
-  })()
-
-  return caseAnswer
-}
-
-/** Whether the disk ignores case, once asked. */
-let caseAnswer: Promise<boolean> | undefined
-
-/** A path as it is compared: slashes and long forms aside, its case kept where the disk keeps it. */
-const compared = (path: string, isCaseless: boolean): string => (isCaseless ? slashed(path).toLowerCase() : slashed(path))
-
-/** Whether a real path is the path Git names, slashes and long forms aside, and case where the disk ignores it. */
-const isSame = (real: string | null | undefined, path: string, isCaseless: boolean): boolean =>
-  real !== undefined && real !== null && compared(real, isCaseless) === compared(path, isCaseless)
-
 /** The session's folder, as the last turn or call gave it. */
 export const cwdNow = (): string | undefined => lastCwd
 
@@ -113,7 +72,6 @@ const UNTRACKED_MAX = 2_000
 export const COUNT_BYTES_MAX = 1_048_576 // a file larger than this is never read whole: not counted, not snapshotted
 const RECOUNT_MAX = 50 // the most new files one diff reads to count their lines; the rest are listed without a count
 const AT_ONCE = 8 // link checks and reads in flight at once
-const GIT_TIMEOUT_MS = 5_000 // a git call that takes longer is given up: FILES falls back to the commands' targets
 const COUNTS_MAX = 5_000 // new files whose counts are kept between diffs
 
 /** A new file's lines as last read, with the size and modified time it had then: unchanged, it is not read again. */
@@ -202,29 +160,6 @@ async function atMost<R>(paths: readonly string[], n: number, run: (path: string
   await Promise.all(Array.from({ length: Math.min(n, paths.length) }, worker))
 
   return out
-}
-
-/**
- * A git command in the work tree, given up after 5 s: a hung git (a lock, a network drive) never holds the session.
- * @param $ the engine interface
- * @param args git's arguments
- * @param cwd where it runs
- * @returns what it printed
- */
-async function git($: EngineInterface, args: readonly string[], cwd: string): Promise<Awaited<ReturnType<EngineInterface['process']['run']>>> {
-  const ran = $.process.run(['git', ...args], { cwd, timeoutMs: GIT_TIMEOUT_MS })
-  // The engine kills a child past its timeout; this also gives up on a call that never comes back. A timer, not a
-  // `$.clock.sleep`: a sleep is the hook's own time, and one left running would charge the hook's budget for it.
-  let timer: { cancel: () => void } | undefined
-  const late = new Promise<never>((_, reject) => {
-    timer = $.clock.after(GIT_TIMEOUT_MS, () => reject(new Error(`git ${args.join(' ')} timed out after ${GIT_TIMEOUT_MS} ms`)))
-  })
-
-  try {
-    return await Promise.race([ran, late])
-  } finally {
-    timer?.cancel()
-  }
 }
 
 /**
@@ -620,77 +555,6 @@ export async function noteCited($: EngineInterface, cited: readonly { url: strin
 
 const DIFF_MAX = 400 // diff rows a file's diff view keeps
 
-/** The home folder, read once: where `~` is for a `$.fs` call. */
-let home: Promise<string | undefined> | undefined
-
-/**
- * Where a path is on disk, for a `$.fs` call: `~` and the home variables expand to the home folder (`USERPROFILE` on
- * Windows, `HOME` on POSIX, read only for such a path); any other relative path is from the session's folder.
- * @param $ the engine interface
- * @param path the path, as shown or as a call named it
- * @param cwd the session's folder
- * @returns the absolute path
- */
-export async function diskPath($: EngineInterface, path: string, cwd: string): Promise<string> {
-  if (!isAtHome(path)) return onDisk(path, cwd, undefined)
-
-  home ??= (async () => (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME')))()
-
-  return onDisk(path, cwd, await home)
-}
-
-/** Where a path lands, every link followed (`$.fs.stat`); null when nothing is there, undefined when it cannot be told. */
-async function realPath($: EngineInterface, path: string): Promise<string | null | undefined> {
-  try {
-    return (await $.fs.stat(path, { resolve: true })).realPath
-  } catch (error: unknown) {
-    // A look that failed for another reason cannot place the file: the guard denies it, as it denies a refused look.
-    return error instanceof Error && error.message.endsWith(' failed: ENOENT') ? null : undefined
-  }
-}
-
-/**
- * Whether a file the session's folder names lands outside that folder once links are followed (a link or junction in
- * the project to elsewhere, SEC-T3), or where it lands cannot be told. A file not there yet lands nowhere: nothing to
- * read.
- * @param $ the engine interface
- * @param path the file, as the pane names it
- * @param cwd the session's folder
- * @param isCaseless whether the disk ignores case (`ignoresCase`), read once for the whole diff
- * @returns true when it must not be read
- */
-export async function landsOutside($: EngineInterface, path: string, cwd: string, isCaseless: boolean): Promise<boolean> {
-  return (await placeOf($, path, cwd, isCaseless)).isOutside
-}
-
-/**
- * Where a file the session's folder names lands, and its size, from one look: whether it must not be read (as
- * `landsOutside`), and its size in bytes (undefined when nothing is there yet).
- * @param $ the engine interface
- * @param path the file, as the pane names it
- * @param cwd the session's folder
- * @param isCaseless whether the disk ignores case
- * @returns the two
- */
-export async function placeOf($: EngineInterface, path: string, cwd: string, isCaseless: boolean): Promise<{ isOutside: boolean; size: number | undefined }> {
-  const [file, root] = await Promise.all([statOf($, await diskPath($, path, cwd)), realPath($, cwd)])
-
-  if (file === null) return { isOutside: false, size: undefined }
-  if (file === undefined || file.realPath === undefined || file.realPath === null || root === undefined || root === null)
-    return { isOutside: true, size: undefined }
-
-  return { isOutside: !compared(file.realPath, isCaseless).startsWith(`${compared(root, isCaseless)}/`), size: file.size }
-}
-
-/** A path's look, every link followed: null when nothing is there, undefined when it cannot be told. */
-async function statOf($: EngineInterface, path: string): Promise<{ size: number; realPath?: string | null | undefined } | null | undefined> {
-  try {
-    return await $.fs.stat(path, { resolve: true })
-  } catch (error: unknown) {
-    return error instanceof Error && error.message.endsWith(' failed: ENOENT') ? null : undefined
-  }
-}
-
 /**
  * One file's diff against HEAD as unified rows from its first `@@`, for a FILES row no Write or Edit patch covers (a
  * shell wrote it): `git diff HEAD -- <path>`, or a new file's content as `+` rows. Asked when the row is opened.
@@ -704,7 +568,7 @@ export async function workDiff($: EngineInterface, path: string): Promise<string
   if (cwd === undefined) return []
 
   try {
-    const diff = await $.process.run(['git', 'diff', 'HEAD', '--', path], { cwd })
+    const diff = await $.process.run(['git', ...diffArgs(path)], { cwd })
     const rows = diff.exitCode === 0 ? diff.stdout.split('\n') : []
     const from = rows.findIndex(r => r.startsWith('@@'))
 

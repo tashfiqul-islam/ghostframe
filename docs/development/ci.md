@@ -122,9 +122,10 @@ change touches stay CI's own (`map.ts`) and the PR comment already says what cha
   the Dist job is a workflow);
 - workflows or rulesets: `.github/workflows/`, `.github/actions/`, `.github/rulesets/`, `CODEOWNERS`;
 - agent settings or hooks: `.claude/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`;
-- security-sensitive code: the path guards (`hooks/shared/url.ts`, `hooks/cockpit/work.ts`, `statusline/io.ts`), the
-  shell quoting of the status line's settings entry (`hooks/statusline/settings.ts`) and the secret detector
-  (`hooks/transcript/rows/secret.ts`);
+- security-sensitive code: the path guards (`hooks/shared/url.ts`; `hooks/cockpit/guard.ts`, which decides which files
+  Cockpit may read and runs git with a path after `--`; `statusline/io.ts`), the status line's escape stripping
+  (`statusline/ansi.ts`), the shell quoting of its settings entry (`hooks/statusline/settings.ts`) and the secret
+  detector (`hooks/transcript/rows/secret.ts`);
 
 or one whose body's Merge Danger says `**Door:** one-way`. A visual change alone does not get it: the pull request
 already has to carry its screenshots. The paths are in the file, under `maintainer`.
@@ -132,14 +133,17 @@ already has to carry its screenshots. The paths are in the file, under `maintain
 The label set is one file, [`.github/labels.yml`](../../.github/labels.yml): each label's name, colour and description,
 one colour family per group. The labeller adds and removes only the labels of its groups, and those of a retired group
 (`area: `, `door: `), so a label set by hand (`needs-spec`, `ready`, `agent-feedback`, `perf-accepted`) or by a bot
-(`dependencies`, `autorelease: *`) stays. It runs when a pull request is opened, edited, reopened, pushed to or marked
+(`dependencies`, `autorelease: pending`, `autorelease: tagged`) stays. It runs when a pull request is opened, edited, reopened, pushed to or marked
 ready, and assigns the author when it opens. A bot's pull request (release-please, Dependabot) is skipped: it gets no
 labeller label (any it has come off) and no assignee; the bot's own labels stay.
 
 A push to main that changes `.github/labels.yml`, the labeller or the commitlint config syncs the repo's labels to it: each listed label created or updated, a
 label of a managed group (by its prefix, such as `type: `) the file no longer lists deleted, and every label of a
-retired group deleted. It then labels every open pull request again, so none keeps a label the file dropped. GitHub's
-default labels and the hand-set and bot labels belong to no group and are never touched. `bun tools/ci/ci.ts --check`
+retired group deleted. It then labels every open pull request again, so none keeps a label the file dropped.
+release-please's two labels, `autorelease: pending` and `autorelease: tagged`, are in the file under `bot`: the sync
+creates them and keeps their name, colour and description, but never deletes them, and the labeller never adds or
+removes them. GitHub's default labels, the hand-set labels and Dependabot's `dependencies` belong to no group and are
+never touched. `bun tools/ci/ci.ts --check`
 holds the file to the commitlint config's types and scopes, so a new type or scope fails the check until it has its
 label.
 

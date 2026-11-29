@@ -24,6 +24,8 @@ export type LabelConfig = {
   groups: Record<GroupId, Group>
   /** The prefixes of groups that are gone: their labels are deleted and taken off. */
   retired: string[]
+  /** Labels a bot owns (release-please's): synced, never deleted, never added or removed by the labeller. */
+  bot: Label[]
   size: { thresholds: { label: string; below?: number }[]; exclude: string[] }
   maintainer: { paths: string[] }
 }
@@ -65,11 +67,8 @@ export function labelConfigOf(text: string = readFileSync(join(REPO, '.github', 
   const groupsRaw = isRecord(raw) ? raw['groups'] : undefined
 
   if (!isRecord(raw) || !isRecord(groupsRaw)) throw new Error('labels.yml: no groups')
-  const groupOf = (id: GroupId): Group => {
-    const g = groupsRaw[id]
-
-    if (!isRecord(g) || !Array.isArray(g['labels'])) throw new Error(`labels.yml: group ${id} has no labels`)
-    const labels = g['labels'].map((l: unknown): Label => {
+  const labelsOf = (list: unknown[], id: string): Label[] =>
+    list.map((l: unknown): Label => {
       const name = isRecord(l) ? l['name'] : undefined
       const color = isRecord(l) ? l['color'] : undefined
       const description = isRecord(l) ? l['description'] : undefined
@@ -86,16 +85,21 @@ export function labelConfigOf(text: string = readFileSync(join(REPO, '.github', 
 
       return { name, color, description }
     })
+  const groupOf = (id: GroupId): Group => {
+    const g = groupsRaw[id]
 
-    return { prefixes: stringsOf(g['prefixes'], `${id}.prefixes`), labels }
+    if (!isRecord(g) || !Array.isArray(g['labels'])) throw new Error(`labels.yml: group ${id} has no labels`)
+
+    return { prefixes: stringsOf(g['prefixes'], `${id}.prefixes`), labels: labelsOf(g['labels'], id) }
   }
   const groups: Record<GroupId, Group> = { type: groupOf('type'), scope: groupOf('scope'), size: groupOf('size'), risk: groupOf('risk') }
   const size = raw['size']
   const maintainer = raw['maintainer']
   const retired = raw['retired']
+  const bot = raw['bot']
 
-  if (!isRecord(size) || !Array.isArray(size['thresholds']) || !isRecord(maintainer) || !isRecord(retired)) {
-    throw new Error('labels.yml: size, maintainer or retired is missing')
+  if (!isRecord(size) || !Array.isArray(size['thresholds']) || !isRecord(maintainer) || !isRecord(retired) || !isRecord(bot) || !Array.isArray(bot['labels'])) {
+    throw new Error('labels.yml: size, maintainer, retired or bot is missing')
   }
   const thresholds = size['thresholds'].map((t: unknown) => {
     const label = isRecord(t) ? t['label'] : undefined
@@ -110,6 +114,7 @@ export function labelConfigOf(text: string = readFileSync(join(REPO, '.github', 
   return {
     groups,
     retired: stringsOf(retired['prefixes'], 'retired.prefixes'),
+    bot: labelsOf(bot['labels'], 'bot'),
     size: { thresholds, exclude: stringsOf(size['exclude'], 'size.exclude') },
     maintainer: { paths: stringsOf(maintainer['paths'], 'maintainer.paths') }
   }
@@ -200,14 +205,14 @@ const isGroups = (name: string, config: LabelConfig): boolean =>
   GROUP_IDS.some(id => config.groups[id].labels.some(l => l.name === name) || config.groups[id].prefixes.some(p => name.startsWith(p)))
 
 /**
- * The repo's labels made to match the file: each listed label created or updated, and each label of a managed group the
- * file no longer lists deleted. A label in no group is never touched.
+ * The repo's labels made to match the file: each listed label (a bot's too) created or updated, and each label of a
+ * managed group the file no longer lists deleted. A bot's label is never deleted; a label in no group is never touched.
  * @param repo the labels the repository has
  * @param config the label set
  * @returns what to create, update and delete
  */
 export function labelSync(repo: readonly Label[], config: LabelConfig): { create: Label[]; update: Label[]; remove: string[] } {
-  const listed = GROUP_IDS.flatMap(id => config.groups[id].labels)
+  const listed = [...GROUP_IDS.flatMap(id => config.groups[id].labels), ...config.bot]
   const byName = new Map(repo.map(l => [l.name, l]))
 
   return {
@@ -217,7 +222,7 @@ export function labelSync(repo: readonly Label[], config: LabelConfig): { create
 
       return had !== undefined && (had.color.toLowerCase() !== l.color || had.description !== l.description)
     }),
-    remove: repo.filter(l => isGroups(l.name, config) && !listed.some(x => x.name === l.name)).map(l => l.name)
+    remove: repo.filter(l => isGroups(l.name, config) && !listed.some(x => x.name === l.name) && !config.bot.some(x => x.name === l.name)).map(l => l.name)
   }
 }
 
@@ -238,6 +243,8 @@ export async function labelProblems(config: LabelConfig): Promise<string[]> {
           .map(l => `labels.yml: ${l.name} lacks its group's prefix`)
   )
   const thresholds = config.size.thresholds.filter(t => !namesOf('size').includes(t.label)).map(t => `labels.yml: the size threshold ${t.label} has no label`)
+  // A bot's label must be no group's, or the labeller would add or remove it, and the sync could delete it.
+  const owned = config.bot.filter(l => isGroups(l.name, config)).map(l => `labels.yml: the bot label ${l.name} is in a group`)
   const revived = GROUP_IDS.flatMap(id =>
     namesOf(id)
       .filter(n => config.retired.some(p => n.startsWith(p)))
@@ -257,6 +264,7 @@ export async function labelProblems(config: LabelConfig): Promise<string[]> {
     ),
     ...prefixed,
     ...thresholds,
+    ...owned,
     ...revived
   ]
 }
@@ -311,8 +319,9 @@ export async function selfTest(eq: (a: unknown, b: unknown, what: string) => voi
     ['.claude/hooks/check.sh', 'an agent hook'],
     ['AGENTS.md', 'agent instructions'],
     ['hooks/shared/url.ts', 'the project path guard'],
-    ['hooks/cockpit/work.ts', "the file reads' guard and git's argument lists"],
+    ['hooks/cockpit/guard.ts', "the file reads' guard and git's argument lists"],
     ['statusline/io.ts', "the status line's cache guards"],
+    ['statusline/ansi.ts', "the terminal's escape stripping"],
     ['hooks/statusline/settings.ts', 'shell quoting in settings.json'],
     ['hooks/transcript/rows/secret.ts', 'the secret detector']
   ]) {
@@ -326,6 +335,7 @@ export async function selfTest(eq: (a: unknown, b: unknown, what: string) => voi
     ['type: feat', 'scope: cockpit', 'size: M'],
     'needs: maintainer: a Cockpit visual change alone gets none'
   )
+  eq(needs(prOf(fix, ['hooks/cockpit/work.ts'], 40)), false, 'needs: maintainer: FILES and its diffs, the guard aside, get none')
   eq(needs(prOf(fix, ['statusline/look/bar.ts'])), false, 'needs: maintainer: a status line visual change alone gets none')
   eq(needs(prOf(fix, ['docs/a.md'], 1, '## Merge Danger\n\n**Door:** one-way\n\nDeletes the cache.')), true, 'needs: maintainer: a one-way door')
   eq(needs(prOf(fix, ['docs/a.md'], 1, '## Merge Danger\n\n**Door:** two-way')), false, 'needs: maintainer: a two-way door is not')
@@ -366,5 +376,29 @@ export async function selfTest(eq: (a: unknown, b: unknown, what: string) => voi
     ).remove,
     ['type: gone', 'area: plugin', 'door: one-way'],
     "sync: deletes a managed group's label the file no longer lists, and every retired group's"
+  )
+
+  // release-please's labels: kept as the file says, created when missing, never deleted, never applied.
+  const botSync = labelSync([{ name: 'autorelease: pending', color: '000000', description: 'old' }], config)
+  eq(
+    {
+      create: botSync.create.filter(l => l.name.startsWith('autorelease')).map(l => l.name),
+      update: botSync.update.map(l => l.name),
+      remove: botSync.remove
+    },
+    { create: ['autorelease: tagged'], update: ['autorelease: pending'], remove: [] },
+    "sync: a bot's labels are created and kept to the file, and never deleted"
+  )
+  eq(
+    labelChange(['autorelease: pending', 'autorelease: tagged', 'type: chore'], [], config),
+    { add: [], remove: ['type: chore'] },
+    "change: the labeller never takes off a bot's label"
+  )
+  eq(
+    labelsFor({ ...prOf({ type: 'chore', scope: 'release', isBreaking: false }, ['CHANGELOG.md']), isBot: false }, config).some(l =>
+      l.startsWith('autorelease')
+    ),
+    false,
+    "labels: the labeller never adds a bot's label"
   )
 }
