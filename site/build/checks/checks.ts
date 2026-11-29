@@ -14,8 +14,8 @@ export interface Inputs {
   repo: string
 }
 
-// Names used inside the project that must never reach a page (GLOSSARY: internal name).
-const INTERNAL_NAMES = [/\bv\d+(?![.\d])/g, /\bphase \d+\b/gi, /\(\d+\.\d+\)/g]
+// Names used inside the project that must never reach a page (GLOSSARY: internal name): spec versions (v8), phases\n// (phase 5), and spec section numbers, in brackets (7.14), after a section sign (§9, § 4.2) or the word (section 4.2).
+const INTERNAL_NAMES = [/\bv\d+(?![.\d])/g, /\bphase \d+\b/gi, /\(\d+\.\d+\)/g, /§\s?\d+(?:\.\d+)*/g, /\bsection \d+(?:\.\d+)*/gi]
 // Where raw values may stand: the token file, and fonts.css, which subset.ts writes (its @font-face descriptors are
 // the font files' own ranges, not styles).
 const VALUE_SOURCES = new Set(['src/styles/tokens.css', 'src/styles/fonts.css'])

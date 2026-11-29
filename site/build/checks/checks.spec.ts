@@ -51,6 +51,16 @@ describe('checkSite', () => {
     ])
   })
 
+  test('names a bare spec section number: §9, § 4.2, section 4.2, Section 10', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': '<p>As §9 says, and § 4.2, see section 4.2 and Section 10.</p><p>A section of the page.</p>' })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.html: internal name "§9"',
+      'dist/index.html: internal name "§ 4.2"',
+      'dist/index.html: internal name "section 4.2"',
+      'dist/index.html: internal name "Section 10"'
+    ])
+  })
+
   test('names an internal name or a wrong fact in a text file the build writes, such as llms.txt', () => {
     const site = siteWith({ ...clean, 'dist/llms.txt': '# ghostframe\n\nVersion 1.0.1, built in phase 5.\n' })
     expect(checkSite({ site, repo })).toEqual([
