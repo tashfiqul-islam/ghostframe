@@ -96,7 +96,7 @@ environment secrets there.
 
 ## The dist branch
 
-`dist` is the install source the README is moving to (`tashfiqul-islam/ghostframe#dist`). Claude Code clones a
+Users add `tashfiqul-islam/ghostframe#dist`. Claude Code clones a
 marketplace whole (`git clone --depth 1`) and copies the plugin's folder into its cache, so installing `main`
 downloads the whole repository, docs and tests included, and keeps it twice. `dist` holds only what the plugin
 loads: 11 files and 0.95 MB, the hooks module and the status line among them, each bundled into one file.
@@ -126,6 +126,9 @@ loads: 11 files and 0.95 MB, the hooks module and the status line among them, ea
   runs `tools/dist/push.ts`: it uploads the files as blobs, makes one commit whose parent is the branch's previous
   head, and moves the branch only if GitHub marks that commit Verified. A commit the app creates through the API with
   no author or committer given is signed by GitHub. A release whose files didn't change writes nothing.
+- **`main`'s entry points at it.** `main`'s `marketplace.json` entry is a `github` source for this repository with
+  `"ref": "dist"`, so someone who adds the repository without `#dist` still installs the released build (with the
+  whole repository cloned as the catalog). An installed copy moves to the `dist` build only when `version` changes.
 - **Dry run.** Run the Release workflow by hand from `main` with **dist-branch** set to a name starting
   `dist-dry-run-`. It skips release-please, the tag and the release, builds from `main`'s head, and pushes to that
   branch; the run's summary shows the commit, whether it is Verified, the file count and the size. Delete the branch
