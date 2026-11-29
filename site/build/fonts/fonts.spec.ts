@@ -29,8 +29,11 @@ describe('the font subsets', () => {
     for (const point of [0x2500, 0x2580, 0x276f]) expect(mono.has(point)).toBe(true)
   })
 
-  test('Hanken Grotesk holds every character of words.ts', () => {
+  // ADR 0017: U+2713 and the glyph face's other three are in neither main font, so the glyph face sets them
+  // (the copy button's COPIED ✓); every other character of words.ts is Hanken Grotesk's.
+  test('Hanken Grotesk holds every character of words.ts, and the glyph face the four neither main font has', () => {
     const sans = held(FONT_FILES['Hanken Grotesk'])
-    expect(WORDS_POINTS.filter(point => !sans.has(point))).toEqual([])
+    const glyphs = held(FONT_FILES.glyphs)
+    expect(WORDS_POINTS.filter(point => !sans.has(point) && !(GLYPH_FACE_POINTS.includes(point) && glyphs.has(point)))).toEqual([])
   })
 })
