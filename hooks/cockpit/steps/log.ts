@@ -6,9 +6,10 @@ import { DENIED } from '../../shared/calls/describe'
 import { levelsOf } from '../../shared/look/trace'
 import { exitOf } from '../../shared/look/words'
 import { parseTests } from '../../shared/calls/tests'
-import { canFail, failureKey, fixes, hookWords, isCheckCommand, keyOf, keyText, negativeAnswer } from './failures'
+import { shellText } from '../../shared/calls/ships'
+import { canFail, failureKey, fixes, hookWords, isCheckCommand, isGateCommand, keyOf, keyText, negativeAnswer, passesGate } from './failures'
 import { UNLISTED, command, kindOf, rec, subjectOf } from './kinds'
-import { outcomeOf } from './results'
+import { NOT_LOADED, outcomeOf } from './results'
 
 /** A call as it starts: its id, tool, input, and the wall clock in ms. */
 export type StepStart = { id: string; tool: string; input: unknown; at: number }
@@ -182,8 +183,18 @@ export function isShownFailure(steps: readonly LogStep[], index: number): boolea
 function fixesFailure(t: LogStep, failed: LogStep): boolean {
   const key = keyOf(failed.key)
 
-  return (succeeded(t) && fixes(keyOf(t.key), key)) || ((key.program === 'edit' || key.program === 'write') && t.changed?.includes(key.target) === true)
+  return (
+    (succeeded(t) && (fixes(keyOf(t.key), key) || (isGate(t) && isCheck(failed)))) ||
+    ((key.program === 'edit' || key.program === 'write') && t.changed?.includes(key.target) === true)
+  )
 }
+
+/**
+ * Whether a step ran the project's whole check or test suite and it passed (13.1), as `settleStep` decided once: it
+ * fixes every earlier failed check, whatever its runner, its pipe or its folder (a mutation check that failed as
+ * intended and was reverted). Read as a flag: `isOpen` asks it of every pair of steps, so nothing here parses.
+ */
+const isGate = (s: LogStep): boolean => s.gate === true
 
 /** Whether a failed step is still open (13.1): a turn failure no later step of the turn fixed. */
 export function isOpen(steps: readonly LogStep[], index: number): boolean {
@@ -210,7 +221,7 @@ export function noteChanged(log: StepLog, id: string, paths: readonly string[]):
  * Whether a step rules on the turn's work (13.1): a test, or a shell check (a build, a lint, a type check). Still
  * failing at the turn's end, it makes the turn FAILED; any other failure left open is a failed step.
  */
-export const isCheck = (s: LogStep): boolean => s.kind === 'test' || (s.kind === 'shell' && isCheckCommand(s.subject))
+export const isCheck = (s: LogStep): boolean => (s.kind === 'test' && s.result !== NOT_LOADED) || (s.kind === 'shell' && isCheckCommand(s.subject))
 
 /** A launch one of whose agents failed (13.1): FAILED, and never fixed but by the same agent. */
 const isAgentFailure = (s: LogStep): boolean => s.kind === 'agent' && !s.isRunning && s.state === undefined && (s.failed ?? 0) > 0
@@ -378,7 +389,27 @@ export function settleStep(log: StepLog, end: StepEnd): StepLog {
   const { result, mark } = outcomeOf(row.kind, end.tool, end.input, end.outcome, isFix)
 
   // The step is answered; the model is called again: `[ NOW ]` says `waiting` from here.
-  return settled({ ...row, result, mark, isRunning: false, clock, ...(end.outcome.commit === undefined ? {} : { commit: end.outcome.commit }) })
+  // A gate that passed (13.1), decided once here: a task runner's check or test script, a test run with no target
+  // (`bun test`, `claude plugin test .`), or a gate anywhere in a chain whose summary says it passed.
+  const isShellTool = end.tool === 'Bash' || end.tool === 'PowerShell'
+  // A command sent to the background returned before it ran: it is no gate now (its notice says how it ended).
+  const isBackgrounded = typeof rec(end.outcome.result)['backgroundTaskId'] === 'string'
+  const isGatePass =
+    mark !== '✕' &&
+    !isBackgrounded &&
+    ((row.kind === 'shell' && isGateCommand(row.subject)) ||
+      (row.kind === 'test' && keyOf(row.key).target === '') ||
+      (isShellTool && passesGate(command(end.input), `${said}\n${shellText(end.outcome.result)}`)))
+
+  return settled({
+    ...row,
+    result,
+    mark,
+    isRunning: false,
+    clock,
+    ...(end.outcome.commit === undefined ? {} : { commit: end.outcome.commit }),
+    ...(isGatePass ? { gate: true as const } : {})
+  })
 }
 
 /** Whether an Agent call's record says it only launched its agent, which runs on in the background. */

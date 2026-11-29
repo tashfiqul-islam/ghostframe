@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { isCheckCommand, negativeAnswer } from '../../../hooks/cockpit/steps/failures'
+import { isCheckCommand, isGateCommand, keyOf, negativeAnswer, passesGate } from '../../../hooks/cockpit/steps/failures'
 import { endLaunched, endTurn, failureCounts, newLog, newTurn, noteSaid, receiptOf, settleStep, startStep } from '../../../hooks/cockpit/steps/log'
 import { receiptRow } from '../../../hooks/cockpit/rows/left'
 import { receiptCounts } from '../../../hooks/cockpit/rows/receipt'
@@ -292,4 +292,164 @@ test('8.2: a failed turn`s subtitle names its first failure (the pill says FAILE
 
   expect(log.last?.state).toBe('failed')
   expect(log.last?.story).toBe(`${first?.kind} ${first?.subject}`)
+})
+
+// Seen live (the path-guard session): a test run with the wrong runner, then a mutation check in a scratch copy that
+// failed as intended, then the project's gate passing; the receipt still said `FAILED · 2 still failing`.
+const NOT_LOADED = [
+  'bun test v1.4.4',
+  '..\\tests\\cockpit\\guard.test.ts:',
+  '# Unhandled error between tests',
+  "error: Cannot find module 'claude-code/testing' from 'D:\\Projects\\ghostframe-wt\\path-guard\\tests\\cockpit\\guard.test.ts'",
+  ' 0 pass',
+  ' 1 fail',
+  ' 1 error',
+  'Ran 1 test across 1 file. [4.00ms]'
+].join('\n')
+
+test('13.1: a passing gate (`mise run ci:run -- check`) fixes an earlier red run of any test runner: a mutation check reverted is not left failing', () => {
+  const log = endTurn(
+    turn([
+      bash('cd /c/scratch/guardrun && claude plugin test . 2>&1 | tail -15', ok(' 78 pass\n 0 fail\nRan 78 tests across 7 files.')),
+      bash(
+        'cd /c/scratch/guardrun; sed -i s/a/b/ hooks/cockpit/guard.ts; claude plugin test . 2>&1 | grep -E "^\\(fail\\)|pass$|fail$"',
+        ok('(fail) a link out\n 75 pass\n 3 fail')
+      ),
+      bash('mise run ci:run -- check 2>&1 | tail -3', ok('ci:run: every step passed.'))
+    ]),
+    0,
+    false,
+    9_000
+  )
+
+  expect(failureCounts(log.steps).open).toEqual([])
+  expect(log.last?.state).toBe('done')
+})
+
+test('13.1: a later run of the same test target fixes it, whatever its pipe, its `cd` or a `.` for the folder', () => {
+  const cases: [string, string][] = [
+    ['claude plugin test . 2>&1 | grep -E "pass|fail"', 'claude plugin test'],
+    ['cd D:/Projects/ghostframe && claude plugin test tests/cockpit/guard.test.ts | tail -5', 'claude plugin test tests/cockpit/guard.test.ts'],
+    ['bun test tests/a.test.ts 2>&1 | grep -E "pass|fail"', 'cd D:/Projects/ghostframe && bun test tests/a.test.ts 2>&1 | tail -3']
+  ]
+
+  for (const [red, green] of cases) {
+    const log = endTurn(turn([bash(red, ok(' 12 pass\n 2 fail')), bash(green, ok(' 14 pass\n 0 fail'))]), 0, false, 9_000)
+
+    expect([red, failureCounts(log.steps).open]).toEqual([red, []])
+    expect(log.last?.state).toBe('done')
+  }
+})
+
+test('13.1: a test run that fails before any test runs (the wrong runner for the file) is a failed step, not a red check', () => {
+  for (const run of [
+    bash('cd tools && bun test ../tests/cockpit/guard.test.ts 2>&1 | tail -15', ok(NOT_LOADED)),
+    bash('bun test tests/cockpit/guard.test.ts', exit(1, NOT_LOADED))
+  ]) {
+    const log = endTurn(turn([run]), 0, false, 9_000)
+    const counts = failureCounts(log.steps)
+
+    expect(log.steps[0]?.mark).toBe('✕')
+    expect(counts.open).toEqual([])
+    expect(counts.stray).toHaveLength(1)
+    expect(log.last?.state).toBe('done')
+  }
+})
+
+test('13.1: the gate leaves the wrong-runner run a failed step, and fixes the mutation check: DONE with 1 failed step', () => {
+  const log = endTurn(
+    turn([
+      bash('cd tools && bun test ../tests/cockpit/guard.test.ts 2>&1 | tail -15', ok(NOT_LOADED)),
+      bash('cd /c/scratch/guardrun && claude plugin test . 2>&1 | grep -E "pass$|fail$"', ok(' 75 pass\n 3 fail')),
+      bash('mise run ci:run -- check 2>&1 | tail -3', ok('ci:run: every step passed.'))
+    ]),
+    0,
+    false,
+    9_000
+  )
+  const counts = failureCounts(log.steps)
+
+  expect(counts.open).toEqual([])
+  expect(counts.stray).toHaveLength(1)
+  expect(log.last?.state).toBe('done')
+})
+
+test('13.1: a gate fixes checks only when it passes, and a lint passing fixes no test', () => {
+  const red = bash('bun test tests/a.test.ts', RED)
+  const failedGate = endTurn(turn([red, bash('mise run check', exit(1, 'check failed'))]), 0, false, 9_000)
+  const lint = endTurn(turn([red, bash('bunx oxlint', ok(''))]), 0, false, 9_000)
+
+  expect(failedGate.last?.state).toBe('failed')
+  expect(lint.last?.state).toBe('failed')
+})
+
+// This session's own turn (the review of #120 to #130), replayed: a gate run inside a chain whose first statement
+// formats the code, its result read from the summary it greps out of its log. The chain itself always exits 0.
+const GATE_CHAIN =
+  'PATH="$PWD/tools/node_modules/.bin:$PATH" oxfmt hooks tests 2>&1 | tail -1; timeout 900 mise run check > gate.log 2>&1; echo exit $?; grep -E "pass$|fail$" gate.log'
+
+test('13.1: a gate inside a chain counts by the summary it prints: 0 failing fixes the earlier red runs, any failing fixes none', () => {
+  const red = bash('cd runs/tl4 && claude plugin test > tl4.log 2>&1; grep -E "pass$|fail$" tl4.log', ok(' 155 pass\n 1 fail'))
+  const passed = endTurn(turn([red, bash(GATE_CHAIN, ok('Finished in 11ms on 320 files\nexit 0\n 974 pass\n 0 fail\n 83 pass\n 0 fail'))]), 0, false, 9_000)
+  const failed = endTurn(turn([red, bash(GATE_CHAIN, ok('Finished in 11ms on 320 files\nexit 1\n 973 pass\n 1 fail'))]), 0, false, 9_000)
+  const unread = endTurn(turn([red, bash(GATE_CHAIN, ok('Finished in 11ms on 320 files\nexit 0'))]), 0, false, 9_000)
+
+  expect(passed.last?.state).toBe('done')
+  expect(failed.last?.state).toBe('failed')
+  // No summary, no verdict: `echo exit $?` makes the chain pass whatever the gate did.
+  expect(unread.last?.state).toBe('failed')
+})
+
+test('13.1: a gate is a task runner`s check or test script, never a test runner given a file', () => {
+  for (const c of ['mise run check', 'mise run ci:run -- check', 'bun run --cwd tools check', 'npm run test:unit', 'npm test', 'timeout 900 mise run check'])
+    expect([c, isGateCommand(c)]).toEqual([c, true])
+  for (const c of ['bun test hooks/b.test.ts', 'timeout 600 bun test hooks/b.test.ts', 'npm test -- hooks/a.test.ts', 'mise run build', 'bun run lint'])
+    expect([c, isGateCommand(c)]).toEqual([c, false])
+})
+
+// The gate flag `settleStep` records (cd4f380) against what `isGate` worked out for every pair of steps before it, a
+// parse of the step's command each time (afd4c92): the same steps are gates, so the same failures are fixed.
+test('13.1: the gate flag recorded at settle is the old per-pair parse, step by step', () => {
+  const PASS = ok(' 974 pass\n 0 fail')
+  const cases: Call[] = [
+    bash('mise run check', ok('')),
+    bash('mise run ci:run -- check 2>&1 | tail -3', ok('ci:run: every step passed.')),
+    bash('bun run --cwd tools check', ok('')),
+    bash('npm test', ok('')),
+    bash('mise run check', exit(1, 'check failed')),
+    bash('bun test', PASS),
+    bash('claude plugin test .', PASS),
+    bash('bun test hooks/a.test.ts', PASS),
+    bash('mise run build', ok('')),
+    bash('bun run lint', ok('')),
+    bash('echo hi', ok('hi')),
+    bash(GATE_CHAIN, ok('exit 0\n 974 pass\n 0 fail')),
+    bash(GATE_CHAIN, ok('exit 1\n 973 pass\n 1 fail')),
+    bash(GATE_CHAIN, ok('exit 0'))
+  ]
+  // The old predicate, as afd4c92's isGate read it, for a step that succeeded.
+  const oldGate = (kind: string, subject: string, key: string, c: Call): boolean => {
+    const said = typeof c.outcome['text'] === 'string' ? c.outcome['text'] : ''
+    const output = `${said}\n${(c.outcome['result'] as { stdout?: string } | undefined)?.stdout ?? ''}`
+
+    return passesGate(String(c.input['command']), output) || (kind === 'shell' && isGateCommand(subject)) || (kind === 'test' && keyOf(key).target === '')
+  }
+
+  for (const c of cases) {
+    const step = turn([c]).steps[0]
+
+    expect([c.input['command'], step?.gate === true]).toEqual([
+      c.input['command'],
+      step !== undefined && step.mark !== '✕' && oldGate(step.kind, step.subject, step.key, c)
+    ])
+  }
+})
+
+test('13.1: a gate run in the background is no gate at launch: its call returned before it ran', () => {
+  const background = { result: { stdout: '', stderr: '', backgroundTaskId: 'bxk1' }, text: 'Command running in background with ID: bxk1' }
+  const red = bash('claude plugin test . | grep -E "pass$|fail$"', ok(' 155 pass\n 1 fail'))
+  const log = endTurn(turn([red, { tool: 'Bash', input: { command: 'mise run check', run_in_background: true }, outcome: background }]), 0, false, 9_000)
+
+  expect(log.steps[1]?.gate).toBeUndefined()
+  expect(log.last?.state).toBe('failed')
 })

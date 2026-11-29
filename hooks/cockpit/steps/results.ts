@@ -13,6 +13,12 @@ import type { Outcome } from './log'
 // action right now. STOP what you are doing…`, which never says `interrupted`.
 // shortcut: matched on the engine's wording, as DENIED is; upgrade to the call's abort signal if the wording changes.
 const INTERRUPTED = /\binterrupted\b|doesn't want to take this action right now/i
+// A test run that ended before any test ran because its runner could not load the file's imports: the wrong runner
+// for it (`bun test` on a file that needs `claude plugin test`), seen live as `Cannot find module 'claude-code/testing'`.
+const NO_MODULE = /\bCannot find (?:module|package) ['"][^'"]+['"]/
+
+/** The result of a test run that never reached a test (13.1): a failed step, never a red check. */
+export const NOT_LOADED = 'did not load'
 
 const lastLine = (t: string) =>
   t
@@ -127,6 +133,10 @@ function failure(kind: string, tool: string, outcome: Outcome): { result: string
 /** A finished call's result and mark; `fixes` says a failed step with the same key is still open. */
 export function outcomeOf(kind: string, tool: string, input: unknown, outcome: Outcome, fixes: boolean): { result: string; mark: StepMark } {
   if (outcome.isCut === true) return { result: 'interrupted', mark: '' }
+
+  const output = `${outcome.text ?? ''}\n${shellText(outcome.result)}`
+
+  if (kind === 'test' && outcome.deny === undefined && parseTests(output)?.passed === 0 && NO_MODULE.test(output)) return { result: NOT_LOADED, mark: '✕' }
 
   // A test piped into a search exits as the search did (13.1): its runner's summary, when the output kept it, decides.
   const passed = kind === 'test' && outcome.isError === true && outcome.deny === undefined ? parseTests(outcome.text ?? '') : undefined

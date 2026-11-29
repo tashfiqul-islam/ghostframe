@@ -1,6 +1,7 @@
 // What counts as a failure (spec 13.1): the failure key (program · subcommand · target), negative answers, and when a
 // later step fixes a failure. Pure: the step log reads these at every settle.
 import { TEST_CMD } from '../../shared/calls/describe'
+import { parseTests } from '../../shared/calls/tests'
 import { stripCd } from '../../shared/look/command'
 import { showPath } from '../../shared/look/paths'
 
@@ -146,13 +147,57 @@ export function failureKey(kind: string, command: string, file: string, project?
   const program = programWord.replace(/^.*[/\\]/, '').replace(/\.(?:exe|cmd)$/i, '')
   // `git -C dir`, `git -c k=v`, `docker --context x`: a global option's value is not the subcommand.
   const rest = words.slice(1).filter((_, i, all) => !(i > 0 && DIR_OPTION.test(all[i - 1] ?? '')))
-  const subAt = WITH_SUBCOMMANDS.has(program) ? rest.findIndex(w => !isFlag(w)) : -1
-  const sub = subAt < 0 ? '' : (rest[subAt] ?? '')
-  const args = rest.slice(subAt + 1).filter(w => !isFlag(w))
+  // `claude plugin test [folder]`: its subcommand is two words, and `.` is the whole folder, as no folder is.
+  const isPluginTest = program === 'claude' && rest[0] === 'plugin' && rest[1] === 'test'
+  const subAt = isPluginTest ? 1 : WITH_SUBCOMMANDS.has(program) ? rest.findIndex(w => !isFlag(w)) : -1
+  const sub = isPluginTest ? 'plugin test' : subAt < 0 ? '' : (rest[subAt] ?? '')
+  const args = rest.slice(subAt + 1).filter(w => !isFlag(w) && !(isPluginTest && /^\.[/\\]?$/.test(w)))
   // A path is the target; a test with no path names its filter, its first argument (a flag's value is never a path).
   const found = args.find(isPathLike) ?? (kind === 'test' ? args[0] : undefined)
 
   return { program, sub, target: found === undefined ? '' : showPath(found, { project }) }
+}
+
+// A gate's script: the project's whole check or test run.
+const GATE_SCRIPT = /^(?:check|test|verify)(?::[\w-]+)?$/
+
+/**
+ * Whether a shell command is a gate (13.1): a task runner running the project's whole check or test script (`mise run
+ * check`, `bun run --cwd tools check`, `npm test`), or a wrapper task given one after `--` (`mise run ci:run -- check`).
+ * Passing, it fixes every earlier failed check, whatever runner or form that one took.
+ * @param command the command, or a step's subject
+ * @returns whether it is
+ */
+export function isGateCommand(command: string): boolean {
+  const stated = firstCommand(stripCd(command).command).replace(PS_ASSIGNMENT, '')
+  const [program = '', ...rest] = unwrapped(withoutRedirects(wordsOf(stated)))
+  // A flag's value is no script: `bun run --cwd tools check` runs `check`.
+  const words = rest.filter((w, i) => !isFlag(w) && !(i > 0 && /^--?(?:cwd|prefix|filter|dir|C)$/.test(rest[i - 1] ?? '')))
+  const [verb = '', script = '', ...more] = words
+
+  // `mise run check`; a wrapper task's own script after `--`: `mise run ci:run -- check`.
+  if (program === 'mise') return (verb === 'run' || verb === 'r') && [script, ...more].some(w => GATE_SCRIPT.test(w))
+  // `bun run check`, `npm run test:unit`; `npm test` alone. `bun test <file>` is a test runner, never a gate.
+  if (/^(?:bun|npm|pnpm|yarn)$/.test(program)) return (verb === 'run' && GATE_SCRIPT.test(script)) || (program !== 'bun' && verb === 'test' && script === '')
+
+  return false
+}
+
+/**
+ * Whether a shell step ran a gate that passed (13.1), wherever the gate sits in its chain: `oxfmt …; timeout 900 mise
+ * run check > gate.log; echo exit $?; grep -E "pass$|fail$" gate.log`. The chain's exit says nothing of the gate (the
+ * `echo` makes it 0), so the gate's own summary in the output decides: tests passed and none failing. With no summary
+ * there is no verdict, and the step fixes nothing.
+ * @param command the command as Claude ran it
+ * @param output what it printed
+ * @returns whether it did
+ */
+export function passesGate(command: string, output: string): boolean {
+  if (!statementsOf(stripCd(command).command).some(isGateCommand)) return false
+
+  const summary = parseTests(output)
+
+  return summary !== undefined && summary.failed === 0 && summary.passed > 0
 }
 
 /** A key as the spec writes it (13.1): `bun · test · hooks/width`, `npm · audit ·`, `edit · · tests/width.test.tsx`. */

@@ -91,6 +91,8 @@ export type LogStep = {
   why?: string
   /** What a commit step committed (spec 7.10): its short hash and subject, read from Git when its output had none. */
   commit?: { sha: string; subject: string }
+  /** It ran a gate that passed, wherever in its chain, by the summary it printed (13.1): it fixes earlier failed checks. */
+  gate?: true
   /** The files a shell step changed, from the work tree's diff before and after it, as [ FILES ] shows them (13.1). */
   changed?: string[]
 }

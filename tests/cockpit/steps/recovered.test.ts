@@ -35,7 +35,7 @@ const receipt = (calls: readonly Call[]) => receiptOf(endTurn(turn(calls), 0, fa
 
 test('13.1: a wrapper is not the command: `timeout`, `time`, `env`, `nice` and `nohup` key on the command they run', () => {
   expect(key('test', 'timeout 600 bun test hooks/width')).toBe('bun · test · hooks/width')
-  expect(key('test', 'timeout -k 5 -s KILL 600 claude plugin test')).toBe('claude · · plugin')
+  expect(key('test', 'timeout -k 5 -s KILL 600 claude plugin test')).toBe('claude · plugin test ·')
   expect(key('test', 'time -p bun test hooks/width')).toBe('bun · test · hooks/width')
   expect(key('shell', 'env -i LANG=C FOO=1 bun run build')).toBe('bun · run ·')
   expect(key('shell', 'nice -n 10 bun run build')).toBe('bun · run ·')
