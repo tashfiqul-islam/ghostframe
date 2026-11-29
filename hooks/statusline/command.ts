@@ -303,15 +303,24 @@ export async function runStatusline($: EngineInterface, args: string, confirm: C
  * the only one the command runs on.
  * @param on the `on` that `register` receives
  */
+/**
+ * The command as `/` lists it. `isTerminalOnly` (it asks the person at this terminal, so under `-p`, the SDK, Desktop,
+ * VS Code and Remote Control it is not listed) is in Claude Code's CommandSpec from a release after 2.1.329, the
+ * oldest in ghostframe's range, whose types lack it and whose engine ignores it. So the spec is built here rather
+ * than written in the call: the call then checks every field CommandSpec has without refusing the one it lacks.
+ * shortcut: write it in the call once the range starts at a release whose CommandSpec has isTerminalOnly.
+ */
+const SPEC = {
+  name: COMMAND,
+  description: 'Install, remove or check ghostframe’s status line in your user settings',
+  argumentHint: 'install | uninstall | status',
+  isTerminalOnly: true
+} as const
+
 export function registerStatusline(on: On): void {
   on('session.start', { surface: 'terminal' }, async ($, e, next) => {
     try {
-      await $.command.register({
-        name: COMMAND,
-        description: 'Install, remove or check ghostframe’s status line in your user settings',
-        argumentHint: 'install | uninstall | status',
-        isTerminalOnly: true
-      })
+      await $.command.register(SPEC)
 
       return next(e)
     } finally {
