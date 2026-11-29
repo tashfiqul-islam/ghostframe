@@ -9,6 +9,9 @@ const CPU_SLOWDOWN = 4
 // A frame is presented on time when the next animation frame comes within this long (three 60 Hz frames).
 const PRESENTED_MS = 50
 const PRESENTED_RUN = 5
+// The longest frames may stay late after `load`: the software raster below takes about 300 ms on this host, so 1 s
+// leaves room for a slower CI host, and a page that itself holds the main thread past it fails rather than waits.
+const SETTLE_MS = 1000
 
 interface Timed {
   name: string
@@ -25,8 +28,9 @@ declare global {
  * Slows the CPU, starts timing events before any page script runs, opens `path`, and waits until frames are presented
  * on time again. Traced on this host: for about 300 ms after load the renderer's main thread is idle while the GPU
  * process rasterises the first frames in software (headless Chrome has no GPU: RasterDecoderImpl::DoEndRasterCHROMIUM
- * and Dawn worker tasks of 40 to 90 ms each), so an event then waits for a frame the page is not drawing. The page's
- * own load work (its longest task, the head and module scripts) is measured by Lighthouse's TBT, not here.
+ * and Dawn worker tasks of 40 to 90 ms each), so an event then waits for a frame the page is not drawing. The wait ends
+ * SETTLE_MS after load: frames still late then fail the test, naming the wait, so a long task the page runs after load
+ * is never absorbed. The page's load work itself (the head and module scripts) is measured by Lighthouse's TBT.
  */
 async function open(page: Page, path: string): Promise<void> {
   const cdp = await page.context().newCDPSession(page)
@@ -38,21 +42,24 @@ async function open(page: Page, path: string): Promise<void> {
     }).observe({ type: 'event', durationThreshold: 16, buffered: true } as PerformanceObserverInit)
   })
   await page.goto(path)
-  await page.waitForFunction(
-    ({ gap, run }) =>
-      new Promise<boolean>(done => {
+  const late = await page.evaluate(
+    ({ gap, run, settle }) =>
+      new Promise<number | null>(done => {
+        const deadline = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).loadEventEnd + settle
         let last = performance.now()
         let onTime = 0
         const frame = (now: number) => {
           onTime = now - last < gap ? onTime + 1 : 0
           last = now
-          if (onTime >= run) done(true)
+          if (onTime >= run) done(null)
+          else if (now > deadline) done(now - deadline + settle)
           else requestAnimationFrame(frame)
         }
         requestAnimationFrame(frame)
       }),
-    { gap: PRESENTED_MS, run: PRESENTED_RUN }
+    { gap: PRESENTED_MS, run: PRESENTED_RUN, settle: SETTLE_MS }
   )
+  if (late !== null) throw new Error(`${path}: frames were still late ${Math.round(late)} ms after load, past the ${SETTLE_MS} ms the wait allows`)
 }
 
 /** The slowest timed event so far, read after two frames so the last interaction's entry has been reported. */
@@ -89,6 +96,18 @@ test.describe('at 1440', () => {
     if (!box) throw new Error('the footer has no wordmark box')
     for (let i = 0; i <= 10; i++) await page.mouse.move(box.x + (box.width * i) / 10, box.y + box.height / 2)
     expect(await slowest(page)).toBeLessThan(INP_BUDGET_MS)
+  })
+
+  test('the wait for frames fails when the page holds the main thread after load', async ({ page }) => {
+    await page.addInitScript(() =>
+      addEventListener('load', () =>
+        setTimeout(() => {
+          const end = performance.now() + 1500
+          while (performance.now() < end);
+        })
+      )
+    )
+    await expect(open(page, '/404.html')).rejects.toThrow(`past the ${SETTLE_MS} ms the wait allows`)
   })
 
   test('the 404 moves its search frame under the pointer within 200 ms', async ({ page }) => {
