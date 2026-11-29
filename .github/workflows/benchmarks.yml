@@ -145,8 +145,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/drift"
           for i in 1 2 3; do bun tools/bench/run.ts --on-only --report "$RUNNER_TEMP/drift/main-$i.json"; done
 
-      # The repo's app (ghostframe-bot) posts the issue once it is set up: a token for this repo with issues alone.
-      # Until GHOSTFRAME_BOT_CLIENT_ID and GHOSTFRAME_BOT_PRIVATE_KEY exist, Actions' own token posts it.
+      # The repo's CI app (ghostframe-ci) posts the issue once it is set up: a token for this repo with issues alone.
+      # Until GHOSTFRAME_BOT_CLIENT_ID and GHOSTFRAME_BOT_PRIVATE_KEY exist, Actions' own token posts it. The run
+      # before's list is read with Actions' own token, which this job gives `actions: read`: the app has no Actions.
       - name: Mint the bot token
         id: bot
         if: vars.GHOSTFRAME_BOT_CLIENT_ID != '' && env.HAS_BOT_KEY == 'true'
@@ -161,6 +162,7 @@ jobs:
       - name: Update the drift issue
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token || github.token }}
+          ACTIONS_TOKEN: ${{ github.token }}
           BOT_LOGIN: ${{ steps.bot.outputs.app-slug && format('{0}[bot]', steps.bot.outputs.app-slug) || '' }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -170,9 +172,9 @@ jobs:
           gh api --paginate --slurp "repos/$REPO/issues?state=open&per_page=100" > "$d/open.json"
           # The run before's list (runs on main take turns: see concurrency). None on the first run, or after 90 days.
           previous=()
-          id=$(gh api "repos/$REPO/actions/artifacts?name=budget-drift&per_page=20" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .id // empty')
+          id=$(GH_TOKEN="$ACTIONS_TOKEN" gh api "repos/$REPO/actions/artifacts?name=budget-drift&per_page=20" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .id // empty')
           if [ -n "$id" ]; then
-            gh api "repos/$REPO/actions/artifacts/$id/zip" > "$d/before.zip"
+            GH_TOKEN="$ACTIONS_TOKEN" gh api "repos/$REPO/actions/artifacts/$id/zip" > "$d/before.zip"
             unzip -p "$d/before.zip" over.json > "$d/before.json"
             previous=(--previous "$d/before.json")
           fi
