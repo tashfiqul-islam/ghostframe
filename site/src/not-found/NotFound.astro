@@ -1,0 +1,450 @@
+---
+// The 404 board (NotFound artboard; inventory row 51): the heading, the terminal line and the four exits on the left,
+// the search frame over the cell grid on the stage, the empty status rail along the bottom. The stage is the artboard
+// from under the nav band (row 6) to the rail, 1440 x 704; positions inside it are the artboard's, 96 px higher.
+// From 1024 to 1439 the stage and the copy are scaled by k = width / 1440 (HANDOFF section 9, as the hero). Below
+// 1024 (no design; ruling) the copy flows in the 390 column and the stage shows its 1320 px from x = 80, scaled to
+// the column. Without JavaScript or under reduced motion the frame rests on the ghost, found.
+import { siteData } from '../../build/site-data/site-data'
+import { notFoundLines, words } from '../content/words'
+import Ghost from '../mascot/Ghost.astro'
+import StatusRail from '../status-line/StatusRail.astro'
+
+const { repository } = siteData().facts
+const { notFound, nav } = words
+const releases = nav.links.find(link => link.key === 'releases')
+if (!releases?.long) throw new Error('the nav has no release notes link')
+const exits = [
+  { label: notFound.home, href: '/', path: '/' },
+  { label: nav.install.label, href: nav.install.href, path: nav.install.href },
+  { label: releases.long, href: releases.href, path: releases.href },
+  { label: nav.sourceShort, href: repository, path: new URL(repository).host }
+]
+// The found state the page ships: the frame at (936, 144), column 117, row 9.
+const readout = notFound.readout.replace('{col}', '117').replace('{row}', '9')
+const [first, second] = notFoundLines
+---
+
+<div class="board" data-search-board>
+  <div class="area">
+    <div class="copy">
+      <h1><span>{first}</span> <span>{second}</span></h1>
+      <p class="terminal" translate="no">
+        <span><span class="prompt" aria-hidden="true">❯</span> {notFound.command}</span>
+        <span><span class="error">{notFound.error}</span> <span class="code">· {notFound.code}</span></span>
+      </p>
+      <p class="text">{notFound.text}</p>
+      <ul class="exits" aria-label={notFound.exits}>
+        {
+          exits.map(exit => (
+            <li>
+              <a href={exit.href}>
+                <span>
+                  <span class="prompt" aria-hidden="true">
+                    ❯
+                  </span>
+                  {exit.label}
+                </span>
+                <span class="path" aria-hidden="true" translate="no">
+                  {exit.path}
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+    <div class="fit">
+      <div class="stage" data-search-stage data-found>
+        <div class="scene" aria-hidden="true">
+          <i class="grid dim"></i>
+          <i class="trail dim"></i>
+          <div class="lens">
+            <i class="line h top"></i><i class="line h bottom"></i><i class="line v left"></i><i class="line v right"></i>
+            <div class="frame">
+              <div class="clip">
+                <div class="inner">
+                  <i class="grid lit"></i>
+                  <i class="trail lit"></i>
+                  <span class="ghost"><Ghost /></span>
+                </div>
+              </div>
+              <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            </div>
+            <div class="label">
+              <i class="tick"></i><i class="rule"></i><span>{notFound.frame}</span><i class="rule"></i><i class="tick"></i>
+            </div>
+            <span class="readout" data-frame-readout={notFound.readout}>{readout}</span>
+          </div>
+        </div>
+        <a class="found" href="/" tabindex="0" data-found-link>{notFound.found}</a>
+      </div>
+    </div>
+  </div>
+  <StatusRail code={notFound.code} detail={notFound.detail} />
+</div>
+
+<style>
+  /* The board spans the page, not the content column. */
+  :global(main:has(> [data-search-board])) {
+    padding-inline: 0;
+  }
+  .board {
+    container-type: inline-size;
+    /* The column ruler's band: the stage starts at row 6, under it. */
+    margin-top: var(--cell-h);
+  }
+  .area {
+    --k: 1;
+    position: relative;
+    height: 704px;
+  }
+  .fit {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .stage {
+    /* The frame's cell in artboard pixels; search-frame.ts sets both. */
+    --x: 936;
+    --y: 144;
+    position: absolute;
+    top: 0;
+    left: max(0px, (100cqw - var(--stage-w)) / 2);
+    width: var(--stage-w);
+    height: 704px;
+    overflow: hidden;
+    transform-origin: 0 0;
+  }
+  .scene,
+  .grid {
+    position: absolute;
+    inset: 0;
+  }
+  .dim {
+    background: radial-gradient(circle, var(--grid-dot-dim) 0.8px, transparent 1.3px) 0 0 / var(--cell-w) var(--cell-h);
+  }
+  .lit {
+    background: radial-gradient(circle, var(--line-3) 1px, transparent 1.5px) 0 0 / var(--cell-w) var(--cell-h);
+  }
+  /* The ghost's trail: one 3 px dot drawn 24 times by its shadows, at the artboard's points. */
+  .trail {
+    --dot: var(--line-2);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3px;
+    height: 3px;
+    background: none;
+    box-shadow:
+      840px 160px var(--dot),
+      856px 160px var(--dot),
+      872px 144px var(--dot),
+      896px 160px var(--dot),
+      912px 160px var(--dot),
+      920px 144px var(--dot),
+      928px 160px var(--dot),
+      944px 160px var(--dot),
+      952px 160px var(--dot),
+      968px 176px var(--dot),
+      984px 176px var(--dot),
+      992px 192px var(--dot),
+      1008px 176px var(--dot),
+      1024px 176px var(--dot),
+      1040px 176px var(--dot),
+      1056px 192px var(--dot),
+      1072px 192px var(--dot),
+      1088px 176px var(--dot),
+      1104px 192px var(--dot),
+      1120px 192px var(--dot),
+      1136px 192px var(--dot),
+      1160px 208px var(--dot),
+      1168px 208px var(--dot),
+      1184px 192px var(--dot);
+  }
+  .trail.lit {
+    --dot: var(--text);
+  }
+
+  /* The frame and what travels with it, drawn at rest (816, 224) and moved by the difference. */
+  .lens,
+  .inner {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  .lens {
+    transform: translate(calc((var(--x) - 816) * 1px), calc((var(--y) - 224) * 1px));
+  }
+  .inner {
+    left: -816px;
+    top: -128px;
+    width: var(--stage-w);
+    height: 704px;
+    transform: translate(calc((816 - var(--x)) * 1px), calc((224 - var(--y)) * 1px));
+  }
+  [data-live] .lens,
+  [data-live] .inner {
+    transition: transform var(--move) var(--ease-out);
+    will-change: transform;
+  }
+  .line {
+    position: absolute;
+    background: var(--line-1);
+  }
+  .h {
+    left: -2000px;
+    width: 5000px;
+    height: 1px;
+  }
+  .v {
+    top: -1000px;
+    width: 1px;
+    height: 3000px;
+  }
+  .top {
+    top: 128px;
+  }
+  .bottom {
+    top: 448px;
+  }
+  .left {
+    left: 816px;
+  }
+  .right {
+    left: 1232px;
+  }
+  .frame {
+    position: absolute;
+    left: 816px;
+    top: 128px;
+    width: 416px;
+    height: 320px;
+    box-shadow: var(--frame-shadow);
+    outline: 1px solid var(--frame-edge);
+    outline-offset: -1px;
+    background: var(--bg-deep);
+  }
+  .clip {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .ghost {
+    position: absolute;
+    left: 1240px;
+    top: 184px;
+  }
+  .corner {
+    position: absolute;
+    width: var(--corner-frame);
+    height: var(--corner-frame);
+    border: 0 solid var(--gold);
+  }
+  .tl {
+    top: -2px;
+    left: -2px;
+    border-width: var(--corner-weight) 0 0 var(--corner-weight);
+  }
+  .tr {
+    top: -2px;
+    right: -2px;
+    border-width: var(--corner-weight) var(--corner-weight) 0 0;
+  }
+  .bl {
+    bottom: -2px;
+    left: -2px;
+    border-width: 0 0 var(--corner-weight) var(--corner-weight);
+  }
+  .br {
+    bottom: -2px;
+    right: -2px;
+    border-width: 0 var(--corner-weight) var(--corner-weight) 0;
+  }
+  .label,
+  .readout {
+    position: absolute;
+    left: 816px;
+    font: var(--weight-label) 10px var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .label {
+    top: 102px;
+    width: 416px;
+    height: 12px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    background: var(--bg);
+  }
+  .tick {
+    width: 1px;
+    height: 9px;
+    background: var(--text-2);
+  }
+  .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--line-3);
+  }
+  .readout {
+    /* The artboard's 556 sits the 10 px span on a 16 px line, which drops it 4 px. */
+    top: 464px;
+    padding: 2px 6px;
+    background: var(--bg);
+  }
+  .found {
+    position: absolute;
+    left: 1248px;
+    top: 240px;
+    padding: 6px 0 4px;
+    border-bottom: 1px solid var(--gold);
+    font: var(--weight-mono) var(--type-nav) var(--mono);
+    color: var(--text);
+    text-decoration: none;
+    white-space: nowrap;
+    visibility: hidden;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  [data-found] .found {
+    visibility: visible;
+  }
+
+  /* First in reading order, drawn over the stage. */
+  .copy {
+    position: absolute;
+    z-index: 1;
+    top: 112px;
+    left: calc(max(0px, (100cqw - var(--stage-w)) / 2) + 80px);
+    width: 560px;
+    transform-origin: 0 0;
+  }
+  h1 {
+    margin: 0;
+    font-size: var(--type-not-found);
+    font-weight: var(--weight-display);
+    letter-spacing: var(--track-display);
+    line-height: var(--leading-display);
+  }
+  h1 span,
+  .terminal > span {
+    display: block;
+  }
+  .terminal {
+    margin: 28px 0 0;
+    font: var(--weight-mono) var(--type-mono) / 1.8 var(--mono);
+  }
+  .prompt {
+    font-family: var(--mono);
+    font-weight: var(--weight-mono);
+    color: var(--gold);
+  }
+  .error {
+    color: var(--hot);
+  }
+  .code {
+    color: var(--text-2);
+  }
+  .text {
+    max-width: 440px;
+    margin: 20px 0 0;
+    font-size: var(--type-body);
+    line-height: 1.5;
+    color: var(--text-2);
+  }
+  .exits {
+    max-width: 440px;
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--line-1);
+  }
+  .exits a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: var(--space-6);
+    border-top: 1px solid var(--line-1);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .exits .prompt {
+    margin-right: 0.6em;
+  }
+  .path {
+    font: var(--weight-mono) var(--type-nav) var(--mono);
+    color: var(--text-2);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .exits a:hover,
+    .found:hover {
+      color: var(--gold);
+    }
+  }
+
+  /* --bp-wide: below 1440 the stage and the copy are drawn at k = width / 1440. */
+  @media (max-width: 1439px) {
+    .area {
+      --k: tan(atan2(100cqw, var(--stage-w)));
+      height: calc(704px * var(--k));
+    }
+    .stage,
+    .copy {
+      transform: scale(var(--k));
+    }
+    .copy {
+      top: calc(112px * var(--k));
+      left: calc(80px * var(--k));
+    }
+  }
+  /* --bp-narrow: the copy in the 390 column, then the stage's 1320 px from x = 80 scaled to the column. */
+  @media (max-width: 1023px) {
+    .area {
+      --k: tan(atan2(min(var(--content-w-narrow), 100cqw - 2 * var(--margin-phone)), 1320px));
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+      height: auto;
+      padding-block: var(--space-6) var(--space-5);
+    }
+    .fit {
+      position: relative;
+      inset: auto;
+      width: var(--column);
+      height: calc(704px * var(--k));
+      margin-inline: auto;
+    }
+    .stage {
+      left: 0;
+      transform: scale(var(--k)) translateX(-80px);
+    }
+    .copy {
+      position: static;
+      width: var(--column);
+      margin-inline: auto;
+      transform: none;
+    }
+    h1 {
+      font-size: var(--type-display-phone);
+    }
+    .text {
+      font-size: 16px;
+    }
+  }
+</style>
+
+<script>
+  import { wireSearchFrame } from './search-frame'
+
+  const stage = document.querySelector<HTMLElement>('[data-search-stage]')
+  if (!stage) throw new Error('the 404 has no [data-search-stage]')
+  wireSearchFrame(stage)
+</script>

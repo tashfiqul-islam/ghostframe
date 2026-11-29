@@ -32,8 +32,8 @@ Snap every position to `--cell-w` by `--cell-h`. Each `@media` width is a `--bp-
 ## Components
 
 Frames, tiles and title blocks are square; nothing is a pill. Hairlines, not shadows: one shadow, under the frame. The
-frame's corners never scale. The only gradients are the scanlines, the vignette, the rulers and the footer's: its two lights, the wordmark's
-fill and its glow.
+frame's corners never scale. The only gradients are the scanlines, the vignette, the rulers, the cell grid's dots, the meters' segments and the
+footer's: its two lights, the wordmark's fill and its glow.
 
 ## Do's and Don'ts
 

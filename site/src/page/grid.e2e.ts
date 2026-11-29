@@ -64,7 +64,8 @@ test.describe('the page grid', () => {
     })
   }
 
-  for (const path of pages) {
+  // The NotFound artboard draws no overlay; src/not-found/search-frame.e2e.ts holds the 404 to that.
+  for (const path of pages.filter(built => built !== '/404.html')) {
     test(`${path} lays its scanlines over the page as decoration that clicks pass through`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto(path)

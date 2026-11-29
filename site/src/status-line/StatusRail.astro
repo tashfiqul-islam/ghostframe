@@ -1,0 +1,127 @@
+---
+// The status rail with its slot (GLOSSARY: status rail, slot, tile, meter), in its empty state only, as the NotFound
+// artboard draws it: an empty slot, what the page reports instead, and three tiles with no reading.
+import { words } from '../content/words'
+
+interface Props {
+  /** What stands where the model and the repository would: a short code, then a line under it. */
+  code: string
+  detail: string
+}
+const { code, detail } = Astro.props
+const { statusRail } = words
+const tiles = [statusRail.context, statusRail.fiveHour, statusRail.week]
+---
+
+<div class="rail" data-status-rail>
+  <div class="column">
+    <div class="labels">
+      <span>{statusRail.empty}</span>
+      <span>{statusRail.docked}</span>
+    </div>
+    <div class="row">
+      <i class="slot" data-slot aria-hidden="true"></i>
+      <div class="what"><b>{code}</b><span>{detail}</span></div>
+      <div class="tiles">
+        {
+          tiles.map(tile => (
+            <div class="tile" role="img" aria-label={statusRail.unknown.replace('{tile}', tile)}>
+              <div>
+                <b>{statusRail.none}</b>
+                <span class="name">{tile}</span>
+              </div>
+              <i class="meter" />
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .rail {
+    box-sizing: border-box;
+    min-height: 100px;
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--line-1);
+    background: var(--bg-deep);
+    font: var(--weight-mono) 13px / 1.3 var(--mono);
+    color: var(--rail-text);
+  }
+  .column {
+    width: var(--column);
+    margin-inline: auto;
+  }
+  .labels {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: var(--space-3);
+    margin-bottom: var(--space-2);
+    font-size: var(--type-label);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: var(--space-2);
+  }
+  .slot {
+    width: var(--space-6);
+    height: 44px;
+    box-sizing: border-box;
+    border: 1px dashed var(--line-3);
+  }
+  .what {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-inline: 30px var(--space-4);
+    white-space: nowrap;
+  }
+  .what span,
+  .name {
+    color: var(--text-2);
+  }
+  .tiles {
+    flex: 1;
+    display: flex;
+    gap: var(--space-2);
+  }
+  .tile {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 14px;
+    border-left: 1px solid var(--tile-edge);
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
+  .name {
+    margin-left: 12px;
+    text-transform: uppercase;
+  }
+  /* An empty meter: the segments, none filled. */
+  .meter {
+    height: 12px;
+    background: repeating-linear-gradient(90deg, var(--line-2) 0 5px, transparent 5px var(--cell-w));
+  }
+  /* --bp-narrow in tokens.css: the tiles take their own row under the slot. */
+  @media (max-width: 1023px) {
+    .tiles {
+      flex-basis: 100%;
+    }
+    .tile {
+      padding-inline: 10px;
+    }
+    .name {
+      margin-left: var(--space-2);
+    }
+  }
+</style>

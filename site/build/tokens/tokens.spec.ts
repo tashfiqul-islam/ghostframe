@@ -33,7 +33,17 @@ const artboardColours = {
 // linear-gradient(180deg, #56525F, #2B2932) (Footer.dc.html; reference Footer.html:495). Colours for the owner's list.
 const citedColours = {
   '--wordmark-top': '#56525f',
-  '--wordmark-bottom': '#2b2932'
+  '--wordmark-bottom': '#2b2932',
+  // NotFound.dc.html: the dim grid outside the search frame, radial-gradient(circle, #17171D 0.8px, ...); the ghost's
+  // crown #A29DB0, face #4F4B59, body #403D49 and hem #35323D; the status rail's text #ECECF1 and a tile's
+  // border-left #2E5A55.
+  '--grid-dot-dim': '#17171d',
+  '--ghost-crown': '#a29db0',
+  '--ghost-face': '#4f4b59',
+  '--ghost-body': '#403d49',
+  '--ghost-hem': '#35323d',
+  '--rail-text': '#ececf1',
+  '--tile-edge': '#2e5a55'
 }
 
 describe('tokens.css', () => {
@@ -170,7 +180,12 @@ const artboardValues = {
   '--lattice-mark-phone': 'rgba(11, 11, 14, 0.6)',
   '--mark-scanline': 'rgba(11, 11, 14, 0.18)',
   '--hero-copy-edge': 'rgba(236, 234, 242, 0.18)',
-  '--footer-glow': 'rgba(126, 200, 190, 0.06)'
+  '--footer-glow': 'rgba(126, 200, 190, 0.06)',
+  // The 404 (NotFound.dc.html): the search frame's outline rgba(236,234,242,.18) and shadow 0 32px 64px -24px
+  // rgba(0,0,0,.9), the heading at 72px.
+  '--frame-edge': 'rgba(236, 234, 242, 0.18)',
+  '--frame-shadow': '0 32px 64px -24px rgba(0, 0, 0, 0.9)',
+  '--type-not-found': '72px'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {

@@ -4,6 +4,8 @@ interface Props {
   description: string
   /** The nav link of the page being shown. */
   current?: NavKey
+  /** False leaves out the page overlay (scanlines and vignette): the NotFound artboard draws neither. */
+  fx?: boolean
 }
 import '../styles/tokens.css'
 import '../styles/fonts.css'
@@ -14,7 +16,7 @@ import Footer from '../footer/Footer.astro'
 import { setMotion } from '../motion/head'
 import { words, type NavKey } from '../content/words'
 import { origin } from '../site'
-const { title, description, current } = Astro.props
+const { title, description, current, fx = true } = Astro.props
 ---
 
 <html lang="en">
@@ -39,7 +41,7 @@ const { title, description, current } = Astro.props
     <main id="main" tabindex="-1"><slot /></main>
     <Footer />
     <Ruler axis="row" />
-    <i class="fx" data-fx aria-hidden="true"></i>
+    {fx && <i class="fx" data-fx aria-hidden="true" />}
   </body>
 </html>
 

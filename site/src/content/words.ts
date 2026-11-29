@@ -17,6 +17,9 @@ interface NavLink {
   href: string
 }
 
+/** The 404's heading, broken where the NotFound artboard breaks it. */
+export const notFoundLines = ['Nothing in', 'this frame.'] as const
+
 export const words = {
   // From the handoff's content.ts `nav`. Docs and Source link to the repository fact, never to a string here.
   nav: {
@@ -78,9 +81,32 @@ export const words = {
     heading: 'Release notes',
     filters: 'Show changes'
   },
+  // From the handoff's content.ts `notFound`; the label over the frame and the readout from the NotFound artboard. The
+  // exits reuse the nav's words; Source links to the repository fact.
   notFound: {
     title: 'Not found · ghostframe',
     description: 'This page is not here.',
-    heading: 'Nothing in this frame.'
+    heading: notFoundLines.join(' '),
+    command: 'cd /that-page',
+    error: '× no such page',
+    code: '404',
+    detail: 'no such page',
+    text: 'The ghost wandered off the grid. Move the frame to find it, or pick a way out.',
+    exits: 'Ways out',
+    home: 'Home',
+    found: 'found. take me home',
+    frame: '52 cols · searching',
+    readout: 'col {col} · row {row}'
+  },
+  // The status rail's empty state (NotFound artboard; the first line is content.ts `notFound.rail`). The tiles take
+  // the status line's names; a tile with no reading shows a dash.
+  statusRail: {
+    empty: 'the slot is empty · nothing to report',
+    docked: 'docked for the whole visit',
+    context: 'context',
+    fiveHour: '5-hour',
+    week: 'week',
+    none: '—',
+    unknown: '{tile}: unknown'
   }
 } satisfies Record<string, Record<string, Wording | readonly NavLink[] | Record<string, Wording>>>

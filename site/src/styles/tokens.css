@@ -46,12 +46,26 @@
   --mark-scanline: rgba(11, 11, 14, 0.18);
   --hero-copy-edge: rgba(236, 234, 242, 0.18);
   --footer-glow: rgba(126, 200, 190, 0.06);
+  /* the 404 (NotFound artboard): the dim grid outside the search frame (a colour outside the Components palette, cited
+     in tokens.spec.ts), the frame's outline (Bone at 18%) and its one shadow; the ghost's four greys, crown to hem
+     (cited too); the status rail's text and a tile's left edge (cited too) */
+  --grid-dot-dim: #17171d;
+  --frame-edge: rgba(236, 234, 242, 0.18);
+  --frame-shadow: 0 32px 64px -24px rgba(0, 0, 0, 0.9);
+  --ghost-crown: #a29db0;
+  --ghost-face: #4f4b59;
+  --ghost-body: #403d49;
+  --ghost-hem: #35323d;
+  --rail-text: #ececf1;
+  --tile-edge: #2e5a55;
 
   /* type */
   --sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;
   --mono: 'JetBrains Mono', 'Julia Glyphs', 'Mono Fallback', ui-monospace, monospace;
   --type-display: 64px;
   --type-display-phone: 40px;
+  /* the 404's heading (NotFound artboard) */
+  --type-not-found: 72px;
   --type-hero: 60px;
   --type-hero-phone: 44px;
   --type-title: 24px;
