@@ -181,6 +181,8 @@ const artboardValues = {
   '--mark-scanline': 'rgba(11, 11, 14, 0.18)',
   '--hero-copy-edge': 'rgba(236, 234, 242, 0.18)',
   '--footer-glow': 'rgba(126, 200, 190, 0.06)',
+  // Page-390-b: the ambient motion switch, font-size:10.5px;letter-spacing:.13em.
+  '--type-switch-phone': '10.5px',
   // The 404 (NotFound.dc.html): the search frame's outline rgba(236,234,242,.18) and shadow 0 32px 64px -24px
   // rgba(0,0,0,.9), the heading at 72px.
   '--frame-edge': 'rgba(236, 234, 242, 0.18)',

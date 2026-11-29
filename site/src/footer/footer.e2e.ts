@@ -99,6 +99,39 @@ test.describe('the footer at 390 without JavaScript', () => {
   })
 })
 
+test.describe('the footer at 390', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('sets the switch in 10.5 px type (182 x 44) and the caption 421 px down a 495 px footer, as Page-390-b does', async ({ page }) => {
+    await page.goto('/')
+    const button = footer(page).locator('[data-motion-switch]')
+    await expect(button).toHaveCSS('font-size', '10.5px')
+    await expect(button).toHaveCSS('letter-spacing', '1.365px')
+    const [box, foot, caption] = await Promise.all([button.boundingBox(), footer(page).boundingBox(), footer(page).locator('[data-caption]').boundingBox()])
+    if (!box || !foot || !caption) throw new Error('the footer, its switch or its caption has no box')
+    expect({ width: Math.round(box.width), height: box.height }).toEqual({ width: 182, height: 44 })
+    expect({ footer: foot.height, caption: caption.y - foot.y, captionHeight: caption.height }).toEqual({ footer: 495, caption: 421, captionHeight: 34 })
+  })
+})
+
+test.describe('the footer caption', () => {
+  // No board covers 1024 to 1439, where the column holds fewer than 160 columns: the count shows only from 1440.
+  for (const [width, shown] of [
+    [1920, true],
+    [1440, true],
+    [1439, false],
+    [1280, false],
+    [1024, false]
+  ] as const) {
+    test(`at ${width} ${shown ? 'prints' : 'leaves out'} the column count`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      const cols = footer(page).getByText(words.footer.cols, { exact: true })
+      await (shown ? expect(cols).toBeVisible() : expect(cols).toBeHidden())
+    })
+  }
+})
+
 test.describe('the footer at 1440', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 

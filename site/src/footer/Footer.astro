@@ -75,7 +75,7 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
         <i class="lattice"></i>
         <i class="scan"></i>
       </div>
-      <div class="caption">
+      <div class="caption" data-caption>
         <span><Words of={footer.caption} /></span>
         <span class="cols">{footer.cols}</span>
       </div>
@@ -326,10 +326,19 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     padding-top: 14px;
     border-top: 1px solid var(--line-1);
     background: repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px var(--cell-w)) 0 0 / 100% 4px no-repeat;
+  }
+  /* The boards set the caption's type on its spans; the row keeps the page's type, so its line is the page's. */
+  .caption > span {
     font: var(--weight-label) 10px var(--mono);
     letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--text-2);
+  }
+  /* --bp-wide: the column holds 160 columns only from 1440, and no board covers 1024 to 1439, so no count there. */
+  @media (max-width: 1439px) {
+    .cols {
+      display: none;
+    }
   }
 
   /* --bp-narrow in tokens.css: Page-390-b. No glow, vignette, hero copy, page column or column count; the switch on its
@@ -339,7 +348,6 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     .vignette,
     .hero-copy,
     .page,
-    .cols,
     .scan {
       display: none;
     }
@@ -408,7 +416,9 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
       background: var(--lattice-mark-phone);
       mask-size: 8px 13.856px;
     }
+    /* Page-390-b: a block row, so its 10 px span sits on the page's 16 px line (the row 34 px tall). */
     .caption {
+      display: block;
       margin-top: 14px;
       padding-top: 12px;
       background: none;

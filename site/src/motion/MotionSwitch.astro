@@ -40,10 +40,11 @@ import { words } from '../content/words'
     font-weight: var(--weight-mono-medium);
     color: var(--text);
   }
-  /* Below 1024 a touch target is at least 44 px (HANDOFF section 9). */
+  /* Below 1024 a touch target is at least 44 px (HANDOFF section 9), in Page-390-b's 10.5 px type. */
   @media (max-width: 1023px) {
     .motion-switch {
       min-height: 44px;
+      font-size: var(--type-switch-phone);
     }
   }
 </style>
