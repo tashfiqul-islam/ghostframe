@@ -108,12 +108,27 @@ function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 }
 
 /**
- * Waits for the mono face, then paints. A face that fails to load still paints, in the fallback face: the font
- * loading API resolves with no faces then, and rejects only on a malformed font string, which is an error.
+ * The face the field waits for: the first family of the mono stack (the self-hosted JetBrains Mono) at the field's
+ * weight and size. The local fallback faces further down the stack are left out: a machine without the font behind a
+ * `local()` source makes `document.fonts.load` reject with a NetworkError, which would blank the field.
+ */
+export const loadFace = (): string => {
+  const family = token('--mono').split(',')[0]!.trim()
+  return `${token('--weight-mono-medium')} ${token('--type-field')} ${family}`
+}
+
+/**
+ * Waits for the field's own face, then paints. If that face's download fails, the field still paints in the face the
+ * browser falls back to; any other error, a malformed font string included, is raised.
  * @param field the data from field.json
  * @returns a promise that settles once the field is painted
  */
 export async function drawField(field: Field): Promise<void> {
-  await document.fonts.load(face())
+  try {
+    await document.fonts.load(loadFace())
+  } catch (error) {
+    // The platform refusing: a download that fails rejects with a NetworkError, and a flaky network must not blank the footer.
+    if (!(error instanceof DOMException && error.name === 'NetworkError')) throw error
+  }
   paintField(field)
 }
