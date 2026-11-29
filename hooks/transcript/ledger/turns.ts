@@ -32,6 +32,11 @@ let lastSubmitted: number | undefined
 // The same stamp, until a main-loop turn takes it as its start (Cockpit's turn clock). A prompt typed over a running
 // turn is not one: it waits, and is delivered into that turn or starts its own after it (E.20, amendment 12).
 let unclaimedSubmit: number | undefined
+// A slash command typed at the prompt, until a turn the engine starts for it claims it (7.14): a skill or a prompt
+// command asks the model, its turn's text the engine's `<command-…>` wrapper; a local one (`/config`) starts none, so
+// its stamp is kept apart and joins the list only when its turn starts, never claimed by an agent's report turn.
+let pendingCommand: { at: number; text: string } | undefined
+const COMMAND_TURN = /^\s*<command-(?:message|name)>/
 // The main-loop turn that completed last: its footer row is the next one the engine draws.
 let lastClosed: string | undefined
 
@@ -134,6 +139,15 @@ export function registerTurns(on: On): void {
 
         // A prompt typed over the last turn and never delivered into it starts this one, by its text (live: the
         // engine stores it as typed and starts its turn, with no second submit).
+        const command = unclaimedSubmit === undefined && pendingCommand !== undefined && COMMAND_TURN.test(e.text) ? pendingCommand : undefined
+
+        pendingCommand = undefined
+        // A slash command's turn is its own (7.1): its stamp joins the list now, and the turn claims it, with no number.
+        if (command !== undefined) {
+          await updatePrompts($, l => [...l, { text: command.text, at: command.at }].slice(-100))
+          unclaimedSubmit = command.at
+        }
+
         const submitted = unclaimedSubmit
         const queued = submitted === undefined ? (await readPrompts($)).find(s => isQueuedStart(s) && isSameText(s.text, e.text)) : undefined
         const start = submitted ?? queued?.at
@@ -142,7 +156,7 @@ export function registerTurns(on: On): void {
 
         try {
           // A turn no prompt was typed for (an agent's report, a notice) carries on the typed turn before it.
-          await logTurnStart($, e.turnId, start, sessionCwd())
+          await logTurnStart($, e.turnId, start, sessionCwd(), command !== undefined)
         } catch {
           // A log that can't start costs the pane this turn's steps, nothing more.
         }
@@ -175,7 +189,13 @@ export function registerTurns(on: On): void {
 
       if (task !== undefined) await noteTaskNotice($, task)
 
+      // A slash command at the prompt: held until the turn the engine starts for it, if it starts one (7.14).
+      if (isTyped && !e.isMeta && e.command !== undefined && e.turnId === undefined) {
+        pendingCommand = { at: await $.clock.now(), text: stampText(e.text) }
+      }
+
       if (isTyped && !e.isMeta && e.command === undefined && e.text.trim().length > 0) {
+        pendingCommand = undefined
         const at = await $.clock.now()
         // No number yet: a number is claimed only by a turn that starts (amendment 12). Typed over a running turn, the
         // prompt keeps that turn's id and leaves the next turn's start alone.

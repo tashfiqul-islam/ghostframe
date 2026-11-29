@@ -1,5 +1,6 @@
 // Cockpit's step log: one turn's tool calls as steps (spec E.12, E.37, E.39, H.5; amendments 1 and 2; spec 13).
 // Pure: hooks/cockpit/log.ts keeps the log in $.state and hooks/cockpit/rows/ draws it.
+import { commandAfter, typedAfter } from '../../shared/look/format'
 import type { LastTurn, Receipt, StepLog, LogStep } from '../../../types'
 import { DENIED } from '../../shared/calls/describe'
 import { levelsOf } from '../../shared/look/trace'
@@ -61,7 +62,7 @@ export function newLog(turn: string | null, startedAt: number | null): StepLog {
  * `[ STEPS · TURN n ]` until this one has its own.
  * @param files how many files the turn before changed, as its FILES lists them (8.5): its interrupted line's count
  */
-export function newTurn(log: StepLog, turn: string, startedAt: number | null, files = 0): StepLog {
+export function newTurn(log: StepLog, turn: string, startedAt: number | null, files = 0, isCommand = false): StepLog {
   const prev = log.steps.length > 0 ? { turnNo: log.turnNo, steps: log.steps, dropped: log.dropped } : log.prev
   // The turn before was interrupted (screen 06): it ended aborted, or it never ended before this prompt came.
   const isCut = log.turnNo > 0 && (log.last?.state === 'interrupted' || log.isTurnRunning)
@@ -70,7 +71,7 @@ export function newTurn(log: StepLog, turn: string, startedAt: number | null, fi
   // Agents' pages no receipt has counted yet (a background agent's, between turns) go to this turn's first receipt.
   return {
     ...newLog(turn, startedAt),
-    turnNo: log.turnNo + 1,
+    turnNo: isCommand ? commandAfter(log.turnNo) : typedAfter(log.turnNo),
     isTurnRunning: true,
     prev,
     ...cut,

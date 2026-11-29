@@ -3,7 +3,7 @@
 import { dim, TONE } from '../../shared/look/bits'
 import type { Part } from '../../shared/parts'
 import { PAD, bottomEdge, cardRow, topEdge } from '../../shared/look/card'
-import { count, duration } from '../../shared/look/format'
+import { count, duration, turnLabel } from '../../shared/look/format'
 import type { StateWord } from '../../shared/look/format'
 import { GLYPH, SPINNER } from '../../shared/look/glyphs'
 import { TINT, TOKEN } from '../../shared/look/palette'
@@ -268,7 +268,7 @@ export function stepsAllRows(clock: string, command: string, turnNo: number, tot
   return [
     slashOutputRow(clock, true, command, ''),
     spineRow(NO_LABEL, SPINE, []),
-    spineRow(NO_LABEL, SPINE, [{ t: `STEPS · TURN ${turnNo} · ${count(total, 'step')}`, color: TOKEN.muted, bold: true }]),
+    spineRow(NO_LABEL, SPINE, [{ t: `STEPS · ${turnLabel(turnNo)} · ${count(total, 'step')}`, color: TOKEN.muted, bold: true }]),
     ...shown.map(s => stepLineRow(s, width)),
     ...(more > 0 ? [spineRow(NO_LABEL, SPINE, [dim(`… ${more} more · ${command} is in your scrollback`)])] : [])
   ]

@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { foldGroups, groupsOf, paneResult, titleOf } from '../../../hooks/cockpit/rows/groups'
 import type { TimedStep } from '../../../hooks/cockpit/rows/groups'
-import { columns, rulerRows, spread, tabRows, timelineRows, track } from '../../../hooks/cockpit/rows/pane'
+import { columns, headCard, rulerRows, spread, tabRows, timelineRows, track } from '../../../hooks/cockpit/rows/pane'
 import type { Group } from '../../../hooks/cockpit/rows/pane'
 import { TOKEN } from '../../../hooks/shared/look/palette'
 import type { LogStep } from '../../../types'
@@ -186,4 +186,23 @@ test('5.7: a label cut to fit keeps at least one space before the column at its 
   expect(text(spread([{ t: 'x'.repeat(33), color: TOKEN.text }], [state], 40))).toBe(`${'x'.repeat(31)}… running`)
   // A right side that starts with its own padding needs no gap of the left's.
   expect(text(spread([{ t: 'x'.repeat(33), color: TOKEN.text }], [{ t: ' running', color: TOKEN.accent }], 41))).toBe(`${'x'.repeat(33)} running`)
+})
+
+test('8.2: a turn with no steps says `no steps` on the stats row, never `0 steps`; a command`s turn reads COMMAND, no number', () => {
+  const head = {
+    state: 'done' as const,
+    turnNo: 1.01,
+    range: '10:00:00 → 10:00:02',
+    summary: 'Hello, world',
+    spark: [0],
+    stats: [{ n: 0, word: 'steps' }],
+    duration: '2s'
+  }
+  const rows = shown(headCard(head, 72))
+
+  expect(rows.some(r => /^ {2}no steps\b/.test(r))).toBe(true)
+  expect(rows.some(r => /\b0 steps\b/.test(r))).toBe(false)
+  expect(rows.some(r => /✓ DONE ▌ {2}COMMAND\b/.test(r))).toBe(true)
+  expect(rows.some(r => /TURN|1\.01/.test(r))).toBe(false)
+  expect(shown(headCard({ ...head, turnNo: 2 }, 72)).some(r => /✓ DONE ▌ {2}TURN 2\b/.test(r))).toBe(true)
 })
