@@ -209,6 +209,13 @@ function pairs(origin: string): Pair[] {
       site: { url: at('/does-not-exist/'), width: 390, act: whole('[data-search-board]') },
       ref: { url: ref('NotFound.html'), width: 390, act: band(0, 900) }
     },
+    // The same 390 layout at the widths with no board: the 560 px column at 1023 and 768, the narrowest phone at 320.
+    ...[1023, 768, 320].map(width => ({
+      state: 'not-found',
+      width,
+      site: { url: at('/does-not-exist/'), width, act: whole('[data-search-board]') },
+      ref: { url: ref('NotFound.html'), width, act: band(0, 900) }
+    })),
     // The scaled 1440 stage at 1024 and the 1440 board at rest, its left 1024 px, both untouched by the 390 layout.
     {
       state: 'not-found',

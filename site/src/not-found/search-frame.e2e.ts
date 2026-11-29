@@ -34,6 +34,30 @@ async function pointAtNarrow(page: Page, x: number, y: number): Promise<void> {
 /** The 390 stage's ghost, at its centre: the frame centres on the pointer, so this finds it. */
 const NARROW_GHOST = { x: 288, y: 390 }
 
+/** Checks the frame's corner marks lie inside the visible stage (the stage clipped by its window), once it settles. */
+async function frameInside(page: Page): Promise<void> {
+  // Wait out the frame's eased move.
+  await page.waitForTimeout(400)
+  const { frame, visible } = await page.evaluate(() => {
+    const [tl, br, stage, fit] = ['[data-search-stage] .corner.tl', '[data-search-stage] .corner.br', '[data-search-stage]', '[data-search-board] .fit'].map(
+      sel => {
+        const el = document.querySelector(sel)
+        if (!el) throw new Error(`no ${sel}`)
+        return el.getBoundingClientRect()
+      }
+    )
+    if (!tl || !br || !stage || !fit) throw new Error('the 404 has no frame corners or stage')
+    return {
+      frame: { left: tl.left, top: tl.top, right: br.right, bottom: br.bottom },
+      visible: { left: Math.max(stage.left, fit.left), top: stage.top, right: Math.min(stage.right, fit.right), bottom: stage.bottom }
+    }
+  })
+  expect(frame.left).toBeGreaterThanOrEqual(visible.left)
+  expect(frame.right).toBeLessThanOrEqual(visible.right)
+  expect(frame.top).toBeGreaterThanOrEqual(visible.top)
+  expect(frame.bottom).toBeLessThanOrEqual(visible.bottom)
+}
+
 const readoutOf = (col: number, row: number) => notFound.readout.replace('{col}', String(col)).replace('{row}', String(row))
 
 test.describe('the search frame', () => {
@@ -198,6 +222,111 @@ test.describe('the search frame', () => {
         await expect(found(page)).toBeVisible()
         await expect(page.getByRole('main').getByRole('list', { name: notFound.exits }).getByRole('link')).toHaveCount(4)
       })
+    })
+  })
+
+  test('crossing --bp-narrow swaps the stage geometry, both ways', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await page.goto('/404.html')
+    await expect(readout(page)).toHaveText(readoutOf(102, 14))
+    await page.setViewportSize({ width: 1023, height: 900 })
+    await expect(narrowReadout(page)).toHaveText(readoutOf(6, 2))
+    const frame = await page.locator('[data-search-stage] .frame').boundingBox()
+    expect({ width: frame?.width, height: frame?.height }).toEqual({ width: 288, height: 224 })
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await expect(readout(page)).toHaveText(readoutOf(102, 14))
+  })
+
+  test('takes its breakpoint from --bp-narrow, and fails loudly without it', async ({ page }) => {
+    // 'interactive' comes after parsing and before the page's module scripts run.
+    await page.addInitScript(() =>
+      document.addEventListener('readystatechange', () => {
+        if (document.readyState === 'interactive') document.documentElement.style.setProperty('--bp-narrow', 'initial')
+      })
+    )
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto('/404.html')
+    await expect.poll(() => errors.join('\n')).toContain('--bp-narrow')
+  })
+
+  // Widths with no board: the 390 layout from 1023 down to the narrowest phone.
+  for (const width of [1023, 768, 320]) {
+    test.describe(`at ${width} the 404 holds its layout`, () => {
+      test.use({ viewport: { width, height: 900 } })
+
+      test('with no sideways scroll, the found row in the column and no stage text under 11 px', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await page.goto('/404.html')
+        const layout = await page.evaluate(() => {
+          const [column, stageBox, fit, foundRow] = ['[data-search-board] .copy', '[data-search-stage]', '[data-search-board] .fit', '[data-found-link]'].map(
+            sel => {
+              const el = document.querySelector(sel)
+              if (!el) throw new Error(`no ${sel}`)
+              const r = el.getBoundingClientRect()
+              return { left: r.left, right: r.right }
+            }
+          )
+          const stage = document.querySelector('[data-search-stage]')
+          if (!stage || !column || !stageBox || !fit || !foundRow) throw new Error('no stage')
+          const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT)
+          const small: string[] = []
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const parent = node.parentElement
+            if (!parent || !node.textContent?.trim() || !parent.checkVisibility()) continue
+            if (parseFloat(getComputedStyle(parent).fontSize) < 11) small.push(node.textContent.trim())
+          }
+          return {
+            scroll: document.documentElement.scrollWidth,
+            inner: window.innerWidth,
+            column,
+            stage: stageBox,
+            fit,
+            found: foundRow,
+            small
+          }
+        })
+        expect(layout.scroll).toBeLessThanOrEqual(layout.inner)
+        expect(layout.found).toEqual(layout.column)
+        expect(layout.small).toEqual([])
+        // The stage sits in the column where it fits (a 384 px stage in a 560 px column); on a phone narrower than the
+        // stage it is drawn full-bleed and the page's edge clips it evenly, never past the window.
+        if (layout.stage.right - layout.stage.left <= layout.column.right - layout.column.left) {
+          expect(layout.stage.left).toBeGreaterThanOrEqual(layout.column.left)
+          expect(layout.stage.right).toBeLessThanOrEqual(layout.column.right)
+        } else {
+          expect(layout.fit).toEqual({ left: 0, right: layout.inner })
+        }
+      })
+    })
+  }
+
+  test.describe('at 320 the frame never clips', () => {
+    test.use({ viewport: { width: 320, height: 900 } })
+
+    test('found, under reduced motion', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/404.html')
+      await frameInside(page)
+    })
+
+    test('at rest, at every clamp corner, and on the ghost', async ({ page }) => {
+      await page.goto('/404.html')
+      await page.locator('[data-search-stage]').evaluate(stage => stage.scrollIntoView({ block: 'center' }))
+      await frameInside(page)
+      const stage = await page.locator('[data-search-stage]').boundingBox()
+      if (!stage) throw new Error('the 404 has no search stage')
+      const corners: [number, number][] = [
+        [0, 0],
+        [319, 0],
+        [0, stage.height - 1],
+        [319, stage.height - 1]
+      ]
+      // One after another: each move must settle before the next.
+      await corners.reduce<Promise<void>>((done, [x, y]) => done.then(() => page.mouse.move(x, stage.y + y)).then(() => frameInside(page)), Promise.resolve())
+      await pointAtNarrow(page, NARROW_GHOST.x, NARROW_GHOST.y)
+      await expect(found(page)).toBeVisible()
+      await frameInside(page)
     })
   })
 

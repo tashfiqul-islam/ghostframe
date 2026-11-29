@@ -61,9 +61,17 @@ export function wireSearchFrame(stage: HTMLElement): void {
     throw new Error('the search stage needs its board, found link and both readouts')
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  // --bp-narrow in tokens.css.
-  const narrow = matchMedia('(max-width: 1023px)')
+  const bpNarrow = getComputedStyle(document.documentElement).getPropertyValue('--bp-narrow').trim()
+  if (!bpNarrow) throw new Error('the search frame needs the --bp-narrow token from tokens.css')
+  const narrow = matchMedia(`(max-width: ${bpNarrow})`)
   const geometry = () => (narrow.matches ? NARROW : WIDE)
+  // The part of the stage its window shows, in stage pixels: a phone narrower than the 390 stage clips it evenly.
+  const fit = stage.parentElement
+  if (!fit) throw new Error('the search stage has no window')
+  const visible = (box: DOMRect) => {
+    const view = fit.getBoundingClientRect()
+    return { left: Math.max(0, view.left - box.left), right: Math.min(box.width, view.right - box.left) }
+  }
 
   const place = ({ x, y }: Point) => {
     const { frame, ghost } = geometry()
@@ -85,8 +93,12 @@ export function wireSearchFrame(stage: HTMLElement): void {
     const k = drawnAt === null ? 1 : box.width / drawnAt
     if (!k) return
     const origin = box.top - top * k
+    // At full size, the frame also keeps a cell inside the visible stage, so it and its corners never clip.
+    const shown = drawnAt === null ? visible(box) : null
+    const minX = shown ? Math.max(min.x, Math.ceil((shown.left + 8) / 8) * 8) : min.x
+    const maxX = shown ? Math.max(minX, Math.min(max.x, Math.floor((shown.right - 8 - frame.width) / 8) * 8)) : max.x
     place({
-      x: clamp(Math.round(((event.clientX - box.left) / k - frame.width / 2) / 8) * 8, min.x, max.x),
+      x: clamp(Math.round(((event.clientX - box.left) / k - frame.width / 2) / 8) * 8, minX, maxX),
       y: clamp(Math.round(((event.clientY - origin) / k - frame.height / 2) / 16) * 16, min.y, max.y)
     })
   }
