@@ -58,6 +58,8 @@ const { menu } = words.nav
     margin: 0;
     padding: 0;
     border: 0;
+    /* A short window scrolls the sheet; the scroll stops at its edge, not in the page under it. */
+    overscroll-behavior: contain;
     /* The cell grid's dots under the bar, in Slate. */
     background:
       radial-gradient(circle, var(--surface-2) 0.8px, transparent 1.3px) 0 var(--nav-h-phone) / var(--cell-w) var(--cell-h),

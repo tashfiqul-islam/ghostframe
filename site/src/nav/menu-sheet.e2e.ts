@@ -67,6 +67,14 @@ test.describe('the menu sheet at 390', () => {
     expect({ y: title?.y, height: title?.height }).toEqual({ y: 94, height: 13 })
   })
 
+  test('keeps its own scroll: on a short window it scrolls without chaining to the page under it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 400 })
+    await page.goto('/releases/')
+    await menuButton(page).click()
+    await expect(sheet(page)).toHaveCSS('overscroll-behavior-y', 'contain')
+    expect(await sheet(page).evaluate(dialog => dialog.scrollHeight > dialog.clientHeight && getComputedStyle(dialog).overflowY)).toBe('auto')
+  })
+
   test('keeps Tab inside, closes on Esc and returns focus to the menu button', async ({ page }) => {
     await page.goto('/')
     await menuButton(page).click()

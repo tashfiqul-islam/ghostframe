@@ -25,6 +25,8 @@ const { title, description, current, fx = true, rows = true } = Astro.props
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- --bg in tokens.css: a meta tag cannot read a custom property. -->
+    <meta name="theme-color" content="#0b0b0e" />
     <link rel="preload" href="/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
     <title>{title}</title>

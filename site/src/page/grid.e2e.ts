@@ -81,6 +81,14 @@ test.describe('the page grid', () => {
     })
   }
 
+  // The reference pages carry <meta name="theme-color" content="#0B0B0E">, the page's Obsidian (handoff-vs-export row 29).
+  for (const path of pages) {
+    test(`${path} tells the browser its colour, the page's background`, async ({ page }) => {
+      await page.goto(path)
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b0b0e')
+    })
+  }
+
   test('a control under the scanlines takes the click', async ({ page }) => {
     await page.goto('/')
     // trial: Playwright's actionability check fails when another element would receive the click.
