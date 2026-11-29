@@ -242,6 +242,9 @@ The end of every page: the large wordmark, the links, the licence, the ambient m
 **Footer light**:
 The two radial lights that follow the pointer over the footer.
 
+**Hex lattice**:
+The 16 px hexagon tile that the footer light shows through, drawn as one stroked path (`src/page/hex-lattice.ts`).
+
 ## Facts
 
 **Fact**:

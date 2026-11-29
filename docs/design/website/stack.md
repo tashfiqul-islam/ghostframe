@@ -195,8 +195,8 @@ mini build (3.5 KB) is the measured upgrade (risk 3).
   Hanken Grotesk 400–800 15.7 KB, JetBrains Mono 400–500 with box and block ranges and no code ligatures 11.7 KB.
   `✓ ↻ ∴ ▮` are in neither font: a third woff2 holds only those four, subset from JuliaMono v0.63.2 (SIL Open Font
   License 1.1, every glyph 0.600 em like JetBrains Mono's cell, 908 bytes), loaded through `unicode-range` so it is
-  fetched only on a page that draws one ([ADR 0017](../../decisions/0017-website-font-subsets.md)). The font coverage
-  check counts it.
+  fetched only on a page that draws one ([ADR 0017](../../decisions/0017-website-font-subsets.md)). It is its own family,
+  `Julia Glyphs`, listed after JetBrains Mono in `--mono`; the font coverage test counts it.
   Fallbacks: metric overrides from Capsize; Courier New has JetBrains Mono's 0.6 em advance, so the grid holds while the
   font loads. Preload both woff2 files, `font-display: swap`.
 - Images: brand SVGs as exported (ADR 0018), the hero mascot inline, other copies lazy `<img>` with sizes; the glyph
@@ -272,7 +272,7 @@ tested through that interface.
 | **page text** (`build/page-text`)                              | `pageText(html, { demo })`, `pageCode(html)`, `builtPages(dist)`                                                                           | what counts as visible text, the demo exclusion, where each page is served                                                    | specs                                                                                          |
 | **llms.txt** (`build/llms`)                                    | `llmsTxt(siteData, { origin, summary })` → the `/llms.txt` text                                                                            | the llmstxt.org layout; which facts and links it carries                                                                      | specs with literal expectations and Lighthouse's own rule; the site checks read the built file |
 | **brand copy** (`build/brand`)                                 | `bun build/brand/copy.ts`: writes site data's brand bytes into `public/brand`                                                              | nothing beyond the copy; the site check proves the bytes                                                                      | the site check                                                                                 |
-| **font subsets** (`build/fonts`)                               | `bun build/fonts/subset.ts`: runs fontTools on the upstream fonts with the glyph list                                                      | the glyph list and the fontTools arguments                                                                                    | the font coverage check over `dist/`                                                           |
+| **font subsets** (`build/fonts`)                               | `bun build/fonts/subset.ts`: runs fontTools on the upstream fonts with the glyph list                                                      | the glyph list and the fontTools arguments                                                                                    | the font coverage browser test (see Test strategy)                                             |
 | **tokens** (`build/tokens`)                                    | `readTokens(css)`, `undeclaredTokens`, `undeclaredBreakpoints`                                                                             | CSS parsing; `tokens.css` is the only token source                                                                            | specs hold `tokens.css` to the Components artboard                                             |
 | **headers** (`build/headers`)                                  | `siteHeaders(dist)` → the `_headers` text                                                                                                  | hashing inline scripts and styles, the line limit, rule joining                                                               | specs; browser tests run under the result                                                      |
 | **site checks** (`build/checks`)                               | `checkSite({ site, repo })` → findings, each naming its file                                                                               | facts, internal names, hand-written JS, brand bytes, tokens, breakpoints; checker and lint proofs                             | specs per rule over throwaway sites                                                            |
@@ -293,7 +293,7 @@ site/
   tsconfig.json                Astro's strictest, then the repo's tsconfig.base.json; the .astro content mapper
   astro.config.ts              static output, directory pages, trailing slash
   playwright.config.ts         runs src/**/*.e2e.ts and tests/**/*.e2e.ts against the built site
-  oxlint.config.ts             extends the repo's rules; type-aware on tsrs-lint
+  oxlint.config.ts             extends tools/oxlint.config.ts; type-aware on tsrs-lint
   wrangler.jsonc               the assets-only Worker
   src/
     site.ts                    the site origin, the one fact the repository cannot supply; the build fails while empty
@@ -344,30 +344,35 @@ Rules behind it:
 
 Every piece of logic is built test-first, and tested at the cheapest level that sees the behaviour.
 
-| Level      | Tool                                                                                                        | What it holds                                                                                                                                                                                                                                                     | Why this level                                                                                            |
-| ---------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Spec       | `bun test`, `*.spec.ts` beside the module                                                                   | site data, facts, release notes and the page model, page text, `llms.txt`, tokens and breakpoints, headers, every site-check rule, the site origin                                                                                                                | pure build-time logic; fast; literal expectations from the design or the real changelog, never recomputed |
-| Proof      | `bun test`                                                                                                  | both type checkers fail on four planted errors (`.ts`, `.astro` frontmatter, `.astro` script, `.tsx`); oxlint reports the planted floating promise                                                                                                                | a checker that silently stops checking fails the build                                                    |
-| Site check | `bun build/checks/run.ts` over `dist/`                                                                      | facts and internal names on every page and in `llms.txt`, hand-written JS, brand bytes, undeclared tokens and breakpoints, font coverage                                                                                                                          | properties of the built output as a whole                                                                 |
-| Browser    | Playwright with Chrome, `*.e2e.ts` beside each piece; `@axe-core/playwright` on every built page            | each piece's behaviour, keyboard use, no-JS, the real 404 status, the shipped CSP, words at 1440 and 390; on every page: no axe violation at WCAG 2.2 AA, no running animation under reduced motion                                                               | behaviour needs a real browser; tests import words and facts instead of pasting them                      |
-| Budget     | `lighthouse` 13.6.0 as a spec, every built page, mobile and desktop, Chrome with `--enable-features=WebMCP` | no scored audit below 1 in the four categories; Agentic Browsing: exactly the accessibility tree, CLS and `llms-txt` count, and all pass; scripts under 120 KB gzipped; CLS 0; LCP under 1.8 s on the mobile run (simulated slow 4G, 4× CPU: the mid-range phone) | the hard constraints, as assertions; INP is held by the browser tests' interactions, not Lighthouse       |
-| Design     | `bunx impeccable detect` and the Web Interface Guidelines audit (web-design-guidelines) on the built pages  | the brief makes both a gate on the built site; Impeccable's CLI exists on this machine but was not run here, so its fit as a CI step is unverified                                                                                                                | the brief's quality bar, checked by the tools it names                                                    |
-| Visual     | Playwright screenshots, generated on Linux CI                                                               | a report against the artboards; gating waits on the owner's install-size decision                                                                                                                                                                                 | artboards are not pixel baselines; committed PNGs reach every user today                                  |
-| Links      | lychee, already in the repo                                                                                 | the docs and the built pages' internal links                                                                                                                                                                                                                      |                                                                                                           |
+| Level      | Tool                                                                                                                                                 | What it holds                                                                                                                                                                                                                                                                                                                               | Why this level                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Spec       | `bun test`, `*.spec.ts` beside the module                                                                                                            | site data, facts, release notes and the page model, page text, `llms.txt`, tokens and breakpoints, headers, every site-check rule, the site origin                                                                                                                                                                                          | pure build-time logic; fast; literal expectations from the design or the real changelog, never recomputed |
+| Proof      | `bun test`                                                                                                                                           | both type checkers fail on four planted errors (`.ts`, `.astro` frontmatter, `.astro` script, `.tsx`); oxlint reports the planted floating promise                                                                                                                                                                                          | a checker that silently stops checking fails the build                                                    |
+| Site check | `bun build/checks/run.ts` over `dist/`                                                                                                               | facts and internal names on every page and in `llms.txt`, hand-written JS, brand bytes, undeclared tokens and breakpoints                                                                                                                                                                                                                   | properties of the built output as a whole                                                                 |
+| Browser    | Playwright with Chrome, `*.e2e.ts` beside each piece; `@axe-core/playwright` on every built page                                                     | each piece's behaviour, keyboard use, no-JS, the real 404 status, the shipped CSP, words at 1440 and 390; on every page: no axe violation at WCAG 2.2 AA, no running animation under reduced motion; font coverage: each text node's computed first family against `coverage.json`, which the subset script writes with each woff2's sha256 | behaviour needs a real browser; tests import words and facts instead of pasting them                      |
+| Budget     | `lighthouse` 13.6.0 as a spec, every built page, mobile and desktop, three runs each and the median asserted, Chrome with `--enable-features=WebMCP` | no scored audit below 1 in the four categories; Agentic Browsing: exactly the accessibility tree, CLS and `llms-txt` count, and all pass; scripts under 120 KB gzipped; CLS 0; LCP under 1.8 s on the mobile run (simulated slow 4G, 4× CPU: the mid-range phone)                                                                           | the hard constraints, as assertions; INP is held by the browser tests' interactions, not Lighthouse       |
+| Design     | `bunx impeccable detect` and the Web Interface Guidelines audit (web-design-guidelines) on the built pages                                           | the brief makes both a gate on the built site; Impeccable's CLI exists on this machine but was not run here, so its fit as a CI step is unverified                                                                                                                                                                                          | the brief's quality bar, checked by the tools it names                                                    |
+| Visual     | Playwright screenshots, generated on Linux CI                                                                                                        | a report against the artboards; gating waits on the owner's install-size decision                                                                                                                                                                                                                                                           | artboards are not pixel baselines; committed PNGs reach every user today                                  |
+| Links      | lychee, already in the repo                                                                                                                          | the docs and the built pages' internal links                                                                                                                                                                                                                                                                                                |                                                                                                           |
 
 ## The CI job
 
-One job, `Site`, in `ci.yml` (ADR 0021), checked in the skeleton with actionlint and zizmor:
+One job, `Site`, in `ci.yml` (ADR 0021). It is the `site` decision in `tools/ci/map.ts`: a change under `site/`, to a site
+input (the `site-input` area) or to the workflow turns it on. Its steps, named as CI's conventions name them:
 
-1. Check out with `fetch-depth: 0`, `persist-credentials: false`, actions pinned by hash.
-2. If nothing in `site/`, `SITE_INPUTS` or the job changed against the base, succeed at once.
-3. Before 1.0.0 is tagged, fetch the release branch and write its `CHANGELOG.md` into the checkout.
-4. Set up Bun from `mise.toml`; `bun install --cwd site --frozen-lockfile --ignore-scripts`.
-5. `mise -C site run check` (the `check` task in `site/mise.toml`): both type checks, lint, format, specs, build (brand
-   copy, Astro, `_headers`), site checks, browser tests, Lighthouse. Chrome is the runner's own; no browser download.
+1. **Check out code**, with `fetch-depth: 0` (the sitemap and the road to 1.0.0 read git history),
+   `persist-credentials: false`, actions pinned by hash.
+2. **Fetch the pending changelog**, when `CHANGELOG.md` is missing: the open release pull request's branch holds it
+   until 1.0.0 is tagged.
+3. **Install the toolchain**: Bun from `mise.toml`, and `tools/` too, because the site's lint extends
+   `tools/oxlint.config.ts`.
+4. **Install site packages**: `bun install --cwd site --frozen-lockfile --ignore-scripts`.
+5. **Check the site**: `mise run //site:check`, the same command a person runs. Chrome is the runner's own; no browser
+   download.
 
-Measured locally on the skeleton, on Windows: 74 s for the whole chain. Not measured on a Linux runner; the budget
-there is 4 minutes, and the first CI run of the build measures it.
+Measured on Linux (run 46248286208): the job took 5 min 1 s, 4 min 44 s of it in the check step. That is over the 4-minute
+budget this section first stated, so the budget is now 5 minutes; the job's `timeout-minutes: 8` stands. The
+`ci.yml` comment still says 4 minutes.
 
 ## The walking skeleton
 
@@ -458,7 +463,7 @@ Decisions, from the source rather than the docs (which describe neither weights 
   WebMCP audits then run, so a form or tool added later is audited. The spec asserts the flag took.
 - **Never `--only-categories=agentic-browsing`:** its CLS audit then errors, as the trace does not run.
 - **CI:** the runner's Chrome is 158.0.8127.36 on `ubuntu-24.04`, past the minimum; the category needs nothing the other
-  four do not. The site job runs it in the same Lighthouse spec. Not yet run on a Linux runner.
+  four do not. The site job runs it in the same Lighthouse spec. On Linux: 3 of 3 in every run (see What the build changed).
 
 ## Risks
 
@@ -467,7 +472,7 @@ Decisions, from the source rather than the docs (which describe neither weights 
 | 1   | tsrs, a month-old beta port, misses an error or blocks the build      | the checker proof fails first; tsc 7.0.2 still checks every `.ts`; drop tsrs sooner on the triggers in ADR 0023; tsc 7.1 replaces it when stable |
 | 2   | Astro's yearly major breaks the build                                 | the output is static HTML; upgrades stay on a branch until the full chain passes; one previous major gets security fixes                         |
 | 3   | the CSS spring on the lens and pupils feels dead when retargeted      | Motion mini (3.5 KB) for those two pieces only                                                                                                   |
-| 4   | Lighthouse 100 flakes on shared runners (simulated throttling varies) | rerun once; if it recurs, take the median of three runs in the spec                                                                              |
+| 4   | Lighthouse 100 flakes on shared runners (simulated throttling varies) | the spec already takes the median of three runs; a crashed run fails with no rerun                                                               |
 | 5   | scroll-driven animations misbehave in a newly supporting browser      | the journey sits inside `@supports`; turning it off leaves the static frames                                                                     |
 | 6   | the 2,000-character CSP line fills with hashes                        | the build fails and says so; move inline scripts into files, which need no hash                                                                  |
 | 7   | the status line's tone rule changes shape                             | the facts check fails, naming the file; update the pattern with it                                                                               |
@@ -545,3 +550,26 @@ Where the build settled something this file states otherwise, the build's choice
   tsc, tsrs and Astro's build all resolve it.
 - **DESIGN.md points at `tokens.css`.** It holds the design's rules and names tokens, never their values; the design
   record spec holds it to that instead of comparing copies.
+- **The font coverage check is a browser test.** `tests/fonts.e2e.ts` reads each rendered text node's computed first
+  font family and tests its characters against `public/fonts/coverage.json`, which the subset script writes with each
+  woff2's sha256; it is not a `dist/` site check. The glyph face is its own family, `Julia Glyphs`, listed after
+  JetBrains Mono in `--mono`.
+- **Lint.** `site/oxlint.config.ts` extends `tools/oxlint.config.ts`; the repo's own lint skips `site/`; the Site job
+  installs `tools/` so the import resolves.
+- **Breakpoints.** `--bp-narrow` 1023px (the 390 layout below it, HANDOFF section 9), `--bp-fluid` 599px, `--bp-pair`
+  768px, `--bp-wide` 1439px. `--bp-phone` is gone.
+- **Lighthouse runs three times per page and preset** and asserts on Lighthouse's `computeMedianRun`. A crashed run fails
+  with no rerun. Every run is recorded in the job summary.
+- **The earlier TBT flake was Chrome's first compositor frame** (`ProxyMain::RequestNewLayerTreeFrameSink`, 23 to 30 ms
+  real, also on a blank page), which the median absorbs. **NO_NAVSTART** came from Chrome's spare renderer racing the
+  trace; the fix is `--disable-features=<chrome-launcher defaults>,SpareRendererForSitePerProcess`, since Chrome honours
+  only the last `--disable-features` (`tests/chrome-flags.ts`).
+- **Linux numbers**, five consecutive Site runs on 758e583: 90 of 90 Lighthouse runs at 100 in all four categories,
+  Agentic Browsing 3 of 3, TBT 0, CLS 0, mobile LCP 752 to 761 ms, desktop 201 to 282 ms. This replaces the earlier
+  "not measured on a Linux runner".
+- **The sitemap's `lastmod` comes from git**, through site data's `lastChanged`: the committer date of the last commit
+  that touches a page's inputs. The build needs full history, and fails on a shallow clone or a missing input.
+- **The 404 board draws no page overlay**, and the status rail (`src/status-line/`) starts in its empty state: an empty
+  slot and three tiles with no reading.
+- **The wordmark's two fill colours** are the owner's: `#56525f` and `#2b2932` (the reference's Footer.html:495;
+  `--wordmark-top` and `--wordmark-bottom` in `tokens.css`).
