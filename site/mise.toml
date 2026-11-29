@@ -79,6 +79,14 @@ depends = ["build"]
 # No sources: the JavaScript check walks all of site/, and the run takes well under a second.
 run = "bun build/checks/run.ts"
 
+[tasks.links]
+description = "Check the built pages' internal links and fragments with lychee, offline (the repository's pinned lychee)"
+depends = ["build"]
+# shortcut: the nav links to /#status-line and /#install before the landing page has those sections; drop the
+# exclude when the pull request that builds them lands.
+run = 'lychee --offline --include-fragments --no-progress --root-dir "{{config_root}}/dist" --index-files index.html --exclude "#(status-line|install)$" "dist/**/*.html"'
+sources = ["dist/**/*.html"]
+
 [tasks.dev]
 description = "Serve the site with Astro's dev server"
 run = ["bun build/brand/copy.ts", "astro dev"]
@@ -110,4 +118,4 @@ outputs = ["public/fonts/**/*", "src/styles/fonts.css"]
 [tasks.check]
 description = "The whole site gate, in order: the fast checks together, then the site checks, browser tests, Lighthouse"
 # One step at a time: the browser tests and Lighthouse each serve dist/ on a fixed port.
-run = [{ tasks = ["typecheck", "lint", "fmt-check", "test"] }, { task = "checks" }, { task = "e2e" }, { task = "lighthouse" }]
+run = [{ tasks = ["typecheck", "lint", "fmt-check", "test"] }, { task = "checks" }, { task = "links" }, { task = "e2e" }, { task = "lighthouse" }]

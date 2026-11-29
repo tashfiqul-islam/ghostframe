@@ -14,6 +14,7 @@ Start with `mise run setup`.
 | `lint`, `fmt-check`      | 1 s                  | the repo's oxlint and oxfmt rules (`fmt` rewrites)              |
 | `test`                   | 3 s                  | the specs                                                       |
 | `build`, then `checks`   | 1 s each             | `dist/`, then facts, internal names, brand bytes, tokens, fonts |
+| `links`                  | 1 s                  | the built pages' internal links and fragments (lychee, offline) |
 | `e2e`, then `lighthouse` | most of 74 s         | browser tests with axe, then the budgets; each serves `dist/`   |
 | `check`                  | all of the above     | the whole gate, in this order; CI runs it                       |
 
