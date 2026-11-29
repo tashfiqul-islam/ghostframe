@@ -53,6 +53,20 @@ test.describe('the menu sheet at 390', () => {
     ).toBeVisible()
   })
 
+  test('sets its bar chip 24 px tall and its title 94 px down, 13 px tall, as the Nav board panel 05 does', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/releases/')
+    await menuButton(page).click()
+    const face = sheet(page)
+      .getByRole('link', { name: words.nav.versionLabel.replace('{version}', version) })
+      .first()
+      .locator('span')
+      .first()
+    expect((await face.boundingBox())?.height).toBe(24)
+    const title = await sheet(page).locator('#menu-sheet-title').boundingBox()
+    expect({ y: title?.y, height: title?.height }).toEqual({ y: 94, height: 13 })
+  })
+
   test('keeps Tab inside, closes on Esc and returns focus to the menu button', async ({ page }) => {
     await page.goto('/')
     await menuButton(page).click()

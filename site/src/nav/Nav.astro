@@ -21,7 +21,7 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
   <div class="start">
     <a class="home" href="/" aria-label={words.nav.home}><img src={lockup} width="124" height="32" alt="" /></a>
     <div class="track" data-nav-track data-rest={rest}>
-      <i class="frame" data-nav-frame aria-hidden="true"></i>
+      <i class="frame" data-nav-frame aria-hidden="true"><i class="corner tl" data-corner></i><i class="corner tr" data-corner></i><i class="corner bl" data-corner></i><i class="corner br" data-corner></i></i>
       {
         links.map(link => (
           <a class="link" href={link.href} aria-label={`${link.n} ${link.label}`} aria-current={link.key === current ? 'page' : undefined} data-nav-link data-key={link.key}>
@@ -51,7 +51,7 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
     <div class="start">
       <a class="home" href="/" aria-label={words.nav.home}><img src={lockup} width="93" height="24" alt="" /></a>
       <div class="track" data-nav-track data-rest={rest}>
-        <i class="frame" data-nav-frame aria-hidden="true"></i>
+        <i class="frame" data-nav-frame aria-hidden="true"><i class="corner tl" data-corner></i><i class="corner tr" data-corner></i><i class="corner bl" data-corner></i><i class="corner br" data-corner></i></i>
         {
           links.map(link => (
             <a class="link" href={link.href} aria-label={`${link.n} ${link.label}`} aria-current={link.key === current ? 'page' : undefined} data-nav-link data-key={link.key}>
@@ -71,6 +71,10 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
     </div>
   </nav>
   <i class="progress-line" data-progress-line aria-hidden="true"></i>
+  <i class="corner tl" data-corner aria-hidden="true"></i><i class="corner tr" data-corner aria-hidden="true"></i><i class="corner bl" data-corner aria-hidden="true"></i><i
+    class="corner br"
+    data-corner
+    aria-hidden="true"></i>
 </div>
 
 <MenuSheet current={current} />
@@ -104,10 +108,6 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
   }
   .home {
     display: flex;
-  }
-  .home img {
-    height: 32px;
-    width: auto;
   }
   .track {
     position: relative;
@@ -159,22 +159,39 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
     outline-offset: -1px;
     pointer-events: none;
   }
-  .frame::before {
+  /* The frame's and the docked bar's corners as the artboards draw them: a square box with two borders, standing out
+     by the outline it caps (1 px) or by its own stroke (2 px). Chrome draws a 1.5 px border as a crisp 1 px. */
+  .corner {
+    position: absolute;
+    width: var(--s);
+    height: var(--s);
+    border: 0 solid var(--gold);
+    pointer-events: none;
+  }
+  .frame .corner {
     --s: var(--corner-nav);
     --w: var(--corner-nav-weight);
-    content: '';
-    position: absolute;
-    inset: -1px;
-    background:
-      linear-gradient(var(--gold) 0 0) left top / var(--s) var(--w),
-      linear-gradient(var(--gold) 0 0) left top / var(--w) var(--s),
-      linear-gradient(var(--gold) 0 0) right top / var(--s) var(--w),
-      linear-gradient(var(--gold) 0 0) right top / var(--w) var(--s),
-      linear-gradient(var(--gold) 0 0) left bottom / var(--s) var(--w),
-      linear-gradient(var(--gold) 0 0) left bottom / var(--w) var(--s),
-      linear-gradient(var(--gold) 0 0) right bottom / var(--s) var(--w),
-      linear-gradient(var(--gold) 0 0) right bottom / var(--w) var(--s);
-    background-repeat: no-repeat;
+    --o: -1px;
+  }
+  .tl {
+    top: var(--o);
+    left: var(--o);
+    border-width: var(--w) 0 0 var(--w);
+  }
+  .tr {
+    top: var(--o);
+    right: var(--o);
+    border-width: var(--w) var(--w) 0 0;
+  }
+  .bl {
+    bottom: var(--o);
+    left: var(--o);
+    border-width: 0 0 var(--w) var(--w);
+  }
+  .br {
+    right: var(--o);
+    bottom: var(--o);
+    border-width: 0 var(--w) var(--w) 0;
   }
   @media (prefers-reduced-motion: no-preference) {
     .frame {
@@ -310,23 +327,10 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
         transform var(--move) var(--ease-out);
     }
   }
-  .docked-bar::before {
+  .docked-bar > .corner {
     --s: var(--corner-dock);
     --w: var(--corner-weight);
-    content: '';
-    position: absolute;
-    inset: calc(-1 * var(--corner-weight));
-    background:
-      linear-gradient(var(--gold) 0 0) left top / var(--s) var(--w),
-      linear-gradient(var(--gold) 0 0) left top / var(--w) var(--s),
-      linear-gradient(var(--gold) 0 0) right top / var(--s) var(--w),
-      linear-gradient(var(--gold) 0 0) right top / var(--w) var(--s),
-      linear-gradient(var(--gold) 0 0) left bottom / var(--s) var(--w),
-      linear-gradient(var(--gold) 0 0) left bottom / var(--w) var(--s),
-      linear-gradient(var(--gold) 0 0) right bottom / var(--s) var(--w),
-      linear-gradient(var(--gold) 0 0) right bottom / var(--w) var(--s);
-    background-repeat: no-repeat;
-    pointer-events: none;
+    --o: calc(-1 * var(--corner-weight));
   }
   .docked {
     width: auto;
@@ -335,9 +339,6 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
   }
   .docked .start {
     gap: var(--space-4);
-  }
-  .docked .home img {
-    height: 24px;
   }
   .docked .end {
     gap: var(--docked-gap);
@@ -400,7 +401,9 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
       align-items: center;
       height: 44px;
     }
+    /* Page-390-a: the lockup 101 x 26, the size the menu sheet's bar draws it too. */
     .home img {
+      width: 101px;
       height: 26px;
     }
     .end {
@@ -411,10 +414,14 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
       height: 44px;
       padding-inline: var(--pad-chip-hit);
     }
+    /* Page-390-a: a 1 px border, not the desktop inset ring, around type on its normal line: 24 px tall. */
     .face {
       gap: var(--gap-chip-phone);
       padding: var(--space-1) var(--pad-chip-phone);
+      border: 1px solid var(--line-2);
+      box-shadow: none;
       font-size: var(--type-label);
+      line-height: normal;
     }
     .face i {
       width: 5px;

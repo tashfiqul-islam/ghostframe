@@ -36,6 +36,30 @@ test.describe('the nav at 1440', () => {
     await expect(nav.getByRole('link', { name: words.nav.install.label, exact: true }).last()).toHaveAttribute('href', words.nav.install.href)
   })
 
+  test('draws the lockup 124 x 32 at x = 80 and starts the link track at x = 260, as Page-1440-a does', async ({ page }) => {
+    await page.goto('/')
+    const nav = topNav(page)
+    expect(await nav.getByRole('link', { name: words.nav.home }).locator('img').boundingBox()).toEqual({ x: 80, y: 24, width: 124, height: 32 })
+    expect((await nav.locator('[data-nav-track]').boundingBox())?.x).toBe(260)
+  })
+
+  test('draws the frame corners as Page-1440-a does: 7 px arms of a 1 px gold stroke, 1 px outside the frame', async ({ page }) => {
+    await page.goto('/releases/')
+    const frame = frameOf(topNav(page))
+    const box = await frame.boundingBox()
+    if (!box) throw new Error('the nav frame has no box')
+    const corners = await frame.locator('[data-corner]').evaluateAll(list =>
+      list.map(corner => {
+        const r = corner.getBoundingClientRect()
+        const style = getComputedStyle(corner)
+        return { x: r.x, y: r.y, width: r.width, height: r.height, stroke: [style.borderTopWidth, style.borderBottomWidth].find(w => w !== '0px') }
+      })
+    )
+    // The frame rests on Releases, 120 x 40: the board's corners are 6 px boxes with 1.5 px borders, drawn 7 px.
+    const at = (x: number, y: number) => ({ x: box.x + x, y: box.y + y, width: 7, height: 7, stroke: '1px' })
+    expect(corners).toEqual([at(-1, -1), at(114, -1), at(-1, 34), at(114, 34)])
+  })
+
   test('marks no link current on the landing page, and shows no frame there', async ({ page }) => {
     await page.goto('/')
     await expect(topNav(page).locator('a[aria-current]')).toHaveCount(0)
@@ -111,5 +135,23 @@ test.describe('the nav at 390', () => {
     await expect(nav.getByRole('button', { name: words.nav.menu.open })).toBeVisible()
     await expect(linkOf(nav, nameOf(words.nav.links[0]!))).toBeHidden()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
+
+  test('draws the lockup 101 x 26 and the version chip as Page-390-a does: 66.6 x 24, a 1 px Border outline', async ({ page }) => {
+    await page.goto('/')
+    const nav = topNav(page)
+    const lockup = await nav.getByRole('link', { name: words.nav.home }).locator('img').boundingBox()
+    expect({ x: lockup?.x, width: lockup?.width, height: lockup?.height }).toEqual({ x: 20, width: 101, height: 26 })
+    const face = nav
+      .getByRole('link', { name: words.nav.versionLabel.replace('{version}', version) })
+      .locator('span')
+      .first()
+    const box = await face.boundingBox()
+    expect({ x: box && Math.round(box.x * 10) / 10, width: box && Math.round(box.width * 10) / 10, height: box?.height }).toEqual({
+      x: 261.4,
+      width: 66.6,
+      height: 24
+    })
+    await expect(face).toHaveCSS('border-top', '1px solid rgb(42, 42, 52)')
   })
 })

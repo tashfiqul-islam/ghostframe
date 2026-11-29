@@ -120,10 +120,6 @@ const { menu } = words.nav
     align-items: center;
     height: 44px;
   }
-  .home img {
-    height: 26px;
-    width: auto;
-  }
   .end {
     display: flex;
     align-items: center;
@@ -142,7 +138,8 @@ const { menu } = words.nav
     padding: var(--space-1) var(--pad-chip-phone);
     border: 1px solid var(--line-2);
     border-radius: var(--radius-chip);
-    font: var(--weight-mono) var(--type-label) / 1 var(--mono);
+    /* The board's normal line: the face is 24 px tall. */
+    font: var(--weight-mono) var(--type-label) var(--mono);
   }
   .face i {
     width: 5px;
@@ -166,6 +163,10 @@ const { menu } = words.nav
     letter-spacing: var(--track-label);
     text-transform: uppercase;
     color: var(--text-2);
+  }
+  /* The board sets the title on the normal line of the text around it, which puts it 94 px down. */
+  .title {
+    line-height: normal;
   }
   .rows {
     margin-top: var(--space-3);

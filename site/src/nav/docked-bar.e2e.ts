@@ -8,9 +8,28 @@ const dockedNav = (page: Page) => page.getByRole('navigation', { name: words.nav
 /** Gives the short landing page room to scroll: 4000 px under the content. */
 const lengthen = (page: Page) => page.locator('main').evaluate(main => (main.style.paddingBottom = '4000px'))
 const scrollTo = (page: Page, y: number) => page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), y)
+/** A docked bar corner in Page-1440-a: a 12 px box with a 2 px border, drawn 14 px. */
+const dockCorner = (x: number, y: number) => ({ x, y, width: 14, height: 14, stroke: '2px' })
 
 test.describe('the docked bar at 1440', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('draws its corners as Page-1440-a does: 14 px arms of a 2 px gold stroke, 2 px outside the bar', async ({ page }) => {
+    await page.goto('/')
+    await lengthen(page)
+    await scrollTo(page, 200)
+    await expect.poll(() => bar(page).boundingBox()).toEqual({ x: 176, y: 12, width: 1088, height: 56 })
+    const corners = await bar(page)
+      .locator(':scope > [data-corner]')
+      .evaluateAll(list =>
+        list.map(corner => {
+          const r = corner.getBoundingClientRect()
+          const style = getComputedStyle(corner)
+          return { x: r.x, y: r.y, width: r.width, height: r.height, stroke: [style.borderTopWidth, style.borderBottomWidth].find(w => w !== '0px') }
+        })
+      )
+    expect(corners).toEqual([dockCorner(174, 10), dockCorner(1252, 10), dockCorner(174, 56), dockCorner(1252, 56)])
+  })
 
   test('is hidden and inert at the top of the page', async ({ page }) => {
     await page.goto('/')
