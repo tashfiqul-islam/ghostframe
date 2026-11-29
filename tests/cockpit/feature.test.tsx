@@ -96,7 +96,7 @@ test('three agents in parallel: one launch row, three roster rows that change in
   rows = await paneText($)
   // The launch settles: `◇` with its agents' count; each agent's last step under it, the failed one `×` and `stopped`.
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}3 agents launched +[━╸╺ ┊]+ +[◇×] +\S+(?: \S+)? ?$/))
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}│  └─ reported · \d+ steps? +[┊ ]*✓ +done ?$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}│  └─ reported +[┊ ]*✓ +done ?$/))
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}├─ ◇ Read switch( · \d+ steps?)? +[━╸╺ ┊]+ +× +\d+s ?$/))
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}│ {2}└─ \S+ +context limit +[┊ ]*× stopped$/))
 

@@ -497,7 +497,24 @@ export function timelineRows(groups: readonly Group[], spanMs: number, width: nu
       if (s === undefined) return
 
       const under = pipe(isLast)
+      // Once it reports, its row has said its steps: `reported`, nothing folded above it.
+      const isReported = s.kind === 'reported'
 
+      if (isReported) {
+        rows.push(
+          gridRow(
+            [under, tee(true)],
+            { t: 'reported', color: TOKEN.dim },
+            '',
+            bar(undefined),
+            statusCell(SUB_GLYPH[s.glyph], { t: clipMiddle(s.result, 7), color: TONE[s.tone] }),
+            width,
+            nowAt
+          )
+        )
+
+        return
+      }
       if (steps > 1) rows.push(gridRow([under, tee(false)], { t: `+${count(steps - 1, 'step')}`, color: TOKEN.dim }, '', bar(undefined), [], width, nowAt))
 
       const lead = [under, tee(true), { t: kindCell(s.kind), color: TOKEN.muted }]

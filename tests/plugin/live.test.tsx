@@ -229,6 +229,6 @@ test('15. turn 7`s agents: nothing invented before a first step; done, `✓ repo
   const rows = await paneRows($)
 
   expect(rows.some(r => /reading its brief/.test(r))).toBe(false)
-  expect(rows.filter(r => /^ {2}[│ ] {2}└─ reported · \d+ steps? +✓ +done *$/.test(r))).toHaveLength(3)
+  expect(rows.filter(r => /^ {2}[│ ] {2}└─ reported +[┊ ]*✓ +done *$/.test(r))).toHaveLength(3)
   expect(rows.some(r => /D:\|\uFE0F/.test(r))).toBe(false)
 })

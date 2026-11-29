@@ -106,3 +106,17 @@ test('8.3: a group the person stopped reads ◼, as the receipt does, never ✓'
 
   expect(row?.slice(-10, -9)).toBe('◼')
 })
+
+test('8.3: an agent that reported says `reported`, nothing folded above it: its row has its step count', () => {
+  const done = agent({
+    isRunning: false,
+    result: '1m 10s',
+    steps: 4,
+    sub: { glyph: 'ok', kind: 'reported', subject: '· 4 steps', result: 'done', tone: 'dim' }
+  })
+  const rows = timelineRows([group({ title: 'Auditing', result: '1 agent', agents: [done] })], 760_000, 72, false).map(text)
+
+  expect(rows[1]).toMatch(/└─ ◇ Impeccable.* · 4 steps/)
+  expect(rows[2]).toMatch(/^ {5}└─ reported +✓ +done $/)
+  expect(rows).toHaveLength(3)
+})
