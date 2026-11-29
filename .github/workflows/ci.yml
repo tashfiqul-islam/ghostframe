@@ -334,11 +334,12 @@ jobs:
           git show FETCH_HEAD:CHANGELOG.md > CHANGELOG.md
 
       # tools/ too: the site's lint extends the repo's rules (site/oxlint.config.ts imports tools/oxlint.config.ts).
+      # lychee: the site's links task checks the built pages' internal links.
       - name: Install the toolchain
         id: setup
         uses: $/.github/actions/setup
         with:
-          tools: bun
+          tools: bun lychee
 
       - name: Install site packages
         id: install
