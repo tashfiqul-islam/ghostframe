@@ -68,3 +68,5 @@ The installer writes this entry, with the path of the script it built:
 
 `padding: 0` lines the ghost up with the footer below it, and `refreshInterval: 10` keeps the reset timers current
 while you are idle.
+
+<!-- Throwaway probe for the PR labeller (never merged). -->
