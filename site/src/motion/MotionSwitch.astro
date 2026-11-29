@@ -28,6 +28,13 @@ import { words } from '../content/words'
     display: inline-flex;
     visibility: hidden;
   }
+  /* The boards' button:hover (Footer, Page-1440-b): the border in --line-3, the text in --text. */
+  @media (hover: hover) and (pointer: fine) {
+    .motion-switch:hover {
+      border-color: var(--line-3);
+      color: var(--text);
+    }
+  }
   /* The boards mark the switch `press`: it scales to 0.97 in 140 ms (HANDOFF section 10, rule 6). */
   .motion-switch:active {
     transform: scale(0.97);
