@@ -3,7 +3,7 @@
 The static site for ghostframe: Astro, plain TypeScript and plain CSS, built to `dist/` with no server code.
 
 Every command is a mise task. [AGENTS.md](AGENTS.md) lists them all with what each proves; this page is the short path
-for a person. Times are warm runs on Windows, from AGENTS.md, unless it says Linux.
+for a person.
 
 ## Set up
 
@@ -13,7 +13,7 @@ Run from the repository root, or from `site/` without the `//site:` prefix:
 mise run //site:setup
 ```
 
-It installs the packages from the lockfile with lifecycle scripts off, as CI does (6 s on the Linux runner).
+It installs the packages from the lockfile with lifecycle scripts off, as CI does.
 
 ## Develop
 
@@ -21,7 +21,7 @@ It installs the packages from the lockfile with lifecycle scripts off, as CI doe
 mise run //site:dev
 ```
 
-Astro's dev server comes up in about 1 s at <http://localhost:4321/>.
+Astro's dev server serves the site at <http://localhost:4321/>.
 
 ## Build and check
 
@@ -30,12 +30,10 @@ mise run //site:build
 mise run //site:check
 ```
 
-| Task    | Time                    | What it does                                                                             |
-| ------- | ----------------------- | ---------------------------------------------------------------------------------------- |
-| `build` | 1 s                     | writes `dist/`: the brand copy, Astro, then `_headers`                                   |
-| `check` | 74 s (4 min 44 s on CI) | the whole gate: type checks, lint, format, specs, site checks, browser tests, Lighthouse |
-
-`check` is what CI runs and what "done" means. A task whose inputs did not change is skipped; run `mise run --force <task>` to rerun it.
+`build` writes `dist/`. `check` is the whole gate and what "done" means; it is what CI runs. [AGENTS.md](AGENTS.md) holds
+the task table with each task's time and what it proves, and [stack.md](../docs/design/website/stack.md#the-ci-job)
+holds the CI job's measured time. A task whose inputs did not change is skipped; run `mise run --force <task>` to rerun
+it.
 
 ## The changelog
 
@@ -64,8 +62,8 @@ It needs the network and the fontTools that mise installs. Commit the files it c
 
 ## Where the design lives
 
-- [docs/design/website/](../docs/design/website/stack.md): the stack, the module map and the test strategy
-  ([stack.md](../docs/design/website/stack.md)), the [glossary](../docs/design/website/GLOSSARY.md), and the research.
+- [stack.md](../docs/design/website/stack.md): the stack, the module map and the test strategy. Beside it in
+  `docs/design/website/`: the [glossary](../docs/design/website/GLOSSARY.md) and the research.
 - The artboards, `docs/design/website/*.dc.html`: the design source. Change them only when the owner asks.
 - [DESIGN.md](DESIGN.md): the design's rules, with tokens named and never valued. Values live in
   `src/styles/tokens.css`. [PRODUCT.md](PRODUCT.md) is the product record.
