@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { planOf } from '../../../tools/ci/map'
+import { JOBS, planOf, runsIn } from '../../../tools/ci/map'
 import { BRAND_FILES, GLYPH_INPUTS, SITE_INPUTS, lastChanged, readBunPin, readGlyphInputs, readSiteData } from './site-data'
 
 const fixture = join(import.meta.dir, 'fixtures', 'repo')
@@ -105,8 +105,15 @@ describe('lastChanged', () => {
 // A folder input stands for any file in it.
 const changed = (input: string): string => (input === 'docs/design/brand' ? `${input}/ghostframe-mascot.svg` : input)
 
-describe('the CI job', () => {
-  test.each([...SITE_INPUTS])('runs the site checks when %s changes', input => {
-    expect(planOf([changed(input)]).decisions.site).toBe(true)
+describe("the website's CI jobs", () => {
+  const website = JOBS.filter(j => j.runs === 'site')
+
+  test('are the build and Lighthouse, both on the site decision', () => {
+    expect(website.map(j => j.name)).toEqual(['Website build', 'Website Lighthouse'])
+  })
+
+  test.each([...SITE_INPUTS])('all run when %s changes', input => {
+    const plan = planOf([changed(input)])
+    expect(website.map(j => runsIn(j, plan))).toEqual([true, true])
   })
 })

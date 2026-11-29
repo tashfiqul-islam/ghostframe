@@ -7,7 +7,7 @@ import { z } from 'astro/zod'
 import { type Facts, readFacts } from '../facts/facts'
 import { type Release, readReleases } from '../release-notes/releases'
 
-/** The repository paths the site reads. The CI job runs the site checks when any of them changes (a spec holds it). */
+/** The repository paths the site reads. The website's CI jobs run when any of them changes (a spec holds it). */
 export const SITE_INPUTS = ['.claude-plugin/plugin.json', 'README.md', 'CHANGELOG.md', 'docs/design/brand', 'statusline/render.ts'] as const
 
 /** The brand files the site serves, by their path in docs/design/brand. build/brand/copy.ts copies them unchanged. */

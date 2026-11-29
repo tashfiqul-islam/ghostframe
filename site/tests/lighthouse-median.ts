@@ -12,6 +12,17 @@ export const reportSchema = z.object({
 })
 export type Report = z.infer<typeof reportSchema>
 
+export const PRESETS = ['mobile', 'desktop'] as const
+export type Preset = (typeof PRESETS)[number]
+
+/** The one preset a Lighthouse run audits, from LIGHTHOUSE_PRESET's value; throws on a missing or unknown one. */
+export function presetOf(value: string | undefined): Preset {
+  const preset = PRESETS.find(p => p === value)
+  if (preset === undefined)
+    throw new Error(`LIGHTHOUSE_PRESET is ${value === undefined ? 'not set' : `"${value}"`}: set it to mobile or desktop, or run mise run lighthouse for both`)
+  return preset
+}
+
 const requests = z.object({ items: z.array(z.object({ resourceType: z.string().optional(), transferSize: z.number() })) })
 const NOT_COUNTED = new Set(['notApplicable', 'informative', 'manual'])
 

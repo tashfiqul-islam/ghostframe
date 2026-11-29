@@ -1,5 +1,7 @@
 // The Lighthouse budget: 100 in Performance, Accessibility, Best Practices and SEO, and every counted Agentic Browsing
 // audit passing, mobile and desktop, on every page.
+// One run of this file audits one preset, the one LIGHTHOUSE_PRESET names (mobile or desktop): CI runs each in its own
+// job, and `mise run lighthouse` runs mobile, then desktop. A missing or unknown preset fails before any audit.
 // Each page and preset runs three times, one after another, and every assertion reads the median run, as Lighthouse's CI
 // guidance recommends (its own computeMedianRun picks it). A run that errors fails the test: no retry, no replacement.
 // Run against the built site served with real status codes: `bun test ./tests/lighthouse.spec.ts` after a build.
@@ -14,18 +16,21 @@ import {
   categoryScores,
   markdownTable,
   medianIndex,
+  presetOf,
   reportSchema,
   sameEntries,
   scriptBytes,
   shortfalls,
   summarise,
+  type Preset,
   type Report,
   type Row
 } from './lighthouse-median'
 
 const site = join(import.meta.dir, '..')
 const port = 4410
-// The Chrome to audit with: CI sets it, and the lighthouse task in site/mise.toml sets Windows' install path.
+const preset = presetOf(Bun.env['LIGHTHOUSE_PRESET'])
+// The Chrome to audit with: CI sets it, and site/mise.toml sets Windows' install path.
 const chrome = Bun.env['CHROME_PATH']
 if (!chrome) throw new Error('CHROME_PATH is not set: run mise run lighthouse, or set it to a Chrome binary')
 const pages = builtPages(join(site, 'dist'))
@@ -58,7 +63,7 @@ async function serverUp(left: number): Promise<void> {
 // The lockfile's Lighthouse, called as the checker specs call their binaries: nothing is fetched outside the lockfile.
 const lighthouseBin = join(site, 'node_modules', '.bin', process.platform === 'win32' ? 'lighthouse.exe' : 'lighthouse')
 
-function lighthouse(path: string, preset: 'mobile' | 'desktop'): Report {
+function lighthouse(path: string, preset: Preset): Report {
   const dir = mkdtempSync(join(tmpdir(), 'lh-'))
   const out = join(dir, 'report.json')
   const args = [
@@ -97,7 +102,7 @@ const LCP_BUDGET_MS = 1800
 const counted = (run: Report): Record<string, string> => Object.fromEntries(Object.entries(agentic(run)).filter(([, r]) => r === 'pass' || r === 'fail'))
 
 /** Whether one run meets every budget below; the report shows it for all three runs, the tests assert it on the median. */
-function passes(run: Report, path: string, preset: 'mobile' | 'desktop'): boolean {
+function passes(run: Report, path: string, preset: Preset): boolean {
   const clean = Object.values(shortfalls(run)).every(ids => ids.length === 0) && Object.values(categoryScores(run)).every(s => s === 1)
   const agenticOk = sameEntries(counted(run), Object.fromEntries(AGENTIC_COUNTED.map(id => [id, 'pass'])))
   const lcp = run.audits['largest-contentful-paint']?.numericValue
@@ -119,7 +124,7 @@ interface Runs {
 // A crashed page and preset is stored as its error and rethrown, so it is never run a second time: no retry.
 const results = new Map<string, Runs | Error>()
 /** Three Lighthouse runs per page and preset, one after another, shared by that page's budget tests. */
-function runs(path: string, preset: 'mobile' | 'desktop'): Runs {
+function runs(path: string, preset: Preset): Runs {
   const key = `${preset} ${path}`
   if (!results.has(key)) {
     try {
@@ -134,7 +139,7 @@ function runs(path: string, preset: 'mobile' | 'desktop'): Runs {
   return stored
 }
 /** The median run of a page and preset: what every assertion reads. */
-const report = (path: string, preset: 'mobile' | 'desktop'): Report => {
+const report = (path: string, preset: Preset): Report => {
   const { all, median } = runs(path, preset)
   return all[median]!
 }
@@ -142,22 +147,16 @@ const report = (path: string, preset: 'mobile' | 'desktop'): Report => {
 // The record of all three runs: stdout, a gitignored file, and CI's job summary when there is one.
 afterAll(() => {
   server.kill()
-  const tables = (['mobile', 'desktop'] as const).flatMap(preset => {
-    const done = pages.filter(path => !(results.get(`${preset} ${path}`) instanceof Error) && results.has(`${preset} ${path}`))
-    if (done.length === 0) return []
-    return [
-      markdownTable(
-        preset,
-        done.map(path => {
-          const { all, median } = results.get(`${preset} ${path}`) as Runs
-          const rows: Row[] = all.map((run, i) => ({ summary: summarise(run, html(path)), median: i === median, passed: passes(run, path, preset) }))
-          return { path, rows }
-        })
-      )
-    ]
-  })
-  if (tables.length === 0) return
-  const markdown = tables.join('\n')
+  const done = pages.filter(path => !(results.get(`${preset} ${path}`) instanceof Error) && results.has(`${preset} ${path}`))
+  if (done.length === 0) return
+  const markdown = markdownTable(
+    preset,
+    done.map(path => {
+      const { all, median } = results.get(`${preset} ${path}`) as Runs
+      const rows: Row[] = all.map((run, i) => ({ summary: summarise(run, html(path)), median: i === median, passed: passes(run, path, preset) }))
+      return { path, rows }
+    })
+  )
   console.log(`\n${markdown}`)
   const dir = join(site, 'test-results-lighthouse')
   mkdirSync(dir, { recursive: true })
@@ -166,7 +165,7 @@ afterAll(() => {
   if (summary) appendFileSync(summary, `${markdown}\n`)
 })
 
-describe.each(['mobile', 'desktop'] as const)('Lighthouse, %s', preset => {
+describe(`Lighthouse, ${preset}`, () => {
   test.each(pages)(
     '%s scores exactly 1 in each of the four categories, with no scored audit below 1 or unscored',
     path => {
@@ -201,11 +200,14 @@ describe.each(['mobile', 'desktop'] as const)('Lighthouse, %s', preset => {
   )
 })
 
-// The mid-range phone of the budget is Lighthouse's mobile run: simulated slow 4G and a 4x slower CPU.
-test.each(pages)(
-  '%s paints its largest content within 1.8 s on the throttled phone run',
-  path => {
-    expect(report(path, 'mobile').audits['largest-contentful-paint']?.numericValue).toBeLessThan(LCP_BUDGET_MS)
-  },
-  TEST_TIMEOUT_MS
-)
+// The mid-range phone of the budget is Lighthouse's mobile run: simulated slow 4G and a 4x slower CPU. It runs with the
+// mobile preset, as its median run is the mobile one.
+if (preset === 'mobile') {
+  test.each(pages)(
+    '%s paints its largest content within 1.8 s on the throttled phone run',
+    path => {
+      expect(report(path, 'mobile').audits['largest-contentful-paint']?.numericValue).toBeLessThan(LCP_BUDGET_MS)
+    },
+    TEST_TIMEOUT_MS
+  )
+}

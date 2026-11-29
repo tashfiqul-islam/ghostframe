@@ -5,6 +5,9 @@
 [env]
 # The packages' own binaries (astro, tsc, tsrs, oxlint, oxfmt, playwright), found the way `bun run` finds them.
 _.path = ["{{config_root}}/node_modules/.bin"]
+# The Chrome Lighthouse audits with (the lighthouse tasks): the caller's CHROME_PATH (CI sets it), else Windows' install
+# path; elsewhere unset, so the spec stops and says to set it. Playwright finds Chrome itself (channel: chrome).
+CHROME_PATH = "{% if get_env(name='CHROME_PATH', default='') != '' %}{{ get_env(name='CHROME_PATH') }}{% elif os() == 'windows' %}C:/Program Files/Google/Chrome/Application/chrome.exe{% endif %}"
 
 [tasks.setup]
 description = "Install the site's packages from the lockfile, lifecycle scripts off (as CI does)"
@@ -98,12 +101,23 @@ run = "playwright test"
 sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts", "package.json", "bun.lock"]
 
 [tasks.lighthouse]
-description = "Run Lighthouse on every built page, mobile and desktop, against the budgets"
+description = "Run Lighthouse on every built page against the budgets, mobile then desktop"
 depends = ["build"]
+# One preset at a time: each serves dist/ on the same port. CI runs each preset in its own job, on the build it uploads.
+run = [{ task = "lighthouse-mobile" }, { task = "lighthouse-desktop" }]
+
+# The Lighthouse spec audits the one preset LIGHTHOUSE_PRESET names. Neither task builds: they audit the dist/ there is
+# (CI's Lighthouse jobs download it), and the spec stops when there is none.
+[tasks.lighthouse-mobile]
+description = "Run Lighthouse on every built page with the mobile preset (the LCP budget too), against the budgets"
 run = "bun test ./tests/lighthouse.spec.ts"
-# The Chrome Lighthouse audits with: the caller's CHROME_PATH (CI sets it), else Windows' install path; elsewhere unset,
-# so the spec stops and says to set it.
-env = { CHROME_PATH = "{% if get_env(name='CHROME_PATH', default='') != '' %}{{ get_env(name='CHROME_PATH') }}{% elif os() == 'windows' %}C:/Program Files/Google/Chrome/Application/chrome.exe{% endif %}" }
+env = { LIGHTHOUSE_PRESET = "mobile" }
+sources = ["dist/**/*", "tests/**/*", "package.json", "bun.lock"]
+
+[tasks.lighthouse-desktop]
+description = "Run Lighthouse on every built page with the desktop preset, against the budgets"
+run = "bun test ./tests/lighthouse.spec.ts"
+env = { LIGHTHOUSE_PRESET = "desktop" }
 sources = ["dist/**/*", "tests/**/*", "package.json", "bun.lock"]
 
 [tasks.shots]

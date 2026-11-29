@@ -251,6 +251,8 @@ export type Job = {
   workflow: string
   job: string
   name: string
+  /** A matrix job's labels, one check each (`Test suite · Ubuntu`); ci.ts --check holds them to the workflow's matrix. */
+  matrix?: readonly string[]
   runs: Decision | 'always' | 'never'
   why: string
   reports?: true
@@ -268,6 +270,8 @@ const README_CHECKS = [
   'bun tools/scripts/readme-art.ts --self-test',
   'bun tools/scripts/readme-art.ts --check'
 ].join(' && ')
+
+const SITE_INSTALL: Step = { id: 'install', name: 'Install site packages', run: 'bun install --cwd site --frozen-lockfile --ignore-scripts' }
 
 const GATE_STEPS: readonly Step[] = [
   { id: 'lint-js', name: 'Forbid tracked JavaScript', run: 'mise run lint-js' },
@@ -340,6 +344,7 @@ export const JOBS: readonly Job[] = [
     workflow: 'ci.yml',
     job: 'tests',
     name: 'Test suite',
+    matrix: ['Ubuntu', 'Windows', 'macOS'],
     runs: 'tests',
     why: DECISIONS.tests.guards,
     steps: [
@@ -348,16 +353,34 @@ export const JOBS: readonly Job[] = [
       { id: 'runtimes', name: 'Test the Node status line', run: 'bun tools/dist/runtimes.ts --self-test && bun tools/dist/runtimes.ts' }
     ]
   },
+  // The site's own gate, `mise -C site run check` (site/mise.toml), split over two jobs so each fits its budget: its
+  // tasks, called as a person at the repo root calls them. site/build/checks/tasks.spec.ts holds the two together.
   {
     workflow: 'ci.yml',
     job: 'site',
-    name: 'Site',
+    name: 'Website build',
     runs: 'site',
-    why: DECISIONS.site.guards,
+    why: `${DECISIONS.site.guards}: its code checks, one build, the built site's checks and the browser tests`,
     steps: [
-      { id: 'install', name: 'Install site packages', run: 'bun install --cwd site --frozen-lockfile --ignore-scripts' },
-      // The site's own gate (site/mise.toml), called as a person at the repo root calls it.
-      { id: 'check', name: 'Check the site', run: 'mise -C site run check' }
+      SITE_INSTALL,
+      { id: 'code', name: 'Check the site code', run: 'mise -C site run typecheck ::: lint ::: fmt-check ::: test' },
+      { id: 'build', name: 'Build the site', run: 'mise -C site run build' },
+      { id: 'built', name: 'Check the built site', run: 'mise -C site run checks ::: links' },
+      { id: 'e2e', name: 'Run the browser tests', run: 'mise -C site run e2e' }
+    ]
+  },
+  {
+    workflow: 'ci.yml',
+    job: 'site-lighthouse',
+    name: 'Website Lighthouse',
+    matrix: ['Mobile', 'Desktop'],
+    runs: 'site',
+    why: `${DECISIONS.site.guards}: the Lighthouse budgets on the build job's site, one preset per job`,
+    // CI runs the step of its matrix preset; here, both.
+    steps: [
+      SITE_INSTALL,
+      { id: 'mobile', name: 'Run Lighthouse on mobile', run: 'mise -C site run lighthouse-mobile' },
+      { id: 'desktop', name: 'Run Lighthouse on desktop', run: 'mise -C site run lighthouse-desktop' }
     ]
   },
   {
@@ -404,7 +427,14 @@ export const JOBS: readonly Job[] = [
   { workflow: 'benchmarks.yml', job: 'changes', name: 'Change detection', runs: 'never', why: "main's pushes and the nightly run: sorts a push's files" },
   { workflow: 'benchmarks.yml', job: 'bench', name: 'Live benchmarks', runs: 'never', why: "main's pushes on a measured path, and nightly" },
   { workflow: 'benchmarks.yml', job: 'drift', name: 'Budget drift', runs: 'never', why: 'main held to the budgets, on pushes on a measured path and nightly' },
-  { workflow: 'canary.yml', job: 'canary', name: 'Engine canary', runs: 'never', why: 'weekly, against the latest engine' },
+  {
+    workflow: 'canary.yml',
+    job: 'canary',
+    name: 'Engine canary',
+    matrix: ['Ubuntu', 'Windows', 'macOS'],
+    runs: 'never',
+    why: 'weekly, against the latest engine'
+  },
   { workflow: 'release.yml', job: 'release-please', name: 'Release', runs: 'never', why: 'pushes to main' },
   { workflow: 'release.yml', job: 'dist', name: 'Dist', runs: 'never', why: 'after a release, or a dry run dispatched from main' },
   { workflow: 'scorecard.yml', job: 'analysis', name: 'Scorecard analysis', runs: 'never', why: 'weekly and on pushes to main' },
