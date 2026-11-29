@@ -1,3 +1,5 @@
+import { mock } from 'claude-code/testing'
+
 import type { On } from './engine'
 
 /** A wait that never comes due: it stays pending until its dispatch aborts. */
@@ -18,4 +20,18 @@ export function holdTimers(on: On): void {
   holding.add(on)
   on('clock.after', (_$, _e, next) => never(next.signal))
   on('clock.every', (_$, _e, next) => never(next.signal))
+}
+
+/**
+ * The idle pane's rewind check at its shortest interval, 50 ms, not 1.5 s (GHOSTFRAME_REWIND_CHECK_MS, read once at
+ * session start). The plugin runs in its own realm, so no test moves its `Date.now`: `pastRewindInterval` waits it out.
+ * @param on the test's `on`
+ */
+export const quickRewindChecks = (on: On): void => mock.env(on, { GHOSTFRAME_REWIND_CHECK_MS: '50' })
+
+/** Waits out the shortest rewind interval (`quickRewindChecks`), so the next idle draw checks again. */
+export async function pastRewindInterval(): Promise<void> {
+  const until = Date.now() + 60
+
+  while (Date.now() < until) await Promise.resolve()
 }

@@ -36,16 +36,21 @@ test('from tool.call to the pane: the main loop`s calls are the turn`s [ STEPS ]
   await fresh.unmount()
 })
 
-test('the rewind check runs at most every 1.5 s, or as often as GHOSTFRAME_REWIND_CHECK_MS says', () => {
+test('the rewind check runs at most every 1.5 s, or as often as GHOSTFRAME_REWIND_CHECK_MS says, never under 50 ms', () => {
   expect(isRewindCheckDue(10_000, Number.NEGATIVE_INFINITY, 1_500)).toBe(true)
   expect(isRewindCheckDue(11_499, 10_000, 1_500)).toBe(false)
   expect(isRewindCheckDue(11_500, 10_000, 1_500)).toBe(true)
-  expect(isRewindCheckDue(10_000, 10_000, 0)).toBe(true)
+  expect(isRewindCheckDue(10_049, 10_000, 50)).toBe(false)
+  // Unset or empty: 1.5 s.
   expect(rewindIntervalOf(undefined)).toBe(1_500)
   expect(rewindIntervalOf('')).toBe(1_500)
-  expect(rewindIntervalOf('0')).toBe(0)
-  expect(rewindIntervalOf('250')).toBe(250)
-  expect([rewindIntervalOf('-1'), rewindIntervalOf('1.5'), rewindIntervalOf('soon')]).toEqual([1_500, 1_500, 1_500])
+  // Under 50 ms: raised to 50, so no draw ever checks on every frame.
+  expect([rewindIntervalOf('0'), rewindIntervalOf('1'), rewindIntervalOf('49')]).toEqual([50, 50, 50])
+  // 50 ms or more: as set.
+  expect([rewindIntervalOf('50'), rewindIntervalOf('250'), rewindIntervalOf('60000')]).toEqual([50, 250, 60_000])
+  // Not a whole number of milliseconds: 1.5 s.
+  const invalid = ['-1', '1.5', 'soon', ' 50', '50ms'].map(rewindIntervalOf)
+  expect(invalid).toEqual([1_500, 1_500, 1_500, 1_500, 1_500])
 })
 
 test('an idle prompt-hint draw asks the engine for neither the clock nor the environment', { options: { cockpit: true } }, async ($, on) => {

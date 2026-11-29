@@ -34,6 +34,15 @@ type-aware lint run locally only; CI runs the syntax lint and type-checks the de
 has the layout and the helpers. The engine fills the manifest's option defaults into every test, so Cockpit is on in a
 test unless it passes `OFF` (`{ options: { cockpit: false } }`) from `tests/support/cockpit.ts`.
 
+### A test knob: `GHOSTFRAME_REWIND_CHECK_MS`
+
+The idle pane looks for a rewind at most every 1.5 s of wall clock (`noteRewind`, `hooks/cockpit/log.ts`). The plugin
+runs in its own realm, so no test can move its `Date.now` or replace a module's value, and a test of a rewind would wait
+1.5 s for each check. `GHOSTFRAME_REWIND_CHECK_MS`, read once at session start, sets that interval for tests: a whole
+number of milliseconds, raised to 50 at least, so no draw ever checks on every frame; unset, empty or anything else, it
+is 1,500. A test sets it to `50` with `quickRewindChecks(on)` and waits it out with `pastRewindInterval()`
+(`tests/support/clock.ts`). It is for tests only: the user docs do not name it.
+
 ## Property tests
 
 `tools/properties/` holds property-based tests ([fast-check](https://fast-check.dev/), pinned in `tools/package.json`)

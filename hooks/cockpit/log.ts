@@ -798,9 +798,11 @@ async function changeReceipts($: EngineInterface, fn: (list: Receipt[]) => Recei
 const rewound = new Set<number>()
 let rewindCheckedAt = Number.NEGATIVE_INFINITY
 const REWIND_CHECK_MS = 1_500
-// GHOSTFRAME_REWIND_CHECK_MS, read once at session start, sets the interval: a test sets 0, so it need not wait out the
-// wall clock (the plugin runs in its own realm, where no test can move `Date.now`). Unset, it is REWIND_CHECK_MS.
+// GHOSTFRAME_REWIND_CHECK_MS, read once at session start, sets the interval: a test sets 50, so it waits 50 ms of wall
+// clock, not 1.5 s (the plugin runs in its own realm, where no test can move `Date.now`). Unset, it is REWIND_CHECK_MS.
 let rewindCheckMs = REWIND_CHECK_MS
+// The shortest interval the variable may set: each check reads the conversation for up to 5 turns, never every draw.
+const REWIND_CHECK_MIN_MS = 50
 const REWIND_DEPTH = 5
 
 /**
@@ -813,12 +815,12 @@ const REWIND_DEPTH = 5
 export const isRewindCheckDue = (now: number, last: number, every: number): boolean => now - last >= every
 
 /**
- * The rewind check's interval from a GHOSTFRAME_REWIND_CHECK_MS value: a whole number of ms, 0 or more.
+ * The rewind check's interval from a GHOSTFRAME_REWIND_CHECK_MS value: a whole number of ms, never under 50.
  * @param value the variable's value; undefined or empty when it is unset
- * @returns the interval, REWIND_CHECK_MS for anything else
+ * @returns the interval: the value raised to 50 ms at least; REWIND_CHECK_MS when unset, empty or not a whole number
  */
 export function rewindIntervalOf(value: string | undefined): number {
-  return value !== undefined && /^\d+$/.test(value) ? Number(value) : REWIND_CHECK_MS
+  return value !== undefined && /^\d+$/.test(value) ? Math.max(REWIND_CHECK_MIN_MS, Number(value)) : REWIND_CHECK_MS
 }
 
 /**

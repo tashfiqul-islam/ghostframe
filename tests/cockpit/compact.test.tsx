@@ -1,10 +1,10 @@
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 
 import { ON, PANE, T0 } from '../support/cockpit'
 import type { Engine, On } from '../support/engine'
 import { aTurn } from '../support/history'
 import { liveEngine, liveTurn, MANUAL } from '../support/live'
-import { holdTimers } from '../support/clock'
+import { holdTimers, pastRewindInterval, quickRewindChecks } from '../support/clock'
 
 // A compaction takes the rows before its summary out of the conversation: `$.session.messages({ after })` finds none
 // of them, as it finds none after a rewind. The pane must tell the two apart, and keep the session it has drawn.
@@ -26,12 +26,12 @@ async function paneRows($: Engine): Promise<string[]> {
   return texts
 }
 
-/** The pane's rewind check on every draw (GHOSTFRAME_REWIND_CHECK_MS=0), not at most every 1.5 s of wall clock. */
-const checkEveryDraw = (on: On): void => mock.env(on, { GHOSTFRAME_REWIND_CHECK_MS: '0' })
-
-/** Draws the pane `checks` times, each running the rewind check (`checkEveryDraw`). */
+/** Draws the pane `checks` times, each past the rewind check's interval (`quickRewindChecks`), so each runs it. */
 async function pastRewindChecks($: Engine, checks: number): Promise<void> {
-  for (let k = 0; k < checks; k++) await paneRows($)
+  for (let k = 0; k < checks; k++) {
+    await pastRewindInterval()
+    await paneRows($)
+  }
 }
 
 /** The engine's store, held in a map the test can read. */
@@ -56,7 +56,7 @@ async function compactedSession(
   store = new Map<string, unknown>()
 ): Promise<{ clock: { now: number }; gone: Set<string>; before: string[] }> {
   const gone = new Set<string>()
-  checkEveryDraw(on)
+  quickRewindChecks(on)
   storeIn(on, store)
   on('session.id', () => ({ value: 'compacted' }))
   const clock = { now: T0 }
@@ -129,7 +129,7 @@ test('/resume after a compaction: the kept turns stay, though none of their rows
     isCompacted: true as const
   })
   store.set('history:resumed', { savedAt: T0, turns: [1, 2, 3].map(n => ({ ...aTurn(n, T0 + n * 100_000), receipts: [receipt(n)] })) })
-  checkEveryDraw(on)
+  quickRewindChecks(on)
   on('clock.now', () => ({ value: T0 + 999_000 }))
   holdTimers(on)
   on('ui.open', () => ({ value: { isPlaced: true } }))

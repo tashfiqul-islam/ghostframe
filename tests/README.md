@@ -29,9 +29,6 @@ there only when a second test file needs it. A test drives the engine as it does
 `$.ui.mount`, raise events (`$.turn.start`, `$.tool.call`, …), and answer the engine's calls with `on(...)`.
 Every answer must be plain data the engine can copy (never a function). A test whose timers must not fire answers
 `$.clock.after` and `$.clock.every` with `holdTimers(on)` (`support/clock`); one that moves time uses `mock.clock`.
-The plugin runs in its own realm, so no test can move its `Date.now` or replace a module's value: the idle pane's
-rewind check, at most every 1.5 s of wall clock, runs on every draw in a test that sets `GHOSTFRAME_REWIND_CHECK_MS`
-to `0` (`mock.env`), read once at session start. Never wait out a wall clock in a test.
 Cockpit is on by default (the manifest's `cockpit` option), so a test of the transcript without Cockpit passes `{ options: { cockpit: false } }` (`OFF` in `support/cockpit`); a Cockpit test may pass `ON` to say so.
 
 A test that touches `$` loads the whole plugin first, about a quarter of a second, and much more on a busy CI runner.
