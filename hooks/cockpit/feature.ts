@@ -11,6 +11,7 @@ import { logAgentEnd, logAgentStart, logSessionStart, readRewindInterval } from 
 import { flushStore } from './history/store'
 import { PANE, STEPS, markStarted, setDockedFlag } from './mode'
 import { registerBand } from './band'
+import { registerBackgroundHint } from './hint'
 import { logSeatError, markStartSeated, registerPane, seatAtStart } from './pane'
 import type { On } from './pane'
 import { envSwitchOf, isOn, noticeSink, setEnvSwitch, setOptionOn } from './switch'
@@ -119,6 +120,7 @@ export function registerCockpit(on: On, options: PluginOptions): void {
 
   registerPane(on)
   registerBand(on)
+  registerBackgroundHint(on)
   registerAgents(on)
 
   // The session's end (an exit, /clear, a resume): the turns' store write a quiet moment would have made lands first,

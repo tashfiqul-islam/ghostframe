@@ -22,6 +22,7 @@ const PAUSE = /rate.?limit|overloaded|retry|retrying/i
  * @param columns the left region's columns
  * @param isFallback whether no pane is docked (the branches show)
  * @param message the engine's spinner message, when it names a pause
+ * @param hintOf the key a running call can go to the background with, when the engine offered it (its pill, 7.11)
  * @returns the rows, top to bottom
  */
 export function liveArea(
@@ -32,7 +33,8 @@ export function liveArea(
   frame: number,
   columns: number,
   isFallback: boolean,
-  message?: string | null
+  message?: string | null,
+  hintOf: (id: string) => string | undefined = () => undefined
 ): Part[][] {
   const width = textCells(columns, !isFallback)
   // One clock (13.9): the typed turn's own start, the time its one receipt will show.
@@ -53,9 +55,20 @@ export function liveArea(
   const said = log.said.length > 0 ? log.said.replace(/[.!?…:]+$/, '') : steps === 0 ? 'Thinking' : 'Working'
   const rows = liveRows({ elapsedMs: elapsed, frame, sentence: said, agents: running, steps }, width)
 
-  if (!isFallback) return rows
+  // A running step the engine lets go to the background says so on its row, the engine's pill drawing nothing (7.11).
+  const stateOf = (id: string): string => {
+    const key = hintOf(id)
 
-  const doing = log.steps.filter(s => s.isRunning && s.kind !== 'agent').map(s => ({ kind: s.kind, subject: s.subject, state: 'running' }))
+    return key === undefined ? 'running' : `running · ${key}`
+  }
+
+  if (!isFallback) {
+    const hinted = log.steps.filter(s => s.isRunning && s.kind !== 'agent' && hintOf(s.id) !== undefined)
+
+    return [...rows, ...hinted.map((s, i) => branchRow(s.kind, s.subject, stateOf(s.id), i === hinted.length - 1, width))]
+  }
+
+  const doing = log.steps.filter(s => s.isRunning && s.kind !== 'agent').map(s => ({ kind: s.kind, subject: s.subject, state: stateOf(s.id) }))
   const done = todo.filter(t => t.state === 'completed').length
   const current = todo.find(t => t.state === 'in_progress')
   const branches = [...doing, ...(current === undefined ? [] : [{ kind: 'todo', subject: current.text, state: `${done} of ${todo.length}` }])]
