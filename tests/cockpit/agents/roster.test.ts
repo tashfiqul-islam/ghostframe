@@ -43,10 +43,11 @@ test('agents still running when the turn ends: background ones run on; interrupt
   ])
 })
 
-test('a turn the person typed starts a new roster; background agents still running stay', () => {
+test('a turn the person typed starts a new roster; every agent still running stays, though its spawn said foreground (8.9)', () => {
+  // An agent still running when the next typed turn starts runs in the background: the engine ran it there on its own.
   let roster = [start('done'), start('bg'), start('fg', false)].reduce<RosterAgent[]>((r, s) => addAgent(r, s), [])
   roster = endAgent(roster, { id: 'done', status: 'completed', text: 'ok', at: T })
-  expect(startTurnAgents(roster).map(a => a.id)).toEqual(['bg'])
+  expect(startTurnAgents(roster).map(a => a.id)).toEqual(['bg', 'fg'])
 })
 
 test('the engine`s list settles a run whose report never came: killed or gone is `stopped`; one it still runs stays', () => {
