@@ -2,9 +2,9 @@
 # description, by group, one colour family per group. A pull request carries at most four: its type, its scope, its
 # size and, only when one applies, a risk label (both risk labels in the one case where both apply). LABELS syncs the
 # repo's labels to this file on each push to main that changes it: it creates and updates them, deletes a label of a
-# managed or retired group (by its prefix) that is no longer here, and labels every open pull request again. Labels in
-# no group (GitHub's defaults, the hand-set needs-spec, ready, agent-feedback and perf-accepted, the bots' dependencies
-# and autorelease: *) are never touched.
+# managed or retired group (by its prefix) that is no longer here, and labels every open pull request again. The bot
+# labels below are synced but never deleted or applied. Labels in no group (GitHub's defaults, the hand-set
+# needs-spec, ready, agent-feedback and perf-accepted, Dependabot's dependencies) are never touched.
 #
 # `ci.ts --check` holds the type and scope labels to the commitlint config's lists: add one there and here together.
 
@@ -61,6 +61,13 @@ groups:
       - { name: 'breaking', color: 'b60205', description: 'A breaking change: "!" in the title' }
       - { name: 'needs: maintainer', color: 'e99695', description: 'Touches releases, workflows, rulesets, agent settings or security code, or is one-way' }
 
+# Labels a bot owns: release-please's, which it sets on its release pull request. The sync creates them and keeps
+# their name, colour and description, but never deletes them; the labeller never adds or removes them.
+bot:
+  labels:
+    - { name: 'autorelease: pending', color: 'ededed', description: 'Release PR opened by release-please; merging it cuts the release' }
+    - { name: 'autorelease: tagged', color: 'c2e0c6', description: 'Release PR merged; release-please has tagged the release' }
+
 # Groups that are gone: the sync deletes their labels from the repo and the labeller takes them off pull requests.
 # The areas a change touches are CI's own (tools/ci/map.ts), and the PR comment already says what changed.
 retired:
@@ -104,9 +111,11 @@ maintainer:
     - '**/AGENTS.md'
     - 'CLAUDE.md'
     - '**/CLAUDE.md'
-    # Security-sensitive code: the path guards, shell quoting and the secret detector (SECURITY.md, T2, T3, T4, T7).
+    # Security-sensitive code: the path guards, the terminal's escape stripping, shell quoting and the secret detector
+    # (SECURITY.md, T1, T2, T3, T4, T7).
     - 'hooks/shared/url.ts'
-    - 'hooks/cockpit/work.ts'
+    - 'hooks/cockpit/guard.ts'
     - 'statusline/io.ts'
+    - 'statusline/ansi.ts'
     - 'hooks/statusline/settings.ts'
     - 'hooks/transcript/rows/secret.ts'
