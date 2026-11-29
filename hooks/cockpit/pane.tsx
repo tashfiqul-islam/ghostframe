@@ -1,3 +1,4 @@
+// Throwaway probe for the PR labeller (never merged).
 // The Cockpit pane (spec C.1, E.37; corrections A, B and K): its seat at the width rule, `/cockpit`, and its drawing.
 import { isFailedMark } from './steps/log'
 import type { EngineInterface, Register, UiOpenResult } from 'claude-code'
