@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { framed, hintRow, rulerRows, tabRows, timelineRows } from '../../../hooks/cockpit/rows/pane'
 import type { Group } from '../../../hooks/cockpit/rows/pane'
-import { agentHead, changeBar, countsOf, diffView, filesView, interruptedRow, inspectorRows, pinnedHead } from '../../../hooks/cockpit/rows/views'
+import { agentHead, agentsView, changeBar, countsOf, diffView, filesView, interruptedRow, inspectorRows, pinnedHead } from '../../../hooks/cockpit/rows/views'
 import { TOKEN } from '../../../hooks/shared/look/palette'
 import { widthOf } from '../../../hooks/shared/look/width'
 import type { Part } from '../../../hooks/shared/parts'
@@ -238,4 +238,21 @@ test('2. no timeline row is wider than the pane, and a result is cut to 14 cells
     const result = row.slice(51).trim()
     expect(widthOf(result)).toBeLessThanOrEqual(14)
   }
+})
+
+test('8.9: one agent is `launched at HH:MM:SS`, never `launched together`; two or more are together', () => {
+  const agent = (name: string) => ({ name, isFailed: false, open: 0, steps: 3, ms: 40_000 })
+  const head = (n: number) =>
+    agentsView(
+      Array.from({ length: n }, (_, k) => agent(`Agent ${k + 1}`)),
+      '10:25:20',
+      72
+    )
+      .slice(0, 5)
+      .map(r => r.map(p => p.t).join(''))
+      .join('\n')
+
+  expect(head(1)).toMatch(/launched at 10:25:20/)
+  expect(head(1)).not.toMatch(/together/)
+  expect(head(3)).toMatch(/launched together at 10:25:20/)
 })

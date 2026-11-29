@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { isCheckCommand, negativeAnswer } from '../../../hooks/cockpit/steps/failures'
-import { endLaunched, endTurn, failureCounts, newLog, newTurn, receiptOf, settleStep, startStep } from '../../../hooks/cockpit/steps/log'
+import { endLaunched, endTurn, failureCounts, newLog, newTurn, noteSaid, receiptOf, settleStep, startStep } from '../../../hooks/cockpit/steps/log'
 import { receiptRow } from '../../../hooks/cockpit/rows/left'
 import { receiptCounts } from '../../../hooks/cockpit/rows/receipt'
 import { TOKEN } from '../../../hooks/shared/look/palette'
@@ -275,4 +275,21 @@ test('8.2: the head card`s subtitle names the first failed step, never the `n fa
   expect(log.last?.state).toBe('done')
   expect(log.last?.story).not.toMatch(/failed step/)
   expect(log.last?.story).toBe(`${first?.kind} ${first?.subject} failed`)
+})
+
+test('8.2: the head card`s subtitle is the reply`s first sentence, never the `n steps` or `n fixed` its stats row counts', () => {
+  const said = (log: StepLog) => noteSaid(log, 'The width table is fixed. Two cases were off by one.\nMore below.')
+  const plain = endTurn(said(turn([bash('git status', ok()), bash('git diff', ok())])), 0, false, 9_000)
+  const fixed = endTurn(said(turn([bash('bun test tests/width.test.ts', RED), bash('bun test tests/width.test.ts', GREEN)])), 0, false, 9_000)
+
+  expect(plain.last?.story).toBe('The width table is fixed.')
+  expect(fixed.last?.story).toBe('The width table is fixed.')
+})
+
+test('8.2: a failed turn`s subtitle names its first failure (the pill says FAILED), never the count its stats row gives', () => {
+  const log = endTurn(turn([bash('bun test tests/width.test.ts', RED)]), 0, false, 9_000)
+  const first = log.steps[0]
+
+  expect(log.last?.state).toBe('failed')
+  expect(log.last?.story).toBe(`${first?.kind} ${first?.subject}`)
 })

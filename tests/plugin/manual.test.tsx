@@ -59,7 +59,7 @@ test('7. turn 1: the commit step reads `git commit …` and the head summary `�
   const rows = await paneRows($)
 
   expect(rows).toContainEqual(expect.stringMatching(/^ {2}↗ shell git commit -m "fix… .* 078b71c *$/))
-  expect(rows).toContainEqual(expect.stringMatching(/^ {2}1 failure → fixed · ↗ 078b71c *$/))
+  expect(rows).toContainEqual(expect.stringMatching(/^ {2}↗ 078b71c *$/))
   expect(rows.some(r => /git add|±/.test(r))).toBe(false)
 })
 

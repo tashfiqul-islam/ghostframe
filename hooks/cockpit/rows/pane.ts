@@ -35,11 +35,15 @@ export function fit(parts: readonly Part[], width: number): Part[] {
 /** A row cut to `width` cells when it is wider; a narrower one is left as it is. */
 export const cutRow = (parts: readonly Part[], width: number): Part[] => (partsWidth(parts) > width ? fit(parts, width) : [...parts])
 
-/** `left` with `right` held at the row's right end, exactly `width` cells. */
+/**
+ * `left` with `right` held at the row's right end, exactly `width` cells. The left never touches the right (5.7): one
+ * that would reach it is cut a cell short, so a cut label and the column after it keep a space between them.
+ */
 export function spread(left: readonly Part[], right: readonly Part[], width: number): Part[] {
   const room = width - partsWidth(right)
+  const isPadded = right.find(p => p.t.length > 0)?.t.startsWith(' ') !== false
 
-  return [...fit(left, room), ...right]
+  return isPadded || partsWidth(left) < room ? [...fit(left, room), ...right] : [...fit(left, room - 1), sp(1), ...right]
 }
 
 // ─── 8.1 Tabs ─────────────────────────────────────────────────────────────────

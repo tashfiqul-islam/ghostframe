@@ -7,7 +7,7 @@ import { exitOf } from '../../shared/look/words'
 import { parseTests } from '../../shared/calls/tests'
 import { canFail, failureKey, fixes, hookWords, isCheckCommand, keyOf, keyText, negativeAnswer } from './failures'
 import { UNLISTED, command, kindOf, rec, subjectOf } from './kinds'
-import { outcomeOf, plural } from './results'
+import { outcomeOf } from './results'
 
 /** A call as it starts: its id, tool, input, and the wall clock in ms. */
 export type StepStart = { id: string; tool: string; input: unknown; at: number }
@@ -409,23 +409,26 @@ export function endLaunched(log: StepLog, call: string, isFailed: boolean, at: n
 }
 
 /** `[ LAST ]`'s verdict: the state word, the story in a few words, and what waits. */
-function verdict(steps: readonly LogStep[], isAborted: boolean, isError = false): Pick<LastTurn, 'state' | 'story' | 'wait'> {
+function verdict(steps: readonly LogStep[], isAborted: boolean, isError = false, said = ''): Pick<LastTurn, 'state' | 'story' | 'wait'> {
+  // The story never repeats a count the head card's stats give (8.2): the reply's first sentence, else the last step.
+  const last = steps.at(-1)
+  const told = said.length > 0 ? said : last === undefined ? 'no steps' : `${last.kind} ${last.subject}`
+
   if (isAborted) {
     const cutAt = steps.findLast(s => s.result === 'interrupted')
 
-    return { state: 'interrupted', story: cutAt === undefined ? plural(steps.length, 'step') : `cut at ${cutAt.kind} ${cutAt.subject}`, wait: '' }
+    return { state: 'interrupted', story: cutAt === undefined ? told : `cut at ${cutAt.kind} ${cutAt.subject}`, wait: '' }
   }
 
   if (isError) return { state: 'failed', story: 'ended in an error', wait: 'ask Claude to continue' }
-  if (steps.length === 0) return { state: 'done', story: 'no steps', wait: '' }
+  if (steps.length === 0) return { state: 'done', story: told, wait: '' }
 
   // Counted by key (13.1): a failing command run five times is one failure.
   const counts = failureCounts(steps)
-  const failures = counts.failed.filter(k => !counts.stray.includes(k))
   const first = steps.find((s, i) => isOpen(steps, i) && s.key === counts.open[0])
 
   if (first !== undefined) {
-    return { state: 'failed', story: `${plural(counts.open.length, 'failure')} · ${first.kind} ${first.subject}`, wait: 'ask Claude to continue' }
+    return { state: 'failed', story: `${first.kind} ${first.subject}`, wait: 'ask Claude to continue' }
   }
 
   const shipped = steps.findLast(s => s.mark === '↗')
@@ -433,13 +436,12 @@ function verdict(steps: readonly LogStep[], isAborted: boolean, isError = false)
   // The head card's stats already count the failed steps (8.2): the story names the first one instead.
   const firstStray = steps.find((s, i) => isOpen(steps, i) && counts.stray.includes(s.key))
   const facts = [
-    ...(failures.length > 0 ? [`${plural(failures.length, 'failure')} → fixed`] : []),
     ...(firstStray === undefined ? [] : [`${firstStray.kind} ${firstStray.subject} failed`]),
     ...(committed === undefined ? [] : [`↗ ${committed.result}`]),
     ...(shipped === undefined ? [] : [`↗ ${shipped.result}`])
   ]
 
-  return { state: 'done', story: facts.length > 0 ? facts.join(' · ') : plural(steps.length, 'step'), wait: '' }
+  return { state: 'done', story: facts.length > 0 ? facts.join(' · ') : told, wait: '' }
 }
 
 /**
@@ -459,7 +461,7 @@ export function endTurn(log: StepLog, engineMs: number, isAborted = false, ended
   // One clock (13.9): the typed turn's time, its prompt to this end, for its one receipt, the pane head and `/steps`
   // alike; an agent's report turn carries the typed turn on, so its end is the typed turn's end so far.
   const last: LastTurn = {
-    ...verdict(steps, isAborted, isError && !isAborted),
+    ...verdict(steps, isAborted, isError && !isAborted, log.said),
     ...(isError && !isAborted ? { isError: true as const } : {}),
     durationMs: turnEnd ?? segmentMs,
     endedAt: log.segmentStart === null ? null : log.segmentStart + segmentMs

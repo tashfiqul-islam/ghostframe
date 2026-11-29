@@ -370,7 +370,7 @@ export function agentsView(agents: readonly AgentRow[], launchedAt: string, widt
     ...summary(
       [{ t: count(agents.length, 'agent'), color: TOKEN.text }, ...(running > 0 ? [sp(3), { t: `${running} running`, color: TOKEN.text }] : [])],
       failed > 0 ? [{ t: `${failed} failed`, color: TOKEN.err }] : [],
-      [dim(launchedAt.length > 0 ? `launched together at ${launchedAt}` : 'launched one by one')],
+      [dim(launchedAt.length > 0 ? `launched ${agents.length === 1 ? '' : 'together '}at ${launchedAt}` : 'launched one by one')],
       width
     )
   ]

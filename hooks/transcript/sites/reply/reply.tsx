@@ -8,6 +8,7 @@ import {
   drawAnswerCapsule,
   drawAnswerReceipt,
   drawUnfoldedSentence,
+  drewEventRows,
   endsKeptTurn,
   isQuietRow,
   leftBlockCells,
@@ -306,7 +307,8 @@ async function drawReply($: EngineInterface, e: RenderInput<'AssistantMessage', 
     const { body, notes } = claudeFootnotes(e.props.text)
     const rows: Part[][] = [
       ...(thought >= THOUGHT_SHOWN_MS ? [thoughtRow(thought), spineOnly()] : []),
-      ...(prev?.kind === 'tool' && prev.turn === place?.turn && thought < THOUGHT_SHOWN_MS ? [spineOnly()] : []),
+      // A blank row after the event rows a call drew; a call that drew nothing leaves the blank row above it alone (7.4).
+      ...(prev?.kind === 'tool' && prev.turn === place?.turn && thought < THOUGHT_SHOWN_MS && drewEventRows(prev.key) ? [spineOnly()] : []),
       ...answerRows(body, { width: cells, hasLead: isOpener, blockWidth: leftBlockCells(e) }),
       ...(notes.length > 0 ? [spineOnly(), ...footnoteRows(notes, cells)] : []),
       ...(receipt === undefined ? [spineOnly()] : [])
