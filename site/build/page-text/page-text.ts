@@ -15,6 +15,13 @@ export function pageCode(html: string): string[] {
   return read(html, 'skip').code.map(c => decode(c).trim())
 }
 
+/** Counts an element's depth until its end tag; a void element has no content to count. */
+function within(el: HTMLRewriterTypes.Element, add: (n: number) => void): void {
+  if (!el.canHaveContent) return
+  add(1)
+  el.onEndTag(() => add(-1))
+}
+
 /** One parse of `html`: its text chunks (a space at every tag, as a reader sees a boundary) and each code element's text. */
 function read(html: string, demo: 'skip' | 'keep'): { text: string[]; code: string[] } {
   const text: string[] = []
@@ -22,12 +29,6 @@ function read(html: string, demo: 'skip' | 'keep'): { text: string[]; code: stri
   let hidden = 0 // inside <script> or <style>
   let inDemo = 0
   let inCode = 0
-  /** Counts the element's depth until its end tag; a void element has no content to count. */
-  const within = (el: HTMLRewriterTypes.Element, add: (n: number) => void) => {
-    if (!el.canHaveContent) return
-    add(1)
-    el.onEndTag(() => add(-1))
-  }
   new HTMLRewriter()
     .on('*', {
       element(el) {
