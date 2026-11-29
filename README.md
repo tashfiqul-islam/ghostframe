@@ -98,6 +98,8 @@ Outside that range, ghostframe hands everything back to Claude Code and says&nbs
 <a name="features"></a>
 <h3><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/band-features-narrow-dark.svg"><source media="(max-width: 600px)" srcset="docs/assets/readme/band-features-narrow-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/band-features-dark.svg"><img alt="Features" src="docs/assets/readme/band-features-light.svg"></picture></h3>
 
+The conversation stays on the left; the work of the turn opens in a pane on the right.
+
 <table>
 <tr>
 <td width="44%" valign="middle">
