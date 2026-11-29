@@ -25,7 +25,7 @@ function engine(on: On, clock: { now: number }) {
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
-  on('tool.call', () => ({ result: { stdout: '', stderr: '', backgroundTaskId: 'bxk1' }, text: 'Command running in background with ID: bxk1' }) as never)
+  on('tool.call', () => ({ result: { stdout: '', stderr: '', backgroundTaskId: 'bxk1' }, text: 'Command running in background with ID: bxk1' }))
   on('agent.list', () => ({ value: [] as never }))
   on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'engine' }))
 }
