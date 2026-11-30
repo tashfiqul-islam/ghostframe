@@ -44,7 +44,7 @@ async function turnOf($: Engine, on: On, command: string, changes: string): Prom
     if (argv === 'git rev-parse --verify --quiet HEAD') return out('f00d\n')
     if (argv === 'git rev-parse --show-prefix') return out('\n')
     // The turn's start, then after the shell step.
-    if (argv.startsWith('git diff --numstat')) return out(diffs++ === 0 ? '' : changes)
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat')) return out(diffs++ === 0 ? '' : changes)
 
     return out('')
   })

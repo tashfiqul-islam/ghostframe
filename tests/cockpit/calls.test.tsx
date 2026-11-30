@@ -70,7 +70,7 @@ function engine(on: On, clock: { now: number }, seen: Seen, tree: Tree): void {
     // A slow work tree: once the turn has started, the diff and the listing answer only when the test lets them.
     if (tree.gate !== undefined) await tree.gate
     if (argv.startsWith('git ls-files')) return { value: { exitCode: 0, stdout: listingOf(tree.untracked), stderr: '' } } as never
-    if (argv.startsWith('git diff --numstat'))
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat'))
       return { value: { exitCode: 0, stdout: tree.edited === true ? '5000\t5000\tsrc/big.ts\0' : '', stderr: '' } } as never
 
     return { value: { exitCode: 0, stdout: '', stderr: '' } } as never

@@ -336,7 +336,8 @@ export function dirtyOf(dir: string): boolean | null {
 
     return { code: r.status, out: r.stdout ?? '' }
   }
-  const tracked = git('diff-index', '--quiet', 'HEAD', '--')
+  // As every diff Cockpit runs (hooks/cockpit/guard.ts, NO_DIFF_PROGRAMS): no external diff tool, no text converter.
+  const tracked = git('diff-index', '--no-ext-diff', '--no-textconv', '--quiet', 'HEAD', '--')
 
   debug(`git diff-index ${dir}: exit ${tracked.code}`)
   if (tracked.code === 1) return true

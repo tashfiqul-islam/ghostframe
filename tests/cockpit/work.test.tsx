@@ -191,7 +191,8 @@ test('a shell step`s writes reach [ FILES ] from the working copy`s diff: `print
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
     if (argv === 'git rev-parse --show-prefix') return { value: { exitCode: 0, stdout: '\n', stderr: '' } } as never
-    if (argv.startsWith('git diff --numstat')) return { value: { exitCode: 0, stdout: tracked[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat'))
+      return { value: { exitCode: 0, stdout: tracked[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never
 
     return { value: { exitCode: 0, stdout: others[Math.min(lists++, 2)] ?? '', stderr: '' } } as never
   })
@@ -320,7 +321,8 @@ test('an append to a file the turn created counts too: its lines are read again 
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
-    if (argv.startsWith('git diff --numstat') || argv === 'git rev-parse --show-prefix') return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat') || argv === 'git rev-parse --show-prefix')
+      return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
 
     return { value: { exitCode: 0, stdout: lists++ === 0 ? '' : 'notes5.txt\0', stderr: '' } } as never
   })
@@ -448,7 +450,8 @@ test('two agents` shells ending together count each change once, and a file two 
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
-    if (argv.startsWith('git diff --numstat')) return { value: { exitCode: 0, stdout: tracked[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat'))
+      return { value: { exitCode: 0, stdout: tracked[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never
 
     return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
   })
@@ -546,7 +549,7 @@ for (const place of PLACES) {
       if (argv === 'git rev-parse --show-prefix') return ran(`${place.prefix}\n`)
       ranAt.push(String(e.init?.cwd))
       if (argv === 'git rev-parse --verify --quiet HEAD') return ran('f00d\n')
-      if (argv.startsWith('git diff --numstat')) return ran(diffs++ === 0 ? '' : `1\t0\t${place.prefix}notes.txt\0`)
+      if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat')) return ran(diffs++ === 0 ? '' : `1\t0\t${place.prefix}notes.txt\0`)
 
       return ran('')
     })
@@ -730,7 +733,7 @@ test('a file whose name Git would quote (`café.txt`, `my notes/a b.md`): its ro
 
     if (argv === 'git rev-parse --show-toplevel') return ran('/repo\n')
     if (argv === 'git rev-parse --verify --quiet HEAD') return ran('f00d\n')
-    if (argv.startsWith('git diff --numstat')) {
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat')) {
       const isZ = e.argv.includes('-z')
 
       return ran(diffs++ === 0 ? '' : isZ ? '1\t0\tcafé.txt\x002\t0\tmy notes/a b.md\x00' : '1\t0\t"caf\\303\\251.txt"\n2\t0\tmy notes/a b.md\n')
@@ -757,7 +760,7 @@ test('a file whose name Git would quote (`café.txt`, `my notes/a b.md`): its ro
   await ui.press({ key: 'key-b' })
   await ui.press({ key: 'key-1' })
   await ui.unmount()
-  expect(asked).toContain('git diff HEAD -- café.txt')
+  expect(asked).toContain('git diff --no-ext-diff --no-textconv HEAD -- café.txt')
 })
 
 test('8.6: a file over the diff budget opens to its note in place of the diff; `n` and Escape still work from it', ON, async ($, on) => {
@@ -774,7 +777,7 @@ test('8.6: a file over the diff budget opens to its note in place of the diff; `
     if (argv === 'git rev-parse --show-toplevel') return ran('/repo\n')
     if (argv === 'git rev-parse --show-prefix') return ran('\n')
     if (argv === 'git rev-parse --verify --quiet HEAD') return ran('f00d\n')
-    if (argv.startsWith('git diff --numstat')) return ran(diffs++ === 0 ? '' : '600\t600\tbig.txt\x001\t1\tsmall.txt\0')
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat')) return ran(diffs++ === 0 ? '' : '600\t600\tbig.txt\x001\t1\tsmall.txt\0')
 
     return ran('')
   })
@@ -826,7 +829,7 @@ function gitTree(on: On, tracked: readonly string[]): void {
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
     if (argv === 'git rev-parse --show-prefix') return { value: { exitCode: 0, stdout: '\n', stderr: '' } } as never
-    if (argv.startsWith('git diff --numstat'))
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat'))
       return { value: { exitCode: 0, stdout: tracked[Math.min(diffs++, tracked.length - 1)] ?? '', stderr: '' } } as never
 
     return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
@@ -943,7 +946,9 @@ test(
       if (argv === 'git rev-parse --show-toplevel') return ran(isOther ? '/wt/other\n' : '/repo\n')
       if (argv === 'git rev-parse --verify --quiet HEAD') return ran('f00d\n')
       if (argv === 'git rev-parse --show-prefix') return ran('\n')
-      if (argv.startsWith('git diff --numstat') && isOther) return ran(other[Math.min(otherDiffs++, other.length - 1)] ?? '')
+      // `/wt/other` is the project's other worktree: git may run there before a command that names it is let run.
+      if (argv === 'git worktree list --porcelain -z') return ran('worktree /repo\0HEAD f00d\0\0worktree /wt/other\0HEAD f00d\0\0')
+      if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat') && isOther) return ran(other[Math.min(otherDiffs++, other.length - 1)] ?? '')
       if (argv.startsWith('git ls-files') && isOther && otherDiffs > 3) return ran('src/new.ts\0')
 
       return ran('')

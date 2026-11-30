@@ -13,8 +13,18 @@ const GIT_TIMEOUT_MS = 5_000 // a git call that takes longer is given up: FILES 
 /** Whether a platform's disk ignores case in a path: Windows' and macOS's; any other, or one not known, compares exactly. */
 export const isCaselessOn = (platform: string | undefined): boolean => platform === 'windows' || platform === 'macos'
 
+/**
+ * What every `git diff` here says first: no external diff tool (`diff.external`, a `diff.<driver>.command`) and no
+ * text converter (`diff.<driver>.textconv`), each a program a repository's config names. A clean filter has no such
+ * switch: git runs in a folder outside the project only once the person let a command there run (work.ts, otherTree).
+ */
+export const NO_DIFF_PROGRAMS: readonly string[] = ['--no-ext-diff', '--no-textconv']
+
 /** git's arguments for one file's diff against HEAD: the path after `--`, so a name such as `-x` is never an option. */
-export const diffArgs = (path: string): string[] => ['diff', 'HEAD', '--', path]
+export const diffArgs = (path: string): string[] => ['diff', ...NO_DIFF_PROGRAMS, 'HEAD', '--', path]
+
+/** git's arguments for the work tree's changed files against HEAD, with their line counts. */
+export const NUMSTAT_ARGS: readonly string[] = ['diff', ...NO_DIFF_PROGRAMS, '--numstat', '-z', '--no-renames', 'HEAD', '--']
 
 /** A path with forward slashes and no trailing one; Windows' long forms (`\\?\D:\…`, `\\?\UNC\host\…`) as plain ones. */
 export const slashed = (path: string): string =>
@@ -58,9 +68,9 @@ export const isSame = (real: string | null | undefined, path: string, isCaseless
 
 /**
  * What every git run here sets over the host's environment: the repository's fsmonitor program off. `git diff` and
- * `git ls-files` run a repository's `core.fsmonitor` command (git 2.54), and a shell step's work tree may be a folder
- * the model named in a command the person has not approved yet (work.ts, otherTree). Set as git's environment config
- * (GIT_CONFIG_COUNT), not `-c`, so the command line stays git's own.
+ * `git ls-files` run a repository's `core.fsmonitor` command (git 2.54). Set as git's environment config
+ * (GIT_CONFIG_COUNT), not `-c`, so the command line stays git's own: `$.process.run`'s `env` is set over the host's
+ * own environment (the engine's ProcessRunInit), so PATH and the rest stay as they are.
  */
 export const GIT_ENV: Readonly<Record<string, string>> = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.fsmonitor', GIT_CONFIG_VALUE_0: 'false' }
 

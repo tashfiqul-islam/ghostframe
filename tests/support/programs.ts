@@ -15,15 +15,19 @@ export const BIN = { windows: 'C:\\bin', other: '/usr/bin' } as const
  * @param env the other variables the test sets
  */
 export function programs(on: On, platform = 'linux', missing: readonly string[] = [], env: Readonly<Record<string, string>> = {}): void {
-  const bin = platform === 'windows' ? BIN.windows : BIN.other
+  const isWindows = platform === 'windows'
+  const bin = isWindows ? BIN.windows : BIN.other
+  const fileOf = (name: string): string => (isWindows ? `C:/bin/${name}.exe` : `/usr/bin/${name}`)
 
   on('session.info', () => ({ value: { platform } as never }))
   on('env.get', (_, e) => ({ value: e.name === 'PATH' ? bin : env[e.name] }))
   on('fs.exists', (_, e) => {
-    const name = /[\\/](\w+)(?:\.exe)?$/.exec(e.path)?.[1] ?? ''
+    // The harness hands a path as the host spells it: on Windows, `/usr/bin/git` as `D:\usr\bin\git`; elsewhere,
+    // `C:\bin\git.exe` (no root there) after the host's current folder. Each compared as the hooks spelled it.
+    const at = e.path.replaceAll('\\', '/')
+    const isThere = (name: string): boolean => (isWindows ? at === fileOf(name) || at.endsWith(`/${fileOf(name)}`) : posixPath(e.path) === fileOf(name))
 
-    // The harness hands a path as the host spells it (`D:\usr\bin\git` on Windows): compared as POSIX spells it.
-    return { value: posixPath(e.path).startsWith(`${posixPath(bin)}/`) && ['git', 'bun', 'node'].includes(name) && !missing.includes(name) }
+    return { value: ['git', 'bun', 'node'].some(name => !missing.includes(name) && isThere(name)) }
   })
 }
 

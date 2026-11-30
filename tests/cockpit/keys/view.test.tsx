@@ -318,7 +318,8 @@ test('a FILES row a shell also changed: its diff is the whole turn`s, the file a
     const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
-    if (argv.startsWith('git diff --numstat')) return { value: { exitCode: 0, stdout: numstat[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat'))
+      return { value: { exitCode: 0, stdout: numstat[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never
 
     return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
   })
@@ -365,7 +366,8 @@ test('a FILES row no call named, which had changes from before the turn: its dif
     const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
-    if (argv.startsWith('git diff --numstat')) return { value: { exitCode: 0, stdout: numstat[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat'))
+      return { value: { exitCode: 0, stdout: numstat[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never
 
     return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
   })

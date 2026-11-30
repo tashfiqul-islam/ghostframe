@@ -9,7 +9,8 @@ import { filesFromCommand, filesFromDiff, noteFiles } from './sections/files'
 import type { Counted } from './sections/files'
 import { isOffProject } from '../shared/url'
 import { runProgram } from '../shared/run'
-import { asFolder, compared, diffArgs, diskPath, git, GIT_ENV, ignoresCase, isSame, landsOutside, realPath, slashed } from './guard'
+import { asFolder, compared, diffArgs, diskPath, git, GIT_ENV, ignoresCase, isSame, landsOutside, NUMSTAT_ARGS, realPath, slashed } from './guard'
+import { DENIED } from '../shared/calls/describe'
 import { stripCd } from '../shared/look/command'
 import { noteSources, sameUrl } from './sections/sources'
 import type { SourcePage } from '../../types'
@@ -247,7 +248,7 @@ async function diffNow($: EngineInterface, cwd: string | undefined, isRelisted =
     // No commit yet (asked again until there is one): nothing to diff against, so no tracked rows, and the index's
     // files count as new beside the untracked ones.
     const hasHead = (await git($, ['rev-parse', '--verify', '--quiet', 'HEAD'], root)).exitCode === 0
-    const tracked = hasHead ? await git($, ['diff', '--numstat', '-z', '--no-renames', 'HEAD', '--'], root) : { exitCode: 0, stdout: '', stderr: '' }
+    const tracked = hasHead ? await git($, NUMSTAT_ARGS, root) : { exitCode: 0, stdout: '', stderr: '' }
 
     if (tracked.exitCode !== 0) throw new Error(tracked.stderr.trim())
 
@@ -329,15 +330,45 @@ function namedDir(command: string, cwd: string, isCaseless: boolean): string | u
   return isAbsolute ? slashed(named) : `${slashed(cwd)}/${slashed(named)}`
 }
 
+// A repository's config names programs git runs: a clean filter on any diff, which no flag turns off. So git runs in a
+// folder outside the project only once the person let a command that named it run, or where it is another worktree of
+// the project (its config is the project's). Until then FILES has the command's own targets (SECURITY.md, T2).
+/** The folders outside the project a shell command named and was let run in, with their Git roots. */
+const allowed: string[] = []
+
+/** Whether `path` is `folder` or inside it, case compared as the disk compares it. */
+const isUnder = (path: string, folder: string, isCaseless: boolean): boolean =>
+  compared(path, isCaseless) === compared(folder, isCaseless) || compared(path, isCaseless).startsWith(`${compared(folder, isCaseless)}/`)
+
+/**
+ * The project's worktrees, as Git in the session's work tree lists them.
+ * @param $ the engine interface
+ * @returns their folders; none where the session is in no work tree, or Git cannot list them
+ */
+async function projectTrees($: EngineInterface): Promise<string[]> {
+  if (copy === undefined || copy === null) return []
+
+  const trees = await git($, ['worktree', 'list', '--porcelain', '-z'], copy.root)
+
+  return trees.exitCode === 0 ? trees.stdout.split('\0').flatMap(l => (l.startsWith('worktree ') ? [slashed(l.slice('worktree '.length))] : [])) : []
+}
+
 /**
  * Another Git work tree's diff against its HEAD, when a shell command names a folder in one: its root and files, the
  * new ones listed with no count (nothing outside the project is read).
  * @param $ the engine interface
  * @param command the shell command
  * @param cwd the session's folder
- * @returns the tree's root and diff, or undefined where the command names none, or names the session's own
+ * @param hasRun whether the command was let run: before, git runs only where `allowed` or `projectTrees` say
+ * @returns the tree's root and diff, or undefined where the command names none, names the session's own, or names a
+ *   folder git may not run in yet
  */
-async function otherTree($: EngineInterface, command: string, cwd: string | undefined): Promise<{ root: string; files: Counted[] } | undefined> {
+async function otherTree(
+  $: EngineInterface,
+  command: string,
+  cwd: string | undefined,
+  hasRun: boolean
+): Promise<{ root: string; files: Counted[] } | undefined> {
   if (cwd === undefined) return undefined
 
   const isCaseless = await ignoresCase($)
@@ -345,16 +376,25 @@ async function otherTree($: EngineInterface, command: string, cwd: string | unde
 
   if (dir === undefined) return undefined
 
+  const allow = (folder: string): void => {
+    if (!allowed.some(a => isUnder(folder, a, isCaseless))) allowed.push(folder)
+  }
+
   try {
+    if (hasRun) allow(dir)
+    else if (!allowed.some(a => isUnder(dir, a, isCaseless)) && !(await projectTrees($)).some(t => isUnder(dir, t, isCaseless))) return undefined
+
     const top = await git($, ['rev-parse', '--show-toplevel'], dir)
 
     if (top.exitCode !== 0 || top.stdout.trim().length === 0) return undefined
 
     const root = asFolder(slashed(top.stdout.trim()))
 
+    // git in a folder reads its root's config: a command let run in the one lets git run in the other.
+    if (hasRun) allow(root)
     if (copy !== undefined && copy !== null && isSame(root, copy.root, isCaseless)) return undefined
 
-    const tracked = await git($, ['diff', '--numstat', '-z', '--no-renames', 'HEAD', '--'], root)
+    const tracked = await git($, NUMSTAT_ARGS, root)
     const others = await git($, ['ls-files', '--others', '--exclude-standard', '-z'], root)
 
     if (tracked.exitCode !== 0 || others.exitCode !== 0) return undefined
@@ -370,8 +410,8 @@ async function otherTree($: EngineInterface, command: string, cwd: string | unde
 }
 
 /**
- * A shell call is about to run: a work tree it names other than the session's has its diff read, so the files the
- * call changes there are seen when it ends.
+ * A shell call is about to run, ahead of its permission check: a work tree it names other than the session's has its
+ * diff read, so the files the call changes there are seen when it ends; only where git may run already (`otherTree`).
  * @param $ the engine interface
  * @param tool the call's tool
  * @param input the call's input
@@ -382,7 +422,7 @@ export async function noteShellStart($: EngineInterface, tool: string, input: un
 
   // In line with the calls being noted: a call that ended before this one started has its diff there read first.
   const run = noting.then(async () => {
-    const tree = await otherTree($, commandOf(input), cwd)
+    const tree = await otherTree($, commandOf(input), cwd, false)
 
     if (tree !== undefined) elsewhere.set(tree.root, tree.files)
 
@@ -398,8 +438,8 @@ const commandOf = (input: unknown): string =>
   typeof input === 'object' && input !== null && 'command' in input && typeof input.command === 'string' ? input.command : ''
 
 /**
- * What a shell step changed in another work tree it names: the files whose counts moved since its diff was last read,
- * as rows outside the project, with no counts (8.5).
+ * What a shell step the person let run changed in another work tree it names: the files whose counts moved since its
+ * diff was last read, as rows outside the project, with no counts (8.5).
  * @param $ the engine interface
  * @param command the shell command
  * @param cwd the session's folder
@@ -412,7 +452,7 @@ async function elsewhereFiles(
   cwd: string | undefined,
   isAgent: boolean
 ): Promise<((files: readonly FileChange[]) => FileChange[]) | undefined> {
-  const tree = await otherTree($, command, cwd)
+  const tree = await otherTree($, command, cwd, true)
   const before = tree === undefined ? undefined : elsewhere.get(tree.root)
 
   if (tree === undefined || before === undefined) return undefined
@@ -512,7 +552,9 @@ async function noteWorkNow($: EngineInterface, tool: string, input: unknown, out
   const command = commandOf(input)
   // A shell step that failed may still have written: its diff counts. Its own `rm` targets come last, so `del` stands.
   const shell = isShell && outcome.deny === undefined ? await shellFiles($, command, cwd, isAgent) : undefined
-  const other = isShell && outcome.deny === undefined ? await elsewhereFiles($, command, cwd, isAgent) : undefined
+  // A command the person refused at the dialog comes back an error that says so (DENIED), not a deny: it never ran.
+  const hasRun = outcome.deny === undefined && !(outcome.isError === true && DENIED.test(outcome.text ?? ''))
+  const other = isShell && hasRun ? await elsewhereFiles($, command, cwd, isAgent) : undefined
 
   // A Write may add a file; an Edit changes one that is there: the new files' listing is reused.
   if (isOk && EDITS.has(tool)) lastDiff = (await diffNow($, cwd, tool === 'Write'))?.files

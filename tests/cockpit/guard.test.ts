@@ -53,6 +53,6 @@ test('a root keeps its slash as a command`s folder', () => {
 })
 
 test('git: a path always follows `--`, so a file named as an option is never one', () => {
-  expect(diffArgs('-x')).toEqual(['diff', 'HEAD', '--', '-x'])
-  expect(diffArgs('--output=/tmp/x')).toEqual(['diff', 'HEAD', '--', '--output=/tmp/x'])
+  expect(diffArgs('-x')).toEqual(['diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', '-x'])
+  expect(diffArgs('--output=/tmp/x')).toEqual(['diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', '--output=/tmp/x'])
 })
