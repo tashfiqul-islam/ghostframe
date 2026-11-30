@@ -1,6 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 
 import { DIFF_LINES_MAX, lineDiff } from '../../../hooks/cockpit/history/linediff'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 test('a line diff: an edit and an append in one file are one combined patch, with context', () => {
   expect(lineDiff('one\ntwo\nthree\n', 'one\nTWO\nthree\nfour\n')).toEqual(['@@ -1,3 +1,4 @@', ' one', '-two', '+TWO', ' three', '+four'])
@@ -28,7 +31,7 @@ test('past the line cap the diff is not computed: the caller says why', () => {
 
 // The test host has no `process` to read memory from: the budget's path taken, and its time, stand for it (that path
 // keeps at most DIFF_CHANGES_MAX copies of one 80 KB array: 40 MB at the line cap).
-test('a rewrite of every line, at the line cap, is over the change budget: given up in under 200 ms', () => {
+timing('a rewrite of every line, at the line cap, is over the change budget: given up in under 200 ms', () => {
   const before = Array.from({ length: DIFF_LINES_MAX }, (_, i) => `old ${i}`).join('\n')
   const after = Array.from({ length: DIFF_LINES_MAX }, (_, i) => `new ${i}`).join('\n')
   const start = performance.now()

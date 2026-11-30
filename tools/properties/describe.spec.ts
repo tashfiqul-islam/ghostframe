@@ -4,8 +4,11 @@
 import { expect, test } from 'bun:test'
 
 import { TEST_CMD } from '../../hooks/shared/calls/describe'
+import { timed } from '../../tests/support/prepush.ts'
 
-test('a run of `timeout` options that never reaches a runner fails at once, not after 2^n tries', () => {
+const timing = timed(test)
+
+timing('a run of `timeout` options that never reaches a runner fails at once, not after 2^n tries', () => {
   // CodeQL's case: each ` -k -!` could be read as one option with a value or as two options.
   const hostile = `\ntimeout${' -k -!'.repeat(30)} x`
   const start = performance.now()

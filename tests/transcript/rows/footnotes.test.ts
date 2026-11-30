@@ -2,6 +2,9 @@ import { expect, test } from 'claude-code/testing'
 
 import { widthOf } from '../../../hooks/shared/look/width'
 import { claudeFootnotes, footnoteRows } from '../../../hooks/transcript/rows/markdown'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 // 7.4's footnote lines come only from the `[n]` references Claude wrote: a bare URL or a link in the answer is the
 // answer's own text, never a footnote Cockpit numbers for it (the live check's step 6 drew three it made up).
@@ -28,7 +31,7 @@ test('12. Claude`s other footnote forms: `[^1]:`, a title after the URL, `[n] Ti
   expect(claudeFootnotes('See [1].\n\n[1] Bun docs   —   https://bun.sh/docs').notes).toEqual([{ n: 1, url: 'https://bun.sh/docs' }])
 })
 
-test('12. a footnote-shaped line with a long run of blanks is read in linear time', () => {
+timing('12. a footnote-shaped line with a long run of blanks is read in linear time', () => {
   const start = performance.now()
 
   expect(claudeFootnotes(`[1] x${' '.repeat(40_000)}y`).notes).toEqual([])

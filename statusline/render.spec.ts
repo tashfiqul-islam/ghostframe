@@ -11,6 +11,9 @@ import { HOT, MIN_W, fallback, len, mark, meter, render } from './render.ts'
 import type { Facts, Options, Seg } from './render.ts'
 import { EMPTY, NORMAL, PRESSURE } from './samples.ts'
 import { specEnv } from './testenv.ts'
+import { timed } from '../tests/support/prepush.ts'
+
+const timing = timed(test)
 
 const ON: Options = { icons: true, slab: false }
 const STATES: [string, Facts][] = [
@@ -392,7 +395,7 @@ describe('limit states', () => {
 })
 
 describe('speed', () => {
-  test('the renderer itself: 1,000 renders at under 2 ms each', () => {
+  timing('the renderer itself: 1,000 renders at under 2 ms each', () => {
     const t0 = performance.now()
 
     for (let i = 0; i < 1000; i++) render(i % 2 === 0 ? NORMAL : PRESSURE, 90 + (i % 121), ON)
@@ -402,7 +405,7 @@ describe('speed', () => {
 
   // The warm path only: back to back, git cached. After an idle gap Bun's own start is ~103 ms on Windows
   // (docs/design/statusline.md, "Measured"), which no ceiling here could hold.
-  test('a whole run of main.ts, warm and git cached, takes under 100 ms (median of 5)', () => {
+  timing('a whole run of main.ts, warm and git cached, takes under 100 ms (median of 5)', () => {
     const main = join(import.meta.dir, 'main.ts')
     const stdin = Buffer.from(JSON.stringify({ workspace: { current_dir: join(import.meta.dir, '..') }, context_window: { used_percentage: 41 } }))
     const env = specEnv({ ...process.env, COLUMNS: '204', GF_FIXTURE: undefined, GF_DEBUG: undefined })

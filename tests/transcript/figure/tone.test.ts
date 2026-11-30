@@ -2,6 +2,9 @@ import { expect, test } from 'claude-code/testing'
 
 import { widthOf } from '../../../hooks/shared/look/width'
 import { toneRow } from '../../../hooks/transcript/figure/tone'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 const colorOf = (line: string, ch: string) => toneRow(line).find(p => p.t.includes(ch))?.color
 
@@ -34,7 +37,7 @@ test('a figure row never splits a cluster between two colours: its parts add up 
   }
 })
 
-test('a row of 20,000 brackets with no bar is toned in linear time: each `[` reads ahead in place', () => {
+timing('a row of 20,000 brackets with no bar is toned in linear time: each `[` reads ahead in place', () => {
   const start = performance.now()
 
   toneRow('['.repeat(20_000))

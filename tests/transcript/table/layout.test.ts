@@ -7,6 +7,9 @@ import { MAX_LINES, cellLines, padding } from '../../../hooks/transcript/table/c
 import { parseTable } from '../../../hooks/transcript/table/parse'
 import type { Cell, Table } from '../../../hooks/transcript/table/parse'
 import { tableText } from '../../support/table'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 const STATUS = [
   '| Item | Status |',
@@ -219,7 +222,7 @@ test('streamLayout: freezes on the first complete row, holds while live, re-flow
   expect(kept.hold).toEqual(hold)
 })
 
-test('a header of 1,500 columns and no rows is laid out at once: the widest cells clip together, never one cell a pass', () => {
+timing('a header of 1,500 columns and no rows is laid out at once: the widest cells clip together, never one cell a pass', () => {
   const table = parseTable([`|${'aaaaaaaaa|'.repeat(1_500)}`, `|${'-|'.repeat(1_500)}`])
 
   if (table === undefined) throw new Error('not a table')

@@ -5,6 +5,9 @@ import { ON, PANE, T0, posixPath } from '../../support/cockpit'
 import type { Engine, On } from '../../support/engine'
 import { respond } from '../../support/respond'
 import { use } from '../../support/docked'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 // ghostframe's turn.step hook: one model response's stream (thinking, then text) drained through it. Its own work is
 // a mode change written to the step log; nothing in it grows with the work tree or the session.
@@ -114,7 +117,7 @@ async function started($: Engine, on: On, untracked: readonly string[]): Promise
 }
 
 // Own time, not wall time: a busy runner's wall clock read 123 ms once for a hook whose own work is under 10 ms.
-test('40,000 untracked files, a shell call`s diff in flight: a response`s own time in the hook is under 100 ms', METERED, async ($, on) => {
+timing('40,000 untracked files, a shell call`s diff in flight: a response`s own time in the hook is under 100 ms', METERED, async ($, on) => {
   await started($, on, files(40_000))
   const call = $.tool.call({ tool: 'Bash', command: 'bun run build', tool_use_id: 'b1' } as never)
   await step($, 't1')
@@ -127,7 +130,7 @@ test('40,000 untracked files, a shell call`s diff in flight: a response`s own ti
   expect(own[0]).toBeLessThan(100)
 })
 
-test('a long session, 200 calls and their rows: a response costs the hook about the same at call 200 as at call 1', LONG, async ($, on) => {
+timing('a long session, 200 calls and their rows: a response costs the hook about the same at call 200 as at call 1', LONG, async ($, on) => {
   await started($, on, files(10))
   const at: number[] = []
 
