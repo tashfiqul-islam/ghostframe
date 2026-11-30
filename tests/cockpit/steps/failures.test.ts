@@ -190,8 +190,23 @@ test('7.10: a command commits only when one of its statements runs git commit, i
   expect(commitIn('echo "git commit later"')).toBeUndefined()
   expect(commitIn('git commit --dry-run')).toBeUndefined()
   expect(commitIn('git log --oneline -1')).toBeUndefined()
+  expect(commitIn('git -C "my repo" commit -m x')).toEqual({ dir: 'my repo' })
+  expect(commitIn('git -C -C commit -m x')).toEqual({ dir: '-C' })
   // A shell's own formatting pipes go too.
   expect(subjectCommand('bun test 2>&1 | tail -20', 'bash')).toBe('bun test')
+})
+
+test('7.10: a long run of git options that never reaches commit is read in linear time (CodeQL js/redos)', () => {
+  // CodeQL's worst cases (alerts 9, 10, 11): each repeated word could parse two ways, so the old pattern took seconds.
+  const slow = [`git${' -C --=!'.repeat(26)}`, `git -C ${'"" -C '.repeat(26)}`, `git -${'-- -'.repeat(26)}`].filter(command => {
+    const start = performance.now()
+
+    expect(commitIn(command)).toBeUndefined()
+
+    return performance.now() - start >= 100
+  })
+
+  expect(slow).toEqual([])
 })
 
 test('13.1: a test step keys on, and is named after, the statement that runs the tests (live check, step 2)', () => {

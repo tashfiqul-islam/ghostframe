@@ -280,7 +280,10 @@ function shownPaths(subject: string, project: string | undefined): string {
 }
 
 // A statement that commits: `git`, its global options (`-C dir`, `--git-dir=…`), then `commit`.
-const COMMIT = /^git((?:\s+-C\s+(?:"[^"]*"|'[^']*'|\S+)|\s+--?[\w-]+(?:=\S+)?)*)\s+commit\b/
+// Each word parses one way only (a bare `-C`, `-C` and its folder, or another option), so a long run of options
+// that ends in no `commit` fails in linear time instead of trying every split (CodeQL js/redos).
+const COMMIT =
+  /^git((?:\s+(?:-C(?:\s+(?:"[^"]*"(?=\s)|'[^']*'(?=\s)|(?!"[^"]*"\s|'[^']*'\s|-[\w-]+(?:=\S+)?\s)\S+))?|-(?!C\s)[\w-]+(?:=\S+)?(?=\s)))*)\s+commit\b/
 
 /**
  * Whether a command commits (7.10), and where: one of its statements (not a word inside an `echo`, not a

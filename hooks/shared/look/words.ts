@@ -134,7 +134,8 @@ function shellWord(cmd: string, out: string): ResultWord | undefined {
 
   const text = lines(out)
 
-  if (/\bgit(?:\s+-\S+(?:\s+\S+)?)*\s+status\b/.test(cmd) && text.some(l => /nothing to commit|working tree clean/.test(l))) return word('clean')
+  // An option's value never starts with `-`, so each word parses one way and a long run of options fails fast (js/redos).
+  if (/\bgit(?:\s+-\S+(?:\s+(?!-\S)\S+)?)*\s+status\b/.test(cmd) && text.some(l => /nothing to commit|working tree clean/.test(l))) return word('clean')
   if (/\bgit\s+status\s+(?:-s|--short|--porcelain)\b/.test(cmd) && text.length === 0) return word('clean')
 
   const audit = /(\d+)\s+(critical|high|moderate|low)\s+severity/i.exec(clean(out))
