@@ -4,8 +4,8 @@
 // transform of that drawing by k = width / 1440 from its top centre, as a stage scales (HANDOFF section 9). It is not a
 // <Stage>: a stage's frame is positioned against the body, and a section's content rises in by transform (index.astro),
 // which would make the section the frame's box (ruling, task 9). Below --bp-narrow the 390 layout: the view switch, the
-// crop and the pager. The finished turn reads with JavaScript off; the controls, the tabs and the text version wait,
-// hidden, for the player to arm them.
+// crop and the pager. The finished turn reads with JavaScript off and under reduced motion; under no-preference the
+// player (session-player.ts) arms the controls, the tabs and the text version, and crop.ts the view switch.
 import Words from '../content/Words.astro'
 import TitleBlock from '../page/TitleBlock.astro'
 import { words } from '../content/words'
@@ -14,7 +14,8 @@ import TextVersion from './TextVersion.astro'
 
 const { demo } = words
 const steps = '23'
-const progress = demo.progress.replace('{step}', steps).replace('{steps}', steps)
+const counter = demo.progress.replace('{steps}', steps)
+const progress = counter.replace('{step}', steps)
 const swipe = demo.swipe.replace('{at}', '1').replace('{of}', '2')
 ---
 
@@ -23,9 +24,9 @@ const swipe = demo.swipe.replace('{at}', '1').replace('{of}', '2')
   <h2>{demo.heading.join(' ')}</h2>
   <p data-demo-lede><Words of={demo.lede} /></p>
 </div>
-<div class="figure">
+<div class="figure" data-demo-figure>
   <div class="drawing">
-    <div class="switch" role="tablist" aria-label={demo.views} hidden>
+    <div class="switch" role="tablist" aria-label={demo.views} data-views hidden>
       <button type="button" role="tab" aria-selected="true">{demo.conversation}</button>
       <button type="button" role="tab" aria-selected="false">{demo.pane}</button>
     </div>
@@ -33,13 +34,13 @@ const swipe = demo.swipe.replace('{at}', '1').replace('{of}', '2')
     <Terminal />
     <TextVersion />
     <div class="controls" data-demo-controls hidden>
-      <span class="pager"><i class="on"></i><i></i><span>{swipe}</span></span>
+      <span class="pager" data-pager data-swipe={demo.swipe}><i class="on"></i><i></i><span>{swipe}</span></span>
       <span class="buttons">
-        <button type="button">{demo.pause}</button>
-        <button type="button" class="replay">{demo.replay}</button>
-        <button type="button">{demo.readAsText}</button>
+        <button type="button" aria-pressed="false" data-pause>{demo.pause}</button>
+        <button type="button" class="replay" data-replay>{demo.replay}</button>
+        <button type="button" aria-pressed="false" data-read>{demo.readAsText}</button>
       </span>
-      <span class="progress">{progress}</span>
+      <span class="progress" data-progress={counter} data-turn-steps={steps}>{progress}</span>
     </div>
   </div>
 </div>
@@ -91,6 +92,10 @@ const swipe = demo.swipe.replace('{at}', '1').replace('{of}', '2')
       --k: tan(atan2(100cqw, var(--stage-w)));
       height: calc(736px * var(--k));
     }
+  }
+  /* The view switch is the 390 layout's alone. */
+  .switch {
+    display: none;
   }
   /* The grid label: a dimension line, a 9 px tick at each end and --line-3 either side of the label. */
   .grid {
@@ -220,3 +225,18 @@ const swipe = demo.swipe.replace('{at}', '1').replace('{of}', '2')
     }
   }
 </style>
+
+<script>
+  import { wireCrop } from './crop'
+  import { wirePlayer } from './session-player'
+
+  const figure = document.querySelector<HTMLElement>('[data-demo-figure]')
+  const crop = figure?.querySelector<HTMLElement>('[data-crop]')
+  const list = figure?.querySelector<HTMLElement>('[data-views]')
+  const pager = figure?.querySelector<HTMLElement>('[data-pager]')
+  if (!figure || !crop || !list || !pager) throw new Error('the demo has no figure, crop, view switch or pager')
+  // Under reduced motion the finished turn stays as it was built, with no controls (HANDOFF 7.1).
+  const armed = matchMedia('(prefers-reduced-motion: no-preference)').matches
+  wireCrop(crop, armed ? { list, pager } : undefined)
+  if (armed) wirePlayer(figure)
+</script>

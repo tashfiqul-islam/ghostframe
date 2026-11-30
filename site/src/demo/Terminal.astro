@@ -9,7 +9,7 @@
 import { samples, session, type RailReading } from '../content/session'
 import { words } from '../content/words'
 import StatusRail from '../status-line/StatusRail.astro'
-import { conversation, html, pane } from './terminal'
+import { beats, conversation, html, pane } from './terminal'
 
 const { tabs } = session.pane
 // The rail as the turn ends: the hero's sample reading with the session's three budgets (HANDOFF 7.1: up to 47 / 36 / 8).
@@ -22,22 +22,29 @@ const reading: RailReading = {
     { ...week, value: session.statusLine.week }
   ]
 }
+// The playback (session-player.ts): each row's beat, the prompt's cells and each beat's --at, in a hashed inline style
+// element, as Meter.astro writes its numbers (the CSP allows no style attribute).
+const beat = beats(session)
+const prompt = conversation(session)[2]!.find(run => typeof run !== 'string' && run[0].includes('card'))
+if (!prompt || typeof prompt === 'string') throw new Error('the conversation has no prompt card on its third row')
+const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Array.from({ length: beat.last }, (_, i) => `[data-land='${String(i + 1)}']{--at:${String(i + 1)}}`)].join('')
 ---
 
-<div class="terminal" data-terminal>
+<style is:inline set:html={playback}></style>
+<div class="terminal" data-terminal data-steps={session.pane.steps.length} data-rail-from={samples.rail.tiles.map(tile => tile.value).join(' ')}>
   <div class="crop" data-crop tabindex="0" role="region" aria-label={words.demo.cropLabel}>
-    <pre class="conversation" translate="no" data-conversation set:html={html(conversation(session))} />
+    <pre class="conversation" translate="no" data-conversation set:html={html(conversation(session), beat.conversation)} />
     <div class="pane" data-pane>
       <div class="tabs" role="tablist" aria-label={words.demo.paneTabs} hidden>
         {
           tabs.map(tab => (
-            <button type="button" role="tab" aria-selected={tab.id === 'timeline' ? 'true' : 'false'} aria-controls={`demo-pane-${tab.id}`}>
+            <button type="button" role="tab" data-tab={tab.id} aria-selected={tab.id === 'timeline' ? 'true' : 'false'} aria-controls={`demo-pane-${tab.id}`}>
               {tab.count ? `${tab.label} ${tab.count}` : tab.label}
             </button>
           ))
         }
       </div>
-      {tabs.map(tab => <pre id={`demo-pane-${tab.id}`} translate="no" data-pane-tab={tab.id} hidden={tab.id !== 'timeline'} set:html={html(pane(session, tab.id))} />)}
+      {tabs.map(tab => <pre id={`demo-pane-${tab.id}`} translate="no" data-pane-tab={tab.id} hidden={tab.id !== 'timeline'} set:html={html(pane(session, tab.id), tab.id === 'timeline' ? beat.timeline : undefined)} />)}
     </div>
   </div>
   <div class="foot">
@@ -172,6 +179,78 @@ const reading: RailReading = {
   pre :global(.diff-add) {
     background: var(--term-diff-add);
   }
+  /* The pane's tabs (HANDOFF 7.1): real buttons laid over the tab row's text, each over its own label, their own text
+     transparent so the row draws once. */
+  .pane {
+    position: relative;
+  }
+  .tabs:not([hidden]) {
+    position: absolute;
+    top: var(--pad-term-y);
+    left: var(--pad-term-x);
+    display: flex;
+    gap: var(--gap-pane-tabs);
+  }
+  .tabs,
+  .tabs button {
+    font: var(--weight-mono) var(--type-crop) / var(--leading-mono) var(--mono);
+  }
+  .tabs button {
+    padding: 0;
+    border: 0;
+    color: transparent;
+    background: none;
+    cursor: pointer;
+  }
+  /* The playback (session-player.ts; Motion: session plays). Ready waits at the turn's start: the prompt card cut away,
+     the rows still to land unseen, the tab row unlit in the rule's tone. On types the prompt, one cell a --type-cell,
+     then lands each row on its beat (--at), --land-gap apart, each fading in over --land, as the tab row lights. */
+  .terminal {
+    --typed: calc(var(--chars) * var(--type-cell));
+  }
+  .terminal[data-play='ready'] .conversation :global(.card) {
+    clip-path: inset(0 100% 0 0);
+  }
+  .terminal[data-play='ready'] :global([data-land]:not([data-light])) {
+    opacity: 0;
+  }
+  .terminal[data-play='ready'] :global([data-light]) {
+    color: var(--line-2);
+  }
+  .terminal[data-play='on'] .conversation :global(.card) {
+    animation: demo-type var(--typed) steps(var(--chars), end) both;
+  }
+  .terminal[data-play='on'] :global([data-land]) {
+    animation: demo-land var(--land) var(--ease-out) calc(var(--typed) + (var(--at) - 1) * var(--land-gap)) both;
+  }
+  .terminal[data-play='on'] :global([data-light]) {
+    animation-name: demo-light;
+  }
+  .terminal[data-paused] :global([data-land]),
+  .terminal[data-paused] .conversation :global(.card) {
+    animation-play-state: paused;
+  }
+  @keyframes demo-type {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes demo-land {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes demo-light {
+    from {
+      color: var(--line-2);
+    }
+  }
   /* --bp-narrow: the 390 crop (Page-390-a), in the column. */
   @media (max-width: 1023px) {
     .terminal {
@@ -196,8 +275,14 @@ const reading: RailReading = {
       height: 400px;
       overflow: auto hidden;
     }
-    pre {
+    pre,
+    .tabs,
+    .tabs button {
       font-size: var(--type-crop-phone);
+    }
+    .tabs:not([hidden]) {
+      top: var(--pad-crop-y-phone);
+      left: var(--pad-crop-x-phone);
     }
     .conversation {
       flex: none;

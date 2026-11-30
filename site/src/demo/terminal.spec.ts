@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { session } from '../content/session'
-import { conversation, html, pane, PANE_COLS, text } from './terminal'
+import { beats, conversation, html, pane, PANE_COLS, text, type Line } from './terminal'
 
 // The finished turn exactly as Page-1440-a prints it (the demo terminal, data-sec 2): the conversation's 23 lines and
 // the Timeline tab's 19. Trailing spaces are the board's.
@@ -88,5 +88,25 @@ describe('the demo terminal', () => {
 
   test('a run is a span of its tone, its text escaped', () => {
     expect(html([['a < b & c', ['ok bold', '<✓>']]])).toBe('a &lt; b &amp; c<span class="ok bold">&lt;✓&gt;</span>')
+  })
+
+  test('a marked row puts its attributes on every run that draws', () => {
+    const lines: Line[] = [['  ', 'a', ['ok', '✓']], ['b']]
+    expect(html(lines, row => (row === 0 ? ' data-land="1"' : ''))).toBe('  <span data-land="1">a</span><span class="ok" data-land="1">✓</span>\nb')
+  })
+
+  test('the turn plays in beats: the conversation after the prompt in order, the steps 1 to 9, the receipt last', () => {
+    const { conversation: talk, timeline, last } = beats(session)
+    const rows = conversation(session).length
+    expect(last).toBe(19)
+    expect([0, 1, 2, 3].map(talk)).toEqual(['', '', '', ''])
+    expect(talk(4)).toBe(' data-land="1"')
+    expect(talk(rows - 1)).toBe(` data-land="${String(last)}"`)
+    // The Timeline as the board prints it: the tab row lights and the head card lands with the receipt; the axis is there
+    // from the start; each step, with its detail, on its own beat.
+    const lines = boardTimeline.split('\n')
+    const marks = lines.map((_, row) => timeline(row))
+    expect(marks.slice(0, 8)).toEqual([...Array(2).fill(' data-land="19" data-light'), '', ...Array(3).fill(' data-land="19"'), '', ''])
+    expect(marks.slice(8)).toEqual(['1', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(b => ` data-land="${b}"`))
   })
 })

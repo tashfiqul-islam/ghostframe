@@ -186,6 +186,15 @@ test.describe('at 1440', { tag: '@timing' }, () => {
     expect(worst, evidence).toBeLessThan(INP_BUDGET_MS)
   })
 
+  test('the demo answers a pane tab click within 200 ms', async ({ page }) => {
+    await open(page, '/')
+    const tabs = page.locator('section#demo').getByRole('tablist', { name: words.demo.paneTabs })
+    await tabs.scrollIntoViewIfNeeded()
+    for (const tab of ['FILES', 'SOURCES', 'TIMELINE']) await tabs.getByRole('tab', { name: tab }).click()
+    const { worst, evidence } = await slowest(page)
+    expect(worst, evidence).toBeLessThan(INP_BUDGET_MS)
+  })
+
   test('the wait for frames fails when the page holds the main thread after load', async ({ page }) => {
     await page.addInitScript(() =>
       addEventListener('load', () =>

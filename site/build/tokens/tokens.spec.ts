@@ -314,6 +314,10 @@ const artboardValues = {
   '--gap-footer-phone': '20px',
   '--gap-heading-phone': '6px',
   '--copied-hold': '1200ms',
+  // The demo's playback (Motion: session plays, 40 ms per step, 180 ms each; the boot's 22 cells typed in 300 ms).
+  '--land-gap': '40ms',
+  '--land': '180ms',
+  '--type-cell': 'calc(300ms / 22)',
   // The status rail with a reading (Page-1440-a, Page-390-a; HANDOFF 7.2): meter segments 5px wide, 12px tall;
   // effort pips 10px tall; the rule's margin 0 22px; the effort word's margin-left 6px; at 390 the line's 11px type,
   // its 12px gap and the ghost's 5 x 7 px cells (8 x 11 px at 1440, NotFound).

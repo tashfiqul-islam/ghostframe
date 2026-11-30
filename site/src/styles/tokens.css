@@ -513,6 +513,8 @@
   --pad-control: 7px 12px;
   --pad-control-phone: 0 14px;
   --gap-pager: 6px;
+  /* The pane's tab row: three cells between labels (terminal.ts), so a tab laid over the text keeps to its label. */
+  --gap-pane-tabs: 3ch;
   --gap-controls-phone: 12px;
   /* The wordmark light's 720 px at 1440 and its six stops, and the side glow, 820 x 520 and blurred 30 px, 260 px left
      of the page and 120 px down (the footer, Footer artboard; the anatomy and the Cockpit features, Page-1440-a). The
@@ -606,6 +608,11 @@
   --enter-rise: 8px;
   /* How long the copy button says COPIED before it is idle again (HANDOFF, the install section: COPIED for 1.2 s; Motion moment 14). */
   --copied-hold: 1200ms;
+  /* The demo's turn plays (Motion: session plays; HANDOFF 7.1): rows land 40 ms apart, each fading in over 180 ms. The
+     prompt types one cell per 300 / 22 ms, as the boot types its 22-cell command in 300 ms (motion.css .b1). */
+  --land-gap: 40ms;
+  --land: 180ms;
+  --type-cell: calc(300ms / 22);
 }
 /* --bp-narrow: the 390 layout. */
 @media (max-width: 1023px) {

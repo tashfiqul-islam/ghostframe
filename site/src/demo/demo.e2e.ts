@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { session } from '../content/session'
 import { words } from '../content/words'
@@ -45,9 +45,13 @@ async function cropScrolls(page: Page): Promise<void> {
   expect([box?.width, box?.height]).toEqual([350, 452])
   await expect(section(page).locator('[data-conversation]')).toBeVisible()
   await expect(section(page).locator('[data-grid-label]')).toBeHidden()
-  // The view switch and the pager wait, hidden.
-  await expect(section(page).getByRole('tablist', { name: demo.views, includeHidden: true })).toBeHidden()
-  await expect(section(page).locator('[data-demo-controls]')).toBeHidden()
+}
+
+/** At 390 the view switch and the pager wait, hidden (shown only where the player arms them: `armed`). */
+async function viewSwitch(page: Page, armed: boolean): Promise<void> {
+  const shown = (locator: Locator) => (armed ? expect(locator).toBeVisible() : expect(locator).toBeHidden())
+  await shown(section(page).getByRole('tablist', { name: demo.views, includeHidden: true }))
+  await shown(section(page).locator('[data-demo-controls]'))
 }
 
 test.describe('the demo', () => {
@@ -117,6 +121,7 @@ test.describe('the demo at 390', () => {
   test('the crop scrolls in its own box and the page never scrolls sideways', async ({ page }) => {
     await page.goto('/')
     await cropScrolls(page)
+    await viewSwitch(page, true)
   })
 
   test('axe finds nothing in the demo', async ({ page }) => {
@@ -146,6 +151,7 @@ for (const [mode, options] of [
       await page.goto('/')
       await finishedTurn(page)
       await cropScrolls(page)
+      await viewSwitch(page, false)
     })
   })
 }

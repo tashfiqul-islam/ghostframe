@@ -215,7 +215,55 @@ export function text(lines: readonly Line[]): string {
 
 const escape = (t: string) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
-/** The lines as a <pre>'s HTML: one span per toned run, built here so no formatter's line break lands inside the pre. */
-export function html(lines: readonly Line[]): string {
-  return lines.map(line => line.map(run => (typeof run === 'string' ? escape(run) : `<span class="${run[0]}">${escape(run[1])}</span>`)).join('')).join('\n')
+/**
+ * The lines as a <pre>'s HTML: one span per toned run, built here so no formatter's line break lands inside the pre.
+ * `mark(row)` gives attributes for every run of a row; a marked row's plain text that draws takes a span too.
+ */
+export function html(lines: readonly Line[], mark: (row: number) => string = () => ''): string {
+  return lines
+    .map((line, row) => {
+      const attrs = mark(row)
+      return line
+        .map(run => {
+          if (typeof run !== 'string') return `<span class="${run[0]}"${attrs}>${escape(run[1])}</span>`
+          return attrs && run.trim() ? `<span${attrs}>${escape(run)}</span>` : escape(run)
+        })
+        .join('')
+    })
+    .join('\n')
+}
+
+/** The beat each row of the conversation and the Timeline tab lands on as the turn plays. */
+export interface Beats {
+  conversation: (row: number) => string
+  timeline: (row: number) => string
+  /** The last beat, the receipt's. */
+  last: number
+}
+
+// The turn header, a spine, the prompt card and a spine: there before the turn plays.
+const STARTED_ROWS = 4
+// Above the Timeline's steps: the tab row and its rule, a blank, the head card's three rows, a blank and the axis.
+const TIMELINE_HEAD = 8
+
+const land = (beat: number) => ` data-land="${String(beat)}"`
+
+/**
+ * The playback (HANDOFF 7.1; Motion "session plays"): after the prompt types, rows land one beat apart. The
+ * conversation's rows after the prompt land in order from beat 1, the receipt last; the Timeline's steps land on beats
+ * 1 to 9, a step's detail with its step; the head card lands and the tab row lights with the receipt.
+ */
+export function beats(s: Session): Beats {
+  const last = conversation(s).length - STARTED_ROWS
+  const steps = s.pane.steps.flatMap((step, i) => (step.detail ? [i + 1, i + 1] : [i + 1]))
+  return {
+    conversation: row => (row < STARTED_ROWS ? '' : land(row - STARTED_ROWS + 1)),
+    timeline: row => {
+      if (row < 2) return `${land(last)} data-light`
+      if (row >= 3 && row <= 5) return land(last)
+      const step = steps[row - TIMELINE_HEAD]
+      return step === undefined ? '' : land(step)
+    },
+    last
+  }
 }

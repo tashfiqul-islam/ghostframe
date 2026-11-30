@@ -94,7 +94,7 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
             {reading.tiles.map(tile => [
               ' ',
               <span>
-                <span class="dim">·</span> {statusRail.line[tile.name]} {tile.value}%
+                <span class="dim">·</span> {statusRail.line[tile.name]} <span data-value>{tile.value}</span>%
               </span>
             ])}
           </span>
