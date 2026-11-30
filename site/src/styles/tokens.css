@@ -235,6 +235,23 @@
   --pad-caption-phone: 12px;
   --gap-footer-phone: 20px;
   --gap-heading-phone: 6px;
+  /* The footer's glow, 820 x 520 and blurred 30 px, and the wordmark light's six stops (Footer artboard). The warm-up
+     (src/page/warm-up.ts) draws these same values, so they live here once. */
+  --footer-glow-w: 820px;
+  --footer-glow-h: 520px;
+  --footer-glow-fill: radial-gradient(closest-side, var(--footer-glow), transparent);
+  --footer-glow-blur: blur(30px);
+  --light-mark-fill: radial-gradient(
+    closest-side,
+    var(--gold),
+    var(--gold-hi) 9%,
+    var(--text) 30%,
+    var(--light-mark-mid) 58%,
+    var(--light-mark-edge) 78%,
+    transparent
+  );
+  /* The warm-up's opacity: above 0, or Chrome draws nothing, and under half of one 8-bit step, so no pixel changes. */
+  --warm-up-opacity: 0.001;
   /* The docked bar stacks over the page overlay (.fx), which paints last on --z-stage (Page-1440-a: 60). */
   --z-docked-bar: 60;
   /* A stage (src/page/Stage.astro) stacks over the row ruler, which paints after main; the page overlay takes the same

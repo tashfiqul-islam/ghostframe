@@ -18,6 +18,7 @@ import { readTokens } from '#build/tokens/tokens'
 import Ruler from '../page/Ruler.astro'
 import Nav from '../nav/Nav.astro'
 import Footer from '../footer/Footer.astro'
+import WarmUp from '../page/WarmUp.astro'
 import { beforePaint } from '../motion/head'
 import { words, type NavKey } from '../content/words'
 import { origin } from '../site'
@@ -51,6 +52,7 @@ if (!themeColour) throw new Error('tokens.css has no --bg')
     <Footer />
     {rows && <Ruler axis="row" />}
     {fx && <i class="fx" data-fx aria-hidden="true" />}
+    <WarmUp />
   </body>
 </html>
 
