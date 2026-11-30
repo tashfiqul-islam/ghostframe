@@ -8,9 +8,11 @@
 // shortcut: the docked bar's saturate(1.4) still compiles its own shader (about 53 ms) in the first frame that shows
 // the bar, because the warm-up's copy of the backdrop did not trigger it; warm it too if that frame nears the budget.
 
-// Frames the warm-up stays drawn: the compiles run in the GPU process and the frames wait for them, so a few frames
-// cover them all.
-const FRAMES = 10
+// Frames the warm-up stays drawn: the compiles start in the first frame that draws it and that frame waits for them,
+// so three frames cover them (cold INP runs at 1440: 72 to 128 ms, as with ten). Under software rendering (CI's
+// SwiftShader) each frame takes 100 to 500 ms: ten frames kept the warm-up compositing until about 1.4 s after
+// navigation, into the first scroll; three end it by about 0.3 to 0.8 s.
+const FRAMES = 3
 
 export function wireWarmUp(root: ParentNode): void {
   const box = root.querySelector<HTMLElement>('[data-warm-up]')

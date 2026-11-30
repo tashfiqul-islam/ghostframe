@@ -13,7 +13,7 @@ test.use({ trace: 'off' })
 
 declare global {
   interface Window {
-    longTasks: { type: string; start: number; duration: number; blocking: number }[]
+    longTasks: { type: string; start: number; duration: number; blocking: number; renderStart?: number; styleAndLayoutStart?: number; scripts?: string[] }[]
   }
 }
 
@@ -203,11 +203,27 @@ test.describe('at 1440', () => {
       // Long tasks, and long animation frames that the main thread blocked: a task the page cannot attribute to itself
       // (a worker's teardown) still blocks a frame. A frame that is only late (blockingDuration 0: headless Chrome
       // rasterising the large footer in software at 4x CPU) holds no input back, so it is not counted.
+      // A frame's render and style-and-layout starts and its scripts go with it, as evidence for a failure.
       for (const type of ['longtask', 'long-animation-frame'])
         new PerformanceObserver(list => {
           for (const e of list.getEntries()) {
-            const blocking = 'blockingDuration' in e && typeof e.blockingDuration === 'number' ? e.blockingDuration : e.duration
-            if (blocking > 0) window.longTasks.push({ type, start: e.startTime, duration: e.duration, blocking })
+            const frame = e as PerformanceEntry &
+              Partial<{ blockingDuration: number; renderStart: number; styleAndLayoutStart: number; scripts: { invoker: string; duration: number }[] }>
+            const blocking = frame.blockingDuration ?? e.duration
+            if (blocking > 0)
+              window.longTasks.push({
+                type,
+                start: e.startTime,
+                duration: e.duration,
+                blocking,
+                ...(frame.scripts
+                  ? {
+                      renderStart: frame.renderStart ?? 0,
+                      styleAndLayoutStart: frame.styleAndLayoutStart ?? 0,
+                      scripts: frame.scripts.map(s => `${s.invoker} ${Math.round(s.duration)} ms`)
+                    }
+                  : {})
+              })
           }
         }).observe({ type, buffered: true })
     })
@@ -226,7 +242,15 @@ test.describe('at 1440', () => {
     await page.goto('/')
     await page.waitForLoadState('networkidle')
     await expect(footerField(page)).not.toHaveAttribute('data-field-ready')
-    // From here on the page only paints the field.
+    // From here on the page only paints the field. The main thread's task time against its CPU time over the window
+    // tells page work from a thread the host did not run (CI renders in software, which competes for the CPU).
+    await cdp.send('Performance.enable')
+    const mainThread = async () => {
+      const { metrics } = await cdp.send('Performance.getMetrics')
+      const metric = (name: string) => metrics.find(m => m.name === name)?.value ?? Number.NaN
+      return { task: metric('TaskDuration') * 1000, cpu: metric('ThreadTime') * 1000 }
+    }
+    const before = await mainThread()
     const from = await page.evaluate(() => performance.now())
     await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
     await expect(footerField(page)).toHaveAttribute('data-field-ready', '1')
@@ -236,7 +260,9 @@ test.describe('at 1440', () => {
       at => new Promise<typeof window.longTasks>(done => setTimeout(() => done(window.longTasks.filter(t => t.start >= at)), 1000)),
       from
     )
-    expect(tasks).toEqual([])
+    const after = await mainThread()
+    const thread = `over the window the main thread ran tasks for ${Math.round(after.task - before.task)} ms on ${Math.round(after.cpu - before.cpu)} ms of CPU`
+    expect(tasks, `long frames and tasks after ${Math.round(from)} ms (times are ms after navigation); ${thread}`).toEqual([])
     expect(terminated, 'the glyph field worker was terminated after painting').toBe(false)
   })
 })
