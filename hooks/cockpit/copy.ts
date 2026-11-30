@@ -11,6 +11,7 @@ import { diffCard } from '../shared/look/code'
 import { clockTime } from '../shared/look/format'
 import { rowText, textCells } from '../shared/look/spine'
 import type { Part } from '../shared/parts'
+import { withoutControls } from '../shared/calls/tests'
 import { readHistory } from './history/store'
 import { turnView } from './fallback/facts'
 import { readLog, readReceipts } from './log'
@@ -223,7 +224,8 @@ export async function copyFromCommand($: EngineInterface, args: string, columns:
   const n = Number(arg)
   const isN = Number.isInteger(n) && n >= 1
   const copy = async (text: string, said: string) => {
-    const done = await $.ui.copy({ text })
+    // Model and tool text, pasted into terminals: no escape in it may act there.
+    const done = await $.ui.copy({ text: withoutControls(text) })
 
     return done.isCopied ? ok(`Copied ${said}`) : no(`Not copied · ${done.reason}`)
   }

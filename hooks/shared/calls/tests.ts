@@ -12,7 +12,15 @@ const NOISE = /^[ \t]*Shell cwd was reset to [^\n]*(?:\n|$)/gm
 /** Output without the engine's own notes (`Shell cwd was reset to …`). */
 export const stripNoise = (t: string): string => t.replace(NOISE, '')
 
-export const clean = (t: string): string => stripNoise(t.replace(/\r\n?/g, '\n').replace(ANSI, ''))
+/**
+ * Text without terminal escapes or controls but line breaks and tabs: what goes to the clipboard. Copied text is pasted
+ * into terminals, where an escape in it (a bracketed-paste end, a title or clipboard write) would act.
+ * @param t the text
+ * @returns it, its escapes and controls gone
+ */
+export const withoutControls = (t: string): string => t.replace(/\r\n?/g, '\n').replace(ANSI, '')
+
+export const clean = (t: string): string => stripNoise(withoutControls(t))
 
 export type TestCounts = { passed: number; failed: number; skipped: number }
 
