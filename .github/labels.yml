@@ -118,4 +118,4 @@ maintainer:
     - 'statusline/io.ts'
     - 'statusline/ansi.ts'
     - 'hooks/statusline/settings.ts'
-    - 'hooks/transcript/rows/secret.ts'
+    - 'hooks/shared/secret.ts'
