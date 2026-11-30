@@ -31,11 +31,18 @@ describe('pageText, marked elements', () => {
   })
 })
 
-describe('pageText, quoted history', () => {
-  const html = '<p>a</p><ul data-quoted><li>b <i>c</i></li></ul><p>d</p>'
+describe('quoted history', () => {
+  test('is never prose: pageText leaves it out, the demo kept or not', () => {
+    const html = '<p>a</p><ul data-quoted><li>b <i>c</i></li></ul><p>d</p>'
+    expect([pageText(html), pageText(html, { demo: 'keep' })]).toEqual(['a d', 'a d'])
+  })
 
-  test('keeps it by default and leaves it out on request', () => {
-    expect([pageText(html), pageText(html, { demo: 'skip', quoted: 'skip' })]).toEqual(['a b c d', 'a d'])
+  test('holds no code a check reads', () => {
+    expect(pageCode('<ul data-quoted><li><code>/plugin old</code></li></ul><code>x</code>')).toEqual(['x'])
+  })
+
+  test('still holds facts: a data-fact element inside it is read', () => {
+    expect(pageMarked('<ul data-quoted><li><span data-fact="x">a</span></li></ul>', 'x')).toEqual(['a'])
   })
 })
 

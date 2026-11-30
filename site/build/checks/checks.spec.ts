@@ -81,6 +81,11 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])
   })
 
+  test('reads no prose check into the release notes, which quote history', () => {
+    const notes = '<ul data-quoted><li>bump fontkit to 3.0.0</li><li>run it on Bun or on Node 22.3, from phase 5</li></ul>'
+    expect(checkSite({ site: siteWith({ ...clean, 'dist/releases/index.html': notes }), repo })).toEqual([])
+  })
+
   test('reads only page text for internal names, not inline styles or scripts', () => {
     const site = siteWith({
       ...clean,

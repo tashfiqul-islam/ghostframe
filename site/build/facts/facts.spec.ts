@@ -179,8 +179,18 @@ describe('checkFacts', () => {
     ])
   })
 
-  test('still names a version in quoted history that no release states', () => {
-    expect(checkFacts('<ul data-quoted><li>v9.9.9</li></ul>', facts)).toEqual(['version 9.9.9 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)'])
+  test("leaves a dependency's version in quoted history alone", () => {
+    expect(checkFacts('<ul data-quoted><li>bump fontkit to 3.0.0</li></ul>', facts)).toEqual([])
+  })
+
+  test('leaves a command in quoted history alone', () => {
+    expect(checkFacts('<ul data-quoted><li><code>/plugin install ghostframe</code></li></ul>', facts)).toEqual([])
+  })
+
+  test('still names an unknown version stated next to quoted history, outside it', () => {
+    expect(checkFacts('<ul data-quoted><li>3.0.0</li></ul><p>v3.0.0 is out.</p>', facts)).toEqual([
+      'version 3.0.0 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)'
+    ])
   })
 
   test('names a command the README does not give', () => {
