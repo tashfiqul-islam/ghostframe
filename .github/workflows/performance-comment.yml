@@ -63,7 +63,7 @@ jobs:
       # tools/ci imports packages (tools/ci/labels.ts: @commitlint): installed from main's frozen lockfile, scripts off,
       # and every bun run below says --no-install ("Disable auto install in the Bun runtime", `bun --help`), so nothing
       # is fetched from npm at run time in a job that holds a token that can write.
-      - name: Install Bun and the dev tools
+      - name: Install Bun and dev tools
         uses: $/.github/actions/setup
 
       - name: Download the run report
