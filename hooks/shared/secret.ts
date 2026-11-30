@@ -52,7 +52,11 @@ function withoutPrivateKeys(text: string): string {
     if (m.index < from) continue
     const close = text.indexOf(PRIVATE_END, m.index + m[0].length)
     const to = close === -1 ? text.length : close + PRIVATE_END.length
-    const start = text.lastIndexOf('\n', m.index) + 1
+    // The block's line start, looked for forward from the last block's end: each stretch of text is read once (a
+    // `lastIndexOf` would read back to the text's start for every header on one long line).
+    let start = from
+
+    for (let nl = text.indexOf('\n', from); nl !== -1 && nl < m.index; nl = text.indexOf('\n', nl + 1)) start = nl + 1
 
     out += text.slice(from, start) + text.slice(start, to).replace(/[^\n]+/g, REDACTED)
     from = to
