@@ -8,8 +8,13 @@ const FRAME_MS = 30
 const finals = new WeakMap<HTMLElement, string>()
 const timers = new WeakMap<HTMLElement, number>()
 
+/** False under reduced motion or with ambient motion off: then no label decodes. */
+export function canDecode(): boolean {
+  return !matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset['motion'] !== 'off'
+}
+
 export function decodeLabel(el: HTMLElement, frames: 4 | 5, glyphs = '/\\|-_=+x#'): Promise<void> {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset['motion'] === 'off') return Promise.resolve()
+  if (!canDecode()) return Promise.resolve()
   // A decode restarted midway resolves to the label, never to the scrambled text it was showing.
   const text = finals.get(el) ?? el.textContent
   if (text === null) throw new Error('a decoded label must be an element with text')

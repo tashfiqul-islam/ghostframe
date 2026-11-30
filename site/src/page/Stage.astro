@@ -22,8 +22,10 @@ const size = `${width}x${height}`
 </div>
 
 <style>
-  /* The page's width: the body is the query container, so the stage leaves the content column by the difference, and
-     inside it 100cqw is the stage's own width. */
+  /* The page's width is 100cqw: the 404's board, a query container, or with none (the landing page) the viewport,
+     where a classic scrollbar counts (base.css: main clips its share). The stage leaves the content column by the
+     difference. The stage is no query container itself: inside one, Chrome styles its content with the browser's
+     defaults while the stylesheet loads, and the content's transitions run once at load (copy-button.e2e.ts). */
   .stage {
     position: relative;
     z-index: var(--z-stage);
@@ -38,7 +40,7 @@ const size = `${width}x${height}`
   .scaled {
     position: absolute;
     top: 0;
-    left: calc((100cqw - var(--stage-width)) / 2);
+    left: calc((100% - var(--stage-width)) / 2);
     width: var(--stage-width);
     height: var(--stage-height);
     transform-origin: top center;

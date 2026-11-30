@@ -22,6 +22,16 @@ const children = (page: Page, selector: string) =>
     })
   )
 
+/** Entering: a transition of opacity and transform alone, 320 ms, each child 40 ms after the one before. */
+async function expectEntering(page: Page, selector: string): Promise<void> {
+  ;(await children(page, selector)).forEach((child, i) => {
+    expect(child.property).toBe('opacity, transform')
+    expect(child.duration).toBe('0.32s, 0.32s')
+    const delay = ['0s', '0.04s', '0.08s', '0.12s'][i]
+    expect(child.delay).toBe(`${delay}, ${delay}`)
+  })
+}
+
 test.describe('a section', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -36,14 +46,8 @@ test.describe('a section', () => {
       expect(child.rise).toBe(8)
     })
     await scrollTo(page, (await pageTop(page, 'section#demo')) - 300)
-    await expect(page.locator('section#demo')).toHaveAttribute('data-entered', '')
-    // Entering: a transition of opacity and transform alone, 320 ms, each child 40 ms after the one before.
-    ;(await children(page, 'section#demo')).forEach((child, i) => {
-      expect(child.property).toBe('opacity, transform')
-      expect(child.duration).toBe('0.32s, 0.32s')
-      const delay = ['0s', '0.04s', '0.08s', '0.12s'][i]
-      expect(child.delay).toBe(`${delay}, ${delay}`)
-    })
+    await expect(page.locator('section#demo')).toHaveAttribute('data-entered', 'view')
+    await expectEntering(page, 'section#demo')
     await expect.poll(async () => (await children(page, 'section#demo')).map(c => [c.opacity, c.rise])).toEqual(before.map(() => ['1', 0]))
     // The layout never moved: only transform and opacity changed.
     expect((await children(page, 'section#demo')).map(c => c.top)).toEqual(before.map(c => c.top))
@@ -53,7 +57,6 @@ test.describe('a section', () => {
     await page.goto('/')
     const hero = await children(page, 'section#top')
     expect(hero.map(c => [c.opacity, c.rise, c.duration])).toEqual(hero.map(() => ['1', 0, '0s']))
-    await expect(page.locator('section#top')).not.toHaveAttribute('data-enter')
   })
 
   test('a section in view carries data-in-view, the heading echo gate, and loses it out of view', async ({ page }) => {
@@ -74,17 +77,66 @@ test.describe('a section', () => {
       test(`under reduced motion and with JS off every section is visible at once: ${mode}`, async ({ page }) => {
         if (mode === 'reduced motion') await page.emulateMedia({ reducedMotion: 'reduce' })
         await page.goto('/')
-        const all = await page.locator('main section > :not(script, style)').evaluateAll(list =>
-          list.map(el => {
-            const style = getComputedStyle(el)
-            return [style.opacity, style.transform]
-          })
-        )
+        const all = (await children(page, 'main section')).map(c => [c.opacity, c.rise])
         expect(all.length).toBeGreaterThan(10)
-        expect(all).toEqual(all.map(() => ['1', 'none']))
+        expect(all).toEqual(all.map(() => ['1', 0]))
       })
     })
   }
+  test('tabbing into a section that has not entered shows it at once, with no transition', async ({ page }) => {
+    await page.goto('/')
+    await lengthen(page)
+    // A link at the end of the FAQ, below the fold: the keyboard reaches it with one Tab from the element before it.
+    await page.locator('section#faq').evaluate(faq => {
+      const before = document.createElement('a')
+      before.href = '#faq'
+      before.textContent = 'before'
+      before.id = 'before-link'
+      document.querySelector('section#top')!.append(before)
+      const link = document.createElement('a')
+      link.href = '#faq'
+      link.textContent = 'inside'
+      faq.append(link)
+    })
+    await page.locator('#before-link').focus()
+    await page.keyboard.press('Tab')
+    const faq = page.locator('section#faq')
+    await expect(faq).toHaveAttribute('data-entered', 'focus')
+    const shown = await children(page, 'section#faq')
+    expect(shown.map(c => [c.opacity, c.rise, c.duration])).toEqual(shown.map(() => ['1', 0, '0s']))
+    expect(await faq.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0)
+  })
+})
+
+test.describe('on a window 2000 px tall', () => {
+  test.use({ viewport: { width: 1440, height: 2000 } })
+
+  test('no section shows, then hides: the waiting state is there before the first paint', async ({ page }) => {
+    // Every frame from the first, each section child that was ever drawn opaque and later transparent.
+    await page.addInitScript(() => {
+      const seen = new Set<Element>()
+      const hid: string[] = []
+      const sample = () => {
+        for (const el of document.querySelectorAll('main section:not(#top) > :not(script, style)')) {
+          const opacity = getComputedStyle(el).opacity
+          if (opacity === '1') seen.add(el)
+          else if (opacity === '0' && seen.has(el)) hid.push(el.closest('section')?.id ?? '?')
+        }
+        document.documentElement.dataset['hid'] = hid.join(' ')
+        if (performance.now() < 3000) requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
+    // The page's scripts arrive late, as on a slow link, so the page paints before they run.
+    await page.route('**/_astro/*.js', async route => {
+      await new Promise(resolve => setTimeout(resolve, 400))
+      await route.continue()
+    })
+    await page.goto('/')
+    await expect(page.locator('section#faq')).toHaveAttribute('data-entered', 'view')
+    await page.waitForTimeout(500)
+    expect(await page.locator('html').getAttribute('data-hid')).toBe('')
+  })
 })
 
 test.describe('with a coarse pointer', () => {
@@ -113,14 +165,8 @@ test.describe('with a coarse pointer', () => {
     await lengthen(page)
     const text = page.locator('section#demo [data-title-block] [data-label]')
     await scrollTo(page, (await pageTop(page, 'section#demo')) - 200)
-    await expect(page.locator('section#demo')).toHaveAttribute('data-entered', '')
-    // Entering: a transition of opacity and transform alone, 320 ms, each child 40 ms after the one before.
-    ;(await children(page, 'section#demo')).forEach((child, i) => {
-      expect(child.property).toBe('opacity, transform')
-      expect(child.duration).toBe('0.32s, 0.32s')
-      const delay = ['0s', '0.04s', '0.08s', '0.12s'][i]
-      expect(child.delay).toBe(`${delay}, ${delay}`)
-    })
+    await expect(page.locator('section#demo')).toHaveAttribute('data-entered', 'view')
+    await expectEntering(page, 'section#demo')
     await expect(text.locator('[data-decode-clone]')).toHaveCount(0)
     await expect(text).toHaveText(label)
     const seen = await page.locator('html').getAttribute('data-seen')

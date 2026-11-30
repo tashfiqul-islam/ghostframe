@@ -70,21 +70,21 @@ const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, p
     padding-inline: calc((100% - var(--column)) / 2);
   }
   /* Section enters (Motion; design inventory, item 40): a section's content rises 8 px and fades in the first time it
-     is in view, 40 ms apart. section.ts marks every section but the hero and numbers its children; without JavaScript
-     or under reduced motion nothing is ever hidden. */
-  section[data-enter] > :global(*) {
+     is in view, 40 ms apart (section.ts). It waits from the first paint, set by the head script's data-js on <html>, so
+     a section is never shown and then hidden; without JavaScript or under reduced motion nothing waits. The
+     transition runs only on entering by view: entering by keyboard focus shows the section at once. */
+  section > :global(*) {
     --i: 0;
   }
-  /* The transition only once it enters: hiding at load is instant, never a fade out. */
   @media (prefers-reduced-motion: no-preference) {
-    section[data-entered] > :global(*) {
+    :global(html[data-js]) section:not(#top):not([data-entered]) > :global(*) {
+      opacity: 0;
+      transform: translateY(var(--enter-rise));
+    }
+    section[data-entered='view'] > :global(*) {
       transition:
         opacity var(--enter) var(--ease-out) calc(var(--i) * var(--enter-stagger)),
         transform var(--enter) var(--ease-out) calc(var(--i) * var(--enter-stagger));
-    }
-    section[data-enter]:not([data-entered]) > :global(*) {
-      opacity: 0;
-      transform: translateY(var(--enter-rise));
     }
   }
 </style>

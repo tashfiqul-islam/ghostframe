@@ -74,6 +74,9 @@ test.describe('the glyph field waits only for its own font', () => {
 /** Paints the footer field, then the handoff renderer's field in its place, and compares the two crops' bytes. */
 async function sameAsHandoff(page: Page): Promise<void> {
   await paintFooterField(page)
+  // The field reaches up under the sections above the footer, whose content rises in as they enter: both crops are
+  // taken once nothing is still moving over it.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a instanceof CSSTransition && a.playState === 'running').length)).toBe(0)
   const canvas = page.getByRole('contentinfo').locator('canvas[data-field]')
   const painted = await canvas.screenshot()
   // The reference: docs/design/website/handoff/build/field-render.ts, run on the main thread into a fresh canvas in

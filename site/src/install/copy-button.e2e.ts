@@ -67,3 +67,39 @@ test.describe('the copy button', () => {
     expect((await error).message).toContain('data-copied')
   })
 })
+
+test.describe('the copy button at load', () => {
+  // The page's stylesheet arriving late (a slow link) once let Chrome style the button with the browser's defaults
+  // first, so its colour faded in from black: a query container on the body did it. Ten loads at once, as a busy
+  // machine, each counting every transition the button starts from before the page parses.
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    test(`starts no transition at load, its stylesheet late, under ${motion}`, async ({ browser, baseURL }) => {
+      if (!baseURL) throw new Error('playwright.config.ts names no baseURL')
+      const load = async () => {
+        const context = await browser.newContext({ baseURL, reducedMotion: motion, viewport: { width: 1440, height: 900 } })
+        const page = await context.newPage()
+        await page.addInitScript(() => {
+          document.addEventListener(
+            'transitionrun',
+            event => {
+              if (!(event.target instanceof Element) || !event.target.matches('[data-copy]')) return
+              const root = document.documentElement
+              root.dataset['copyTransitions'] = `${root.dataset['copyTransitions'] ?? ''}${event.propertyName} `
+            },
+            true
+          )
+        })
+        await page.route('**/_astro/*.css', async route => {
+          await new Promise(resolve => setTimeout(resolve, 400))
+          await route.continue()
+        })
+        await page.goto('/')
+        await page.waitForTimeout(300)
+        const seen = await page.locator('html').getAttribute('data-copy-transitions')
+        await context.close()
+        return seen
+      }
+      expect(await Promise.all(Array.from({ length: 10 }, load))).toEqual(Array.from({ length: 10 }, () => null))
+    })
+  }
+})

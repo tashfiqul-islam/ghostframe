@@ -39,13 +39,7 @@ const { command } = Astro.props
     padding: var(--pad-copy);
     border: 1px solid var(--line-2);
     border-radius: var(--radius-chip);
-  }
-  /* Under reduced motion the state changes at once. Inside a query container (the body) Chrome can style the button
-     before the page's stylesheet applies, so an unguarded transition would run at load. */
-  @media (prefers-reduced-motion: no-preference) {
-    button {
-      transition: color var(--press) var(--ease-out);
-    }
+    transition: color var(--press) var(--ease-out);
   }
   [data-state='copied'] button {
     color: var(--calm-eye);

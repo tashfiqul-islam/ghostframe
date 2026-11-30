@@ -1,31 +1,35 @@
 // Common section behaviour (design inventory, items 8, 33 and 40), for every section under `root` but the hero (#top):
-// - Section enters: each section is marked to enter and its children numbered (--i) for the 40 ms stagger; the CSS
-//   hides only under no-preference, so without JavaScript or under reduced motion everything shows at once. The first
-//   time a section is in view it takes data-entered, once.
+// - Section enters: the CSS (src/pages/index.astro) holds every section but the hero waiting from the first paint,
+//   only where the head script marked <html> data-js and only under no-preference, so without JavaScript or under
+//   reduced motion everything shows at once. This numbers each section's children (--i) for the 40 ms stagger. The
+//   first time a section is in view it takes data-entered="view" and its content rises in, once; focus arriving from
+//   the keyboard first takes data-entered="focus", which shows it at once: nothing animates on a keyboard action.
 // - The heading echo's gate: data-in-view while the section is on screen, so a loop runs only then (HANDOFF 10.3).
 // - The title-block label decode on enter: an aria-hidden clone resolves over the real text in five frames; the real
 //   text only turns transparent, so a screen reader reads it once and unchanged (HANDOFF section 17).
-import { decodeLabel } from '../nav/label-decode'
+import { canDecode, decodeLabel } from '../nav/label-decode'
 
 export function wireSections(root: ParentNode): void {
   const sections = [...root.querySelectorAll<HTMLElement>('main section')].filter(section => section.id !== 'top')
   for (const section of sections) {
-    section.toggleAttribute('data-enter', true)
     // Only what draws counts in the stagger: a piece's script or style element is not content.
     ;[...section.children]
       .filter(child => !(child instanceof HTMLScriptElement || child instanceof HTMLStyleElement))
       .forEach((child, i) => {
         if (child instanceof HTMLElement) child.style.setProperty('--i', String(i))
       })
+    section.addEventListener('focusin', () => {
+      if (!section.hasAttribute('data-entered')) section.dataset['entered'] = 'focus'
+    })
   }
   const observer = new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
       if (!(target instanceof HTMLElement)) throw new Error('a section observer watched a non-element')
       target.toggleAttribute('data-in-view', isIntersecting)
       if (!isIntersecting || target.hasAttribute('data-entered')) continue
-      target.toggleAttribute('data-entered', true)
+      target.dataset['entered'] = 'view'
       const label = target.querySelector<HTMLElement>('[data-title-block] [data-label]')
-      if (label) void decodeOver(label)
+      if (label && canDecode()) void decodeOver(label)
     }
   })
   for (const section of sections) observer.observe(section)
