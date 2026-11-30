@@ -34,7 +34,10 @@ export function checkSite({ site, repo }: Inputs): string[] {
     const html = readFileSync(page, 'utf8')
     for (const finding of checkFacts(html, facts, releaseVersions)) at(page, finding)
     for (const name of internalNames(html)) at(page, `internal name "${name}"`)
-    if (page.endsWith('.html')) for (const finding of firstPaintFindings(html)) at(page, finding)
+    if (page.endsWith('.html')) {
+      for (const finding of firstPaintFindings(html)) at(page, finding)
+      for (const finding of linkOrderFindings(html, join(site, 'dist'))) at(page, finding)
+    }
   }
   const headers = join(site, 'dist', '_headers')
   if (!existsSync(headers)) at(headers, 'missing; build/headers/write.ts writes it')
@@ -100,6 +103,29 @@ function firstPaintFindings(html: string): string[] {
     findings.push(`its inline styles are ${styles} bytes gzipped, over their ${INLINE_CSS_GZIP_BUDGET}-byte budget (first viewport only)`)
   }
   return findings
+}
+
+/**
+ * A page's body stylesheets linked after the first element they style (ADR 0033). Chrome holds back only the content
+ * after a body link, so an element before its stylesheet paints unstyled. A stylesheet styles the elements carrying
+ * the scope attributes (data-astro-cid-*) its selectors name.
+ */
+function linkOrderFindings(html: string, dist: string): string[] {
+  const bodyAt = html.indexOf('<body')
+  return [...html.matchAll(/<link\b[^>]*>/g)]
+    .filter(m => m.index > bodyAt && /\brel=["']?stylesheet\b/.test(m[0]))
+    .flatMap(({ 0: tag, index }) => {
+      const href = tag.match(/\bhref=["']?([^"'\s>]+)/)?.[1] ?? '(no href)'
+      const file = join(dist, href)
+      if (!existsSync(file)) return [`links the stylesheet ${href}, which dist/ lacks`]
+      const scopes = new Set(readFileSync(file, 'utf8').match(/data-astro-cid-[\w-]+/g))
+      const first = [...html.matchAll(/<[a-z][^>]*>/g)].find(el => [...scopes].some(scope => new RegExp(`\\s${scope}[\\s=>]`).test(el[0])))
+      return first && first.index < index
+        ? [
+            `links the stylesheet ${href} after ${first[0]}, which it styles; Chrome would paint that unstyled, so a below-fold link goes before its section (build/css/below-fold.ts)`
+          ]
+        : []
+    })
 }
 
 /** The _headers file's CSP line over its budget. */

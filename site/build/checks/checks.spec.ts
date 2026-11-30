@@ -192,9 +192,27 @@ describe('checkSite, first paint', () => {
     ])
   })
 
+  const demoCss = { 'dist/_astro/demo.x.css': '.demo[data-astro-cid-abc123]{color:var(--gold)}h2[data-astro-cid-def456]{margin:0}' }
+
   test('takes a stylesheet linked in <body>, before its section, with no finding', () => {
-    const site = siteWith({ ...clean, 'dist/index.html': page('', '<link rel="stylesheet" href="/_astro/demo.x.css"><section id="demo"></section>') })
+    const body =
+      '<link rel="stylesheet" href="/_astro/demo.x.css"><section id="demo"><div class="demo" data-astro-cid-abc123><h2 data-astro-cid-def456>x</h2></div></section>'
+    const site = siteWith({ ...clean, ...demoCss, 'dist/index.html': page('', body) })
     expect(checkSite({ site, repo })).toEqual([])
+  })
+
+  test('names a body stylesheet linked after the first element it styles: Chrome would paint that element unstyled', () => {
+    const body =
+      '<section id="demo"><div class="demo" data-astro-cid-abc123><h2 data-astro-cid-def456>x</h2></div></section><link rel=stylesheet href="/_astro/demo.x.css">'
+    const site = siteWith({ ...clean, ...demoCss, 'dist/index.html': page('', body) })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.html: links the stylesheet /_astro/demo.x.css after <div class="demo" data-astro-cid-abc123>, which it styles; Chrome would paint that unstyled, so a below-fold link goes before its section (build/css/below-fold.ts)'
+    ])
+  })
+
+  test('names a body stylesheet the build did not write, rather than pass a link it cannot order', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': page('', '<link rel="stylesheet" href="/_astro/gone.x.css"><section id="demo"></section>') })
+    expect(checkSite({ site, repo })).toEqual(['dist/index.html: links the stylesheet /_astro/gone.x.css, which dist/ lacks'])
   })
 
   test('takes a page just under the 40 KB gzipped budget, and names one over it', () => {
