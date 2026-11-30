@@ -5,6 +5,15 @@ import { message, text, use } from '../support/docked'
 import type { Engine, On } from '../support/engine'
 import { respond } from '../support/respond'
 import { holdTimers } from '../support/clock'
+import { linesOf } from '../../hooks/cockpit/work'
+
+test('a file of a long newline run that does not end the text is counted in linear time', () => {
+  const start = performance.now()
+
+  expect(linesOf(`${'\n'.repeat(200_000)}x`)).toBe(200_001)
+  expect(linesOf('a\nb\n\n\n')).toBe(2)
+  expect(performance.now() - start).toBeLessThan(100)
+})
 
 // Phase 6: [ TODO ], [ FILES ] and [ SOURCES ] from the main loop's calls, through the real hooks.
 const URLS = ['https://docs.github.com/en/actions/workflow-syntax', 'https://bun.sh/docs/cli/publish', 'https://docs.sigstore.dev/cosign/overview/']

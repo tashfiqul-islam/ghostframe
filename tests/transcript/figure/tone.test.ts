@@ -33,3 +33,11 @@ test('a figure row never splits a cluster between two colours: its parts add up 
     expect(parts.reduce((n, p) => n + widthOf(p.t), 0)).toBe(widthOf(line))
   }
 })
+
+test('a row of 20,000 brackets with no bar is toned in linear time: each `[` reads ahead in place', () => {
+  const start = performance.now()
+
+  toneRow('['.repeat(20_000))
+  expect(performance.now() - start).toBeLessThan(100)
+  expect(toneRow('[==--] [x]').map(p => p.t)).toEqual(['[', '==', '--]', ' [x]'])
+})

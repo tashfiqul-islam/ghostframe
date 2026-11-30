@@ -117,3 +117,17 @@ for (const [name, said] of Object.entries(CHIPPED)) {
     })
   }
 }
+
+test('a long run of backticks that nothing closes is read in linear time; a span still closes on the shorter run', () => {
+  const start = performance.now()
+
+  expect(parseInline(`${'`'.repeat(40_000)}a`)).toBeUndefined()
+  expect(performance.now() - start).toBeLessThan(100)
+  // The pattern this replaced opened with the run's last two backticks and closed on the next run's first two.
+  expect(parseInline('a ```b`` c')).toBeUndefined()
+  expect(parseInline('```b`` c')).toBeUndefined()
+  expect(parseInline('``b`` c')).toEqual([
+    { t: 'b', s: 'code' },
+    { t: ' c', s: 'plain' }
+  ])
+})

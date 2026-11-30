@@ -1,6 +1,6 @@
 import { sourceLabel } from '../../shared/url'
 import { sup } from '../../shared/text'
-import { parseInline } from '../prose'
+import { parseInline, splitCode, withoutCode } from '../prose'
 import type { Run } from '../prose'
 
 // ─── Research (DESIGN.md §5.13 under §0.1 r7) ────────────────────────────────
@@ -27,6 +27,20 @@ const PAREN_URL = /(?<!\s)\s*\((https?:\/\/[^\s()]+)\)/g
 const AUTOLINK = /<(https?:\/\/[^\s<>]+)>/g
 const BARE_URL = /https?:\/\/[^\s<>()[\]`]+/g
 
+/**
+ * Where a bare URL ends once the punctuation that closes its sentence is off (`.,;:!?'"`): read back from its end, as the
+ * pattern `[.,;:!?'"]+$` tried from every punctuation mark in it.
+ * @param raw the URL as matched
+ * @returns the length kept
+ */
+function trailEnd(raw: string): number {
+  let end = raw.length
+
+  while (end > 0 && '.,;:!?\'"'.includes(raw[end - 1] ?? '')) end--
+
+  return end
+}
+
 const numberOf = (numbering: Numbering, url: string) => {
   const had = numbering.get(url)
 
@@ -45,7 +59,7 @@ const numberOf = (numbering: Numbering, url: string) => {
  */
 export function parseCited(text: string, numbering: Numbering): { runs: Run[]; cites: Cite[] } | undefined {
   // An image (`![alt](url)`) is not a link: the engine draws it.
-  if (/!\[/.test(text.replace(/(`+)[^`]+?\1/g, ''))) return undefined
+  if (/!\[/.test(withoutCode(text))) return undefined
   // A character already in the marker range (a Nerd Font glyph) would bind to a link.
   if (MARK.test(text)) return undefined
 
@@ -56,8 +70,7 @@ export function parseCited(text: string, numbering: Numbering): { runs: Run[]; c
     return String.fromCharCode(0xe000 + links.length - 1)
   }
   // Outside code spans only: a URL in backticks stays code.
-  const marked = text
-    .split(/((`+)[^`]+?\2)/)
+  const marked = splitCode(text)
     // split → [text, code span, its backtick run, text, …]
     .map((piece, i) => {
       if (i % 3 === 2) return ''
@@ -69,7 +82,7 @@ export function parseCited(text: string, numbering: Numbering): { runs: Run[]; c
         .replace(PAREN_URL, (_, url: string) => mark(sourceLabel(url), url))
         .replace(AUTOLINK, (_, url: string) => `${sourceLabel(url)}${mark(sourceLabel(url), url)}`)
         .replace(BARE_URL, (raw: string) => {
-          const url = raw.replace(/[.,;:!?'"]+$/, '')
+          const url = raw.slice(0, trailEnd(raw))
 
           return `${sourceLabel(url)}${mark(sourceLabel(url), url)}${raw.slice(url.length)}`
         })

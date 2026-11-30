@@ -25,6 +25,14 @@ test('12. Claude`s other footnote forms: `[^1]:`, a title after the URL, `[n] Ti
     { n: 2, url: 'https://b.dev/y' },
     { n: 3, url: 'https://bun.sh/docs' }
   ])
+  expect(claudeFootnotes('See [1].\n\n[1] Bun docs   —   https://bun.sh/docs').notes).toEqual([{ n: 1, url: 'https://bun.sh/docs' }])
+})
+
+test('12. a footnote-shaped line with a long run of blanks is read in linear time', () => {
+  const start = performance.now()
+
+  expect(claudeFootnotes(`[1] x${' '.repeat(40_000)}y`).notes).toEqual([])
+  expect(performance.now() - start).toBeLessThan(100)
 })
 
 test('B7. a footnote too long for its row is cut in the middle, never dropped while a later one stays', () => {

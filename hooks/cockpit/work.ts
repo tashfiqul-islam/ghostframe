@@ -111,7 +111,8 @@ function numstat(text: string): Counted[] {
 export function linesOf(text: string): number {
   if (text.length === 0 || text.includes('\0')) return 0
 
-  return text.replace(/\n+$/, '').split('\n').length
+  // `(?<!\n)` starts the match only where a run of newlines starts, so a long run that does not end the text fails once.
+  return text.replace(/(?<!\n)\n+$/, '').split('\n').length
 }
 
 /**

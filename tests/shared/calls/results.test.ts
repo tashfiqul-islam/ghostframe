@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { stepOf } from '../../../hooks/transcript/activity/steps'
-import { changeParts, firstErrorLine } from '../../../hooks/shared/calls/results'
+import { changeParts, firstErrorLine, stripTags } from '../../../hooks/shared/calls/results'
 import { clean } from '../../../hooks/shared/calls/tests'
 import { OK, ERR } from '../../support/step'
 
@@ -23,6 +23,18 @@ test('error detail and shell output lose every escape and control', () => {
   expect(firstErrorLine('<scr<tool_use_error>ipt>error: boom</scr</tool_use_error>ipt>')).toBe('error: boom')
   expect(stepOf('Bash', { command: 'x' }, '\x1b[31merror: boom\x1b[0m', ERR)?.detail).toBe('error: boom')
   expect(clean('\x1b]8;;https://x.dev\x07link\x1b]8;;\x1b\\ \x1b(Bok\x07\x00 \x9bdone\ta\r\nb')).toBe('link ok done\ta\nb')
+})
+
+test('wrapper tags come off as removing them until none remain would leave the text, and nested ones in linear time', () => {
+  expect(stripTags('<a<b>>x</c>')).toBe('x')
+  expect(stripTags('</>, <1>, a < b > c, <//a>')).toBe('</>, <1>, a < b > c, <//a>')
+  expect(stripTags('<A_b-c>ok</A_b-c>')).toBe('ok')
+  // 20,000 nested tags took ~1 s removed pass by pass, one tag per pass.
+  const nested = `${'<a'.repeat(20_000)}${'>'.repeat(20_000)}x`
+  const start = performance.now()
+
+  expect(stripTags(nested)).toBe('x')
+  expect(performance.now() - start).toBeLessThan(100)
 })
 
 test('a read`s result counts the file`s lines: one is `1 line`, and a trailing newline ends a line, never adds one', async () => {

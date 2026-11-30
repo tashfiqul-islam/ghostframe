@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { filesFromCommand, filesFromDiff, noteFiles, shownPath, writeTargets } from '../../../hooks/cockpit/sections/files'
+import { deleted, filesFromCommand, filesFromDiff, noteFiles, shownPath, writeTargets } from '../../../hooks/cockpit/sections/files'
 import type { FileChange } from '../../../types'
 
 const edit = (files: readonly FileChange[], path: string, adds: number, dels: number) =>
@@ -64,6 +64,34 @@ test('shell writes: from the working copy`s diff between steps (a new file, an a
   ])
   expect(writeTargets('Set-Content -Path notes.md "x"; "y" | Out-File log.txt')).toEqual(['notes.md', 'log.txt'])
   expect(filesFromCommand([], `printf 'x' >> "$PWD/notes3.txt"`, '/repo')).toEqual([{ path: 'notes3.txt', tag: '', adds: 0, dels: 0 }])
+})
+
+test('a here-string or heredoc body writes nothing, and a heredoc ends only on a line of its own word', () => {
+  expect(writeTargets("cat <<'EOF' > notes.md\nx > inside.txt\nEOF\necho y > out.txt")).toEqual(['notes.md', 'out.txt'])
+  expect(writeTargets("$t = @'\nx > inside.txt\n'@; $t | Out-File log.txt")).toEqual(['log.txt'])
+  // A line that holds only part of the word does not close it, so its body still writes nothing.
+  expect(writeTargets('cat <<EOF > a.md\nEO\nx > inside.txt\nEOF')).toEqual(['a.md'])
+})
+
+test('8.7: command text with openers that never close, blanks before a carriage return, or a long newline run is read in linear time', () => {
+  const write = `${'\n'.repeat(100_000)}x`
+  const cases: [string, () => unknown][] = [
+    ['here-strings', () => writeTargets("@'\n".repeat(20_000))],
+    ['heredocs', () => writeTargets('<<A\n'.repeat(20_000))],
+    ['delete', () => deleted(`rm${' '.repeat(100_000)}\r`)],
+    ['line count', () => noteFiles([], 'Write', { file_path: '/repo/n.txt', content: write }, { type: 'create', content: write, structuredPatch: [] }, '/repo')]
+  ]
+  // Each case's faster of two runs: a slow runner's first, cold run (JIT, a GC pause) is not the parse's own time.
+  const timed = (run: () => unknown): number => {
+    const start = performance.now()
+
+    run()
+
+    return performance.now() - start
+  }
+  const slow = cases.flatMap(([name, run]) => (Math.min(timed(run), timed(run)) >= 100 ? [name] : []))
+
+  expect(slow).toEqual([])
 })
 
 test('an agent`s edit joins the list marked as the agent`s, once: the main loop`s edit of the same file sums into it', () => {

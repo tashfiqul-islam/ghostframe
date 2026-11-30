@@ -39,6 +39,64 @@ export const cellsWidth = (runs: Run[]): number => drawnWidth(runs)
 export type Layout = { widths: number[]; hidden: number }
 
 /**
+ * The largest level in [lo, hi] where `fits` holds, `fits` false above some level and true at or below it; lo when it
+ * holds nowhere. A binary search, so a table of many columns or wide cells costs no pass per cell of width.
+ * @param lo the lowest level
+ * @param hi the highest level
+ * @param fits whether a level fits
+ * @returns the level
+ */
+function highestFit(lo: number, hi: number, fits: (level: number) => boolean): number {
+  let a = lo
+  let b = hi
+
+  while (a < b) {
+    const mid = Math.ceil((a + b) / 2)
+
+    if (fits(mid)) a = mid
+    else b = mid - 1
+  }
+
+  return a
+}
+
+/**
+ * Takes `excess` cells off the fixed columns, one at a time from the widest (the left-most of equals), none below its
+ * floor: in closed form, every column brought down to one level, then the left-most at that level one cell more.
+ * @param widths the columns' widths, changed in place
+ * @param fixedIdx the fixed columns
+ * @param floorOf a fixed column's floor
+ * @param excess the cells to take
+ * @returns the cells taken: `excess`, or fewer when every column reached its floor
+ */
+function clipWidest(widths: number[], fixedIdx: readonly number[], floorOf: (i: number) => number, excess: number): number {
+  // The cells taken to bring every fixed column down to `level`, or to its floor when that is higher.
+  const taken = (level: number) => fixedIdx.reduce((s, i) => s + Math.max(0, (widths[i] ?? 0) - Math.max(level, floorOf(i))), 0)
+  const top = Math.max(0, ...fixedIdx.map(i => widths[i] ?? 0))
+
+  if (excess <= 0) return 0
+  if (taken(0) <= excess) {
+    const all = taken(0)
+
+    for (const i of fixedIdx) widths[i] = Math.min(widths[i] ?? 0, floorOf(i))
+
+    return all
+  }
+  // The lowest level whose cells do not pass the excess: `taken` falls as the level rises.
+  const level = top - highestFit(0, top, l => taken(top - l) <= excess)
+  let left = excess - taken(level)
+
+  for (const i of fixedIdx) {
+    const w = Math.min(widths[i] ?? 0, Math.max(level, floorOf(i)))
+
+    widths[i] = w === level && floorOf(i) < level && left > 0 ? w - 1 : w
+    if (w === level && floorOf(i) < level && left > 0) left--
+  }
+
+  return excess
+}
+
+/**
  * Fixed columns take what they need first; prose columns share the rest, the
  * widest wrapping first. Short of room: fixed columns clip down to 8 cells, then
  * right-most columns drop.
@@ -50,7 +108,20 @@ export function layoutTable(t: Table, room: number): Layout {
     Math.max(1, ...t.rows.flatMap(r => cellWords(r[i]?.runs ?? []).map(word => word.reduce((n, x) => n + runWidth(x), 0))))
   )
 
-  for (let cols = natural.length; cols >= 1; cols--) {
+  // A column's least width: a fixed one clipped to its floor, a prose one at its floor. A column count whose least
+  // widths and gaps pass the room cannot fit, so the first count tried is the largest whose least widths fit.
+  const least = natural.map((n, i) =>
+    t.kind[i] === 'prose' ? Math.min(n, Math.max(MIN_PROSE, Math.min(longest[i] ?? 1, MAX_WORD_FLOOR))) : Math.min(n, MIN_FIXED)
+  )
+  let first = natural.length
+  let need = least.reduce((a, b) => a + b, 0)
+
+  while (first > 1 && need + GAP * (first - 1) > room) {
+    need -= least[first - 1] ?? 0
+    first--
+  }
+
+  for (let cols = first; cols >= 1; cols--) {
     const nat = natural.slice(0, cols)
     const kinds = t.kind.slice(0, cols)
     const proseIdx = kinds.flatMap((k, i) => (k === 'prose' ? [i] : []))
@@ -64,19 +135,7 @@ export function layoutTable(t: Table, room: number): Layout {
     let fixedSum = fixedIdx.reduce((s, i) => s + (nat[i] ?? 0), 0)
 
     // Shrink the widest fixed columns (clipping) while prose wouldn't keep its floor.
-    while (fixedSum + proseFloor > avail) {
-      let wi = -1
-
-      for (const i of fixedIdx) {
-        const floor = Math.min(nat[i] ?? 1, MIN_FIXED)
-
-        if ((widths[i] ?? 0) > floor && (wi < 0 || (widths[i] ?? 0) > (widths[wi] ?? 0))) wi = i
-      }
-
-      if (wi < 0) break
-      widths[wi] = (widths[wi] ?? 1) - 1
-      fixedSum--
-    }
+    fixedSum -= clipWidest(widths, fixedIdx, i => Math.min(nat[i] ?? 1, MIN_FIXED), fixedSum + proseFloor - avail)
 
     if (fixedSum + proseFloor > avail) {
       if (cols === 1) return { widths: [Math.max(1, room)], hidden: natural.length - 1 }
@@ -88,11 +147,8 @@ export function layoutTable(t: Table, room: number): Layout {
     const proseNat = proseIdx.map(i => nat[i] ?? 1)
 
     if (proseNat.reduce((a, b) => a + b, 0) > left) {
-      let level = Math.max(...proseNat)
-
-      while (level > 1 && proseIdx.reduce((s, i, k) => s + Math.max(Math.min(proseNat[k] ?? 1, level), floorOf(i)), 0) > left) {
-        level--
-      }
+      // The highest level the prose columns fit under, 1 at the least.
+      const level = highestFit(1, Math.max(...proseNat), l => proseIdx.reduce((s, i, k) => s + Math.max(Math.min(proseNat[k] ?? 1, l), floorOf(i)), 0) <= left)
 
       proseIdx.forEach((i, k) => {
         widths[i] = Math.max(Math.min(proseNat[k] ?? 1, level), floorOf(i))

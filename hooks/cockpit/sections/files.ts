@@ -6,9 +6,11 @@ import { patchCounts } from '../../shared/calls/results'
 import { isOffProject, relPath } from '../../shared/url'
 
 const EDITS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
-const lineCount = (t: string) => (t.length === 0 ? 0 : t.replace(/\n+$/, '').split('\n').length)
-// `rm a b`, `git rm a`, `del a`, `Remove-Item a`: each segment of a shell command that deletes files.
-const DELETE = /^\s*(?:git\s+rm|rm|del|erase|Remove-Item|ri)\s+(.+)$/i
+// `(?<!\n)` starts the match only where a run of newlines starts, so a long run that does not end the text fails once.
+const lineCount = (t: string) => (t.length === 0 ? 0 : t.replace(/(?<!\n)\n+$/, '').split('\n').length)
+// `rm a b`, `git rm a`, `del a`, `Remove-Item a`: each segment of a shell command that deletes files. The arguments
+// start at a non-space, so the blanks before them split one way only.
+const DELETE = /^\s*(?:git\s+rm|rm|del|erase|Remove-Item|ri)\s+(\S.*)$/i
 
 /**
  * A path as a shell command or a tool names it, from the project root: `$PWD`, `${PWD}`, `%CD%` and `./` are the
@@ -52,14 +54,98 @@ const by = (isAgent: boolean) => (isAgent ? { isAgent: true as const } : {})
 const REDIRECT = /(?:^|[^0-9&>])>>?[ \t]*([^\s&|;<>]+)/g
 // A here-string's body (PowerShell's `@'…'@`, `@"…"@`) and a heredoc's (`<<'EOF' … EOF`) are text, not commands: a `>`
 // inside one writes nothing. A heredoc's opener line keeps what follows it (`cat <<'EOF' > notes.md`).
-const HERE_STRING = /@(['"])\r?\n[\s\S]*?\r?\n\1@/g
-const HEREDOC = /<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2(?=\r?\n|$)/g
+// Each body's end is looked up, not searched for from every opener, so openers that never close cost one pass.
+const HERE_OPEN = /@(['"])\r?\n/g
+const HEREDOC_OPEN = /<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n/g
+
+/**
+ * The text with each here-string (`@'` or `@"`, a newline, the body, a newline, the quote and `@`) as `''`.
+ * @param text the command
+ * @returns the command without here-string bodies
+ */
+function withoutHereStrings(text: string): string {
+  const last = { "'": text.lastIndexOf("\n'@"), '"': text.lastIndexOf('\n"@') }
+  let out = ''
+  let at = 0
+
+  HERE_OPEN.lastIndex = 0
+  for (let m = HERE_OPEN.exec(text); m !== null; m = HERE_OPEN.exec(text)) {
+    const quote = m[1] === '"' ? '"' : "'"
+    const end = last[quote] < HERE_OPEN.lastIndex ? -1 : text.indexOf(`\n${quote}@`, HERE_OPEN.lastIndex)
+
+    if (end < 0) {
+      HERE_OPEN.lastIndex = m.index + 1
+      continue
+    }
+    out += `${text.slice(at, m.index)}''`
+    at = end + 3
+    HERE_OPEN.lastIndex = at
+  }
+
+  return out + text.slice(at)
+}
+
+/**
+ * The text with each heredoc (`<<WORD`, `<<-'WORD'`, … to a line of only its word) as its opener line's rest.
+ * @param text the command
+ * @returns the command without heredoc bodies
+ */
+function withoutHeredocs(text: string): string {
+  // Where each line that follows a newline ends its word, by the line's text without its leading blanks.
+  const closers = new Map<string, number[][]>()
+
+  for (let nl = text.indexOf('\n'); nl >= 0; nl = text.indexOf('\n', nl + 1)) {
+    const next = text.indexOf('\n', nl + 1)
+    const raw = text.slice(nl + 1, next < 0 ? text.length : next)
+    const line = next >= 0 && raw.endsWith('\r') ? raw.slice(0, -1) : raw
+    const word = line.replace(/^[ \t]*/, '')
+    const list = closers.get(word) ?? []
+
+    list.push([nl, nl + 1 + line.length])
+    closers.set(word, list)
+  }
+
+  let out = ''
+  let at = 0
+
+  HEREDOC_OPEN.lastIndex = 0
+  for (let m = HEREDOC_OPEN.exec(text); m !== null; m = HEREDOC_OPEN.exec(text)) {
+    const from = HEREDOC_OPEN.lastIndex
+    const close = firstAt(closers.get(m[2] ?? '') ?? [], from)
+
+    if (close === undefined) {
+      HEREDOC_OPEN.lastIndex = m.index + 1
+      continue
+    }
+    out += text.slice(at, m.index) + (m[3] ?? '')
+    at = close
+    HEREDOC_OPEN.lastIndex = at
+  }
+
+  return out + text.slice(at)
+}
+
+/** The end of the first closing line whose newline is at or after `from` ([newline, end] pairs, in order). */
+function firstAt(lines: readonly number[][], from: number): number | undefined {
+  let lo = 0
+  let hi = lines.length
+
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+
+    if ((lines[mid]?.[0] ?? 0) < from) lo = mid + 1
+    else hi = mid
+  }
+
+  return lines[lo]?.[1]
+}
+
 const TEE = /\b(?:tee|touch)\s+(?:-a\s+)?([^\s&|;<>]+)/g
 const PS_WRITE = /\b(?:Out-File|Set-Content|Add-Content)\s+(?:-(?:Path|FilePath|LiteralPath)\s+)?([^\s&|;<>]+)/gi
 
 /** The files a shell command writes, as it names them; `/dev/null`, `NUL` and `$null` left out. */
 export function writeTargets(command: string): string[] {
-  const code = command.replace(HERE_STRING, "''").replace(HEREDOC, '$3')
+  const code = withoutHeredocs(withoutHereStrings(command))
   const named = [...code.matchAll(REDIRECT), ...code.matchAll(TEE), ...code.matchAll(PS_WRITE)].map(m => m[1] ?? '')
 
   return [...new Set(named.filter(p => p.length > 0 && !/^(?:\/dev\/null|nul|\$null)$/i.test(p)))]

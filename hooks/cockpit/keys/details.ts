@@ -274,7 +274,7 @@ export async function noteEnd($: EngineInterface, id: string, input: unknown, ou
   const d = running.get(id) ?? { id, tool, command: commandOf(tool, input), startAt: at, ms: null, isFailed: false, lines: 0, excerpt: [], patch: [] }
   const isFailed = outcome.isError === true || outcome.deny !== undefined
   const rows = outputOf(d.tool, outcome)
-    .replace(/\n+$/, '')
+    .replace(/(?<!\n)\n+$/, '')
     .split('\n')
     .filter((r, _, all) => all.length > 1 || r.length > 0)
   const excerpt = (isFailed ? rows.slice(-EXCERPT) : rows.slice(0, EXCERPT)).map(r => r.slice(0, ROW_MAX))
