@@ -13,7 +13,7 @@ import { holdTimers } from '../../support/clock'
 const FAIL_OUT = ['tests/width.test.tsx:', '(fail) width > counts a skin-tone modifier [0.38ms]', ' 12 pass', ' 2 fail'].join('\n')
 const ASYNC = { result: { status: 'async_launched', agentId: 'x', description: 'x' }, text: 'launched' }
 
-function engine(on: On, clock: { now: number }, copies: string[]) {
+function engine(on: On, clock: { now: number }, copies: string[], edit: readonly string[] = ['-old line', '+new line', '+another']) {
   on('clock.now', () => ({ value: clock.now }))
   holdTimers(on)
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -36,7 +36,7 @@ function engine(on: On, clock: { now: number }, copies: string[]) {
         return { result: { stdout: FAIL_OUT, stderr: '' }, isError: true, text: FAIL_OUT } as never
       case 'Edit':
         return {
-          result: { structuredPatch: [{ oldStart: 40, oldLines: 1, newStart: 40, newLines: 2, lines: ['-old line', '+new line', '+another'] }] },
+          result: { structuredPatch: [{ oldStart: 40, oldLines: 1, newStart: 40, newLines: 2, lines: [...edit] }] },
           text: 'ok'
         }
       case 'Agent':
@@ -611,4 +611,21 @@ test('6.2: a view without the ringed element moves the ring onto its first row (
   expect(ringMoveOf('file:b.ts', ['file:a.ts', 'file:b.ts'])).toBeUndefined()
   expect(ringMoveOf(undefined, ['file:a.ts'])).toBeUndefined()
   expect(ringMoveOf('step:b1', [])).toBeUndefined()
+})
+
+test('`c` copies no terminal escape or control: a bracketed-paste end, a clipboard write and a NUL in a patch are gone', ON, async ($, on) => {
+  const clock = { now: T0 }
+  const copies: string[] = []
+  // An edit whose new line holds what a terminal acts on when it is pasted: `ESC [201~` ends a bracketed paste early,
+  // `ESC ] 52` writes the clipboard.
+  engine(on, clock, copies, ['-a', '+b\x1b[201~c\x1b]52;c;ZXZpbA==\x07d\x00e\tf'])
+  await $.prompt.submit({ text: 'go', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  await $.tool.call({ tool: 'Edit', file_path: 'a.ts', old_string: 'a', new_string: 'b', tool_use_id: 'e9' } as never)
+  const ui = await $.ui.mount(pane(true))
+
+  await $.ui.focus({ component: 'Pane', requestId: 'cockpit', plugin: 'ghostframe', element: 'step:e9', origin: { kind: 'person' } } as never)
+  await ui.press({ key: 'key-c' })
+  expect(copies).toEqual(['@@ -40,1 +40,2 @@\n-a\n+bcde\tf'])
+  await ui.unmount()
 })

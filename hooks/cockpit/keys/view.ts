@@ -12,6 +12,7 @@ import { fileDiff } from '../history/snapshots'
 import { readHistory, readPin, setPin } from '../history/store'
 import { cwdNow, readWork } from '../work'
 import { readDetails } from './details'
+import { withoutControls } from '../../shared/calls/tests'
 
 /**
  * What the pane shows: the fitted layout, every step, one step's detail, a diff, or the fitted layout listing an
@@ -288,7 +289,8 @@ async function copyText($: EngineInterface): Promise<string | undefined> {
  */
 async function copyNow($: EngineInterface): Promise<void> {
   const text = await copyText($)
-  const isCopied = text !== undefined && (await $.ui.copy({ text })).isCopied
+  // Model and tool text, pasted into terminals: no escape in it may act there.
+  const isCopied = text !== undefined && (await $.ui.copy({ text: withoutControls(text) })).isCopied
   // A source's URL says that no key opens it (phase 11, probe 3), Enter's and `c`'s alike.
   const isUrl = view.kind !== 'diff' && view.kind !== 'step' && ring?.startsWith('source:') === true
   await say($, !isCopied ? 'nothing to copy' : isUrl ? URL_COPIED : 'copied')
