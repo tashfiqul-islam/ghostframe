@@ -4,8 +4,9 @@
 // <head>, each rule once: one hash per page. Each rule sets custom properties on its own [data-*] value or :root, so
 // where it stands in the page changes nothing it styles.
 
-// A block made only of rules that set custom properties on a [data-*] selector or :root.
-const VALUE_BLOCK = /^(?:(?:\[data-[a-z-]+(?:='[^'\]]*')?\]|:root)\{(?:--[a-z-]+:[^{};]*;?)+\})+$/
+// A block made only of rules that set custom properties on a [data-*] selector or :root. Declarations are split only
+// at a ";" (a value cannot hold one), so each block parses one way: no backtracking blow-up (CodeQL js/redos).
+const VALUE_BLOCK = /^(?:(?:\[data-[a-z-]+(?:='[^'\]]*')?\]|:root)\{--[a-z-]+:[^{};]*(?:;--[a-z-]+:[^{};]*)*;?\})+$/
 const VALUE_RULE = /(?:\[data-[a-z-]+(?:='[^'\]]*')?\]|:root)\{[^{}]*\}/g
 const STYLE = /<style>([\s\S]*?)<\/style>/g
 
