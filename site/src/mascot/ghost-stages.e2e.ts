@@ -153,7 +153,30 @@ test.describe('the ghost section at 1440', () => {
     await page.goto('/')
     expect((await section(page).boundingBox())?.height).toBeCloseTo(BOARD_HEIGHT, 0)
     await Promise.all(STAGES.map(stage => expect(art(page, stage)).toHaveCSS('opacity', '1')))
+    // Nothing paints the glyph still, so it names no image (plan ruling 14: no PNG).
+    const canvas = section(page).locator('canvas[data-field]')
+    await expect(canvas).toHaveAttribute('aria-hidden', 'true')
+    await expect(canvas).not.toHaveAttribute('role')
     await context.close()
+  })
+
+  test('the glyph still names its image once painted', async ({ page }) => {
+    await page.goto('/')
+    await section(page).scrollIntoViewIfNeeded()
+    const canvas = section(page).locator('canvas[data-field]')
+    await expect(canvas).toHaveAttribute('data-field-ready', '1')
+    await expect(canvas).not.toHaveAttribute('aria-hidden')
+    await expect(section(page).getByRole('img', { name: ghost.stages[1]!.art })).toBeVisible()
+  })
+
+  test('at 1024 the status line keeps every tile whole', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.goto('/')
+    await section(page).scrollIntoViewIfNeeded()
+    const tiles = section(page).locator('[data-status-rail] [data-tile]')
+    await expect(tiles).toHaveCount(3)
+    const overflow = await tiles.evaluateAll(list => list.map(tile => tile.scrollWidth - tile.clientWidth))
+    expect(overflow).toEqual([0, 0, 0])
   })
 
   test('the title-block ranges are measured', async ({ page }) => {
@@ -169,6 +192,37 @@ test.describe('the ghost section at 1440', () => {
     if (from === undefined || to === undefined) throw new Error('the section has no row range')
     expect(to - from).toBeGreaterThan(110)
     await expect(block.locator('[data-rows]')).toHaveText(rowRange(from, to))
+  })
+})
+
+// The pinned block runs from the sticky line (96 px) to the status line's foot (about 858 px at 1440): it pins only in a
+// window tall enough to hold it whole, never with its foot frozen past the fold.
+test.describe('the ghost section in a short window', () => {
+  test.use({ viewport: { width: 1440, height: 790 } })
+
+  test('at 1440 x 790 it never pins, and the status line shows whole', async ({ page }) => {
+    await page.goto('/')
+    await expect(section(page).locator('[data-pin]')).toHaveCSS('position', 'static')
+    expect((await section(page).boundingBox())?.height).toBeCloseTo(BOARD_HEIGHT, 0)
+    const rail = section(page).locator('[data-status-rail]')
+    await rail.scrollIntoViewIfNeeded()
+    const box = (await rail.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(790)
+  })
+})
+
+test.describe('the ghost section in the shortest window it pins in', () => {
+  test.use({ viewport: { width: 1440, height: 870 } })
+
+  test('at 1440 x 870 it pins with the status line whole inside the window', async ({ page }) => {
+    await page.goto('/')
+    await expect(section(page).locator('[data-pin]')).toHaveCSS('position', 'sticky')
+    const pin = section(page).locator('[data-pin]')
+    const start = await pin.evaluate(el => Math.ceil(el.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(el).top)))
+    await scrollPage(page, start + PIN / 2)
+    const rail = (await section(page).locator('[data-status-rail]').boundingBox())!
+    expect(rail.y + rail.height).toBeLessThanOrEqual(870)
   })
 })
 

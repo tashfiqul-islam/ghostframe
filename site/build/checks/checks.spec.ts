@@ -210,6 +210,14 @@ describe('checkSite, first paint', () => {
     ])
   })
 
+  test('names a self-closing element that a stylesheet linked after it styles', () => {
+    const body = '<section id="demo"><img class="demo" data-astro-cid-abc123/></section><link rel=stylesheet href="/_astro/demo.x.css">'
+    const site = siteWith({ ...clean, ...demoCss, 'dist/index.html': page('', body) })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.html: links the stylesheet /_astro/demo.x.css after <img class="demo" data-astro-cid-abc123/>, which it styles; Chrome would paint that unstyled, so a below-fold link goes before its section (build/css/below-fold.ts)'
+    ])
+  })
+
   test('names a body stylesheet the build did not write, rather than pass a link it cannot order', () => {
     const site = siteWith({ ...clean, 'dist/index.html': page('', '<link rel="stylesheet" href="/_astro/gone.x.css"><section id="demo"></section>') })
     expect(checkSite({ site, repo })).toEqual(['dist/index.html: links the stylesheet /_astro/gone.x.css, which dist/ lacks'])

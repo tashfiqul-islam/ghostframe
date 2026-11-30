@@ -119,7 +119,7 @@ function linkOrderFindings(html: string, dist: string): string[] {
       const file = join(dist, href)
       if (!existsSync(file)) return [`links the stylesheet ${href}, which dist/ lacks`]
       const scopes = new Set(readFileSync(file, 'utf8').match(/data-astro-cid-[\w-]+/g))
-      const first = [...html.matchAll(/<[a-z][^>]*>/g)].find(el => [...scopes].some(scope => new RegExp(`\\s${scope}[\\s=>]`).test(el[0])))
+      const first = [...html.matchAll(/<[a-z][^>]*>/g)].find(el => [...scopes].some(scope => new RegExp(`\\s${scope}[\\s=/>]`).test(el[0])))
       return first && first.index < index
         ? [
             `links the stylesheet ${href} after ${first[0]}, which it styles; Chrome would paint that unstyled, so a below-fold link goes before its section (build/css/below-fold.ts)`

@@ -345,6 +345,9 @@
      before the effort's word; at 390 the one plain line at 11 px, 12 px after its ghost. The ghost's cells, 8 x 11 px
      (NotFound, Page-1440-a), are 5 x 7 px in that line. */
   --gap-rail-rule: 22px;
+  /* The three tiles' least width with a reading: the widest, the 5-hour tile with its reset, about 186 px, three times,
+     and their two 8 px gaps. Narrower, they take their own row. */
+  --rail-tiles-min: 576px;
   /* A meter (HANDOFF 7.2): segments 5 px wide on the 8 px cell, 12 px tall, and its empty track; effort pips 10 px tall. */
   --meter-seg: 5px;
   --meter-h: 12px;
@@ -600,6 +603,10 @@
   --gap-stage-rail: 40px;
   --ghost-pin: 900px;
   --ghost-pin-top: var(--space-8);
+  /* The shortest window the pin runs in: the sticky line, 96 px, plus the pinned block, 762 px at 1440 (its tallest),
+     plus 12 px to spare, so the status line is never frozen past the fold. A media query cannot read it: the pin's
+     query repeats it, as the --bp-* tokens record the widths. */
+  --ghost-pin-min-h: 870px;
   /* The wordmark light's 720 px at 1440 and its six stops, and the side glow, 820 x 520 and blurred 30 px, 260 px left
      of the page and 120 px down (the footer, Footer artboard; the anatomy and the Cockpit features, Page-1440-a). The
      warm-up (src/page/warm-up.ts) draws these same values, so they live here once. */

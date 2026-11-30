@@ -7,5 +7,6 @@ export function wireFooter(footer: HTMLElement): void {
   wireFooterLight(footer)
   const canvas = footer.querySelector<HTMLCanvasElement>('canvas[data-field]')
   if (!canvas) throw new Error('the footer has no canvas[data-field] for its glyph field')
-  paintFieldNear(canvas, footer)
+  // A failed paint rejects unhandled, so the page raises it.
+  void paintFieldNear(canvas, footer)
 }

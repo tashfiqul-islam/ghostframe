@@ -33,7 +33,8 @@ const [first, ...rest] = ghost.heading
       </figure>
       <span class="arrow" aria-hidden="true"><i class="line"></i><span class="label">{quantise}</span></span>
       <figure class="stage" data-still="text">
-        <canvas data-art data-field role="img" aria-label={text.art}></canvas>
+        {/* Hidden until painted: without JavaScript it stays blank (plan ruling 14), so it names no image. */}
+        <canvas data-art data-field data-name={text.art} aria-hidden="true"></canvas>
         <figcaption><span class="name">{text.name}</span><span class="size"><Words of={text.size} /></span></figcaption>
       </figure>
       <span class="arrow" aria-hidden="true"><i class="line"></i><span class="label">{reduce}</span></span>
@@ -54,7 +55,15 @@ const [first, ...rest] = ghost.heading
   const stages = document.querySelector('[data-ghost-stages]')
   const canvas = stages?.querySelector<HTMLCanvasElement>('canvas[data-field]')
   if (!stages || !canvas) throw new Error('the ghost section has no canvas[data-field] for its glyph still')
-  paintFieldNear(canvas, stages)
+  const name = canvas.dataset['name']
+  if (!name) throw new Error('the glyph still has no data-name for its image')
+  // Once painted it is the still's image; a failed paint rejects unhandled, so the page raises it.
+  void paintFieldNear(canvas, stages).then(() => {
+    canvas.removeAttribute('aria-hidden')
+    canvas.setAttribute('role', 'img')
+    canvas.setAttribute('aria-label', name)
+    return canvas
+  })
 </script>
 
 <style>
@@ -223,10 +232,11 @@ const [first, ...rest] = ghost.heading
     }
   }
   /* The pin (plan ruling 17): only where the browser scrubs by scroll, with JavaScript to paint the glyphs, under
-     no-preference and from 1024 up. The stills stick 96 px down for 900 px of scroll, the spacer after them giving the
-     sticky box its room; the timeline starts where the pin does, the section's top 40 px down. */
+     no-preference, from 1024 up and in a window tall enough to hold the whole block (--ghost-pin-min-h, 870 px). The
+     stills stick 96 px down for 900 px of scroll, the spacer after them giving the sticky box its room; the timeline
+     starts where the pin does, the section's top 40 px down. */
   @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) and (width > 1023px) {
+    @media (prefers-reduced-motion: no-preference) and (width > 1023px) and (height >= 870px) {
       :global(html[data-js]) .ghost-stages {
         view-timeline: --ghost-pin block;
         view-timeline-inset: calc(var(--ghost-pin-top) - var(--section-top)) auto;

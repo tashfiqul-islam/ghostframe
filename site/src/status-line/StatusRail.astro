@@ -195,7 +195,9 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
   .row > :global([data-ghost]) {
     margin-right: var(--gap-slot);
   }
+  /* The tiles wrap onto their own row before a tile would clip (the plain rail in the 928 px column at 1024). */
   [data-reading] .tiles {
+    flex: 1 1 var(--rail-tiles-min);
     margin-left: var(--space-4);
   }
   .rule {
