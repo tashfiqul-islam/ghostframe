@@ -1,4 +1,4 @@
-<!-- The warm-up (warm-up.ts): hidden until the page is idle, then drawn unseen for a few frames and removed. -->
+<!-- The warm-up (warm-up.ts): hidden until the page has loaded, then drawn unseen for a few frames and removed. -->
 <div class="warm-up" aria-hidden="true" data-warm-up hidden>
   <i data-warm="glow"></i><i data-warm="light"></i><i data-warm="bar"></i>
 </div>
@@ -25,8 +25,8 @@
     filter: var(--footer-glow-blur);
   }
   [data-warm='light'] {
-    width: 720px;
-    height: 720px;
+    width: var(--footer-light-size);
+    height: var(--footer-light-size);
     background: var(--light-mark-fill);
     will-change: transform;
   }
@@ -39,8 +39,6 @@
 </style>
 
 <script>
-  import { warmUp } from './warm-up'
-  const box = document.querySelector<HTMLElement>('[data-warm-up]')
-  if (!box) throw new Error('the page has no [data-warm-up]')
-  warmUp(box)
+  import { wireWarmUp } from './warm-up'
+  wireWarmUp(document)
 </script>

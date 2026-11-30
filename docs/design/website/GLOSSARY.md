@@ -51,8 +51,8 @@ The column scale under the nav and the row scale down the left edge.
 A live mono figure that reports a position: the pointer's column and row, the frame's cell, or the page's row.
 
 **Warm-up**:
-A drawing no one sees: the footer's and the docked bar's costliest effects, drawn once at load so the browser has
-their shaders ready before the page scrolls to them.
+A drawing no one sees: the footer light over the wordmark, the footer's glow and the docked bar's backdrop blur, drawn once at load so
+the browser has their shaders ready before the page scrolls to them.
 
 **Words**:
 The site's own sentences and labels, each with an optional shorter form for phones.

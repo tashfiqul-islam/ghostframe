@@ -124,7 +124,7 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
     pointer-events: none;
   }
   .light {
-    --size: min(720px, 50cqw);
+    --size: min(var(--footer-light-size), 50cqw);
     position: absolute;
     width: var(--size);
     height: var(--size);

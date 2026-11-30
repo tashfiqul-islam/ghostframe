@@ -235,8 +235,9 @@
   --pad-caption-phone: 12px;
   --gap-footer-phone: 20px;
   --gap-heading-phone: 6px;
-  /* The footer's glow, 820 x 520 and blurred 30 px, and the wordmark light's six stops (Footer artboard). The warm-up
-     (src/page/warm-up.ts) draws these same values, so they live here once. */
+  /* The wordmark light's 720 px at 1440 and its six stops, and the footer's glow, 820 x 520 and blurred 30 px (Footer
+     artboard). The warm-up (src/page/warm-up.ts) draws these same values, so they live here once. */
+  --footer-light-size: 720px;
   --footer-glow-w: 820px;
   --footer-glow-h: 520px;
   --footer-glow-fill: radial-gradient(closest-side, var(--footer-glow), transparent);
