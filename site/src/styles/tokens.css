@@ -201,6 +201,11 @@
      before the effort's word; at 390 the one plain line at 11 px, 12 px after its ghost. The ghost's cells, 8 x 11 px
      (NotFound, Page-1440-a), are 5 x 7 px in that line. */
   --gap-rail-rule: 22px;
+  /* A meter (HANDOFF 7.2): segments 5 px wide on the 8 px cell, 12 px tall, and its empty track; effort pips 10 px tall. */
+  --meter-seg: 5px;
+  --meter-h: 12px;
+  --meter-track: repeating-linear-gradient(90deg, var(--line-2) 0 var(--meter-seg), transparent var(--meter-seg) var(--cell-w));
+  --pip-h: 10px;
   --gap-effort: 6px;
   --type-rail-phone: 11px;
   --gap-rail-phone: 12px;

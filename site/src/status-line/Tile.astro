@@ -14,10 +14,14 @@ interface Props {
 }
 const { name, value, reset, pace } = Astro.props
 const { statusRail } = words
-// shortcut: calm tiles only, since every reading on the page so far is under the busy threshold; the usage slider's
-// task adds the busy and hot tiles (Components "status tile").
+// shortcut: calm tiles only, since every reading on the page so far is under the busy threshold. Task 11 (the usage
+// slider) adds a `tone` prop to Meter and Tile for the busy and hot tiles (Components "status tile"), and the rail's
+// ghost state then follows its worst tile.
 const { busy } = siteData().facts.eyeThresholds
 if (value !== undefined && value >= busy) throw new Error(`a ${name} tile at ${String(value)}% is busy, and only calm tiles are drawn yet`)
+const text = (reset ? statusRail.readingReset.replace('{when}', reset) : statusRail.reading)
+  .replace('{value}', String(value))
+  .replace('{tone}', statusRail.calm)
 ---
 
 {
@@ -30,15 +34,16 @@ if (value !== undefined && value >= busy) throw new Error(`a ${name} tile at ${S
       <i class="meter" />
     </div>
   ) : (
-    <div class="tile">
-      <div class="head">
+    <div class="tile" data-tile>
+      {/* Read once, through the meter: its name, value, tone and reset. */}
+      <div class="head" aria-hidden="true">
         <span>
           <b>{value}%</b>
           <span class="name">{name}</span>
         </span>
         {reset && <span class="dim">{statusRail.reset.replace('{when}', reset)}</span>}
       </div>
-      <Meter value={value} label={name} text={statusRail.reading.replace('{value}', String(value)).replace('{tone}', statusRail.calm)} pace={pace} />
+      <Meter value={value} label={name} text={text} pace={pace} />
     </div>
   )
 }
@@ -68,10 +73,10 @@ if (value !== undefined && value >= busy) throw new Error(`a ${name} tile at ${S
     margin-left: var(--gap-tile-name);
     text-transform: uppercase;
   }
-  /* An empty meter: the segments, none lit. */
+  /* An empty meter: the segments, none lit (Meter.astro's track, without its role). */
   .meter {
-    height: 12px;
-    background: repeating-linear-gradient(90deg, var(--line-2) 0 5px, transparent 5px var(--cell-w));
+    height: var(--meter-h);
+    background: var(--meter-track);
   }
   /* --bp-narrow in tokens.css: the tiles take their own row under the slot. */
   @media (max-width: 1023px) {

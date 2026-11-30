@@ -1,8 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { siteData } from '#build/site-data/site-data'
+import { samples } from '../content/session'
 import { words } from '../content/words'
 
 const { statusRail, notFound, hero } = words
+const { rail: sample } = samples
+const reset = (when: string) => statusRail.reset.replace('{when}', when)
 
 test('the 404 draws the status rail empty: the slot, its words and three tiles with no reading', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -104,7 +108,7 @@ test.describe('the 404 rail is unchanged', () => {
 
 const heroRail = (page: Page) => page.locator('#top [data-status-rail]')
 
-// The board's sample session (Page-1440-a; the handoff's content.ts:46-64).
+// The sample session (session.ts `samples.rail`, the board's content.ts:46-64), drawn as Page-1440-a draws it.
 test('the rail reads the sample session at 1440', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
@@ -116,29 +120,44 @@ test('the rail reads the sample session at 1440', async ({ page }) => {
   expect([box.x, box.y - stage.y, box.width, box.height]).toEqual([0, 800, 1440, 100])
   await expect(rail.getByText(hero.railNote)).toBeVisible()
   await expect(rail.getByText(statusRail.docked)).toBeVisible()
-  await Promise.all(
-    ['Opus 5.5', 'medium', 'ghostframe', '+9.3k', '−524', 'cache 52m', '41%', '34%', '8%', '↻ 2h 10m', '↻ Mon'].map(text =>
-      expect(rail.getByText(text, { exact: true }).filter({ visible: true })).toBeVisible()
-    )
-  )
-  await expect(rail.getByText('main ●', { exact: true })).toBeVisible()
+  const texts = [
+    sample.model.name,
+    sample.model.effortWord,
+    sample.repo.name,
+    `${sample.repo.branch} ●`,
+    sample.lines.added,
+    sample.lines.removed,
+    sample.lines.cache,
+    ...sample.tiles.map(tile => `${tile.value}%`),
+    ...sample.tiles.flatMap(tile => ('reset' in tile ? [reset(tile.reset)] : [])),
+    ...sample.tiles.map(tile => statusRail[tile.name])
+  ]
+  expect(texts).toHaveLength(15)
+  await Promise.all(texts.map(text => expect(rail.getByText(text, { exact: true }).filter({ visible: true })).toBeVisible()))
+  // Page-1440-a's colours: the branch calm #7EC8BE, the dirty mark #FAB387, lines added #96D292 and removed #EC84A0.
+  await expect(rail.getByText(sample.repo.branch, { exact: false }).filter({ visible: true })).toHaveCSS('color', 'rgb(126, 200, 190)')
+  await expect(rail.getByText('●').filter({ visible: true })).toHaveCSS('color', 'rgb(250, 179, 135)')
+  await expect(rail.getByText(sample.lines.added).filter({ visible: true })).toHaveCSS('color', 'rgb(150, 210, 146)')
+  await expect(rail.getByText(sample.lines.removed).filter({ visible: true })).toHaveCSS('color', 'rgb(236, 132, 160)')
   // The ghost docks where the empty rail's slot stands, its eyes calm (#5BEBA6).
   const eye = rail.locator('[data-ghost] .eye').first()
   await expect(eye).toBeVisible()
   await expect(eye).toHaveCSS('background-color', 'rgb(91, 235, 166)')
   await expect(rail.locator('[data-ghost]').filter({ visible: true })).toHaveAttribute('data-state', 'calm')
-  // Two of five effort pips lit (amber), then the effort's word.
-  await expect(rail.locator('[data-effort]')).toHaveAttribute('data-effort', '2')
 })
 
 test('at 390 the rail is one line', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   const rail = heroRail(page)
-  await expect(rail.getByText(hero.narrow.replace('{oneLine}', '90'))).toBeVisible()
+  await expect(rail.getByText(hero.narrow.replace('{oneLine}', String(siteData().facts.paneWidths.oneLine)))).toBeVisible()
   await expect(rail.getByText(hero.railNote)).toBeHidden()
   const line = rail.locator('[data-rail-line]')
-  await expect(line).toHaveText('Opus 5.5 · main ● · ctx 41% · 5h 34% · wk 8%')
+  const [context, fiveHour, week] = sample.tiles
+  const { line: short } = statusRail
+  await expect(line).toHaveText(
+    `${sample.model.name} · ${sample.repo.branch} ● · ${short.context} ${context.value}% · ${short.fiveHour} ${fiveHour.value}% · ${short.week} ${week.value}%`
+  )
   // One line: as tall as one line of its text (11 px type).
   const height = await line.evaluate(el => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))
   expect(height).toBeCloseTo(1, 1)
@@ -178,11 +197,15 @@ const TRACK = '42,42,52' // --line-2
 const CALM = '126,200,190' // --calm
 const PACE = '236,236,241' // --rail-text
 const GAP = '23,23,31' // --surface-2, the tile behind
-/** The nearest of the meter's colours: the page's scanline overlay shifts every pixel a little. */
-function nearest(p: number[]): string {
+const PIP_LIT = '250,179,135' // --busy-eye
+const PIP_OFF = '44,44,55' // --pip-off
+const RAIL = '6,6,8' // --bg-deep, the rail behind the pips
+/** The nearest of `palette`: the page's scanline overlay shifts every pixel a little. */
+function nearestOf(palette: string[], p: number[]): string {
   const dist = (c: string) => c.split(',').reduce((sum, v, i) => sum + (Number(v) - p[i]!) ** 2, 0)
-  return [TRACK, CALM, PACE, GAP].reduce((best, c) => (dist(c) < dist(best) ? c : best))
+  return palette.reduce((best, c) => (dist(c) < dist(best) ? c : best))
 }
+const nearest = (p: number[]) => nearestOf([TRACK, CALM, PACE, GAP], p)
 
 /** Runs of equal labels along a row, as [label, length]. */
 function runs(labels: string[]): [string, number][] {
@@ -195,23 +218,30 @@ function runs(labels: string[]): [string, number][] {
   return out
 }
 
+/** A tile's value in words: its percentage, its tone, and when it resets. */
+const valueText = (tile: (typeof sample.tiles)[number]) =>
+  ('reset' in tile ? statusRail.readingReset.replace('{when}', tile.reset) : statusRail.reading)
+    .replace('{value}', String(tile.value))
+    .replace('{tone}', statusRail.calm)
+
 test('each meter has role meter and a text value', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const meters = heroRail(page).getByRole('meter')
   await expect(meters).toHaveCount(3)
-  const readings = [
-    { name: statusRail.context, value: 41, pace: null },
-    { name: statusRail.fiveHour, value: 34, pace: 46 },
-    { name: statusRail.week, value: 8, pace: 22 }
-  ]
-  const check = async ({ name, value, pace }: (typeof readings)[number], i: number) => {
+  const readings = sample.tiles.map(tile => ({
+    name: statusRail[tile.name],
+    value: tile.value,
+    pace: 'pace' in tile ? tile.pace : null,
+    text: valueText(tile)
+  }))
+  const check = async ({ name, value, pace, text }: (typeof readings)[number], i: number) => {
     const meter = meters.nth(i)
     await expect(meter).toHaveAccessibleName(name)
     await expect(meter).toHaveAttribute('aria-valuenow', String(value))
     await expect(meter).toHaveAttribute('aria-valuemin', '0')
     await expect(meter).toHaveAttribute('aria-valuemax', '100')
-    await expect(meter).toHaveAttribute('aria-valuetext', statusRail.reading.replace('{value}', String(value)).replace('{tone}', statusRail.calm))
+    await expect(meter).toHaveAttribute('aria-valuetext', text)
     const box = await meter.boundingBox()
     if (!box) throw new Error(`the ${name} meter has no box`)
     expect(box.height).toBe(12)
@@ -240,4 +270,25 @@ test('each meter has role meter and a text value', async ({ page }) => {
     }
   }
   await Promise.all(readings.map(check))
+})
+
+// Each tile reads once: one meter, its name and its value in words (with the reset), the visible text hidden from it.
+test('each tile is one meter in the accessibility tree, read once', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const tiles = heroRail(page).locator('[data-tile]')
+  await expect(tiles).toHaveCount(3)
+  const snapshots = await Promise.all(sample.tiles.map((_, i) => tiles.nth(i).ariaSnapshot()))
+  // The snapshot prints a meter's name, not its value text; the test above holds each meter's aria-valuetext.
+  expect(snapshots).toEqual(sample.tiles.map(tile => `- meter "${statusRail[tile.name]}"`))
+})
+
+test('the effort lights its pips amber, the rest unlit', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const pips = heroRail(page).locator('[data-effort]')
+  const kinds = runs((await row(page, pips)).map(p => nearestOf([PIP_LIT, PIP_OFF, RAIL], p))).filter(([c]) => c !== RAIL)
+  const { effort } = sample.model
+  expect(kinds.map(([c]) => c)).toEqual([...Array.from({ length: effort }, () => PIP_LIT), ...Array.from({ length: 5 - effort }, () => PIP_OFF)])
+  for (const [, n] of kinds) expect(n).toBe(5)
 })

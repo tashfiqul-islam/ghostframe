@@ -4,30 +4,10 @@
 // Page-1440-a draws the hero's: the ghost in the slot, the model and its effort, the repository and branch, the lines,
 // and three tiles with meters; below --bp-narrow, as Page-390-a draws it, the one plain line the status line prints
 // under its one-line width (HANDOFF section 9).
+import type { RailReading } from '../content/session'
 import { words } from '../content/words'
 import Ghost from '../mascot/Ghost.astro'
 import Tile from './Tile.astro'
-
-/** A sample session's status line (the handoff's content.ts `hero.rail`): story, so it may name a model. */
-export interface RailReading {
-  model: string
-  /** Effort, 0 to 5 pips, and its word. */
-  effort: number
-  effortWord: string
-  repo: string
-  branch: string
-  dirty: boolean
-  added: string
-  removed: string
-  cache: string
-  context: number
-  fiveHour: number
-  week: number
-  fiveHourReset: string
-  weekReset: string
-  fiveHourPace: number
-  weekPace: number
-}
 
 type Props =
   | {
@@ -51,9 +31,9 @@ const empty = statusRail.empty
   .map(phrase => phrase.replaceAll(' ', '\u00a0'))
   .join('\u00a0· ')
 const reading = 'reading' in props ? props.reading : undefined
-if (reading && !(Number.isInteger(reading.effort) && reading.effort >= 0 && reading.effort <= 5))
-  throw new Error(`effort is 0 to 5 pips, not ${String(reading.effort)}`)
-const effort = reading ? `[data-effort='${reading.effort}']{--effort:${reading.effort}}` : ''
+if (reading && !(Number.isInteger(reading.model.effort) && reading.model.effort >= 0 && reading.model.effort <= 5))
+  throw new Error(`effort is 0 to 5 pips, not ${String(reading.model.effort)}`)
+const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${reading.model.effort}}` : ''
 ---
 
 {
@@ -68,31 +48,31 @@ const effort = reading ? `[data-effort='${reading.effort}']{--effort:${reading.e
         <div class="row wide">
           <Ghost state="calm" />
           <div class="what">
-            <b>{reading.model}</b>
+            <b>{reading.model.name}</b>
             <span>
-              <i class="effort" data-effort={reading.effort} />
-              <span class="dim">{reading.effortWord}</span>
+              <i class="effort" data-effort={reading.model.effort} />
+              <span class="dim">{reading.model.effortWord}</span>
             </span>
           </div>
           <i class="rule" />
           <div class="what">
-            <b>{reading.repo}</b>
+            <b>{reading.repo.name}</b>
             <span class="branch">
-              {reading.branch}
-              {reading.dirty && [' ', <span class="dirty">●</span>]}
+              {reading.repo.branch}
+              {reading.repo.dirty && [' ', <span class="dirty">●</span>]}
             </span>
           </div>
           <i class="rule" />
           <div class="what">
             <span class="lines">
-              <span class="added">{reading.added}</span> <span class="removed">{reading.removed}</span>
+              <span class="added">{reading.lines.added}</span> <span class="removed">{reading.lines.removed}</span>
             </span>
-            <span class="dim">{reading.cache}</span>
+            <span class="dim">{reading.lines.cache}</span>
           </div>
           <div class="tiles">
-            <Tile name={statusRail.context} value={reading.context} />
-            <Tile name={statusRail.fiveHour} value={reading.fiveHour} reset={reading.fiveHourReset} pace={reading.fiveHourPace} />
-            <Tile name={statusRail.week} value={reading.week} reset={reading.weekReset} pace={reading.weekPace} />
+            {reading.tiles.map(tile => (
+              <Tile name={statusRail[tile.name]} value={tile.value} reset={tile.reset} pace={tile.pace} />
+            ))}
           </div>
         </div>
         <div class="labels narrow">
@@ -101,20 +81,17 @@ const effort = reading ? `[data-effort='${reading.effort}']{--effort:${reading.e
         <div class="one narrow">
           <Ghost state="calm" />
           <span data-rail-line>
-            <b>{reading.model}</b>{' '}
+            <b>{reading.model.name}</b>{' '}
             <span>
-              <span class="dim">·</span> <span class="branch">{reading.branch}</span>
-              {reading.dirty && [' ', <span class="dirty">●</span>]}
-            </span>{' '}
-            <span>
-              <span class="dim">·</span> {statusRail.line.context} {reading.context}%
-            </span>{' '}
-            <span>
-              <span class="dim">·</span> {statusRail.line.fiveHour} {reading.fiveHour}%
-            </span>{' '}
-            <span>
-              <span class="dim">·</span> {statusRail.line.week} {reading.week}%
+              <span class="dim">·</span> <span class="branch">{reading.repo.branch}</span>
+              {reading.repo.dirty && [' ', <span class="dirty">●</span>]}
             </span>
+            {reading.tiles.map(tile => [
+              ' ',
+              <span>
+                <span class="dim">·</span> {statusRail.line[tile.name]} {tile.value}%
+              </span>
+            ])}
           </span>
         </div>
       </div>
@@ -212,27 +189,27 @@ const effort = reading ? `[data-effort='${reading.effort}']{--effort:${reading.e
   .effort {
     display: inline-block;
     width: calc(5 * var(--cell-w));
-    height: 10px;
+    height: var(--pip-h);
     margin-right: var(--gap-effort);
     background:
-      repeating-linear-gradient(90deg, var(--busy-eye) 0 5px, transparent 5px var(--cell-w)) 0 0 / calc(var(--effort) * var(--cell-w)) 100% no-repeat,
-      repeating-linear-gradient(90deg, var(--pip-off) 0 5px, transparent 5px var(--cell-w));
+      repeating-linear-gradient(90deg, var(--busy-eye) 0 var(--meter-seg), transparent var(--meter-seg) var(--cell-w)) 0 0 /
+        calc(var(--effort) * var(--cell-w)) 100% no-repeat,
+      repeating-linear-gradient(90deg, var(--pip-off) 0 var(--meter-seg), transparent var(--meter-seg) var(--cell-w));
   }
-  .what .lines {
+  /* The reading's colours, weighted over `.what span` above. */
+  .rail .lines {
     color: var(--rail-text);
   }
-  .what .added {
+  .rail .added {
     color: var(--added);
   }
-  .what .removed {
+  .rail .removed {
     color: var(--hot);
   }
-  .branch,
-  .what .branch {
+  .rail .branch {
     color: var(--calm);
   }
-  .dirty,
-  .what .dirty {
+  .rail .dirty {
     color: var(--busy-eye);
   }
   .narrow {

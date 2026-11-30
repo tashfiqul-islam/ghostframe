@@ -330,6 +330,7 @@ export const words = {
     // A reading (Page-1440-a, Components "status tile"): a meter's text value, the tone under the busy threshold, and a
     // tile's reset; at 390, the one plain line's short names (Page-390-a; HANDOFF section 9).
     reading: '{value}%, {tone}',
+    readingReset: '{value}%, {tone}, resets {when}',
     calm: 'calm',
     reset: '↻ {when}',
     line: { context: 'ctx', fiveHour: '5h', week: 'wk' }

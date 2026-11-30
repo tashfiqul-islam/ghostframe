@@ -178,30 +178,47 @@ export const session: Session = {
   statusLine: { context: 47, fiveHour: 36, week: 8 } // ticks up from the hero's 41 / 34 / 8 while the turn plays
 }
 
+/** One tile's reading: which budget (its key in words.statusRail), its percentage, when it resets as the status line
+ * prints it, and where even pace stands (0 to 100). */
+export interface TileReading {
+  name: 'context' | 'fiveHour' | 'week'
+  value: number
+  reset?: string
+  pace?: number
+}
+
+/** A status line's reading: the model and its effort (0 to 5 pips), the repository, the lines, and its three tiles. */
+export interface RailReading {
+  model: { name: string; effort: number; effortWord: string }
+  repo: { name: string; branch: string; dirty: boolean }
+  lines: { added: string; removed: string; cache: string }
+  tiles: readonly [TileReading, TileReading, TileReading]
+}
+
 /** The sample session the status rails show outside the demo: the hero's rail at rest, the status section's slider start
  * and its line under pressure and the anatomy schematic (the handoff's content.ts `hero.rail` and `sections.status`). */
 export const samples = {
   rail: {
-    model: 'Opus 5.5',
-    effort: 2,
-    effortWord: 'medium',
-    repo: 'ghostframe',
-    branch: 'main',
-    dirty: true,
-    added: '+9.3k',
-    removed: '−524',
-    cache: 'cache 52m',
-    context: 41,
-    fiveHour: 34,
-    week: 8,
-    fiveHourReset: '2h 10m',
-    weekReset: 'Mon',
-    fiveHourPace: 46,
-    weekPace: 22
-  },
+    model: { name: 'Opus 5.5', effort: 2, effortWord: 'medium' },
+    repo: { name: 'ghostframe', branch: 'main', dirty: true },
+    lines: { added: '+9.3k', removed: '−524', cache: 'cache 52m' },
+    tiles: [
+      { name: 'context', value: 41 },
+      { name: 'fiveHour', value: 34, reset: '2h 10m', pace: 46 },
+      { name: 'week', value: 8, reset: 'Mon', pace: 22 }
+    ]
+  } satisfies RailReading,
   sliderStart: 72,
   // The line under pressure: its PR number, and the 95 of the context tile's "at 95%" note.
-  pressure: { context: 88, fiveHour: 91, week: 76, resets: ['', '37m', 'Mon'], pr: 23, contextAt: 95 },
+  pressure: {
+    tiles: [
+      { name: 'context', value: 88 },
+      { name: 'fiveHour', value: 91, reset: '37m' },
+      { name: 'week', value: 76, reset: 'Mon' }
+    ] satisfies RailReading['tiles'],
+    pr: 23,
+    contextAt: 95
+  },
   // The anatomy schematic is drawn with a 72-column pane (content.ts `sections.anatomy.schematic`).
   schematic: { paneCols: 72 }
 } as const

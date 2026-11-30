@@ -294,7 +294,20 @@ const artboardValues = {
   '--pad-caption-phone': '12px',
   '--gap-footer-phone': '20px',
   '--gap-heading-phone': '6px',
-  '--copied-hold': '1200ms'
+  '--copied-hold': '1200ms',
+  // The status rail with a reading (Page-1440-a, Page-390-a; HANDOFF 7.2): meter segments 5px wide, 12px tall;
+  // effort pips 10px tall; the rule's margin 0 22px; the effort word's margin-left 6px; at 390 the line's 11px type,
+  // its 12px gap and the ghost's 5 x 7 px cells (8 x 11 px at 1440, NotFound).
+  '--meter-seg': '5px',
+  '--meter-h': '12px',
+  '--pip-h': '10px',
+  '--gap-rail-rule': '22px',
+  '--gap-effort': '6px',
+  '--type-rail-phone': '11px',
+  '--gap-rail-phone': '12px',
+  '--ghost-cell-h': '11px',
+  '--ghost-cell-w-phone': '5px',
+  '--ghost-cell-h-phone': '7px'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {
