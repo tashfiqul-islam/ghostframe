@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { PANE_HINT } from '../../../hooks/cockpit/pane'
+import { argvOf, programs } from '../../support/programs'
 import { ringMoveOf } from '../../../hooks/cockpit/rows/draw'
 import { TINT, TOKEN } from '../../../hooks/shared/look/palette'
 import { ON, PANE, SLOW, T0, VIEW, statAsSpelled } from '../../support/cockpit'
@@ -16,6 +17,7 @@ const ASYNC = { result: { status: 'async_launched', agentId: 'x', description: '
 function engine(on: On, clock: { now: number }, copies: string[], edit: readonly string[] = ['-old line', '+new line', '+another']) {
   on('clock.now', () => ({ value: clock.now }))
   holdTimers(on)
+  programs(on)
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.copy', (_, e) => {
     copies.push(e.text)
@@ -313,7 +315,7 @@ test('a FILES row a shell also changed: its diff is the whole turn`s, the file a
   const numstat = ['', '1\t1\tnotes.md\0', '2\t1\tnotes.md\0']
   let diffs = 0
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv.startsWith('git diff --numstat')) return { value: { exitCode: 0, stdout: numstat[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never
@@ -360,7 +362,7 @@ test('a FILES row no call named, which had changes from before the turn: its dif
   const numstat = ['3\t0\tsrc/app.ts\0', '5\t1\tsrc/app.ts\0', '5\t1\tsrc/app.ts\0']
   let diffs = 0
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv.startsWith('git diff --numstat')) return { value: { exitCode: 0, stdout: numstat[Math.min(diffs++, 2)] ?? '', stderr: '' } } as never

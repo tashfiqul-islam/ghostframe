@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { ON, PANE, T0, posixPath } from '../support/cockpit'
+import { argvOf, programs } from '../support/programs'
 import type { Engine, On } from '../support/engine'
 import { holdTimers } from '../support/clock'
 import { timed } from '../support/prepush'
@@ -45,7 +46,7 @@ function engine(on: On, clock: { now: number }, seen: Seen, tree: Tree): void {
   on('session.id', () => ({ value: 'calls' }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.messages', () => ({ value: [] }))
-  on('session.info', () => ({ value: { platform: 'linux' } as never }))
+  programs(on)
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('store.keys', () => ({ value: [] }))
   on('store.get', () => ({ value: undefined }))
@@ -61,7 +62,7 @@ function engine(on: On, clock: { now: number }, seen: Seen, tree: Tree): void {
     return e.tool === 'Edit' ? { result: { structuredPatch: [{ lines: ['+a', '-b'] }] }, text: 'ok' } : { result: { stdout: 'ok\n', stderr: '' }, text: 'ok' }
   })
   on('process.run', async (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --show-prefix') return { value: { exitCode: 0, stdout: '\n', stderr: '' } } as never

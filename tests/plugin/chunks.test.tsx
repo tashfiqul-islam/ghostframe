@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { ON, PANE } from '../support/cockpit'
+import { programs } from '../support/programs'
 import { use } from '../support/docked'
 import type { Engine, On } from '../support/engine'
 import { fallbackEngine, groupOf, rowsOf } from '../support/fallback'
@@ -41,6 +42,7 @@ function engine(on: On, seen: Seen): { now: number } {
   on('session.messages', () => ({ value: [] }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('ui.log', () => ({ value: undefined }))
+  programs(on)
   // Git answers only what a quiet commit asks (`git log -1`): the commit it made.
   on('process.run', (_, e) => {
     const argv = (e as { argv?: readonly string[] }).argv ?? []

@@ -6,6 +6,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import { isAtHome, onDisk } from '../shared/url'
+import { runProgram } from '../shared/run'
 
 const GIT_TIMEOUT_MS = 5_000 // a git call that takes longer is given up: FILES falls back to the commands' targets
 
@@ -65,14 +66,15 @@ export const GIT_ENV: Readonly<Record<string, string>> = { GIT_CONFIG_COUNT: '1'
 
 /**
  * A git command in the work tree, given up after 5 s: a hung git (a lock, a network drive) never holds the session.
- * The repository's fsmonitor program never runs (`GIT_ENV`).
+ * git runs by its absolute path, never a `git.exe` in the work tree (shared/run.ts), and the repository's fsmonitor program
+ * never runs (`GIT_ENV`).
  * @param $ the engine interface
  * @param args git's arguments
  * @param cwd where it runs
  * @returns what it printed
  */
 export async function git($: EngineInterface, args: readonly string[], cwd: string): Promise<Awaited<ReturnType<EngineInterface['process']['run']>>> {
-  const ran = $.process.run(['git', ...args], { cwd, env: { ...GIT_ENV }, timeoutMs: GIT_TIMEOUT_MS })
+  const ran = runProgram($, ['git', ...args], { cwd, env: { ...GIT_ENV }, timeoutMs: GIT_TIMEOUT_MS })
   // The engine kills a child past its timeout; this also gives up on a call that never comes back. A timer, not a
   // `$.clock.sleep`: a sleep is the hook's own time, and one left running would charge the hook's budget for it.
   let timer: { cancel: () => void } | undefined

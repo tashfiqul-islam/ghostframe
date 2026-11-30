@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { holdTimers } from '../support/clock'
+import { argvOf, programs } from '../support/programs'
 import { ON, T0, statAsSpelled } from '../support/cockpit'
 
 // Every git Cockpit runs keeps the repository's fsmonitor program off: `git diff` and `git ls-files` run a
@@ -12,6 +13,7 @@ test('every git a shell step starts, in the session`s folder or one its command 
 
   on('clock.now', () => ({ value: clock.now }))
   holdTimers(on)
+  programs(on)
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
@@ -26,7 +28,7 @@ test('every git a shell step starts, in the session`s folder or one its command 
   })
   on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'engine' }))
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     runs.push({ argv, cwd: e.init?.cwd, env: e.init?.env })
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
@@ -50,3 +52,49 @@ test('every git a shell step starts, in the session`s folder or one its command 
   expect(git.some(r => r.cwd === '/other/repo')).toBe(true)
   expect(git.filter(r => JSON.stringify(r.env) !== JSON.stringify(off)).map(r => r.argv)).toEqual([])
 })
+
+// A bare name is looked for in the current folder first on Windows, and a relative PATH entry (`.`, or an empty one) is
+// the current folder anywhere: a `git` planted in the work tree would run as the user. Here every place says it holds
+// git, the work tree's own included, and only PATH's absolute folder is ever run.
+for (const [platform, path, bin] of [
+  ['linux', '.::/usr/bin', '/usr/bin/git'],
+  ['windows', '.;;C:\\bin', 'C:\\bin\\git.exe']
+] as const) {
+  test(`on ${platform}, a git planted in the work tree, on a PATH that starts with \`.\`, is never run`, ON, async ($, on) => {
+    const clock = { now: T0 }
+    const ran: string[] = []
+
+    on('clock.now', () => ({ value: clock.now }))
+    holdTimers(on)
+    on('ui.open', () => ({ value: { isPlaced: true } }))
+    on('prompt.submit', (_, e) => ({ text: e.text }))
+    on('turn.start', (_, e) => ({ turnId: e.turnId }))
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    on('session.messages', () => ({ value: [] }))
+    on('command.register', (_, e) => ({ value: { command: e.name } }))
+    on('agent.list', () => ({ value: [] as never }))
+    on('tool.call', () => {
+      clock.now += 1_000
+
+      return { result: { stdout: 'ok\n', stderr: '' }, text: 'ok' }
+    })
+    on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'engine' }))
+    on('session.info', () => ({ value: { platform } as never }))
+    on('env.get', (_, e) => ({ value: e.name === 'PATH' ? path : undefined }))
+    on('fs.exists', () => ({ value: true }))
+    on('process.run', (_, e) => {
+      ran.push(e.argv[0] ?? '')
+
+      return { value: { exitCode: 0, stdout: e.argv.includes('--show-toplevel') ? '/repo\n' : '', stderr: '' } } as never
+    })
+    statAsSpelled(on)
+    on('fs.read', () => ({ value: 'one\n' }))
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: false })
+    await $.prompt.submit({ text: 'fmt', wait: false, origin: { kind: 'composer' } })
+    await $.turn.start({ text: 'fmt', turnId: 't1' })
+    await $.tool.call({ tool: 'Bash', command: 'bun run fmt', tool_use_id: 'b1' } as never)
+
+    expect(ran.length).toBeGreaterThan(0)
+    expect([...new Set(ran)]).toEqual([bin])
+  })
+}

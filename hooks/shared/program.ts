@@ -2,7 +2,7 @@
 // first on Windows, by Node 22.3 and 26, Bun 1.4 and so the engine alike (unless NoDefaultCurrentDirectoryInExePath is
 // set), and a relative PATH entry (`.`, or an empty one) is the current folder anywhere. ghostframe runs programs in
 // the opened repository, or in a folder a model's command names, whose `git.exe` would then run as the user.
-// Pure: the status line checks each place with node:fs, the hooks with the engine's `$.fs.stat`.
+// Pure: the status line checks each place with node:fs (statusline/io.ts), the hooks with the engine (shared/run.ts).
 
 /** Whether a platform is Windows, as `process.platform` (`win32`) or the engine (`windows`) names it. */
 export const isWindowsOs = (platform: string | undefined): boolean => platform === 'win32' || platform === 'windows'

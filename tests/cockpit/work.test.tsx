@@ -1,6 +1,7 @@
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 
 import { ON, PANE, SLOW, T0, VIEW, posixPath, statAsSpelled } from '../support/cockpit'
+import { argvOf, programs } from '../support/programs'
 import { message, text, use } from '../support/docked'
 import type { Engine, On } from '../support/engine'
 import { respond } from '../support/respond'
@@ -26,7 +27,8 @@ const ANSWER = `Pin the workflow syntax [1] and publish with [bun publish](${URL
 /** A fetch's answer, for a test that answers its own (`round 6, 6b`). */
 type Fetched = { result: unknown; text: string; isError?: true }
 
-function engine(on: On, clock: { now: number }, fetch?: (url: string) => Promise<Fetched>) {
+function engine(on: On, clock: { now: number }, fetch?: (url: string) => Promise<Fetched>, platform = 'linux', env: Readonly<Record<string, string>> = {}) {
+  programs(on, platform, [], env)
   on('clock.now', () => ({ value: clock.now }))
   holdTimers(on)
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -184,7 +186,7 @@ test('a shell step`s writes reach [ FILES ] from the working copy`s diff: `print
   let diffs = 0
   let lists = 0
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
@@ -218,15 +220,14 @@ test('a shell step`s writes reach [ FILES ] from the working copy`s diff: `print
  */
 async function outsideTurn($: Engine, on: On): Promise<{ said: string[]; read: string[]; statted: string[] }> {
   const clock = { now: T0 }
-  engine(on, clock)
+  // The home folder is known, so a `~/` path expands to a real one and only the guards keep it unread.
+  engine(on, clock, undefined, 'linux', { USERPROFILE: 'C:/Users/me' })
   const said: string[] = []
   const read: string[] = []
   const statted: string[] = []
   on('session.id', () => ({ value: 's1' }))
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
-  // The home folder is known, so a `~/` path expands to a real one and only the guards keep it unread.
-  mock.env(on, { USERPROFILE: 'C:/Users/me' })
   on('ui.log', (_, e) => {
     if ((e as { to?: unknown }).to !== 'debug') said.push(e.text)
 
@@ -234,7 +235,7 @@ async function outsideTurn($: Engine, on: On): Promise<{ said: string[]; read: s
   })
   // A clean work tree, so a file no snapshot covers would fall back to Git.
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
@@ -315,7 +316,7 @@ test('an append to a file the turn created counts too: its lines are read again 
   let lists = 0
   let reads = 0
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
@@ -347,7 +348,7 @@ test('a repo with no commits yet: Git has seen nothing, so every file it lists i
   const listed = ['a.txt\0notes.txt\0', 'a.txt\0notes.txt\0new.txt\0']
   let lists = 0
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --show-prefix') return { value: { exitCode: 0, stdout: '\n', stderr: '' } } as never
@@ -443,7 +444,7 @@ test('two agents` shells ending together count each change once, and a file two 
   let diffs = 0
   let reads = 0
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
@@ -539,7 +540,7 @@ for (const place of PLACES) {
     // Where each Git call after the two that find the work tree ran.
     const ranAt: string[] = []
     on('process.run', (_, e) => {
-      const argv = e.argv.join(' ')
+      const argv = argvOf(e.argv).join(' ')
 
       if (argv === 'git rev-parse --show-toplevel') return ran(`${place.root}\n`)
       if (argv === 'git rev-parse --show-prefix') return ran(`${place.prefix}\n`)
@@ -579,7 +580,7 @@ test('a session whose folder lands neither where Git`s root nor its path say: no
     return { value: undefined }
   })
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return ran('/repo\n')
     if (argv === 'git rev-parse --show-prefix') return ran('real/sub/\n')
@@ -602,7 +603,7 @@ test('a session in a repo`s subfolder: an untracked file outside that folder is 
   let lists = 0
   // The session is at `/repo/app`; Git lists the whole work tree's new files, one of them beside `app/`.
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return ran('/repo\n')
     if (argv === 'git rev-parse --show-prefix') return ran('app/\n')
@@ -634,7 +635,7 @@ test('an untracked link to a file outside the project is never read, so its line
   const read: string[] = []
   let lists = 0
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return ran('/repo\n')
     if (argv === 'git rev-parse --show-prefix') return ran('\n')
@@ -679,12 +680,11 @@ const CASES = [
 for (const [platform, isSameFolder] of CASES) {
   test(`on ${platform}, a link to a folder named as the project in another case is ${isSameFolder ? 'the project' : 'outside it'}`, ON, async ($, on) => {
     const clock = { now: T0 }
-    engine(on, clock)
-    on('session.info', () => ({ value: { platform } as never }))
+    engine(on, clock, undefined, platform)
     const read: string[] = []
     let lists = 0
     on('process.run', (_, e) => {
-      const argv = e.argv.join(' ')
+      const argv = argvOf(e.argv).join(' ')
 
       if (argv === 'git rev-parse --show-toplevel') return ran('/repo/app\n')
       if (argv === 'git rev-parse --show-prefix') return ran('\n')
@@ -725,7 +725,7 @@ test('a file whose name Git would quote (`café.txt`, `my notes/a b.md`): its ro
   let diffs = 0
   // As Git prints them: without `-z` a non-ASCII name is quoted and escaped; with `-z` each path is as it is.
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
     asked.push(argv)
 
     if (argv === 'git rev-parse --show-toplevel') return ran('/repo\n')
@@ -769,7 +769,7 @@ test('8.6: a file over the diff budget opens to its note in place of the diff; `
   let small = 'one\ntwo\n'
   let diffs = 0
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return ran('/repo\n')
     if (argv === 'git rev-parse --show-prefix') return ran('\n')
@@ -821,7 +821,7 @@ test('8.6: a file over the diff budget opens to its note in place of the diff; `
 function gitTree(on: On, tracked: readonly string[]): void {
   let diffs = 0
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
 
     if (argv === 'git rev-parse --show-toplevel') return { value: { exitCode: 0, stdout: '/repo\n', stderr: '' } } as never
     if (argv === 'git rev-parse --verify --quiet HEAD') return { value: { exitCode: 0, stdout: 'f00d\n', stderr: '' } } as never
@@ -936,7 +936,7 @@ test(
     let otherDiffs = 0
     const asked: string[] = []
     on('process.run', (_, e) => {
-      const argv = e.argv.join(' ')
+      const argv = argvOf(e.argv).join(' ')
       const isOther = posixPath(String(e.init?.cwd)).startsWith('/wt/other')
       asked.push(`${posixPath(String(e.init?.cwd))}: ${argv}`)
 

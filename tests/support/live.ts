@@ -3,6 +3,7 @@
 // Times are the session's own, from T0. The live checks' session (tests/fixtures/live.ts) unless a test names
 // another (`MANUAL`, the person's own run, tests/fixtures/manual.ts).
 import * as live from '../fixtures/live'
+import { programs } from './programs'
 import type { LiveAgent, LiveEvent, LiveTurn } from '../fixtures/live'
 import * as manual from '../fixtures/manual'
 import { T0 } from './cockpit'
@@ -53,7 +54,14 @@ function outcome(rec: Recorded, c: Call): Record<string, unknown> {
  * @param rec the recorded session, the live checks' by default
  * @param gone rows a rewind has taken out of the conversation: `$.session.messages({ after })` finds none of them
  */
-export function liveEngine(on: On, clock: Clock, placed: boolean, rec: Recorded = LIVE, gone: ReadonlySet<string> = new Set()): void {
+export function liveEngine(
+  on: On,
+  clock: Clock,
+  placed: boolean,
+  rec: Recorded = LIVE,
+  gone: ReadonlySet<string> = new Set(),
+  env: Readonly<Record<string, string>> = {}
+): void {
   const calls = callsOf(rec)
   let isPlaced = false
   on('clock.now', () => ({ value: clock.now }))
@@ -81,6 +89,7 @@ export function liveEngine(on: On, clock: Clock, placed: boolean, rec: Recorded 
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('command.run', () => ({ text: 'the engine`s command' }))
+  programs(on, 'linux', [], env)
   // Git, as the session's repo answered: HEAD after turn 1's commit; no work tree otherwise.
   on('process.run', (_, e) => {
     const argv = (e as { argv?: readonly string[] }).argv ?? []

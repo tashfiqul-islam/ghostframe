@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { ON, PANE, T0, posixPath } from '../support/cockpit'
+import { argvOf, programs } from '../support/programs'
 import type { Engine, On } from '../support/engine'
 import { holdTimers } from '../support/clock'
 import { timed } from '../support/prepush'
@@ -33,7 +34,7 @@ function engine(on: On, clock: { now: number }, seen: Seen, tree: Tree): void {
   on('session.id', () => ({ value: 'big' }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.messages', () => ({ value: [] }))
-  on('session.info', () => ({ value: { platform: 'linux' } as never }))
+  programs(on)
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('store.keys', () => ({ value: [] }))
   on('store.get', () => ({ value: undefined }))
@@ -48,7 +49,7 @@ function engine(on: On, clock: { now: number }, seen: Seen, tree: Tree): void {
     return { result: { stdout: '', stderr: '' }, text: 'ok' }
   })
   on('process.run', async (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
     seen.git.push(argv)
 
     if (tree.hang?.(argv) === true) await new Promise(() => undefined)

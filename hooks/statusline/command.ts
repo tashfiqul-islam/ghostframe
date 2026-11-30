@@ -8,6 +8,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { noteOwnTime } from '../shared/budget'
 
 import { isRecord } from '../shared/calls/fields'
+import { runProgram } from '../shared/run'
 import { entryOf, needsBash, planOf } from './settings'
 import type { Runtime, StatusLineEntry } from './settings'
 
@@ -88,10 +89,10 @@ const currentOf = (text: string): unknown => {
 const PREBUILT = 'statusline/statusline.js'
 const PREBUILT_PACKAGE = 'statusline/package.json'
 
-/** A program's `--version` answer, or null when it is not on PATH or fails. */
+/** A program's `--version` answer, or null when it is not in an absolute folder on PATH or fails (shared/run.ts). */
 async function versionOf($: EngineInterface, program: Runtime): Promise<string | null> {
   try {
-    const r = await $.process.run([program, '--version'])
+    const r = await runProgram($, [program, '--version'])
 
     return r.exitCode === 0 ? r.stdout.trim() : null
   } catch {
@@ -252,7 +253,7 @@ async function removeInstalled($: EngineInterface, p: Paths, command: string): P
 
   if ('missing' in rt) return `${leave} (${rt.missing})`
   try {
-    const r = await $.process.run([rt.runtime, '-e', REMOVE, ...found])
+    const r = await runProgram($, [rt.runtime, '-e', REMOVE, ...found])
 
     return r.exitCode === 0 ? `Removed ${found.join(', ')}.` : `${leave} (${rt.runtime} exited ${r.exitCode}: ${r.stderr.trim()})`
   } catch (error: unknown) {
