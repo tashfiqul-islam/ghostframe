@@ -36,6 +36,12 @@ const vars = `[data-v='${value}']{--v:${value}}${pace === undefined ? '' : `[dat
   data-tone={tone}></span>
 
 <style>
+  /* The lit colour, registered so a tone change can ease (the status line section's context tile; Motion: eye state). */
+  @property --lit {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: transparent;
+  }
   .meter {
     --lit: var(--calm);
     position: relative;

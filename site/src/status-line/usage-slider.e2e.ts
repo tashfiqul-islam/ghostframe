@@ -50,19 +50,32 @@ async function drawn(page: Page) {
       if (!el) throw new Error(`the status line section has no ${selector}`)
       return getComputedStyle(el)
     }
-    // An eye state is lit when its mascot, ghost and words all are.
-    const lit = [...root.querySelectorAll<HTMLElement>('[data-eyes] > li')].filter(li => [...li.children].every(part => getComputedStyle(part).opacity === '1'))
+    const eyes = [...root.querySelectorAll<HTMLElement>('[data-eyes] > li')]
+    // An eye state is lit when its mascot and its ghost are; its words always keep full opacity (WCAG 1.4.3).
+    const lit = eyes.filter(li => [...li.querySelectorAll('img, [data-ghost]')].every(part => getComputedStyle(part).opacity === '1'))
+    const said = eyes.every(li => [...li.querySelectorAll('.said, .said *')].every(part => getComputedStyle(part).opacity === '1'))
     return {
       numeral: css('[data-usage-number]').color,
       edge: css('[data-usage-tile] [data-tile]').borderLeftColor,
       surface: css('[data-usage-tile] [data-tile]').backgroundColor,
       corners: css('[data-corners]').borderTopColor,
-      lit: lit.map(li => li.dataset['state'])
+      // The context meter's lit segments.
+      fill: css('[data-usage-tile] [role="meter"]').getPropertyValue('--lit'),
+      lit: lit.map(li => li.dataset['state']),
+      words: said
     }
   })
 }
 
-const expected = (tone: Tone) => ({ numeral: COLOUR[tone], edge: EDGE[tone], surface: SURFACE[tone], corners: COLOUR[tone], lit: [tone] })
+const expected = (tone: Tone) => ({
+  numeral: COLOUR[tone],
+  edge: EDGE[tone],
+  surface: SURFACE[tone],
+  corners: COLOUR[tone],
+  fill: COLOUR[tone],
+  lit: [tone],
+  words: true
+})
 
 /** The transitions running in the section: each element's changed property, its duration and its easing. */
 const transitions = (page: Page) =>
@@ -147,7 +160,7 @@ test.describe('the usage slider at 1440', () => {
       const running = await transitions(page)
       expect(running.length).toBeGreaterThan(0)
       expect(new Set(running.map(t => `${String(t.duration)} ${String(t.easing)}`))).toEqual(new Set(['240 ease']))
-      expect(new Set(running.map(t => t.property))).toEqual(new Set(['color', 'border-left-color', 'background-color', 'opacity']))
+      expect(new Set(running.map(t => t.property))).toEqual(new Set(['color', 'border-left-color', 'background-color', 'opacity', '--lit']))
       await settle(page)
       expect(await drawn(page)).toEqual(expected(tone))
       expect(await boxes(page)).toEqual(before)
@@ -302,7 +315,7 @@ test.describe('the status line section without JavaScript', () => {
       const eyes = section(page).locator('[data-eyes] > li')
       await expect(eyes).toHaveCount(3)
       await Promise.all((await eyes.all()).map(li => expect(li).toBeVisible()))
-      expect(await drawn(page)).toMatchObject({ lit: ['calm', 'busy', 'hot'] })
+      expect(await drawn(page)).toMatchObject({ lit: ['calm', 'busy', 'hot'], words: true })
       await expect(section(page).locator('[data-states]')).toBeVisible({ visible: width === 1440 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
     })
