@@ -171,8 +171,13 @@ test.describe('the page grid', () => {
         await page.goto('/')
         // The hero's art (its dot grid, glows and gradients) is left out of both shots, over the stage's own opaque
         // ground: Chrome dithers gradients, and the repaint beneath the stage that hiding the ruler causes re-rasters
-        // them a colour step off, which would read as the ruler showing through.
-        await page.addStyleTag({ content: '[data-fx] { display: none !important; } [data-hero] .art { visibility: hidden !important; }' })
+        // them a colour step off, which would read as the ruler showing through. The sections after the hero are left out
+        // too: the anatomy title block's cross reaches 4 px up into the hero's box, and that section rises in as it enters,
+        // so a capture taken mid-rise and one taken after it differ there (task 10, fix round 2).
+        await page.addStyleTag({
+          content:
+            '[data-fx] { display: none !important; } [data-hero] .art { visibility: hidden !important; } main section:not(#top), main section:not(#top) * { visibility: hidden !important; }'
+        })
         const hero = await page.locator('section#top').boundingBox()
         if (!hero) throw new Error('no hero')
         // The ruler draws outside the content column: its numerals and edge lines, on both sides of the stage.
