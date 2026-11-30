@@ -11,7 +11,7 @@ import { NO_LABEL, spineOnly, spineRow } from '../../shared/look/spine'
 import { THOUGHT_LEVELS, trace } from '../../shared/look/trace'
 import { wrapWords } from '../../shared/look/wrap'
 import { widthOf } from '../../shared/look/width'
-import { looksSecret } from './secret'
+import { looksSecret } from '../../shared/secret'
 
 /** The label state words of amendment 12, in capitals (7.1). */
 const AFTER: Record<TurnAfter, string> = { resume: 'RESUMED', compact: 'AFTER COMPACT', rewind: 'AFTER REWIND' }

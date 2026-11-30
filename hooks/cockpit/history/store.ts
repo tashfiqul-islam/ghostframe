@@ -6,9 +6,10 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Timer } from 'claude-code'
 
 import type { Receipt, TurnRecord } from '../../../types'
-import { STORE_MAX, planBudget, recordOf, withRecord } from './record'
+import { STORE_MAX, forStore, planBudget, recordOf, withRecord } from './record'
 import type { Kept, RecordParts } from './record'
 import { type Held, heldValue, loadHeld, nextTick, setHeld } from '../../shared/held'
+import { redactDeep } from '../../shared/secret'
 import { noteRead } from '../../shared/trace'
 
 const PREFIX = 'history:'
@@ -178,7 +179,10 @@ async function readStore($: EngineInterface): Promise<TurnRecord[]> {
   let own: TurnRecord[] = []
 
   const keys = await $.store.keys()
-  const values = await Promise.all(keys.map(async k => ({ k, value: await $.store.get(k) })))
+  const stored = await Promise.all(keys.map(async k => ({ k, value: await $.store.get(k) })))
+  // What a version before this one kept is made fit to keep as it is read, and written back once: every secret in
+  // it redacted, a history's rows cut (`forStore`).
+  const values = await Promise.all(stored.map(async ({ k, value }) => ({ k, value: await keptFit($, k, value) })))
   const histories = new Map<string, Kept>()
   const stamps = new Map<string, { size: number; savedAt: number }>()
 
@@ -211,6 +215,28 @@ async function readStore($: EngineInterface): Promise<TurnRecord[]> {
   }
 
   return own
+}
+
+/**
+ * A store key's value fit to keep: a history's records through `forStore`, any other value with every secret redacted.
+ * A value that changes is written back, so the store's file holds no secret from then on.
+ * @param $ the engine interface
+ * @param k the key
+ * @param value its value as the store holds it
+ * @returns the value, fit to keep
+ */
+async function keptFit($: EngineInterface, k: string, value: unknown): Promise<unknown> {
+  const kept = k.startsWith(PREFIX) ? keptOf(k, value) : undefined
+  const fit = kept === undefined ? redactDeep(value) : { savedAt: kept.savedAt, turns: kept.turns.map(forStore) }
+
+  if (JSON.stringify(fit) === JSON.stringify(value)) return value
+  try {
+    await $.store.set(k, fit)
+  } catch (error: unknown) {
+    $.ui.log(`cockpit: a kept value with a secret in it was not rewritten in the store: ${String(error)}`, noticeSink())
+  }
+
+  return fit
 }
 
 /**
@@ -261,7 +287,9 @@ export async function loadHistory($: EngineInterface): Promise<TurnRecord[]> {
 async function write($: EngineInterface, own: readonly TurnRecord[], at: string | undefined): Promise<TurnRecord[]> {
   if (key === undefined) await readStore($)
 
-  const plan = planBudget({ key: at ?? key ?? `${PREFIX}?`, savedAt: Date.now(), turns: [...own], extra: ownExtra }, others, STORE_MAX - 65_536 - fixedSize)
+  // Every record is fit to keep before it is written (a record made from another keeps its identity only when fit).
+  const turns = own.map(forStore)
+  const plan = planBudget({ key: at ?? key ?? `${PREFIX}?`, savedAt: Date.now(), turns, extra: ownExtra }, others, STORE_MAX - 65_536 - fixedSize)
 
   // Room first: the dropped and trimmed other sessions, then this session's.
   await Promise.all(plan.deleted.map(async gone => $.store.delete(gone)))

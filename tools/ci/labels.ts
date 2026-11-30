@@ -323,7 +323,7 @@ export async function selfTest(eq: (a: unknown, b: unknown, what: string) => voi
     ['statusline/io.ts', "the status line's cache guards"],
     ['statusline/ansi.ts', "the terminal's escape stripping"],
     ['hooks/statusline/settings.ts', 'shell quoting in settings.json'],
-    ['hooks/transcript/rows/secret.ts', 'the secret detector']
+    ['hooks/shared/secret.ts', 'the secret detector']
   ]) {
     eq(needs(prOf(fix, [path ?? ''])), true, `needs: maintainer: ${why}`)
   }

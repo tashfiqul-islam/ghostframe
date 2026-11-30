@@ -2,15 +2,54 @@
 // budget: the oldest turns' bulky parts (output excerpts, patches, files' diffs) go first, then the oldest other
 // sessions, and a session's own summary rows only when nothing else is left. Pure: store.ts reads and writes.
 import type { FileDiff, LogStep, Receipt, RosterAgent, StepDetail, StepLog, TurnRecord, TurnWork } from '../../../types'
+import { redactDeep } from '../../shared/secret'
 
 const SUBJECT_MAX = 200 // a step's subject as history keeps it (E.45)
+const COMMAND_MAX = 2_000 // a step's command as history keeps it: as much as a call's input shown as JSON (keys/details.ts)
+const ROW_MAX = 300 // an output, patch or diff row's characters as history keeps them: as the detail view keeps output rows
 
 /** $.store's whole budget, in characters of JSON (probe 24 refused 4.2 MB), less room for the other keys' framing. */
 export const STORE_MAX = 4_194_304
 const STORE_MARGIN = 65_536
 
+/** A string cut at `max` characters, its last one an ellipsis. */
+const cut = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
+
+/** Output, patch or diff rows as history keeps them: each cut at 300 characters. */
+const rows = (list: readonly string[]): string[] => list.map(l => cut(l, ROW_MAX))
+
 /** A step as history keeps it: its subject cut at 200 characters. */
-const short = (s: LogStep): LogStep => (s.subject.length > SUBJECT_MAX ? { ...s, subject: `${s.subject.slice(0, SUBJECT_MAX - 1)}…` } : s)
+const short = (s: LogStep): LogStep => (s.subject.length > SUBJECT_MAX ? { ...s, subject: cut(s.subject, SUBJECT_MAX) } : s)
+
+const isTurnRecord = (v: unknown): v is TurnRecord => typeof v === 'object' && v !== null && 'turnNo' in v && 'steps' in v
+
+// Records already fit to keep: a record keeps its identity from one write to the next, so each is redacted once.
+const fit = new WeakSet<TurnRecord>()
+
+/**
+ * A record as the store may keep it: every secret in it redacted (shared/secret.ts), then its steps' subjects, its
+ * details' commands and every output, patch and diff row cut to what the pane draws of them.
+ * @param r the record
+ * @returns it, fit to keep; the same record when it already was
+ */
+export function forStore(r: TurnRecord): TurnRecord {
+  if (fit.has(r)) return r
+  // Redacted before it is cut, so a cut never leaves part of a key unrecognised.
+  const redacted = redactDeep(r)
+
+  if (!isTurnRecord(redacted)) throw new Error('history: a redacted record lost its shape')
+  const out: TurnRecord = {
+    ...redacted,
+    steps: redacted.steps.map(short),
+    roster: redacted.roster.map(a => (a.log === undefined ? a : { ...a, log: a.log.map(short) })),
+    details: redacted.details.map(d => ({ ...d, command: cut(d.command, COMMAND_MAX), excerpt: rows(d.excerpt), patch: rows(d.patch) })),
+    diffs: redacted.diffs.map(d => ({ ...d, patch: rows(d.patch) }))
+  }
+
+  fit.add(out)
+
+  return out
+}
 
 /** What a turn's record is built from. */
 export type RecordParts = {
@@ -25,8 +64,8 @@ export type RecordParts = {
 }
 
 /**
- * The current typed turn's record: its log's steps (subjects cut at 200 characters), what it worked on, its agents,
- * the receipts of its engine turns, and the details of its own steps.
+ * The current typed turn's record, fit to keep (`forStore`): its log's steps, what it worked on, its agents, the
+ * receipts of its engine turns, and the details of its own steps.
  * @param parts what it is built from
  * @returns the record
  */
@@ -35,17 +74,16 @@ export function recordOf(parts: RecordParts): TurnRecord {
   // Its engine turns from its receipts and from its log: a report turn's receipt names only the last (#132).
   const turns = [...new Set([...(log.engineTurns ?? []), ...parts.receipts.map(r => r.turn).filter((t): t is string => t !== null)])]
   // The agents' own steps are kept with the turn's roster, their details with the turn's (they trim together).
-  const roster = parts.roster.map(a => (a.log === undefined ? a : { ...a, log: a.log.map(short) }))
+  const roster = [...parts.roster]
   const ids = new Set([...log.steps, ...roster.flatMap(a => a.log ?? [])].map(s => s.id))
-  const steps: LogStep[] = log.steps.map(short)
 
-  return {
+  return forStore({
     turnNo: log.turnNo,
     turns,
     startedAt: log.startedAt,
     durationMs: log.workedMs,
     last: log.last,
-    steps,
+    steps: [...log.steps],
     dropped: log.dropped,
     files: work.files,
     sources: work.sources,
@@ -57,7 +95,7 @@ export function recordOf(parts: RecordParts): TurnRecord {
     isTrimmed: false,
     narration: [...(parts.narration ?? [])],
     ...(log.label === undefined ? {} : { label: log.label })
-  }
+  })
 }
 
 /** Adds or replaces a turn's record, by its number, keeping the records in turn order. */

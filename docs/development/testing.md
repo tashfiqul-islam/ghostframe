@@ -74,7 +74,7 @@ is 1,500. A test sets it to `50` with `quickRewindChecks(on)` and waits it out w
 ## Property tests
 
 `tools/properties/` holds property-based tests ([fast-check](https://fast-check.dev/), pinned in `tools/package.json`)
-for the code that reads text from outside: the secret detector (`hooks/transcript/rows/secret.ts`), failure keys
+for the code that reads text from outside: the secret detector (`hooks/shared/secret.ts`), failure keys
 (`hooks/cockpit/steps/failures.ts`), the status line's command quoting and settings edit
 (`hooks/statusline/settings.ts`), the shell-output cleaner and ANSI stripping, and the status line's reading of
 Claude Code's JSON; and the chunked lists Cockpit keeps in `$.state` (`hooks/shared/chunks.ts`), read back as a
