@@ -141,9 +141,11 @@ test('round 6, 6b. two fetches at once: Sources lists them in the order Claude f
   })
   engine(on, clock, async url => {
     // bun.sh is fetched first and answers last, as in the live run's step 6.
-    if (url.includes('bun.sh')) await first
+    const { host } = new URL(url)
 
-    return url.includes('example.com')
+    if (host === 'bun.sh') await first
+
+    return host === 'example.com'
       ? { result: 'Request failed with status code 404', isError: true, text: 'Request failed with status code 404' }
       : { result: { url, code: 200, result: '**Title:** Test runner' }, text: 'ok' }
   })

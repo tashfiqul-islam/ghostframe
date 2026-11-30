@@ -37,7 +37,7 @@ for (const columns of [120, 70]) {
     // No row past the rule, and each Post cell starts in the same column.
     const body = drawn.filter(l => l !== rule)
     for (const l of body) expect(vw(l)).toBeLessThanOrEqual(vw(rule))
-    const posts = body.filter(l => l.includes('bun.com')).map(l => l.indexOf('bun.com'))
+    const posts = body.flatMap(l => /bun\.com\//.exec(l)?.index ?? [])
     expect(posts.length).toBe(6)
     expect(new Set(posts).size).toBe(1)
     // Tight where punctuation follows, padded before a space.
