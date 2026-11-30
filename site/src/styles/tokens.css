@@ -95,6 +95,91 @@
   --slip-line: rgba(126, 200, 190, 0.95);
   --slip-line-mid: rgba(236, 234, 242, 0.9);
   --slip-line-glow: 0 0 14px 1px rgba(126, 200, 190, 0.55);
+  /* The board's blurred glows, drawn as their blurred result so the compositor never re-blurs them on each frame: each
+     is its gradient run through the board's Gaussian (a 2D convolution: the cold glow 900 x 420 blurred 20 px, the dusk
+     glow 900 x 400 by 24, the lens light 816 x 668 by 10, the 390 cold glow 560 x 360 by 18, an eye's glow 190 x 150 by
+     6), fitted as 11 even stops over its box grown by the pads below (fitted with them; worst error 1.3/255). An eye's
+     glow runs from Gold at 50% through Gold lo at 16% (55%), so its stops are its own colours.
+     src/frame/hero.e2e.ts holds each to the filter's result within 2/255. */
+  --hero-glow-cold-fill: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--hero-glow-cold) 92.5%, transparent),
+    color-mix(in srgb, var(--hero-glow-cold) 86.3%, transparent) 10%,
+    color-mix(in srgb, var(--hero-glow-cold) 76.2%, transparent) 20%,
+    color-mix(in srgb, var(--hero-glow-cold) 65.2%, transparent) 30%,
+    color-mix(in srgb, var(--hero-glow-cold) 54%, transparent) 40%,
+    color-mix(in srgb, var(--hero-glow-cold) 42.8%, transparent) 50%,
+    color-mix(in srgb, var(--hero-glow-cold) 31.6%, transparent) 60%,
+    color-mix(in srgb, var(--hero-glow-cold) 20.3%, transparent) 70%,
+    color-mix(in srgb, var(--hero-glow-cold) 9.2%, transparent) 80%,
+    color-mix(in srgb, var(--hero-glow-cold) 1.3%, transparent) 90%,
+    transparent
+  );
+  --hero-glow-dusk-fill: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--hero-glow-dusk) 90.1%, transparent),
+    color-mix(in srgb, var(--hero-glow-dusk) 84.6%, transparent) 10%,
+    color-mix(in srgb, var(--hero-glow-dusk) 74.8%, transparent) 20%,
+    color-mix(in srgb, var(--hero-glow-dusk) 63.7%, transparent) 30%,
+    color-mix(in srgb, var(--hero-glow-dusk) 52.3%, transparent) 40%,
+    color-mix(in srgb, var(--hero-glow-dusk) 40.8%, transparent) 50%,
+    color-mix(in srgb, var(--hero-glow-dusk) 29.2%, transparent) 60%,
+    color-mix(in srgb, var(--hero-glow-dusk) 17.7%, transparent) 70%,
+    color-mix(in srgb, var(--hero-glow-dusk) 7.1%, transparent) 80%,
+    color-mix(in srgb, var(--hero-glow-dusk) 1%, transparent) 90%,
+    transparent
+  );
+  --lens-glow-fill: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--lens-glow) 98.3%, transparent),
+    color-mix(in srgb, var(--lens-glow) 89.3%, transparent) 10%,
+    color-mix(in srgb, var(--lens-glow) 78.9%, transparent) 20%,
+    color-mix(in srgb, var(--lens-glow) 68.6%, transparent) 30%,
+    color-mix(in srgb, var(--lens-glow) 58.2%, transparent) 40%,
+    color-mix(in srgb, var(--lens-glow) 47.7%, transparent) 50%,
+    color-mix(in srgb, var(--lens-glow) 37.3%, transparent) 60%,
+    color-mix(in srgb, var(--lens-glow) 26.8%, transparent) 70%,
+    color-mix(in srgb, var(--lens-glow) 16.7%, transparent) 80%,
+    color-mix(in srgb, var(--lens-glow) 5.3%, transparent) 90%,
+    transparent
+  );
+  --hero-glow-cold-phone-fill: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 91%, transparent),
+    color-mix(in srgb, var(--hero-glow-cold-phone) 85.5%, transparent) 10%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 75.6%, transparent) 20%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 64.7%, transparent) 30%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 53.5%, transparent) 40%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 42.2%, transparent) 50%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 30.8%, transparent) 60%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 19.5%, transparent) 70%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 8.5%, transparent) 80%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 1.4%, transparent) 90%,
+    transparent
+  );
+  --eye-glow-fill: radial-gradient(
+    closest-side,
+    rgba(255, 198, 59, 0.4537),
+    rgba(255, 196, 58, 0.4166) 10%,
+    rgba(255, 193, 54, 0.3541) 20%,
+    rgba(255, 187, 49, 0.2869) 30%,
+    rgba(255, 177, 40, 0.2185) 40%,
+    rgba(255, 165, 29, 0.1581) 50%,
+    rgba(255, 162, 26, 0.1142) 60%,
+    rgba(255, 162, 26, 0.0746) 70%,
+    rgba(255, 162, 26, 0.0347) 80%,
+    rgba(255, 162, 26, 0.0058) 90%,
+    transparent
+  );
+  --hero-glow-cold-pad-x: 52px;
+  --hero-glow-cold-pad-y: 32px;
+  --hero-glow-dusk-pad-x: 67px;
+  --hero-glow-dusk-pad-y: 38px;
+  --lens-glow-pad: 16px;
+  --hero-glow-cold-phone-pad-x: 36px;
+  --hero-glow-cold-phone-pad-y: 29px;
+  --eye-glow-pad-x: 11px;
+  --eye-glow-pad-y: 10px;
 
   /* type */
   --sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;
@@ -123,6 +208,8 @@
   --leading-body: 1.55;
   --leading-mono: 1.6;
   --track-display: -0.04em;
+  /* The hero's headline at 1440 (Page-1440-a; handoff-vs-export row 22). */
+  --track-hero: -0.035em;
   --track-title: -0.015em;
   --track-label: 0.13em;
   /* the nav (Nav artboard): its mono size (links, chip, the sheet's buttons), the link numbers, the menu sheet's title
@@ -245,11 +332,11 @@
   --ghost-cell-h: 11px;
   --ghost-cell-w-phone: 5px;
   --ghost-cell-h-phone: 7px;
-  /* The 404 stage's off-grid points (NotFound artboard): the frame's label 102 px down, the row ticks at x 76, the
-     first numeral 82 px down. */
+  /* The 404 stage's off-grid points (NotFound artboard): the frame's label 102 px down. A stage's own row ruler, on the
+     404 and in the hero (NotFound, D-hero): its ticks at x 76, its first numeral 82 px under the nav band. */
   --not-found-label-y: 102px;
-  --not-found-ticks-x: 76px;
-  --not-found-rows-y: 82px;
+  --stage-ticks-x: 76px;
+  --stage-rows-y: 82px;
   /* The rulers (Page-1440-a): a column numeral's 3 px drop, a row numeral's 6 px lift onto its row and its 10 px gap
      to the edge line. The title block's crosses (Page-1440-a): arms of 4 px either side of a 1 px stroke; the gap
      between its label's parts, 12 px (10 at 390). */

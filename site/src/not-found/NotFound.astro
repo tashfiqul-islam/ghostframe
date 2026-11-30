@@ -317,7 +317,7 @@ const [first, second] = notFoundLines
      right-aligned in 16 px at x 56, the first 82 px down (the artboard's 178). Tick patterns take Border (stack.md). */
   .row-ticks {
     position: absolute;
-    left: var(--not-found-ticks-x);
+    left: var(--stage-ticks-x);
     top: 0;
     width: 4px;
     height: 704px;
@@ -326,7 +326,7 @@ const [first, second] = notFoundLines
   .rows {
     position: absolute;
     left: calc(7 * var(--cell-w));
-    top: var(--not-found-rows-y);
+    top: var(--stage-rows-y);
     display: flex;
     flex-direction: column;
     gap: calc(5 * var(--cell-h) - var(--leading-ruler));

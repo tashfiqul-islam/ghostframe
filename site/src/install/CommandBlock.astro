@@ -34,7 +34,7 @@ const { command, caret = false } = Astro.props
   }
   code {
     font: inherit; /* the browser's own monospace would set the command off the cell grid */
-    flex: 1;
+    flex: 0 1 auto;
     /* Too long for its well (a narrow phone), it ends in an ellipsis rather than pushing the copy button out
        (Page-390-a); the copy button still copies it whole. */
     min-width: 0;
@@ -42,14 +42,9 @@ const { command, caret = false } = Astro.props
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The caret follows the command; the copy button keeps the far end. */
-  code:has(+ .caret) {
-    flex: 0 1 auto;
-  }
   .caret {
     width: var(--cell-w);
     height: var(--cell-h);
-    margin-right: auto;
     background: var(--text);
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -62,7 +57,9 @@ const { command, caret = false } = Astro.props
       animation: caret-blink var(--blink) steps(1) infinite;
     }
   }
+  /* The copy button keeps the far end, the command and any caret before it (Page-1440-a, Page-390-a: space-between). */
   button {
+    margin-left: auto;
     font: var(--weight-label) var(--type-label) / 1 var(--mono);
     letter-spacing: 0.13em;
     padding: var(--pad-copy);

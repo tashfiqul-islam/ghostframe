@@ -148,3 +148,27 @@ test.describe('the lens', () => {
     expect([before.x, before.width, before.height]).toEqual([51, 288, 224])
   })
 })
+
+// lens.ts keeps the stage's box between moves: it must take the new one when the window resizes or the page scrolls.
+test.describe('the lens after the stage moves', () => {
+  test('snaps to the right cell after the window is resized under the pointer', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/')
+    await pointAt(page, 600, 400)
+    await expect.poll(() => frameAt(page)).toEqual(cellFor(600, 400))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await pointAt(page, 900, 300)
+    await expect.poll(() => frameAt(page)).toEqual(cellFor(900, 300))
+  })
+
+  test('snaps to the right cell after the page scrolls under the pointer', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await pointAt(page, 600, 400)
+    await expect.poll(() => frameAt(page)).toEqual(cellFor(600, 400))
+    await page.mouse.wheel(0, 64)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(64)
+    await pointAt(page, 900, 300)
+    await expect.poll(() => frameAt(page)).toEqual(cellFor(900, 300))
+  })
+})

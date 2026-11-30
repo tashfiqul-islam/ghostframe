@@ -110,11 +110,12 @@ function paint({ field, cellW, cellH, dpr, face, canvases, filters }: Job): void
     // filter ever needs its exact edges.
     const { width, height } = target
     const small = { width: width / BLOOM_SCALE, height: height / BLOOM_SCALE }
+    copy.imageSmoothingEnabled = true
+    copy.imageSmoothingQuality = 'high'
     copy.filter = inCanvasPixels(filter, dpr / BLOOM_SCALE)
     copy.drawImage(first, 0, 0, small.width, small.height)
     copy.filter = 'none'
     copy.globalCompositeOperation = 'copy'
-    copy.imageSmoothingQuality = 'high'
     copy.drawImage(target, 0, 0, small.width, small.height, 0, 0, width, height)
   })
 }

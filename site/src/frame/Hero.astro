@@ -123,23 +123,21 @@ const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
   .fog {
     background: radial-gradient(ellipse 46% 60% at 50% 30%, var(--hero-fog), transparent 70%);
   }
-  /* The board blurs the two glows and the lens light 20, 24 and 10 px (18 px at 390). Their gradients already fade to
-     nothing at their edges, so the blur is left out: the compositor would re-blur each on every frame the scan band
-     draws, which in software (Linux CI) ran the frames after load late. */
-  .glow {
-    width: 900px;
-  }
+  /* The board blurs the glows, the lens light and the eyes' glows; each is drawn here as its blurred result, a box
+     grown by the blur's reach with the fitted stops (tokens.css), so the compositor never re-blurs it on each frame. */
   .cold {
-    left: calc(-25 * var(--cell-w));
-    top: var(--hero-glow-cold-y);
-    height: 420px;
-    background: radial-gradient(closest-side, var(--hero-glow-cold), transparent);
+    left: calc(-25 * var(--cell-w) - var(--hero-glow-cold-pad-x));
+    top: calc(var(--hero-glow-cold-y) - var(--hero-glow-cold-pad-y));
+    width: calc(900px + 2 * var(--hero-glow-cold-pad-x));
+    height: calc(420px + 2 * var(--hero-glow-cold-pad-y));
+    background: var(--hero-glow-cold-fill);
   }
   .dusk {
-    left: calc(95 * var(--cell-w));
-    top: var(--hero-glow-dusk-y);
-    height: 400px;
-    background: radial-gradient(closest-side, var(--hero-glow-dusk), transparent);
+    left: calc(95 * var(--cell-w) - var(--hero-glow-dusk-pad-x));
+    top: calc(var(--hero-glow-dusk-y) - var(--hero-glow-dusk-pad-y));
+    width: calc(900px + 2 * var(--hero-glow-dusk-pad-x));
+    height: calc(400px + 2 * var(--hero-glow-dusk-pad-y));
+    background: var(--hero-glow-dusk-fill);
   }
   /* The glyph field (HANDOFF section 5): 140 x 87 cells at (160, -376) on the board, so the eyes sit inside the frame. */
   .field {
@@ -212,18 +210,17 @@ const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
   }
   /* The faint gold glow at the eyes (HANDOFF 6.1), always there; the frame hides it at rest. */
   .eye-glow {
-    top: var(--eye-glow-y);
-    width: 190px;
-    height: 150px;
-    background: radial-gradient(closest-side, var(--eye-glow), var(--eye-glow-edge) 55%, transparent);
-    filter: blur(6px);
+    top: calc(var(--eye-glow-y) - var(--eye-glow-pad-y));
+    width: calc(190px + 2 * var(--eye-glow-pad-x));
+    height: calc(150px + 2 * var(--eye-glow-pad-y));
+    background: var(--eye-glow-fill);
   }
   .eye-glow.left {
-    left: var(--eye-glow-left-x);
+    left: calc(var(--eye-glow-left-x) - var(--eye-glow-pad-x));
     transform: rotate(var(--pupil-tilt));
   }
   .eye-glow.right {
-    left: var(--eye-glow-right-x);
+    left: calc(var(--eye-glow-right-x) - var(--eye-glow-pad-x));
     transform: rotate(calc(-1 * var(--pupil-tilt)));
   }
 
@@ -282,11 +279,11 @@ const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
     left: calc(126 * var(--cell-w));
   }
   .lens-light {
-    left: calc(39 * var(--cell-w));
-    top: var(--lens-glow-y);
-    width: 816px;
-    height: 668px;
-    background: radial-gradient(closest-side, var(--lens-glow), transparent);
+    left: calc(39 * var(--cell-w) - var(--lens-glow-pad));
+    top: calc(var(--lens-glow-y) - var(--lens-glow-pad));
+    width: calc(816px + 2 * var(--lens-glow-pad));
+    height: calc(668px + 2 * var(--lens-glow-pad));
+    background: var(--lens-glow-fill);
     pointer-events: none;
   }
   .after {
@@ -387,7 +384,7 @@ const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
   }
   /* The stage's own row ruler, as the 404's: a tick every row at x 76, a numeral every 5 rows at x 56. */
   .row-ticks {
-    left: var(--not-found-ticks-x);
+    left: var(--stage-ticks-x);
     top: 0;
     width: 4px;
     height: 704px;
@@ -395,7 +392,7 @@ const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
   }
   .rows {
     left: calc(7 * var(--cell-w));
-    top: var(--not-found-rows-y);
+    top: var(--stage-rows-y);
     display: flex;
     flex-direction: column;
     gap: calc(5 * var(--cell-h) - var(--leading-ruler));
@@ -433,7 +430,7 @@ const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
     margin: 0;
     font-size: var(--type-hero);
     font-weight: var(--weight-display);
-    letter-spacing: -0.035em;
+    letter-spacing: var(--track-hero);
     line-height: 1;
   }
   .lede {
@@ -565,11 +562,11 @@ const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
       display: none;
     }
     .cold {
-      left: var(--hero-glow-x-phone);
-      top: var(--hero-glow-y-phone);
-      width: 560px;
-      height: 360px;
-      background: radial-gradient(closest-side, var(--hero-glow-cold-phone), transparent);
+      left: calc(var(--hero-glow-x-phone) - var(--hero-glow-cold-phone-pad-x));
+      top: calc(var(--hero-glow-y-phone) - var(--hero-glow-cold-phone-pad-y));
+      width: calc(560px + 2 * var(--hero-glow-cold-phone-pad-x));
+      height: calc(360px + 2 * var(--hero-glow-cold-phone-pad-y));
+      background: var(--hero-glow-cold-phone-fill);
     }
     .field {
       left: var(--hero-field-x-phone);

@@ -54,9 +54,17 @@ export function wireLens(hero: HTMLElement): void {
     showFrame(x / 8, y / 16)
   }
 
+  // The stage's box, read once per entry rather than on every move; a resize or a scroll moves it, so it is read again.
+  let cached: DOMRect | undefined
+  const forget = () => (cached = undefined)
+  hero.addEventListener('pointerenter', forget)
+  addEventListener('resize', forget)
+  addEventListener('scroll', forget, { passive: true })
+
   const follow = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse' || !fine.matches || narrow.matches) return
-    const box = hero.getBoundingClientRect()
+    cached ??= hero.getBoundingClientRect()
+    const box = cached
     const k = box.width / 1440
     if (!k) return
     const px = (event.clientX - box.left) / k
