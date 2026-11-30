@@ -47,4 +47,6 @@ test('the timing project holds every INP test, the long-frame test of the glyph 
   expect(desktop.filter(line => inp(line) || timed(line))).toEqual([])
   // The glyph field's other tests stay on desktop.
   expect(desktop.filter(line => line.includes('glyph-field.e2e.ts')).length).toBeGreaterThan(5)
-})
+  // Two Playwright listings, each a cold Node start that loads every browser test: under the pre-push gate's parallel
+  // load they took over bun's 5 s default.
+}, 30_000)
