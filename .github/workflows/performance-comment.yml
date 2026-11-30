@@ -5,8 +5,9 @@ run-name: 'COMMENT · ${{ github.event.workflow.name }} · ${{ github.event.work
 # line, the areas and jobs in another, the biggest moves, and a link to the full report. Each run that finishes
 # replaces its own part. It runs from main's code (workflow_run), never checks out or runs the pull request's, and
 # treats what the run uploaded as untrusted: the pull request's number is taken from GitHub, not the upload, the
-# upload is read field by field and escaped, and the comment is only posted on the pull request whose head the run
-# ran on. So a fork's pull request gets its comment without ever holding a token that can write.
+# upload is read field by field and escaped (the full report shown as text, never Markdown), and the comment is only
+# posted on the pull request whose head the run ran on. So a fork's pull request gets its comment without ever holding
+# a token that can write.
 #
 # It posts as the repo's CI app (ghostframe-ci) once GHOSTFRAME_CI_CLIENT_ID and GHOSTFRAME_CI_PRIVATE_KEY are set, and
 # then puts Performance's full report in a check run of the app's own, "Full report"; until then it posts with
@@ -52,14 +53,18 @@ jobs:
           sparse-checkout: |
             /tools/ci/
             /tools/bench/
+            /tools/package.json
+            /tools/bun.lock
+            /tools/bunfig.toml
             /mise.toml
             /.github/
           sparse-checkout-cone-mode: false
 
-      - name: Install Bun
+      # tools/ci imports packages (tools/ci/labels.ts: @commitlint): installed from main's frozen lockfile, scripts off,
+      # and every bun run below says --no-install ("Disable auto install in the Bun runtime", `bun --help`), so nothing
+      # is fetched from npm at run time in a job that holds a token that can write.
+      - name: Install Bun and the dev tools
         uses: $/.github/actions/setup
-        with:
-          install: 'false'
 
       - name: Download the run report
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -109,8 +114,12 @@ jobs:
             data="$dir/perf.json"
             report="$RUN_URL"
             # With the app, the full report is a check run of its own on the commit; without, the run's job summary.
+            # The upload is checked first (ci.ts comment refuses one that is not the check's summary), and the report,
+            # written by the pull request's run, is shown as text in a code block, never as Markdown (ci.ts fence).
             if [ "$HAS_APP" = true ] && ! jq -e '.notMeasured == true' "$data" > /dev/null; then
-              head -c 60000 "$dir/comment.md" > "$RUNNER_TEMP/report.md"
+              bun --no-install tools/ci/ci.ts comment --kind "$KIND" --data "$data" --repo-url "$REPO_URL" > /dev/null
+              head -c 60000 "$dir/comment.md" > "$RUNNER_TEMP/upload-report.md"
+              bun --no-install tools/ci/ci.ts fence --in "$RUNNER_TEMP/upload-report.md" > "$RUNNER_TEMP/report.md"
               report=$(jq -n --arg sha "$HEAD_SHA" --rawfile text "$RUNNER_TEMP/report.md" \
                 '{name: "Full report", head_sha: $sha, status: "completed", conclusion: "neutral",
                   output: {title: "Performance: the full report", summary: "Every measure, its bootstrap interval and its rating; the rating rules are at the end.", text: $text}}' \
@@ -120,7 +129,7 @@ jobs:
           fi
 
           # The one comment: this repo's bot's or Actions', starting with the comment's marker or an older one.
-          markers=$(bun tools/ci/ci.ts markers | jq -R . | jq -cs .)
+          markers=$(bun --no-install tools/ci/ci.ts markers | jq -R . | jq -cs .)
           logins=$(jq -cn --arg bot "$BOT_LOGIN" '["github-actions[bot]", $bot] | map(select(. != ""))')
           gh api --paginate --slurp "repos/$REPO/issues/$pr/comments" > "$RUNNER_TEMP/comments.json"
           id=$(jq -r --argjson logins "$logins" --argjson markers "$markers" \
@@ -132,7 +141,7 @@ jobs:
             old=(--old "$RUNNER_TEMP/old.md")
           fi
           # Refuses an upload that is not what its run writes.
-          bun tools/ci/ci.ts comment --kind "$KIND" --data "$data" --repo-url "$REPO_URL" "${extra[@]}" "${old[@]}" > "$RUNNER_TEMP/body.md"
+          bun --no-install tools/ci/ci.ts comment --kind "$KIND" --data "$data" --repo-url "$REPO_URL" "${extra[@]}" "${old[@]}" > "$RUNNER_TEMP/body.md"
 
           if [ -n "$id" ]; then
             gh api --method PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/body.md" > /dev/null

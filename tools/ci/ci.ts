@@ -552,6 +552,19 @@ const decisionsOn = (files: string[]): Decision[] => {
   return DECISION_IDS.filter(id => d[id])
 }
 
+/**
+ * Text from an upload, shown as it is and never as Markdown: one code block whose fence is longer than any run of
+ * backticks in the text, so nothing in it can close the block and become a link, an image, HTML or a mention.
+ * @param upload the text
+ * @returns the block
+ */
+export function fenced(upload: string): string {
+  const longest = Math.max(0, ...(upload.match(/`+/g) ?? []).map(run => run.length))
+  const fence = '`'.repeat(Math.max(3, longest + 1))
+
+  return `${fence}text\n${upload.replace(/\n$/, '')}\n${fence}\n`
+}
+
 function selfTest(): void {
   const GATE_TESTS = ['gate', 'tests', 'plugin_tests']
   const ALL = ['gate', 'tests', 'plugin_tests', 'perf', 'readme', 'site', 'nightly']
@@ -712,6 +725,10 @@ function selfTest(): void {
     true,
     'failure: the local command, not the CI-only one'
   )
+  const block = fenced('[x](https://example.invalid) ![i](https://example.invalid/a.png) <img src=x> @someone\n````\n# heading')
+
+  eq(block.startsWith('`````text\n') && block.endsWith('\n`````\n'), true, 'fenced: a fence longer than the text`s longest backtick run')
+  eq(block.split('\n').filter(l => /^`{3,}/.test(l)).length, 3, 'fenced: the text`s own run stays inside the block')
   console.log('ci.ts self-test: ok')
 }
 
@@ -882,10 +899,18 @@ if (import.meta.main) {
         }
       }
     }
+  } else if (cmd === 'fence') {
+    // The Performance run's full report, uploaded by the pull request's run, as the CI app's check run shows it.
+    const file = argOf('--in')
+
+    if (file === undefined) throw new Error('usage: ci.ts fence --in <file>')
+    process.stdout.write(fenced(readFileSync(file, 'utf8')))
   } else if (cmd === 'markers') {
     // The markers the comment workflow finds the one comment by, one per line.
     console.log([MARKER, ...OLD_MARKERS].join('\n'))
   } else {
-    throw new Error('usage: ci.ts plan | run [job…] | step <job> <id> | settings | github | report | comment | labels | labels-sync | --check | --self-test')
+    throw new Error(
+      'usage: ci.ts plan | run [job…] | step <job> <id> | settings | github | report | comment | fence | labels | labels-sync | --check | --self-test'
+    )
   }
 }

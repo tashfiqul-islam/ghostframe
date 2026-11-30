@@ -185,8 +185,10 @@ jobs:
           d="$RUNNER_TEMP/drift"
           gh api --paginate --slurp "repos/$REPO/issues?state=open&per_page=100" > "$d/open.json"
           # The run before's list (runs on main take turns: see concurrency). None on the first run, or after 90 days.
+          # Only this repository's own runs: a fork's pull request run can upload an artifact of the same name from a branch
+          # it named main.
           previous=()
-          id=$(GH_TOKEN="$ACTIONS_TOKEN" gh api "repos/$REPO/actions/artifacts?name=budget-drift&per_page=20" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .id // empty')
+          id=$(GH_TOKEN="$ACTIONS_TOKEN" gh api "repos/$REPO/actions/artifacts?name=budget-drift&per_page=20" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.created_at) | last | .id // empty')
           if [ -n "$id" ]; then
             GH_TOKEN="$ACTIONS_TOKEN" gh api "repos/$REPO/actions/artifacts/$id/zip" > "$d/before.zip"
             unzip -p "$d/before.zip" over.json > "$d/before.json"

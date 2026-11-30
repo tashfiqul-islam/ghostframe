@@ -118,6 +118,25 @@ export function actionOf(
     : { kind: 'close', number: mine.number, body: `Main is back within every budget ([the run](${meta.runUrl})).` }
 }
 
+/**
+ * The run before's list of measures over budget, read without trusting it: anything but a list of names reads as none,
+ * said as a warning, so this run still writes its own list for the next.
+ * @param text the file's text
+ * @returns the names
+ */
+export function previousOf(text: string): string[] {
+  try {
+    const v: unknown = JSON.parse(text)
+
+    if (Array.isArray(v) && v.every((m): m is string => typeof m === 'string')) return v
+  } catch {
+    // not JSON: said below
+  }
+  console.log("::warning::The run before's over.json is not a list of measures: read as none.")
+
+  return []
+}
+
 function selfTest(): void {
   const eq = (a: unknown, b: unknown, what: string): void => {
     if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`)
@@ -176,6 +195,8 @@ function selfTest(): void {
 
   eq(body.startsWith(MARKER), true, 'body: marker first')
   eq(body.includes('| pane | on-120x40 pane | 27.60 | 24.00 ms | +15% |'), true, "body: main's pooled p95, the limit and how far over")
+  eq(previousOf('["a"]'), ['a'], 'previous: a list of names')
+  eq([previousOf('{}'), previousOf('null'), previousOf('[1]'), previousOf('not json')], [[], [], [], []], 'previous: anything else is none')
   console.log('drift.ts self-test: ok')
 }
 
@@ -198,7 +219,7 @@ if (import.meta.main) {
   }
   const runs = reports.map(f => (JSON.parse(readFileSync(f, 'utf8')) as { checks: Check[] }).checks)
   const over = overOf(runs, process.env['CI'] === 'true')
-  const before = previous === undefined ? [] : (JSON.parse(readFileSync(previous, 'utf8')) as string[])
+  const before = previous === undefined ? [] : previousOf(readFileSync(previous, 'utf8'))
   const action = actionOf(over, before, unmeasuredOf(runs, process.env['CI'] === 'true'), JSON.parse(readFileSync(issues, 'utf8')) as OpenIssue[][], {
     runUrl,
     runs: runs.length
