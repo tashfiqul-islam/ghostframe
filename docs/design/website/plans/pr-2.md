@@ -372,7 +372,7 @@ Each is `what · why · cost if wrong`. Each task carries its own.
   - "the counter reads step 23 of 23 at the end" (ruling 18).
   - `tests/inp.e2e.ts` gains a demo tab click under 200 ms.
 - [ ] **Step 2: Run them.** Expected: they fail.
-- [ ] **Step 3: Implement.** Keep JS near the estimate of 1.25 KB gzipped, with the 0.45 KB crop.
+- [ ] **Step 3: Implement.** Keep JS near the estimate of 1.25 KB gzipped, with the 0.45 KB crop (measured: 2.2 KB gzipped for both, task 10).
 - [ ] **Step 4: Verify.** Run `mise -C site run e2e -- session-player tabs crop inp`.
 - [ ] **Step 5: Commit** `feat(site): the demo plays, pauses, replays and reads as text`.
 

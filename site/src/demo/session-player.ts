@@ -63,13 +63,17 @@ export function wirePlayer(figure: HTMLElement): void {
   for (const hidden of [find(figure, '[data-demo-controls]'), find(figure, '[data-views]'), tabList]) hidden.hidden = false
   const section = figure.closest('section')
   if (!section) throw new Error('the demo figure sits outside a section')
+  // 40% of the section in view (HANDOFF 7.1); on a window shorter than that, once the section fills 90% of the window.
+  // Thresholds every 5% so the observer reports the second case, whatever the window's height.
   new IntersectionObserver(
     ([entry], observer) => {
-      if (!entry || entry.intersectionRatio < 0.4) return
+      if (!entry) return
+      const fills = entry.rootBounds !== null && entry.intersectionRect.height >= 0.9 * entry.rootBounds.height
+      if (entry.intersectionRatio < 0.4 && !fills) return
       observer.disconnect()
       if (terminal.dataset['play'] === 'ready') play()
     },
-    { threshold: 0.4 }
+    { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }
   ).observe(section)
 
   pause.addEventListener('click', () => pressed(pause, terminal.toggleAttribute('data-paused')))

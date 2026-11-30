@@ -188,6 +188,27 @@ for (const width of [599, 390]) {
   })
 }
 
+test.describe('the demo player on a window shorter than 40% of the section', () => {
+  test.use({ viewport: { width: 568, height: 320 } })
+
+  test('the turn plays once the section fills the window', async ({ page }) => {
+    await page.goto('/')
+    const best = await section(page).evaluate(el => el.getBoundingClientRect().height)
+    // 40% of the section is out of reach here: only the window's height can show.
+    expect(320 / best).toBeLessThan(0.4)
+    await section(page).locator('[data-terminal]').scrollIntoViewIfNeeded()
+    await expect(counter(page)).toHaveText(demo.progress.replace('{step}', '23').replace('{steps}', '23'), { timeout: 5000 })
+    // The receipt's beat lands last, after the steps: every row drawn.
+    await expect
+      .poll(() =>
+        section(page)
+          .locator('[data-land]')
+          .evaluateAll(list => list.filter(el => getComputedStyle(el).opacity !== '1').length)
+      )
+      .toBe(0)
+  })
+})
+
 test.describe('the demo player at 600', () => {
   test.use({ viewport: { width: 600, height: 844 } })
 
