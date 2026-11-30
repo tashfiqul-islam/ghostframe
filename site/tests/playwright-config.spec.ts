@@ -1,6 +1,6 @@
-// The timing tests (INP, and the glyph field's long-frame test) run in a project of their own, one at a time, after
-// every other browser test: they measure the page's main thread and frames, which sibling workers' CPU would otherwise
-// skew (task 7, fix round 2). Read from Playwright's own listing, so the config and the tags are checked together.
+// The timing tests (INP, the glyph field's long-frame test, and the copy button's and nav frame's load-transition
+// tests) run in a project of their own, one at a time, after every other browser test: they measure the page's main
+// thread and frames, or race ten loads, which sibling workers' CPU would otherwise skew (task 7, fix round 2; task 2c). Read from Playwright's own listing, so the config and the tags are checked together.
 import { expect, test } from 'bun:test'
 import { join } from 'node:path'
 import config from '../playwright.config'
@@ -29,14 +29,22 @@ test('the timing project runs one test at a time, after the desktop project, wit
   expect(timing?.use).toEqual(desktop?.use)
 })
 
-test('the timing project holds every INP test and only the long-frame test of the glyph field; desktop holds neither', () => {
+test('the timing project holds every INP test, the long-frame test of the glyph field and the load-transition tests; desktop holds none', () => {
   const timing = listed('timing')
   const desktop = listed('desktop')
   const inp = (line: string) => line.startsWith('tests\\inp.e2e.ts') || line.startsWith('tests/inp.e2e.ts')
-  const longFrame = (line: string) => line.includes('paints the field without a main-thread task over 50 ms')
+  // The load-transition tests open ten contexts at once, each with its stylesheet 400 ms late: under a loaded run
+  // they timed out (task 2c), so they run alone too.
+  const timed = (line: string) =>
+    line.includes('paints the field without a main-thread task over 50 ms') || line.includes('starts no transition at load, its stylesheet late')
   expect(timing.filter(inp).length).toBeGreaterThanOrEqual(4)
-  expect(timing.filter(line => !inp(line))).toEqual([expect.stringMatching(/glyph-field\.e2e\.ts.*main-thread task over 50 ms/)])
-  expect(desktop.filter(line => inp(line) || longFrame(line))).toEqual([])
+  expect(timing.filter(line => !inp(line)).toSorted()).toEqual([
+    expect.stringMatching(/copy-button\.e2e\.ts.*stylesheet late, under no-preference$/),
+    expect.stringMatching(/copy-button\.e2e\.ts.*stylesheet late, under reduce$/),
+    expect.stringMatching(/glyph-field\.e2e\.ts.*main-thread task over 50 ms/),
+    expect.stringMatching(/nav\.e2e\.ts.*stylesheet late$/)
+  ])
+  expect(desktop.filter(line => inp(line) || timed(line))).toEqual([])
   // The glyph field's other tests stay on desktop.
   expect(desktop.filter(line => line.includes('glyph-field.e2e.ts')).length).toBeGreaterThan(5)
 })

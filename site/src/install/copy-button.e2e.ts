@@ -74,7 +74,8 @@ test.describe('the copy button at load', () => {
   // first, so its colour faded in from black: a query container on the body did it. Ten loads at once, as a busy
   // machine, each counting every transition the button starts from before the page parses.
   for (const motion of ['no-preference', 'reduce'] as const) {
-    test(`starts no transition at load, its stylesheet late, under ${motion}`, async ({ browser, baseURL }) => {
+    // @timing: its ten contexts run alone, after the other browser tests (playwright.config.ts).
+    test(`starts no transition at load, its stylesheet late, under ${motion}`, { tag: '@timing' }, async ({ browser, baseURL }) => {
       if (!baseURL) throw new Error('playwright.config.ts names no baseURL')
       const load = async () => {
         const context = await browser.newContext({ baseURL, reducedMotion: motion, viewport: { width: 1440, height: 900 } })

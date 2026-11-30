@@ -159,7 +159,8 @@ test.describe('the nav at 390', () => {
 test.describe('the nav frame at load', () => {
   // Ten loads at once with the page's stylesheet 400 ms late (a slow link, a busy machine), each recording every
   // transition a nav frame starts from before the page parses: at load the frame only jumps to its rest.
-  test('starts no transition at load, its stylesheet late', async ({ browser, baseURL }) => {
+  // @timing: its ten contexts run alone, after the other browser tests (playwright.config.ts).
+  test('starts no transition at load, its stylesheet late', { tag: '@timing' }, async ({ browser, baseURL }) => {
     if (!baseURL) throw new Error('playwright.config.ts names no baseURL')
     const load = async () => {
       const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
