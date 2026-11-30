@@ -45,7 +45,7 @@
   --lattice-mark-phone: rgba(11, 11, 14, 0.6);
   --mark-scanline: rgba(11, 11, 14, 0.18);
   --hero-copy-edge: rgba(236, 234, 242, 0.18);
-  --footer-glow: rgba(126, 200, 190, 0.06);
+  --side-glow: rgba(126, 200, 190, 0.06);
   /* the 404 (NotFound artboard): the dim grid outside the search frame (a colour outside the Components palette, cited
      in tokens.spec.ts), the frame's outline (Bone at 18%) and its one shadow; the ghost's four greys, crown to hem
      (cited too); the status rail's text and a tile's left edge (cited too) */
@@ -370,7 +370,7 @@
      above and 14 px inside (14 and 12 at 390); at 390 the 20 px above a moved row and a heading's 6 px. The hero
      copy's field is 300 px tall (Footer artboard). */
   --field-copy-h: 300px;
-  --footer-glow-x: -260px;
+  --side-glow-x: -260px;
   --footer-soft-x: 60px;
   --footer-soft-y: 502px;
   --footer-soft-y-phone: 460px;
@@ -488,13 +488,37 @@
   --radius-crop: 6px;
   --crop-shift-phone: 54px;
   --crop-clip-phone: 62px;
-  /* The wordmark light's 720 px at 1440 and its six stops, and the footer's glow, 820 x 520 and blurred 30 px (Footer
-     artboard). The warm-up (src/page/warm-up.ts) draws these same values, so they live here once. */
+  /* The wordmark light's 720 px at 1440 and its six stops, and the side glow, 820 x 520 and blurred 30 px, 260 px left
+     of the page and 120 px down (the footer, Footer artboard; the anatomy and the Cockpit features, Page-1440-a). The
+     warm-up (src/page/warm-up.ts) draws these same values, so they live here once. */
   --footer-light-size: 720px;
-  --footer-glow-w: 820px;
-  --footer-glow-h: 520px;
-  --footer-glow-fill: radial-gradient(closest-side, var(--footer-glow), transparent);
-  --footer-glow-blur: blur(30px);
+  --side-glow-w: 820px;
+  --side-glow-h: 520px;
+  --side-glow-y: 120px;
+  --side-glow-fill: radial-gradient(closest-side, var(--side-glow), transparent);
+  --side-glow-blur: blur(30px);
+  /* The sections' side glow drawn as its blurred result, with no filter (as the hero's glows): the gradient through a
+     Gaussian of 30 px, fitted as 11 even stops over its ellipse grown 34 x 30 px (worst error 0.1/255; fitted by sampling
+     the blurred curve on both centre lines). It is painted from the page's left edge, the 80 px margin left of the
+     column at 1440 (--side-glow-outset); src/page/side-glow.e2e.ts holds it to the filter's result within 2/255. */
+  --side-glow-pad-x: 34px;
+  --side-glow-pad-y: 30px;
+  --side-glow-outset: 80px;
+  --side-glow-blurred: radial-gradient(
+    calc(var(--side-glow-w) / 2 + var(--side-glow-pad-x)) calc(var(--side-glow-h) / 2 + var(--side-glow-pad-y)) at
+      calc(var(--side-glow-x) + var(--side-glow-w) / 2) calc(var(--side-glow-y) + var(--side-glow-h) / 2),
+    color-mix(in srgb, var(--side-glow) 88%, transparent),
+    color-mix(in srgb, var(--side-glow) 84.2%, transparent) 10%,
+    color-mix(in srgb, var(--side-glow) 75.6%, transparent) 20%,
+    color-mix(in srgb, var(--side-glow) 65.4%, transparent) 30%,
+    color-mix(in srgb, var(--side-glow) 54.8%, transparent) 40%,
+    color-mix(in srgb, var(--side-glow) 44%, transparent) 50%,
+    color-mix(in srgb, var(--side-glow) 33.2%, transparent) 60%,
+    color-mix(in srgb, var(--side-glow) 22.4%, transparent) 70%,
+    color-mix(in srgb, var(--side-glow) 12%, transparent) 80%,
+    color-mix(in srgb, var(--side-glow) 4%, transparent) 90%,
+    transparent
+  );
   --light-mark-fill: radial-gradient(
     closest-side,
     var(--gold),

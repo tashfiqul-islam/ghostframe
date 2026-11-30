@@ -54,27 +54,21 @@ export function wireLens(hero: HTMLElement): void {
     showFrame(x / 8, y / 16)
   }
 
-  // The stage's box, read once per entry rather than on every move; a resize or a scroll moves it, so it is read again.
-  let cached: DOMRect | undefined
-  const forget = () => (cached = undefined)
-  hero.addEventListener('pointerenter', forget)
-  addEventListener('resize', forget)
-  addEventListener('scroll', forget, { passive: true })
-
   const follow = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse' || !fine.matches || narrow.matches) return
-    // Owner, 2026-11-30: the command block travels with the frame, so the frame holds while the pointer is on it and COPY
-    // stays put under the hand; the next move off it follows from wherever the pointer is.
-    if (event.target instanceof Element && event.target.closest('[data-command-block]')) return
-    cached ??= hero.getBoundingClientRect()
-    const box = cached
+    // The stage's box, read on every move: a box kept between moves goes stale when a resize lands after the next move.
+    const box = hero.getBoundingClientRect()
     const k = box.width / 1440
     if (!k) return
     const px = (event.clientX - box.left) / k
     const sy = (event.clientY - box.top) / k
     const py = sy + STAGE_TOP
     hero.toggleAttribute('data-follow', true)
-    place(clamp(Math.round((px - 288) / 8) * 8, 88, 776), clamp(Math.round((py - 224) / 16) * 16, 112, 208))
+    // Owner, 2026-11-30: the command block travels with the frame, so the frame alone holds while the pointer is on it
+    // and COPY stays put under the hand; the crosshair, the pupils and the readout keep following. The next move off
+    // the block places the frame from wherever the pointer is.
+    const onCommand = event.target instanceof Element && event.target.closest('[data-command-block]') !== null
+    if (!onCommand) place(clamp(Math.round((px - 288) / 8) * 8, 88, 776), clamp(Math.round((py - 224) / 16) * 16, 112, 208))
     if (!reduced.matches) {
       const lean = translate(clamp((px - 720) / 40, -9, 9), clamp((py - 262) / 40, -6, 6))
       for (const pupil of pupils) pupil.style.transform = lean

@@ -234,7 +234,7 @@ const artboardValues = {
   '--lattice-mark-phone': 'rgba(11, 11, 14, 0.6)',
   '--mark-scanline': 'rgba(11, 11, 14, 0.18)',
   '--hero-copy-edge': 'rgba(236, 234, 242, 0.18)',
-  '--footer-glow': 'rgba(126, 200, 190, 0.06)',
+  '--side-glow': 'rgba(126, 200, 190, 0.06)',
   // Page-390-b: the ambient motion switch, font-size:10.5px;letter-spacing:.13em.
   '--type-switch-phone': '10.5px',
   // The 404 (NotFound.dc.html): the search frame's outline rgba(236,234,242,.18) and shadow 0 32px 64px -24px
@@ -286,7 +286,7 @@ const artboardValues = {
   '--pad-filter': '12px',
   '--pad-skip': '10px 14px',
   '--skip-top': '12px',
-  '--footer-glow-x': '-260px',
+  '--side-glow-x': '-260px',
   '--footer-soft-x': '60px',
   '--footer-soft-y': '502px',
   '--footer-soft-y-phone': '460px',

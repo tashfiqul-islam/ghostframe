@@ -81,6 +81,23 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])
   })
 
+  // A Cockpit feature crop as Features.astro renders it (plan ruling 3): the story may name a runtime and a version.
+  const crop =
+    '<pre translate="no"><span class="bright">CI was on Bun 1.4.1.</span> The runner was old.\n<span class="dim">▸ shell  </span>bun test hooks/width</pre>'
+
+  test('a feature crop inside [data-demo] names a runtime and a version with no finding', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': `<section id="cockpit"><div class="crop" data-demo>${crop}</div></section>` })
+    expect(checkSite({ site, repo })).toEqual([])
+  })
+
+  test('the same crop outside [data-demo] is a statement: its runtime and version are findings', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': `<section id="cockpit"><div class="crop">${crop}</div></section>` })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.html: version 1.4.1 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)',
+      'dist/index.html: "Bun" names a runtime outside a data-fact="status-line-needs" element; the README says the status line needs "Bun"'
+    ])
+  })
+
   test('names an internal name inside the demo too: the demo is a story, but its words still ship', () => {
     const site = siteWith({ ...clean, 'dist/index.html': '<section data-demo><pre>Cockpit v8 plays</pre></section>' })
     expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])

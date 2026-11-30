@@ -157,6 +157,9 @@ const target = (page: Page) =>
     return lens.style.transform
   })
 
+/** Where lens.ts last put the vertical crosshair line. */
+const crosshairX = (page: Page) => page.locator('#top [data-crosshair="x"]').evaluate(el => (el instanceof HTMLElement ? el.style.transform : ''))
+
 // Owner, 2026-11-30 (handoff-vs-export row 43): the command block travels with the frame, so the frame holds still
 // while the pointer is on it, and COPY does not move as you reach for it; leaving the block, the frame follows again.
 test.describe('the lens holds still while the pointer is on COPY', () => {
@@ -171,10 +174,13 @@ test.describe('the lens holds still while the pointer is on COPY', () => {
       if (!copy) throw new Error('the hero has no COPY button')
       // Onto COPY, then a little across it, as a hand reaching for it does.
       await page.mouse.move(copy.x + copy.width / 2, copy.y + copy.height / 2)
+      const crossOnCopy = await crosshairX(page)
       await page.mouse.move(copy.x + copy.width / 2 + 3, copy.y + copy.height / 2 + 2)
       await page.waitForTimeout(500)
       expect(await target(page)).toBe(before)
       expect(await frameAt(page)).toEqual(cellFor(600, 400))
+      // Only the frame holds: the crosshair keeps following the pointer across the button.
+      expect(await crosshairX(page)).not.toBe(crossOnCopy)
       await pointAt(page, 900, 300)
       await expect.poll(() => frameAt(page)).toEqual(cellFor(900, 300))
     })

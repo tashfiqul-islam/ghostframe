@@ -271,6 +271,22 @@ const pane = { text: anatomy.pane.text.replace('{paneCols}', String(paneCols)), 
     .d .callout {
       left: var(--schematic-d-x-phone);
     }
+    /* Page-390-a keys B, C and E where it draws them, not at their regions' middles: B at x 92 and C at 250 of the
+       350 px drawing (75 into the 175 px pane), E flush with the ghost's left. */
+    .b {
+      left: calc(100% * 92 / 350);
+      transform: none;
+    }
+    .c {
+      justify-content: flex-start;
+    }
+    .c .callout {
+      margin-left: calc(100% * 75 / 175);
+    }
+    .e .callout {
+      left: 0;
+      transform: none;
+    }
     .legend {
       margin-top: 0;
     }

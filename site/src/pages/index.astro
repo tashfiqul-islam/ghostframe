@@ -83,6 +83,15 @@ const { demo, statusLine, ghost, compatibility, howItWorks, privacy, faq } = wor
       line-height: var(--leading-lead-phone);
     }
   }
+  /* The side glow (Page-1440-a, data-sec 1 and 3; 390 draws none): its blurred result as the section's border image,
+     which paints behind the content and reaches out to the page's left edge without widening the page (a border image
+     outside the box is ink overflow), so it needs no element, no clip and no filter. */
+  @media (width > 1023px) {
+    #anatomy,
+    #cockpit {
+      border-image: var(--side-glow-blurred) 0 fill / 0 / 0 0 0 var(--side-glow-outset) stretch;
+    }
+  }
   /* Section enters (Motion; design inventory, item 40): a section's content rises 8 px and fades in the first time it
      is in view, 40 ms apart (section.ts). It waits from the first paint, set by the head script's data-js on <html>, so
      a section is never shown and then hidden; without JavaScript or under reduced motion nothing waits. The

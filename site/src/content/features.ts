@@ -50,7 +50,7 @@ export const crops: readonly Crop[] = [
         '  ',
         ['bright bold', 'TURN 7'],
         '  ',
-        ['rule', '────────────────────────────────────────────────────────────────']
+        ['rule', '───────────────────────────────────────────────────────────']
       ],
       [`${blank} `, ['spine', '│'], '  ', ['bright card', '  ❯ the width tests fail on CI but pass locally, find out why and fix it  ']],
       [`${blank} `, ['spine', '│']],
@@ -132,7 +132,7 @@ export const crops: readonly Crop[] = [
         ['dim', ' · '],
         ['machine bold', 'AFTER REWIND'],
         '  ',
-        ['rule', '────────────────────────────────────────────────']
+        ['rule', '────────────────────────────────────────────']
       ],
       [`${blank} `, ['spine', '│'], '  ', ['bright card', '  ❯ make the width tests run on Windows too  ']]
     ]

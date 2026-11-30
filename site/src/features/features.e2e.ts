@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
 
 import { words } from '../content/words'
 
+// That the crops' runtimes and versions give the checks no finding inside [data-demo] is build/checks/checks.spec.ts's.
 const { items } = words.features
-const site = join(import.meta.dirname, '..', '..')
 const longOf = (w: string | { text: string }) => (typeof w === 'string' ? w : w.text)
 
 // Page-1440-a and Page-390-a: a line of each feature's crop, as the boards print it.
@@ -37,10 +35,21 @@ test.describe('the Cockpit features', () => {
     expect(shapes).toEqual(cropLines.map(() => ({ translate: 'no', inDemo: true, runs: true, fewerRunsThanCells: true })))
   })
 
-  test('the built site gives the checks no finding: the story names runtimes and versions only in [data-demo]', () => {
-    // `mise run checks`, in Bun: the checks read pages with Bun's HTML parser, which Node does not have.
-    const run = spawnSync('bun', ['build/checks/run.ts'], { cwd: site, encoding: 'utf8' })
-    expect([run.status, run.stderr.trim(), run.stdout.trim()]).toEqual([0, '', 'site checks: no findings'])
+  // The reference page sets its mono in a Latin-only JetBrains Mono, so its `─` runs fall back to a narrower system face
+  // (about 6.9 px a cell, not 7.5). The crops keep every glyph on the cell grid and draw the turn headers' rules a few
+  // cells shorter, so they end where the board's do: 625 and 628 px into the crop's box (x 1140 and 1143 on the board).
+  test("the turn headers' rules end where the board's do", async ({ page }) => {
+    await page.goto('/')
+    const ends = await page.locator('#cockpit .crop').evaluateAll(crops =>
+      [0, 3].map(i => {
+        const crop = crops[i]!
+        const rule = crop.querySelector('pre .rule')
+        if (!rule) throw new Error(`crop ${String(i)} has no rule`)
+        return Math.round(rule.getBoundingClientRect().right - crop.getBoundingClientRect().left)
+      })
+    )
+    expect(Math.abs(ends[0]! - 625)).toBeLessThanOrEqual(4)
+    expect(Math.abs(ends[1]! - 628)).toBeLessThanOrEqual(4)
   })
 
   test("each feature names its parts beside the crop's lettered callouts", async ({ page }) => {
