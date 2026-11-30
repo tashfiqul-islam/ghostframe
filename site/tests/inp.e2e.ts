@@ -159,7 +159,7 @@ async function slowest(page: Page): Promise<{ worst: number; evidence: string }>
   return { worst, evidence: [`the slowest event took ${worst} ms; the ${EVIDENCE_EVENTS} slowest interactions:`, ...lines].join('\n') }
 }
 
-test.describe('at 1440', () => {
+test.describe('at 1440', { tag: '@timing' }, () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('the landing page answers the nav frame, the copy button, the motion switch and the footer light within 200 ms', async ({ page, context }) => {
@@ -208,7 +208,7 @@ test.describe('at 1440', () => {
   })
 })
 
-test.describe('at 390', () => {
+test.describe('at 390', { tag: '@timing' }, () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
   test('the menu sheet opens and closes within 200 ms', async ({ page }) => {

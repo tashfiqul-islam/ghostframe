@@ -242,7 +242,8 @@ for (const deviceScaleFactor of [1, 2])
 test.describe('at 1440', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('paints the field without a main-thread task over 50 ms, on a CPU slowed 4x', async ({ page }) => {
+  // @timing: run alone, after the other browser tests (playwright.config.ts).
+  test('paints the field without a main-thread task over 50 ms, on a CPU slowed 4x', { tag: '@timing' }, async ({ page }) => {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
     await page.addInitScript(() => {

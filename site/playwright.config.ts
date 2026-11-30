@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const desktop = { ...devices['Desktop Chrome'], channel: 'chrome' }
+
 // Browser-level tests run against the built site, served the way the host serves it.
 export default defineConfig({
   // Each piece's browser test sits beside it in src/; whole-site tests live in tests/.
@@ -9,6 +11,12 @@ export default defineConfig({
   // and the timing tests (inp, glyph-field) run untraced because tracing slows them.
   ...(process.env['CI'] ? { globalSetup: './tests/gpu-info.ts' } : {}),
   use: { baseURL: 'http://localhost:4400', channel: 'chrome', trace: 'retain-on-failure' },
-  projects: [{ name: 'desktop', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  // The timing tests (tagged @timing: tests/inp.e2e.ts and the glyph field's long-frame test) measure the page's main
+  // thread and frames, so they run in their own project, one at a time, once every other test is done: sibling workers
+  // competing for the CPU are not what they measure (tests/playwright-config.spec.ts holds this).
+  projects: [
+    { name: 'desktop', grepInvert: /@timing/, use: desktop },
+    { name: 'timing', grep: /@timing/, fullyParallel: false, workers: 1, dependencies: ['desktop'], use: desktop }
+  ],
   webServer: { command: 'bun tests/serve.ts dist 4400', url: 'http://localhost:4400/__health', reuseExistingServer: false }
 })

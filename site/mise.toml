@@ -54,7 +54,7 @@ description = "Run the specs (bun test; the Lighthouse spec runs in its own task
 # No sources: the specs read files across the repository (its configs, the CI map, the site inputs), more than a
 # list here would keep up with, and the run takes about 3 seconds.
 depends = ["sync"]
-run = "bun test ./build ./src ./tests/chrome-flags.spec.ts ./tests/dev-scan.spec.ts ./tests/lighthouse-median.spec.ts"
+run = "bun test ./build ./src ./tests/chrome-flags.spec.ts ./tests/dev-scan.spec.ts ./tests/lighthouse-median.spec.ts ./tests/playwright-config.spec.ts"
 
 [tasks.build]
 description = "Build the site into dist/: the brand copy, Astro, then _headers"

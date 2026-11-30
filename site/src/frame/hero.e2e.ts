@@ -14,6 +14,8 @@ interface Glow {
   /** The board's box and blur, and how far the drawn box grows past the board's on each side. */
   box: { width: number; height: number }
   pad: { x: number; y: number }
+  /** Where the board puts its box on the stage (stage pixels: the board's, 96 px higher), and its turn, if any. */
+  at?: { left: number; top: number; turn: number }
   blur: number
   /** The colour token the board's gradient starts from. */
   token: string
@@ -47,7 +49,26 @@ const WIDE: Glow[] = [
     blur: 10,
     token: '--lens-glow'
   },
-  { name: "an eye's glow", selector: '#top .eye-glow.left', width: 1440, box: { width: 190, height: 150 }, pad: { x: 11, y: 10 }, blur: 6, token: '--eye-glow' }
+  {
+    name: "the left eye's glow",
+    selector: '#top .eye-glow.left',
+    width: 1440,
+    box: { width: 190, height: 150 },
+    pad: { x: 11, y: 10 },
+    at: { left: 501, top: 187 - 96, turn: 14 },
+    blur: 6,
+    token: '--eye-glow'
+  },
+  {
+    name: "the right eye's glow",
+    selector: '#top .eye-glow.right',
+    width: 1440,
+    box: { width: 190, height: 150 },
+    pad: { x: 11, y: 10 },
+    at: { left: 749, top: 187 - 96, turn: -14 },
+    blur: 6,
+    token: '--eye-glow'
+  }
 ]
 const NARROW: Glow = {
   name: 'the 390 cold glow',
@@ -77,6 +98,9 @@ async function read(page: Page, glow: Glow) {
       width: parseFloat(style.width),
       height: parseFloat(style.height),
       background: style.backgroundImage,
+      left: parseFloat(style.left),
+      top: parseFloat(style.top),
+      transform: style.transform,
       filter: style.filter,
       colour: rgba(root.getPropertyValue(token).trim()),
       edge: token === '--eye-glow' ? rgba(root.getPropertyValue('--eye-glow-edge').trim()) : ''
@@ -113,6 +137,15 @@ for (const glow of [...WIDE, NARROW]) {
     const drawn = await read(page, glow)
     expect(drawn.filter).toBe('none')
     expect([drawn.width, drawn.height]).toEqual([glow.box.width + 2 * glow.pad.x, glow.box.height + 2 * glow.pad.y])
+    if (glow.at) {
+      // Grown about the board's box, so its centre stays where the board's was, turned as the board turns it.
+      expect([drawn.left, drawn.top]).toEqual([glow.at.left - glow.pad.x, glow.at.top - glow.pad.y])
+      const turn = (glow.at.turn * Math.PI) / 180
+      const [a, b, c, d] = (drawn.transform.match(/-?[\d.e-]+/g) ?? []).map(Number)
+      expect([a, b, c, d].map(v => Math.round(v! * 1000) / 1000)).toEqual(
+        [Math.cos(turn), Math.sin(turn), -Math.sin(turn), Math.cos(turn)].map(v => Math.round(v * 1000) / 1000)
+      )
+    }
     // The board's gradient: the colour to transparent (the eyes' glow has a stop at 55% of its edge colour).
     const board = drawn.edge
       ? `radial-gradient(closest-side, ${drawn.colour}, ${drawn.edge} 55%, transparent)`
