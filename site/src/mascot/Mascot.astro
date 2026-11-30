@@ -22,7 +22,7 @@ const svg = bytes.toString('utf8')
 <div class="mascot" data-mascot data-state={state}>
   <div class="slip-jit" data-ambient>
     <div class="art" role="img" aria-label={words.hero.mascot} set:html={svg} />
-    <img class="slip-hot" src="/brand/ghostframe-mascot-red.svg" width="1000" height="1241" alt="" loading="lazy" decoding="async" data-ambient />
+    <img class="slip-hot" src="/brand/ghostframe-mascot-red.svg" width="1000" height="1241" alt="" loading="lazy" decoding="async" fetchpriority="low" data-ambient />
     <Eyes />
   </div>
 </div>

@@ -102,6 +102,8 @@ export function monoFaces(): Face[] {
 const waiting = new Map<number, { resolve: () => void; reject: (error: Error) => void }>()
 let jobs = 0
 let worker: Worker | undefined
+/** Why the worker could not run, once it could not: every later call fails with it at once. */
+let broken: Error | undefined
 
 /**
  * The page's one painter, made on first use and shared by every drawField call (the hero's at load, the footer's
@@ -121,6 +123,7 @@ function painter(): Worker {
   })
   worker.addEventListener('error', event => {
     const error = new Error(`the glyph field's worker did not run: ${event.message}`)
+    broken = error
     for (const call of waiting.values()) call.reject(error)
     waiting.clear()
   })
@@ -137,27 +140,22 @@ function painter(): Worker {
  */
 export async function drawField(field: Field, targets: readonly HTMLCanvasElement[]): Promise<void> {
   if (targets.length === 0) throw new Error('drawField needs a canvas to paint the glyph field into')
+  if (broken) throw broken
 
+  // Everything that can throw is read before the canvases are handed over: a canvas transferred is the worker's for good.
   const cellW = parseFloat(token('--cell-w'))
   const cellH = parseFloat(token('--cell-h'))
   const dpr = Math.min(2, globalThis.devicePixelRatio)
+  const face = `${token('--weight-mono-medium')} ${token('--type-field')} ${token('--mono')}`
+  const load = loadFace()
+  const faces = monoFaces()
   // The size is set before the transfer: a canvas handed to a worker keeps the width and height it had.
   const canvases = targets.map(target => {
     target.width = field.cols * cellW * dpr
     target.height = field.rows * cellH * dpr
     return target.transferControlToOffscreen()
   })
-  const job: Job = {
-    id: jobs++,
-    field,
-    cellW,
-    cellH,
-    dpr,
-    face: `${token('--weight-mono-medium')} ${token('--type-field')} ${token('--mono')}`,
-    load: loadFace(),
-    faces: monoFaces(),
-    canvases
-  }
+  const job: Job = { id: jobs++, field, cellW, cellH, dpr, face, load, faces, canvases }
   const painted = new Promise<void>((resolve, reject) => waiting.set(job.id, { resolve, reject }))
   painter().postMessage(job, canvases)
   await painted

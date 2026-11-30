@@ -13,6 +13,13 @@ const running = (page: Page) =>
   )
 
 test.describe('the eye slip', () => {
+  test("fetches its red copy late and at low priority, never ahead of the page's own", async ({ page }) => {
+    await page.goto('/')
+    const red = page.locator('[data-mascot] img.slip-hot')
+    await expect(red).toHaveAttribute('loading', 'lazy')
+    await expect(red).toHaveAttribute('fetchpriority', 'low')
+  })
+
   test('runs on the mascot, its red copy and both pupils with motion allowed', async ({ page }) => {
     await page.goto('/')
     await expect.poll(() => running(page)).toEqual(['hot', 'jit', 'pc', 'pc'])

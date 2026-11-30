@@ -27,6 +27,48 @@ async function paintFooterField(page: Page): Promise<string[]> {
   return errors
 }
 
+/** The built glyph-field module's path on the site: the page imports it as the hero will (plan Task 7). */
+function builtModule(): string {
+  const built = readdirSync(fileURLToPath(new URL('../../dist/_astro', import.meta.url))).filter(name => /^glyph-field\.[\w-]+\.js$/.test(name))
+  expect(built).toHaveLength(1)
+  return `/_astro/${built[0]}`
+}
+
+/** Opens / with a canvas for each of `names` (`canvas[data-probe=name]`) at the top of the hero section. */
+async function openWithCanvases(page: Page, names: string[]): Promise<void> {
+  await page.route(
+    url => url.pathname === '/',
+    async route => {
+      const response = await route.fetch()
+      const canvases = names.map(name => `<canvas data-field data-probe="${name}"></canvas>`).join('')
+      await route.fulfill({ response, body: (await response.text()).replace(/<section id="top"[^>]*>/, `$&${canvases}`) })
+    }
+  )
+  await page.goto('/')
+}
+
+/**
+ * Calls drawField from the built module on one probe canvas, in the page. Resolves with 'painted', the error's
+ * message, or 'pending' when the call has not settled in 3 s (a hang).
+ */
+const drawProbe = (page: Page, name: string) =>
+  page.evaluate(
+    async ([url, f, probe]) => {
+      const painter: unknown = await import(url)
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate sends only this callback's source to the page.
+      const isPainter = (m: unknown): m is { drawField: typeof drawField } => typeof m === 'object' && m !== null && 'drawField' in m
+      if (!isPainter(painter)) throw new Error(`${url} exports no drawField`)
+      const canvas = document.querySelector<HTMLCanvasElement>(`canvas[data-probe="${probe}"]`)
+      if (!canvas) throw new Error(`no probe canvas ${probe}`)
+      const settled = painter.drawField(f, [canvas]).then(
+        () => 'painted',
+        (error: unknown) => (error instanceof Error ? error.message : String(error))
+      )
+      return Promise.race([settled, new Promise<string>(done => setTimeout(() => done('pending'), 3000))])
+    },
+    [builtModule(), field, name] as const
+  )
+
 test('the hero and footer fields share one worker', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -37,33 +79,36 @@ test('the hero and footer fields share one worker', async ({ page }) => {
   page.on('worker', () => workers++)
   // Until the hero lands (plan Task 7), the test adds the hero's canvas and, at load, calls drawField from the built
   // module as the hero will; the footer then paints its own field lazily, through the same module.
-  await page.route(
-    url => url.pathname === '/',
-    async route => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace(/<section id="top"[^>]*>/, '$&<canvas data-field data-hero-field></canvas>') })
-    }
-  )
-  const built = readdirSync(fileURLToPath(new URL('../../dist/_astro', import.meta.url))).filter(name => /^glyph-field\.[\w-]+\.js$/.test(name))
-  expect(built).toHaveLength(1)
-  await page.goto('/')
-  await page.evaluate(
-    async ([url, f]) => {
-      const painter: unknown = await import(url)
-      // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate sends only this callback's source to the page.
-      const isPainter = (m: unknown): m is { drawField: typeof drawField } => typeof m === 'object' && m !== null && 'drawField' in m
-      if (!isPainter(painter)) throw new Error(`${url} exports no drawField`)
-      const hero = document.querySelector<HTMLCanvasElement>('canvas[data-hero-field]')
-      if (!hero) throw new Error('no hero canvas')
-      await painter.drawField(f, [hero])
-    },
-    [`/_astro/${built[0]}`, field] as const
-  )
-  await expect(page.locator('canvas[data-hero-field]')).toHaveAttribute('data-field-ready', '1')
+  await openWithCanvases(page, ['hero'])
+  expect(await drawProbe(page, 'hero')).toBe('painted')
+  await expect(page.locator('canvas[data-probe="hero"]')).toHaveAttribute('data-field-ready', '1')
   await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
   await expect(footerField(page)).toHaveAttribute('data-field-ready', '1')
   expect(workers).toBe(1)
   expect(errors).toEqual([])
+})
+
+test('after the worker fails to run, a later drawField fails at once instead of waiting forever', async ({ page }) => {
+  // A worker script that throws as it starts: the worker's error event, as a broken deploy would raise it.
+  await page.route('**/glyph-field-worker-*.js', route => route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("no painter")' }))
+  await openWithCanvases(page, ['first', 'second'])
+  expect(await drawProbe(page, 'first')).toContain(`the glyph field's worker did not run`)
+  expect(await drawProbe(page, 'second')).toContain(`the glyph field's worker did not run`)
+})
+
+test('a token read that fails leaves the canvas its own, so it is not lost to the worker', async ({ page }) => {
+  // Without --type-field the field's face cannot be named: the read throws.
+  await page.route(
+    url => url.pathname.endsWith('.css'),
+    async route => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()).replace('--type-field:', '--type-field-gone:') })
+    }
+  )
+  await openWithCanvases(page, ['probe'])
+  expect(await drawProbe(page, 'probe')).toBe('tokens.css has no --type-field')
+  // A canvas handed to a worker refuses a context of its own (InvalidStateError); one kept by the page gives one.
+  expect(await page.locator('canvas[data-probe="probe"]').evaluate((canvas: HTMLCanvasElement) => canvas.getContext('2d') !== null)).toBe(true)
 })
 
 test.describe('the glyph field waits only for its own font', () => {
