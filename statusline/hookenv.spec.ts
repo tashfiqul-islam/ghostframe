@@ -22,8 +22,10 @@ const filesOf = (root: string): Record<string, string> =>
 
 test('the io specs, run under a git hook`s GIT_DIR, leave that repository`s config and files unchanged', () => {
   const repo = mkdtempSync(join(tmpdir(), 'gf-hook-repo-'))
+  // No auto-maintenance: run detached after the commit, it would add and remove a lock file while the files are read.
   const git = (...args: string[]): void => {
-    const r = Bun.spawnSync(['git', '-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+    const config = ['user.name=t', 'user.email=t@t', 'commit.gpgsign=false', 'maintenance.auto=false', 'gc.auto=0'].flatMap(c => ['-c', c])
+    const r = Bun.spawnSync(['git', '-C', repo, ...config, ...args], {
       stderr: 'pipe',
       env: specEnv()
     })
