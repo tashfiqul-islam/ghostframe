@@ -129,5 +129,7 @@ if (!rows) throw new Error(`title block: file ${file} has no 1440 row range in R
 
 <script>
   import { wireTitleBlocks } from './title-block'
-  wireTitleBlocks(document)
+  import { afterFirstFrame } from './first-frame'
+  // Its observer calls back at its first frame; until then each block shows the range the build printed.
+  afterFirstFrame(() => wireTitleBlocks(document))
 </script>

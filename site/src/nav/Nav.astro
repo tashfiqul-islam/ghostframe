@@ -438,9 +438,11 @@ const lockup = '/brand/ghostframe-lockup-dark.svg'
 <script>
   import { wireNav } from './nav'
   import { wireDockedBar } from './docked-bar'
+  import { afterFirstFrame } from '../page/first-frame'
   for (const nav of document.querySelectorAll<HTMLElement>('[data-nav]')) wireNav(nav)
   const bar = document.querySelector<HTMLElement>('[data-docked-bar]')
   const sentinel = document.querySelector<HTMLElement>('[data-docked-sentinel]')
   if (!bar || !sentinel) throw new Error('the nav renders a [data-docked-bar] and a [data-docked-sentinel]')
-  wireDockedBar(bar, sentinel)
+  // Its observers call back at their first frame; the bar stays hidden and inert until they do.
+  afterFirstFrame(() => wireDockedBar(bar, sentinel))
 </script>
