@@ -5,7 +5,9 @@
     font-family: var(--sans);
   }
   /* The rulers and edge lines are placed against the body, the whole page; flow-root keeps a first child's margin
-     inside it, so the body starts at the page's row 0. */
+     inside it, so the body starts at the page's row 0. It is no query container: with one, Chrome styles the page with
+     the browser's defaults while the stylesheet loads, and the docked bar, the nav frame and the copy button then
+     transition once at load (copy-button.e2e.ts); a stage spans the page by positioning instead (Stage.astro). */
   body {
     display: flow-root;
     position: relative;
@@ -24,14 +26,6 @@
   /* main's content box is the content column; a title block reaches outside it to the edge lines. */
   main {
     padding-inline: calc((100% - var(--column)) / 2);
-  }
-  /* A stage on the landing page spans it by the viewport's width (Stage.astro), which counts a classic scrollbar's width; main clips that half
-     scrollbar on each side so the page never scrolls sideways. shortcut: under a classic scrollbar the stage is drawn
-     up to 1 % large, its edges clipped; upgrade if a page-width unit without the scrollbar ships. No query container on
-     the body for the page's width: with one, Chrome styles the page with the browser's defaults while the stylesheet
-     loads, and the docked bar, the nav frame and the copy button then transition once at load (copy-button.e2e.ts). */
-  main {
-    overflow-x: clip;
   }
   /* The skip link lands focus here; main is not a control, so it draws no focus ring. */
   main:focus {

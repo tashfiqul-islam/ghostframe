@@ -16,26 +16,33 @@ const size = `${width}x${height}`
 
 <style is:inline set:html={`[data-stage='${size}']{--stage-width:${width}px;--stage-height:${height}px}`}></style>
 <div class="stage" data-stage={size}>
-  <div class="box">
+  <div class="frame" data-stage-frame>
     <div class="scaled" data-stage-scaled><slot /></div>
   </div>
 </div>
 
 <style>
-  /* The page's width is 100cqw: the 404's board, a query container, or with none (the landing page) the viewport,
-     where a classic scrollbar counts (base.css: main clips its share). The stage leaves the content column by the
-     difference. The stage is no query container itself: inside one, Chrome styles its content with the browser's
-     defaults while the stylesheet loads, and the content's transitions run once at load (copy-button.e2e.ts). */
+  /* The stage holds the drawing's height in the page's flow, height * k; its frame spans the page exactly, positioned
+     against the body (no positioned box may sit between a stage and the body), opaque and over the row ruler. k is
+     100cqw / width: the 404's board, a query container, or with none (the landing page) the viewport, which counts a
+     classic scrollbar. shortcut: under a classic scrollbar, from 1024 to 1439 px, the drawing and its height are one
+     scrollbar width too large (scrollbar / page width: about 1.5 % at 1024, 1 % at 1439; none below 1024 or from 1440),
+     and the frame clips the overshoot, so the page never scrolls sideways; upgrade when a page-width unit without the
+     scrollbar ships, or if a stage ever needs its edges exact there. The stage is no query container itself: inside one,
+     Chrome styles its content with the browser's defaults while the stylesheet loads, and the content's transitions run
+     once at load (copy-button.e2e.ts). */
   .stage {
-    position: relative;
-    z-index: var(--z-stage);
-    margin-inline: calc((100% - 100cqw) / 2);
-    background: var(--bg);
-  }
-  .box {
     --k: 1;
-    position: relative;
     height: var(--stage-height);
+  }
+  .frame {
+    position: absolute;
+    z-index: var(--z-stage);
+    left: 0;
+    right: 0;
+    height: var(--stage-height);
+    overflow: clip;
+    background: var(--bg);
   }
   .scaled {
     position: absolute;
@@ -47,19 +54,29 @@ const size = `${width}x${height}`
   }
   /* --bp-wide: below 1440, k = width / 1440. */
   @media (max-width: 1439px) {
-    .box {
+    .stage {
       --k: tan(atan2(100cqw, var(--stage-width)));
+    }
+    .stage,
+    .frame {
       height: calc(var(--stage-height) * var(--k));
     }
     .scaled {
       transform: scale(var(--k));
     }
   }
-  /* --bp-narrow: the 390 layout, its child in flow at full size. */
+  /* --bp-narrow: the 390 layout, its child in flow at full size, as wide as the stage's own box. */
   @media (max-width: 1023px) {
-    .box {
+    .stage {
       --k: 1;
+    }
+    .stage,
+    .frame {
       height: auto;
+    }
+    .frame {
+      position: relative;
+      overflow: visible;
     }
     .scaled {
       position: static;

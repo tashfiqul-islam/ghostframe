@@ -75,7 +75,21 @@ test.describe('the glyph field waits only for its own font', () => {
 async function sameAsHandoff(page: Page): Promise<void> {
   await paintFooterField(page)
   // The field reaches up under the sections above the footer, whose content rises in as they enter: both crops are
-  // taken once nothing is still moving over it.
+  // taken once every section over it has entered and nothing is still moving.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const area = document.querySelector('footer canvas[data-field]')?.getBoundingClientRect()
+        if (!area) throw new Error('no footer field')
+        return [...document.querySelectorAll('main section')]
+          .filter(section => {
+            const box = section.getBoundingClientRect()
+            return box.bottom > area.top && box.top < area.bottom && !section.hasAttribute('data-entered')
+          })
+          .map(section => section.id)
+      })
+    )
+    .toEqual([])
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a instanceof CSSTransition && a.playState === 'running').length)).toBe(0)
   const canvas = page.getByRole('contentinfo').locator('canvas[data-field]')
   const painted = await canvas.screenshot()

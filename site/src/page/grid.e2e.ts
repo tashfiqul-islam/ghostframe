@@ -20,6 +20,26 @@ async function contentBox(page: Page): Promise<{ x: number; width: number }> {
   })
 }
 
+/** Every visible element in main that reaches past the window's sides, unless a box between it and main clips or
+    scrolls it sideways (a stage's frame, a scrolling crop): what main's own clipping would hide from scrollWidth. */
+function pastTheWindow(page: Page): Promise<string[]> {
+  return page.locator('main').evaluate(main => {
+    const width = document.documentElement.clientWidth
+    const clipped = (el: Element) => {
+      for (let up = el.parentElement; up && up !== main; up = up.parentElement) if (getComputedStyle(up).overflowX !== 'visible') return true
+      return false
+    }
+    return [...main.querySelectorAll('*')]
+      .filter(el => el.checkVisibility() && !clipped(el))
+      .flatMap(el => {
+        const box = el.getBoundingClientRect()
+        return box.right > width + 0.5 || box.left < -0.5
+          ? [`${el.tagName.toLowerCase()}.${el.className} ${Math.round(box.left)} to ${Math.round(box.right)}`]
+          : []
+      })
+  })
+}
+
 test.describe('the page grid', () => {
   test('at 1440 the content box is 1280 px wide at x = 80, inside edge lines at x = 56 and 1383', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -50,8 +70,26 @@ test.describe('the page grid', () => {
         })
         expect(scrollWidth).toBe(clientWidth)
       })
+
+      test(`${path} has nothing in main past the window's sides at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(path)
+        expect(await pastTheWindow(page)).toEqual([])
+      })
     }
   }
+
+  test('the check sees an element in main past the window, even where main clips', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('section#faq').evaluate(faq => {
+      const wide = document.createElement('p')
+      wide.className = 'too-wide'
+      wide.textContent = 'wide'
+      wide.style.width = '4000px'
+      faq.append(wide)
+    })
+    expect(await pastTheWindow(page)).toEqual([expect.stringMatching(/^p\.too-wide /)])
+  })
 
   for (const width of [1024, 1100, 1280]) {
     test(`every row numeral is whole and inside the page at ${width}`, async ({ page }) => {
