@@ -5,11 +5,12 @@ import Anatomy from '../anatomy/Anatomy.astro'
 import Features from '../features/Features.astro'
 import Demo from '../demo/Demo.astro'
 import StatusSection from '../status-line/StatusSection.astro'
+import GhostStages from '../mascot/GhostStages.astro'
 import Words from '../content/Words.astro'
 import { words } from '../content/words'
 
 // Each section's heading and lede, in HANDOFF section 6's order and ids, until its own piece replaces it.
-const { ghost, compatibility, howItWorks, privacy, faq } = words
+const { compatibility, howItWorks, privacy, faq } = words
 ---
 
 <Page title={words.landing.title} description={words.landing.description}>
@@ -29,7 +30,7 @@ const { ghost, compatibility, howItWorks, privacy, faq } = words
     <StatusSection />
   </section>
   <section id="ghost">
-    <h2>{ghost.heading.join(' ')}</h2>
+    <GhostStages />
   </section>
   <section id="install">
     <h2>{words.install.heading.join(' ')}</h2>

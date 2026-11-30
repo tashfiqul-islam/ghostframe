@@ -22,13 +22,16 @@ const section = (page: Page) => page.locator('section#status-line')
 const slider = (page: Page) => section(page).getByRole('slider', { name: statusLine.sliderName, exact: true })
 const contextTile = (page: Page) => section(page).locator('[data-usage-tile] [data-tile]')
 
-/** Waits for every animation and transition on the page that ends (not the ambient loops) to end. */
+/**
+ * Waits for every animation and transition on the page that ends in time to end: not the ambient loops, and not the
+ * ghost section's scroll-linked stills, which end only when the page scrolls.
+ */
 const settle = (page: Page) =>
   page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter(a => a.effect?.getComputedTiming().endTime !== Infinity)
+        .filter(a => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity)
         .map(a => a.finished)
     )
   )

@@ -21,6 +21,8 @@ export const BELOW_FOLD: readonly BelowFoldGroup[] = [
   { name: 'cockpit', modules: /[\\/]src[\\/]features[\\/]/, before: '<section id="cockpit"' },
   // The status rail, its tiles and meters stay inline: the hero and the 404 show them in the first viewport.
   { name: 'status', modules: /[\\/]src[\\/]status-line[\\/]StatusSection\.astro/, before: '<section id="status-line"' },
+  // The ghost's cells, the title block and the status rail stay inline: the first viewport draws them too.
+  { name: 'ghost', modules: /[\\/]src[\\/]mascot[\\/]GhostStages\.astro/, before: '<section id="ghost"' },
   { name: 'footer', modules: /[\\/]src[\\/](?:footer|motion)[\\/]/, before: '<footer class="footer"' }
 ]
 

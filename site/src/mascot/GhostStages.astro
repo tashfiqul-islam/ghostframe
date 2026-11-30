@@ -1,0 +1,290 @@
+---
+// The ghost section (GLOSSARY: ghost; Page-1440-b data-sec 5, Page-390-b; HANDOFF section 7, row 5): the heading, then
+// the mascot's three stills in a row, as vector, as glyphs and as six cells, with two labelled arrows between them at
+// 1440, and the status line the ghost lives in under them. The vector is the brand's mascot as exported (ADR 0018); the
+// glyphs are the glyph field, painted when the section nears view (plan ruling 14); the cells are the ghost.
+// Motion (mascot to ghost; plan rulings 6 and 17): with scroll timelines, JavaScript and no-preference, from 1024 up,
+// the stills pin for 900 px of scroll while the vector fades to the glyphs, the glyphs thin and the six cells remain.
+// Under reduced motion the glyphs and the cells crossfade in when the section enters (section.ts's data-entered);
+// without either, the three stills stand as the board draws them, 956 px tall at 1440. Only the art fades: the words
+// keep full strength (WCAG 1.4.3).
+import { samples } from '../content/session'
+import Words from '../content/Words.astro'
+import { words } from '../content/words'
+import TitleBlock from '../page/TitleBlock.astro'
+import StatusRail from '../status-line/StatusRail.astro'
+import Ghost from './Ghost.astro'
+
+const { ghost } = words
+const [vector, text, cells] = ghost.stages
+const [quantise, reduce] = ghost.arrows
+if (!vector || !text || !cells || !quantise || !reduce) throw new Error('words.ghost needs three stages and two arrows')
+const [first, ...rest] = ghost.heading
+---
+
+<TitleBlock file="05" name={ghost.name} count={ghost.count} />
+<div class="ghost-stages" data-ghost-stages>
+  <div class="pin" data-pin>
+    <h2>{first}{rest.map(line => <><br /> {line}</>)}</h2>
+    <div class="stages">
+      <figure class="stage" data-still="vector">
+        <img data-art src="/brand/ghostframe-mascot.svg" width="1000" height="1241" alt={vector.art} loading="lazy" decoding="async" />
+        <figcaption><span class="name">{vector.name}</span><span class="size"><Words of={vector.size} /></span></figcaption>
+      </figure>
+      <span class="arrow" aria-hidden="true"><i class="line"></i><span class="label">{quantise}</span></span>
+      <figure class="stage" data-still="text">
+        <canvas data-art data-field role="img" aria-label={text.art}></canvas>
+        <figcaption><span class="name">{text.name}</span><span class="size"><Words of={text.size} /></span></figcaption>
+      </figure>
+      <span class="arrow" aria-hidden="true"><i class="line"></i><span class="label">{reduce}</span></span>
+      <figure class="stage" data-still="ghost">
+        <div class="cells" data-art role="img" aria-label={cells.art}>
+          <Ghost state="calm" />
+          <i class="corners" aria-hidden="true"></i>
+        </div>
+        <figcaption><span class="name">{cells.name}</span><span class="size"><Words of={cells.size} /></span></figcaption>
+      </figure>
+    </div>
+    <div class="line-under"><StatusRail reading={samples.rail} /></div>
+  </div>
+</div>
+
+<script>
+  import { paintFieldNear } from './paint-near'
+  const stages = document.querySelector('[data-ghost-stages]')
+  const canvas = stages?.querySelector<HTMLCanvasElement>('canvas[data-field]')
+  if (!stages || !canvas) throw new Error('the ghost section has no canvas[data-field] for its glyph still')
+  paintFieldNear(canvas, stages)
+</script>
+
+<style>
+  .ghost-stages {
+    padding-block: var(--section-top) var(--space-8);
+  }
+  h2 {
+    max-width: 1100px;
+  }
+  /* The stills on one baseline over a band of cell ticks, the arrows between them taking the rest of the row. */
+  .stages {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-5);
+    margin-top: var(--space-7);
+    padding-bottom: var(--pad-stages);
+    border-bottom: 1px solid var(--line-1);
+    background: repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px var(--cell-w)) 0 100% / 100% 4px no-repeat;
+  }
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap-stage);
+    margin: 0;
+  }
+  /* 400 px tall in the 1280 px column; in a narrower one (from 1024) as much shorter, so the row keeps to the column.
+     The ratio is column / 1280 as a number (tan(atan2()), as Stage.astro takes k); 100vw counts a classic scrollbar,
+     which the arrows' room absorbs. */
+  img,
+  canvas {
+    display: block;
+    width: auto;
+    height: min(var(--stage-art-h), var(--stage-art-h) * tan(atan2(100vw - 2 * var(--space-6), var(--content-w))));
+  }
+  canvas {
+    aspect-ratio: 1120 / 1392;
+    filter: var(--stage-glyph-filter);
+  }
+  figcaption {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    font-family: var(--mono);
+  }
+  .name {
+    font-size: var(--type-key);
+    color: var(--text);
+  }
+  .size {
+    font-size: var(--type-stage-size);
+    color: var(--text-2);
+  }
+  .arrow {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap-stage-arrow);
+    padding-bottom: var(--stage-arrow-y);
+  }
+  .arrow .line {
+    position: relative;
+    align-self: stretch;
+    height: 1px;
+    background: var(--line-3);
+  }
+  /* The arrow's head: two 1 px sides of a square, turned to point right, its corner on the line's end. */
+  .arrow .line::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: calc(var(--stage-chevron) / -2);
+    width: var(--stage-chevron);
+    height: var(--stage-chevron);
+    box-sizing: border-box;
+    border-top: 1px solid var(--text-2);
+    border-right: 1px solid var(--text-2);
+    transform: rotate(45deg);
+  }
+  .label {
+    font: var(--weight-label) var(--type-caption) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  /* The ghost in its slot: the frame's outline, the deep ground and four gold corners. */
+  .cells {
+    --ghost-cell-w: var(--ghost-cell-stage);
+    --ghost-cell-h: var(--ghost-cell-stage);
+    --c: var(--corner-stage);
+    position: relative;
+    margin-bottom: var(--stage-ghost-y);
+    padding: var(--pad-stage-ghost);
+    outline: 1px solid var(--frame-edge);
+    background: var(--bg-deep);
+  }
+  .corners {
+    position: absolute;
+    inset: calc(-1 * var(--corner-weight));
+    border: var(--corner-weight) solid var(--gold);
+    mask:
+      linear-gradient(var(--bg) 0 0) left top / var(--c) var(--c) no-repeat,
+      linear-gradient(var(--bg) 0 0) right top / var(--c) var(--c) no-repeat,
+      linear-gradient(var(--bg) 0 0) left bottom / var(--c) var(--c) no-repeat,
+      linear-gradient(var(--bg) 0 0) right bottom / var(--c) var(--c) no-repeat;
+  }
+  .line-under {
+    margin-top: var(--gap-stage-rail);
+  }
+  /* --bp-narrow: the 390 layout (Page-390-b): three stills sharing the column, no arrows, smaller art and words. */
+  @media (max-width: 1023px) {
+    .ghost-stages {
+      padding-block: var(--section-top-phone) var(--space-7);
+    }
+    .stages {
+      gap: var(--space-2);
+      margin-top: var(--gap-stages-phone);
+      padding-bottom: var(--pad-stages-phone);
+    }
+    .stage {
+      flex: 1;
+      min-width: 0;
+      gap: var(--gap-stage-phone);
+    }
+    img,
+    canvas {
+      height: var(--stage-art-h-phone);
+    }
+    canvas {
+      filter: var(--stage-glyph-filter-phone);
+    }
+    figcaption {
+      gap: var(--gap-stage-size-phone);
+    }
+    .name {
+      font-size: var(--type-key-phone);
+    }
+    .size {
+      font-size: var(--type-caption);
+    }
+    .arrow {
+      display: none;
+    }
+    .cells {
+      --ghost-cell-w: var(--ghost-cell-stage-phone);
+      --ghost-cell-h: var(--ghost-cell-stage-phone);
+      --c: var(--corner-stage-phone);
+      margin-bottom: var(--stage-ghost-y-phone);
+      padding: var(--pad-stage-ghost-phone);
+    }
+    .line-under {
+      margin-top: var(--space-4);
+    }
+  }
+  /* Reduced motion (plan ruling 6): until the section enters, the glyphs and the cells wait; then they crossfade in,
+     opacity only, and nothing runs at load. Entering by keyboard focus shows them at once (section.ts). */
+  @media (prefers-reduced-motion: reduce) {
+    :global(html[data-js]) :global(section:not([data-entered])) [data-still='text'] [data-art],
+    :global(html[data-js]) :global(section:not([data-entered])) [data-still='ghost'] [data-art] {
+      opacity: 0;
+    }
+    :global(section[data-entered='view']) [data-art] {
+      transition: opacity var(--crossfade) var(--ease-eye-state);
+    }
+  }
+  /* The pin (plan ruling 17): only where the browser scrubs by scroll, with JavaScript to paint the glyphs, under
+     no-preference and from 1024 up. The stills stick 96 px down for 900 px of scroll, the spacer after them giving the
+     sticky box its room; the timeline starts where the pin does, the section's top 40 px down. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) and (width > 1023px) {
+      :global(html[data-js]) .ghost-stages {
+        view-timeline: --ghost-pin block;
+        view-timeline-inset: calc(var(--ghost-pin-top) - var(--section-top)) auto;
+      }
+      :global(html[data-js]) .ghost-stages::after {
+        content: '';
+        display: block;
+        height: var(--ghost-pin);
+      }
+      :global(html[data-js]) .pin {
+        position: sticky;
+        top: var(--ghost-pin-top);
+      }
+      :global(html[data-js]) [data-art] {
+        animation-duration: auto;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --ghost-pin;
+        animation-range: exit-crossing 0px exit-crossing var(--ghost-pin);
+      }
+      :global(html[data-js]) [data-still='vector'] [data-art] {
+        animation-name: vector-fades;
+      }
+      :global(html[data-js]) [data-still='text'] [data-art] {
+        animation-name: glyphs-thin;
+      }
+      :global(html[data-js]) [data-still='ghost'] [data-art] {
+        animation-name: cells-remain;
+      }
+    }
+  }
+  @keyframes vector-fades {
+    0% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: var(--state-off);
+    }
+  }
+  @keyframes glyphs-thin {
+    0% {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+    100% {
+      opacity: var(--state-off);
+    }
+  }
+  @keyframes cells-remain {
+    0%,
+    50% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+</style>

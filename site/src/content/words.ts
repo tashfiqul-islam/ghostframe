@@ -193,10 +193,11 @@ export const words = {
     name: 'mascot to ghost',
     count: '3 stages',
     heading: ['The terminal can only draw text.', 'So the ghost becomes text.'],
+    // Each still's name, its size and, as the board's alt text names it, its art.
     stages: [
-      { name: 'vector', size: { text: 'viewBox 1000 × 1241', short: '1000 × 1241' } },
-      { name: 'text', size: '140 × 87 cells' },
-      { name: 'ghost', size: { text: '6 × 2 cells · 6 × 4 pixels', short: '6 × 2 cells' } }
+      { name: 'vector', size: { text: 'viewBox 1000 × 1241', short: '1000 × 1241' }, art: 'The vector mascot' },
+      { name: 'text', size: '140 × 87 cells', art: 'The mascot drawn in mono glyphs' },
+      { name: 'ghost', size: { text: '6 × 2 cells · 6 × 4 pixels', short: '6 × 2 cells' }, art: 'Pixel ghost' }
     ],
     arrows: ['quantise', 'reduce']
   },
