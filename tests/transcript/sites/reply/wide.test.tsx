@@ -79,6 +79,6 @@ test('280 columns: the table shows what an 86-cell one cuts, and no row passes 1
   const drawn = await rows($, on, 207, true)
 
   // At 86 the four columns share 82 cells and the URL cell keeps about 20 of them; at 140 it keeps more than 45.
-  expect(drawn.some(r => r.includes('https://github.com/googleapis/release-please-'))).toBe(true)
+  expect(drawn.flatMap(r => r.match(/https:\/\/\S+/g) ?? [])).toContain('https://github.com/googleapis/release-please-…')
   for (const r of drawn) expect(reach(r)).toBeLessThanOrEqual(16 + 140)
 })
