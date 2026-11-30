@@ -36,3 +36,4 @@ Short records of decisions already made: the context, the decision, and what fol
 | [0030](0030-status-line-on-bun-or-node.md)             | The status line is prebuilt, and runs on Bun or on Node                                              |
 | [0031](0031-website-fonts-regenerate-on-demand.md)     | The website's font subsets regenerate on demand, and Python is not in the toolchain                  |
 | [0032](0032-website-mono-bold.md)                      | The website's mono subset carries weight 700                                                         |
+| [0033](0033-website-render-path.md)                    | The website inlines the first viewport's styles and links each below-fold section's in its body      |
