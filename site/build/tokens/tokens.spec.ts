@@ -65,7 +65,10 @@ const citedColours = {
   '--term-diff-add': '#111b15',
   '--term-ok-bar': '#3f6e68',
   '--term-ok-card': '#132019',
-  '--schematic-dot': '#1b1b22'
+  '--schematic-dot': '#1b1b22',
+  // Page-1440-a and Page-390-a, the status line section: a busy tile's background:#1E1A15, a hot one's #22161C.
+  '--tile-busy': '#1e1a15',
+  '--tile-hot': '#22161c'
 }
 
 describe('tokens.css', () => {
@@ -329,6 +332,14 @@ const artboardValues = {
   '--type-rail-phone': '11px',
   '--gap-rail-phone': '12px',
   '--ghost-cell-h': '11px',
+  // The status line section's range (Page-1440-a: a 28px handle, border-radius:5px, 2px solid #FFC83D; Page-390-a:
+  // 44px, 6px; handoff-vs-export row 23) and its colour change (Motion: eye state, 240 ms, ease; row 9).
+  '--handle': '28px',
+  '--radius-handle': '5px',
+  '--radius-handle-touch': '6px',
+  '--handle-edge': '2px',
+  '--eye-state': '240ms',
+  '--ease-eye-state': 'ease',
   '--ghost-cell-w-phone': '5px',
   '--ghost-cell-h-phone': '7px'
 }

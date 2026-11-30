@@ -4,7 +4,9 @@
 // Page-1440-a draws the hero's: the ghost in the slot, the model and its effort, the repository and branch, the lines,
 // and three tiles with meters; below --bp-narrow, as Page-390-a draws it, the one plain line the status line prints
 // under its one-line width (HANDOFF section 9).
+import { siteData } from '#build/site-data/site-data'
 import type { RailReading } from '../content/session'
+import { TONES, toneOf, type Tone } from '../content/status-line'
 import { words } from '../content/words'
 import Ghost from '../mascot/Ghost.astro'
 import Tile from './Tile.astro'
@@ -34,6 +36,11 @@ const empty = statusRail.empty
 const reading = 'reading' in props ? props.reading : undefined
 if (reading && !(Number.isInteger(reading.model.effort) && reading.model.effort >= 0 && reading.model.effort <= 5))
   throw new Error(`effort is 0 to 5 pips, not ${String(reading.model.effort)}`)
+// The ghost's eyes take the worst tile's tone.
+const thresholds = siteData().facts.eyeThresholds
+const eyes = (reading?.tiles ?? [])
+  .map(tile => toneOf(tile.value, thresholds))
+  .reduce<Tone>((worst, tone) => (TONES.indexOf(tone) > TONES.indexOf(worst) ? tone : worst), 'calm')
 const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${reading.model.effort}}` : ''
 ---
 
@@ -49,7 +56,7 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
           </div>
         )}
         <div class="row wide">
-          <Ghost state="calm" />
+          <Ghost state={eyes} />
           <div class="what">
             <b>{reading.model.name}</b>
             <span>
@@ -66,15 +73,22 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
             </span>
           </div>
           <i class="rule" />
-          <div class="what">
-            <span class="lines">
-              <span class="added">{reading.lines.added}</span> <span class="removed">{reading.lines.removed}</span>
-            </span>
-            <span class="dim">{reading.lines.cache}</span>
-          </div>
+          {reading.pr ? (
+            <div class="what">
+              <b class="lines">{reading.pr.name}</b>
+              <span class="removed">{reading.pr.state}</span>
+            </div>
+          ) : (
+            <div class="what">
+              <span class="lines">
+                <span class="added">{reading.lines.added}</span> <span class="removed">{reading.lines.removed}</span>
+              </span>
+              <span class="dim">{reading.lines.cache}</span>
+            </div>
+          )}
           <div class="tiles">
             {reading.tiles.map(tile => (
-              <Tile name={statusRail[tile.name]} value={tile.value} reset={tile.reset} pace={tile.pace} />
+              <Tile name={statusRail[tile.name]} value={tile.value} reset={tile.reset} pace={tile.pace} note={tile.note} />
             ))}
           </div>
         </div>
@@ -84,7 +98,7 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
           </div>
         )}
         <div class="one narrow">
-          <Ghost state="calm" />
+          <Ghost state={eyes} />
           <span data-rail-line>
             <b>{reading.model.name}</b>{' '}
             <span>

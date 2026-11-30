@@ -1,7 +1,10 @@
 ---
-// A tile (GLOSSARY: tile; Components "status tile"): one budget, its percentage, its name and its reset over its meter.
-// With no value it is the unknown tile (handoff-vs-export row 31): a dash, an empty meter, role img, never a fake 0%.
+// A tile (GLOSSARY: tile; Components "status tile"): one budget, its percentage, its name and its reset over its meter,
+// in its tone (facts.eyeThresholds): calm, busy (an amber edge, surface and percentage) or hot (its name red too).
+// A note, where the status line prints one, stands before the reset. With no value it is the unknown tile
+// (handoff-vs-export row 31): a dash, an empty meter, role img, never a fake 0%.
 import { siteData } from '#build/site-data/site-data'
+import { toneOf } from '../content/status-line'
 import { words } from '../content/words'
 import Meter from './Meter.astro'
 
@@ -11,17 +14,14 @@ interface Props {
   /** When the budget resets, as the status line prints it. */
   reset?: string | undefined
   pace?: number | undefined
+  /** What the status line says beside the percentage under pressure ("at 95%", "ahead"). */
+  note?: string | undefined
 }
-const { name, value, reset, pace } = Astro.props
+const { name, value, reset, pace, note } = Astro.props
 const { statusRail } = words
-// shortcut: calm tiles only, since every reading on the page so far is under the busy threshold. Task 11 (the usage
-// slider) adds a `tone` prop to Meter and Tile for the busy and hot tiles (Components "status tile"), and the rail's
-// ghost state then follows its worst tile.
-const { busy } = siteData().facts.eyeThresholds
-if (value !== undefined && value >= busy) throw new Error(`a ${name} tile at ${String(value)}% is busy, and only calm tiles are drawn yet`)
-const text = (reset ? statusRail.readingReset.replace('{when}', reset) : statusRail.reading)
-  .replace('{value}', String(value))
-  .replace('{tone}', statusRail.calm)
+const tone = toneOf(value ?? 0, siteData().facts.eyeThresholds)
+const said = note ? `${statusRail[tone]}, ${note}` : statusRail[tone]
+const text = (reset ? statusRail.readingReset.replace('{when}', reset) : statusRail.reading).replace('{value}', String(value)).replace('{tone}', said)
 ---
 
 {
@@ -34,16 +34,21 @@ const text = (reset ? statusRail.readingReset.replace('{when}', reset) : statusR
       <i class="meter" />
     </div>
   ) : (
-    <div class="tile" data-tile>
+    <div class="tile" data-tile data-tone={tone}>
       {/* Read once, through the meter: its name, value, tone and reset. */}
       <div class="head" aria-hidden="true">
         <span>
           <b>{value}%</b>
           <span class="name">{name}</span>
         </span>
-        {reset && <span class="dim">{statusRail.reset.replace('{when}', reset)}</span>}
+        {(note || reset) && (
+          <span>
+            {note && <span class="note">{note}</span>}
+            {reset && <span class="dim">{statusRail.reset.replace('{when}', reset)}</span>}
+          </span>
+        )}
       </div>
-      <Meter value={value} label={name} text={text} pace={pace} />
+      <Meter value={value} label={name} text={text} pace={pace} tone={tone} />
     </div>
   )
 }
@@ -72,6 +77,27 @@ const text = (reset ? statusRail.readingReset.replace('{when}', reset) : statusR
   .name {
     margin-left: var(--gap-tile-name);
     text-transform: uppercase;
+  }
+  .note {
+    color: var(--busy);
+  }
+  .note + .dim {
+    margin-left: var(--gap-tile-note);
+  }
+  [data-tone='busy'] {
+    border-left-color: var(--busy);
+    background: var(--tile-busy);
+  }
+  [data-tone='hot'] {
+    border-left-color: var(--hot);
+    background: var(--tile-hot);
+  }
+  [data-tone='busy'] b {
+    color: var(--busy);
+  }
+  [data-tone='hot'] b,
+  [data-tone='hot'] .name {
+    color: var(--hot);
   }
   /* An empty meter: the segments, none lit (Meter.astro's track, without its role). */
   .meter {

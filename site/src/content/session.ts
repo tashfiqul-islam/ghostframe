@@ -185,13 +185,17 @@ export interface TileReading {
   value: number
   reset?: string
   pace?: number
+  /** What the status line says beside the percentage under pressure ("at 95%", "ahead"). */
+  note?: string
 }
 
-/** A status line's reading: the model and its effort (0 to 5 pips), the repository, the lines, and its three tiles. */
+/** A status line's reading: the model and its effort (0 to 5 pips), the repository, the lines, and its three tiles.
+ * With a pull request, the line shows it and its review state where the lines stand (Page-1440-a, under pressure). */
 export interface RailReading {
   model: { name: string; effort: number; effortWord: string }
   repo: { name: string; branch: string; dirty: boolean }
   lines: { added: string; removed: string; cache: string }
+  pr?: { name: string; state: string }
   tiles: readonly [TileReading, TileReading, TileReading]
 }
 

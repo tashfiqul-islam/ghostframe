@@ -86,8 +86,9 @@ test.describe('a section', () => {
   test('tabbing into a section that has not entered shows it at once, with no transition', async ({ page }) => {
     await page.goto('/')
     await lengthen(page)
-    // A link at the end of the FAQ, below the fold: the keyboard reaches it with one Tab from the element before it, at
-    // the end of the demo, after its crop (a tab stop) and far enough above that focusing it leaves the FAQ out of view.
+    // A link at the end of the FAQ, below the fold: the keyboard reaches it from a link at the end of the demo, after its
+    // crop (a tab stop) and far enough above that focusing it leaves the FAQ out of view, through the one tab stop
+    // between them, the status line's usage slider, which leaves it out of view too.
     await page.locator('section#faq').evaluate(faq => {
       const before = document.createElement('a')
       before.href = '#faq'
@@ -100,6 +101,8 @@ test.describe('a section', () => {
       faq.append(link)
     })
     await page.locator('#before-link').focus()
+    await page.keyboard.press('Tab')
+    await expect(page.locator('section#status-line input[type="range"]')).toBeFocused()
     await page.keyboard.press('Tab')
     const faq = page.locator('section#faq')
     await expect(faq).toHaveAttribute('data-entered', 'focus')

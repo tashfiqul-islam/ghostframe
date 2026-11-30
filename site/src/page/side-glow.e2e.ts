@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 // The sections' side glows (Page-1440-a): the soft teal glow at the left of the anatomy and the Cockpit features
 // (data-sec 1 and 3; the footer draws the same), radial-gradient(closest-side, Fog at 6%, transparent), 820 x 520,
-// 260 px left of the page; and the dusk glow at the right of the demo (data-sec 2), rgba(76,73,86,.26), the same size,
-// 260 px right of the page. Each sits 120 px down the section, blurred 30 px, clipped to the section. The page draws
+// 260 px left of the page; and the dusk glow at the right of the demo and the status line (data-sec 2 and 4),
+// rgba(76,73,86,.26), the same size, 260 px right of the page. Each sits 120 px down the section, blurred 30 px, clipped to the section. The page draws
 // each as its blurred result, one gradient that the section paints behind its content (no element, no filter), its
 // ellipse the board's grown by the blur's reach, and its profile along both centre lines within 2/255 of the board's
 // gradient run through the board's blur. 390 draws none.
@@ -15,7 +15,8 @@ const OUTSET = 80
 const GLOWS = [
   { id: 'anatomy', side: 'left', colour: '--side-glow', channel: 1 },
   { id: 'cockpit', side: 'left', colour: '--side-glow', channel: 1 },
-  { id: 'demo', side: 'right', colour: '--side-glow-dusk', channel: 2 }
+  { id: 'demo', side: 'right', colour: '--side-glow-dusk', channel: 2 },
+  { id: 'status-line', side: 'right', colour: '--side-glow-dusk', channel: 2 }
 ] as const
 
 /** The section's glow: its gradient, where the section sits on the page, and the glow colour as rgba(). */

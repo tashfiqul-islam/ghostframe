@@ -195,6 +195,21 @@ test.describe('at 1440', { tag: '@timing' }, () => {
     expect(worst, evidence).toBeLessThan(INP_BUDGET_MS)
   })
 
+  test('the status line answers its usage slider within 200 ms', async ({ page }) => {
+    await open(page, '/')
+    const slider = page.locator('section#status-line').getByRole('slider', { name: words.statusLine.sliderName, exact: true })
+    await slider.scrollIntoViewIfNeeded()
+    await slider.focus()
+    // Across both thresholds and back, so every colour change runs.
+    for (const key of ['PageDown', 'PageDown', 'PageUp', 'PageUp', 'PageUp', 'ArrowRight', 'ArrowLeft']) await page.keyboard.press(key)
+    const box = await slider.boundingBox()
+    if (!box) throw new Error('the usage slider is not drawn')
+    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height / 2)
+    await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2)
+    const { worst, evidence } = await slowest(page)
+    expect(worst, evidence).toBeLessThan(INP_BUDGET_MS)
+  })
+
   test('the wait for frames fails when the page holds the main thread after load', async ({ page }) => {
     await page.addInitScript(() =>
       addEventListener('load', () =>

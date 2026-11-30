@@ -1,0 +1,459 @@
+---
+// The status line section (GLOSSARY: status line; Page-1440-a, Page-390-a, data-sec 4; HANDOFF 7.2): left, the heading,
+// the usage numeral and the range that sets it (a native <input type="range">, "Context usage", under its visible
+// caption; handoff-vs-export:94-96) and, at 1440, the three states in words; right, the three tiles, the context tile in
+// its frame. Under them the three eye states, each a mascot and its pixel ghost, and at 1440 the same line under
+// pressure. Every threshold is facts.eyeThresholds. The range moves one number (usage-slider.ts): at each threshold
+// the numeral, the context tile's edge and surface, its frame corners and the lit eye state change together, colours
+// only. Without JavaScript the range is hidden and the page shows the slider's start, 72, with all three eye states.
+import { siteData } from '#build/site-data/site-data'
+import Ghost from '../mascot/Ghost.astro'
+import TitleBlock from '../page/TitleBlock.astro'
+import { samples, type RailReading } from '../content/session'
+import { TONES, toneOf } from '../content/status-line'
+import { words } from '../content/words'
+import StatusRail from './StatusRail.astro'
+import Tile from './Tile.astro'
+
+const { statusLine, statusRail } = words
+const { busy, hot } = siteData().facts.eyeThresholds
+const fill = (text: string) =>
+  text
+    .replaceAll('{busy}', String(busy))
+    .replaceAll('{hotLast}', String(hot - 1))
+    .replaceAll('{hot}', String(hot))
+const start = samples.sliderStart
+const [, fiveHour, week] = samples.rail.tiles
+// The brand's three eye-state mascots (docs/design/brand/README.md), by tone.
+const ART = { calm: 'green', busy: 'amber', hot: 'red' } as const
+const { pressure } = samples
+// Each tile's note under pressure, its "{contextAt}" the context tile's; an empty note is none.
+const note = (i: number) => {
+  const text = statusLine.pressureNotes[i]
+  if (text === undefined) throw new Error(`words.statusLine.pressureNotes has no note for tile ${String(i)}`)
+  return text.replace('{contextAt}', String(pressure.contextAt))
+}
+const pressured: RailReading = {
+  ...samples.rail,
+  pr: { name: statusLine.pr.replace('{pr}', String(pressure.pr)), state: statusLine.prState },
+  tiles: [
+    { ...pressure.tiles[0], note: note(0) },
+    { ...pressure.tiles[1], note: note(1) },
+    { ...pressure.tiles[2], note: note(2) }
+  ]
+}
+// The track's and the scale's thresholds: the CSP allows no style attribute, so they go in a hashed style element.
+const vars = `[data-usage]{--at-busy:${busy};--at-hot:${hot}}`
+const [first, ...rest] = statusLine.heading
+---
+
+<TitleBlock file="04" name={statusLine.name} count={statusLine.count} />
+<div class="status" data-usage data-state={toneOf(start, { busy, hot })} data-reading={statusRail.reading} data-tones={TONES.map(tone => statusRail[tone]).join(' ')}>
+  <style is:inline set:html={vars}></style>
+  <div class="copy">
+    <h2>{first}{rest.map(line => <><br /> {line}</>)}</h2>
+    <p class="lede" data-lede>{statusLine.lede}</p>
+    <div class="usage">
+      <div class="numeral"><span data-usage-number>{start}</span><span class="unit">%</span></div>
+      <div class="control" data-usage-control hidden>
+        <label class="caption" for="usage">{statusLine.sliderLabel}</label>
+        <input id="usage" type="range" min="0" max="100" step="1" value={start} aria-label={statusLine.sliderName} />
+        <div class="scale" data-ticks aria-hidden="true">
+          <span>0</span><span class="at-busy">{busy}</span><span class="at-hot">{hot}</span><span class="end">100</span>
+        </div>
+      </div>
+      <p class="sr-only" aria-live="polite" data-usage-live></p>
+    </div>
+    <ul class="states" data-states>
+      {
+        statusLine.thresholds.map((state, i) => (
+          <li data-state={TONES[i]}>
+            <span class="range">{fill(state.range)}</span> <span class="text">{state.text}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+  <div class="budgets">
+    <div class="frame" data-usage-tile>
+      <Tile name={statusRail.context} value={start} />
+      <i class="corners" data-corners aria-hidden="true"></i>
+    </div>
+    <Tile name={statusRail.fiveHour} value={fiveHour.value} reset={fiveHour.reset} pace={fiveHour.pace} />
+    <Tile name={statusRail.week} value={week.value} reset={week.reset} pace={week.pace} />
+    <p class="tile-note">{statusLine.tileNote}</p>
+  </div>
+  <ul class="eyes" data-eyes>
+    {
+      statusLine.eyes.map((state, i) => {
+        const tone = TONES[i]
+        if (!tone) throw new Error(`words.statusLine.eyes has a fourth eye state, ${state.text}`)
+        return (
+          <li data-state={tone}>
+            <img src={`/brand/ghostframe-mascot-${ART[tone]}.svg`} width="1000" height="1241" alt="" loading="lazy" decoding="async" />
+            <Ghost state={tone} />
+            <span class="said">
+              <span class="range">{fill(state.range)}</span> <span class="text">{state.text}</span>
+            </span>
+          </li>
+        )
+      })
+    }
+  </ul>
+  <div class="pressure" data-pressure>
+    <span class="caption">{statusLine.pressure}</span>
+    <div class="line"><StatusRail reading={pressured} /></div>
+  </div>
+</div>
+
+<script>
+  import { wireUsageSlider } from './usage-slider'
+  wireUsageSlider(document)
+</script>
+
+<style>
+  /* Page-1440-a: twelve columns, the copy over six and the tiles over six; the eye states and the line under them. */
+  .status {
+    --state: var(--calm);
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    padding-block: var(--section-top) var(--space-8);
+  }
+  .status[data-state='busy'] {
+    --state: var(--busy);
+  }
+  .status[data-state='hot'] {
+    --state: var(--hot);
+  }
+  .copy,
+  .budgets {
+    grid-column: span 6;
+  }
+  .eyes,
+  .pressure {
+    grid-column: 1 / -1;
+  }
+  h2 {
+    max-width: 640px;
+  }
+  .status .lede {
+    max-width: 460px;
+    margin: var(--space-4) 0 0;
+    font-size: var(--type-body);
+    line-height: var(--leading-lead);
+    color: var(--text-2);
+  }
+  .usage {
+    max-width: 460px;
+    margin-top: var(--gap-usage);
+  }
+  .numeral {
+    display: flex;
+    align-items: baseline;
+    gap: var(--gap-usage-unit);
+    font: var(--weight-title) var(--type-usage) / var(--leading-usage) var(--mono);
+    color: var(--state);
+  }
+  [data-usage-number] {
+    letter-spacing: var(--track-usage);
+  }
+  .unit {
+    font-size: var(--type-usage-unit);
+  }
+  .caption {
+    display: block;
+    font: var(--weight-label) var(--type-label) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .control .caption {
+    margin-top: var(--gap-usage-caption);
+  }
+  /* The range: a 2 px track in the three states' colours, split at the thresholds, and a 28 px handle with a gold edge.
+     It reaches half a handle past the column each side, so the handle's centre stands at its value along the track. */
+  input {
+    --h: var(--handle);
+    appearance: none;
+    display: block;
+    box-sizing: border-box;
+    width: calc(100% + var(--handle));
+    height: var(--h);
+    margin: calc(var(--gap-usage-range) + (var(--handle) - var(--h)) / 2) calc(var(--handle) / -2) calc((var(--handle) - var(--h)) / 2);
+    padding: 0;
+    background: linear-gradient(90deg, var(--calm) calc(var(--at-busy) * 1%), var(--busy) 0 calc(var(--at-hot) * 1%), var(--hot) 0) center /
+      calc(100% - var(--handle)) var(--usage-track) no-repeat;
+    cursor: pointer;
+  }
+  input::-webkit-slider-thumb {
+    appearance: none;
+    box-sizing: border-box;
+    width: var(--h);
+    height: var(--h);
+    border: var(--handle-edge) solid var(--gold);
+    border-radius: var(--radius-handle);
+    background: var(--bg);
+    cursor: grab;
+  }
+  input::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--h);
+    height: var(--h);
+    border: var(--handle-edge) solid var(--gold);
+    border-radius: var(--radius-handle);
+    background: var(--bg);
+    cursor: grab;
+  }
+  /* A 44 px handle with 6 px corners on touch, the range still 28 px in the layout (Page-390-a). */
+  @media (pointer: coarse) {
+    input {
+      --h: var(--touch-target);
+    }
+    input::-webkit-slider-thumb {
+      border-radius: var(--radius-handle-touch);
+    }
+    input::-moz-range-thumb {
+      border-radius: var(--radius-handle-touch);
+    }
+  }
+  .scale {
+    position: relative;
+    height: 18px;
+    margin-top: var(--gap-usage-scale);
+    font: var(--weight-label) var(--type-label) var(--mono);
+    color: var(--text-2);
+  }
+  .scale span {
+    position: absolute;
+    left: 0;
+  }
+  .scale .at-busy {
+    left: calc(var(--at-busy) * 1%);
+  }
+  .scale .at-hot {
+    left: calc(var(--at-hot) * 1%);
+  }
+  .scale .end {
+    left: auto;
+    right: 0;
+  }
+  .states {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-state-rows);
+    margin: var(--gap-states) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .states li {
+    display: flex;
+    align-items: baseline;
+    gap: var(--gap-state-row);
+  }
+  .states li::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    background: var(--calm);
+  }
+  .states [data-state='busy']::before {
+    background: var(--busy);
+  }
+  .states [data-state='hot']::before {
+    background: var(--hot);
+  }
+  .range {
+    flex: none;
+    font: var(--weight-mono) var(--type-key) var(--mono);
+    color: var(--text);
+  }
+  .states .range {
+    width: 76px;
+  }
+  .states .text {
+    font-size: var(--type-state);
+    color: var(--text-2);
+  }
+  /* The tiles: the status rail's, drawn twice as big (Page-1440-a), their 1 px edge kept 1 px. */
+  .budgets {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-2);
+    font: var(--weight-mono) var(--type-rail) / 1.3 var(--mono);
+    color: var(--rail-text);
+  }
+  /* Tile.astro grows a tile along a row; in this column each keeps its own height. */
+  .budgets > :global(.tile) {
+    flex: none;
+  }
+  .budgets :global(.tile) {
+    zoom: var(--tile-zoom);
+    border-left-width: calc(1px / var(--tile-zoom));
+  }
+  /* The context tile's frame (the journey's frame closing on it; D-journey): Bone at 18% 8 px out, and its corners. */
+  .frame {
+    position: relative;
+    display: flex;
+    margin: calc(-1 * var(--pad-tile-frame));
+    padding: var(--pad-tile-frame);
+    outline: 1px solid var(--frame-edge);
+    --c: var(--corner-tile);
+  }
+  .corners {
+    position: absolute;
+    inset: calc(-1 * var(--corner-weight));
+    border: var(--corner-weight) solid;
+    color: var(--state);
+    mask:
+      linear-gradient(var(--bg) 0 0) left top / var(--c) var(--c) no-repeat,
+      linear-gradient(var(--bg) 0 0) right top / var(--c) var(--c) no-repeat,
+      linear-gradient(var(--bg) 0 0) left bottom / var(--c) var(--c) no-repeat,
+      linear-gradient(var(--bg) 0 0) right bottom / var(--c) var(--c) no-repeat;
+  }
+  .tile-note {
+    margin: 0;
+    font-size: var(--type-tile-note);
+    line-height: 1.5;
+    color: var(--text-2);
+  }
+  /* The eye states: the mascot, its ghost and its range, three across. */
+  .eyes {
+    display: flex;
+    gap: var(--space-4);
+    margin: var(--gap-eyes) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .eyes li {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-eye);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--line-1);
+  }
+  .eyes img {
+    width: auto;
+    height: 104px;
+  }
+  .said {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .said .text {
+    font-size: var(--type-legend);
+    color: var(--text-2);
+  }
+  /* Plan ruling (task 11): with the range live, the eye state it sets is lit and the other two dim; their rules stay. */
+  .status[data-live] .eyes li > :global(*) {
+    opacity: var(--state-off);
+  }
+  .status[data-live][data-state='calm'] .eyes [data-state='calm'] > :global(*),
+  .status[data-live][data-state='busy'] .eyes [data-state='busy'] > :global(*),
+  .status[data-live][data-state='hot'] .eyes [data-state='hot'] > :global(*) {
+    opacity: 1;
+  }
+  .pressure {
+    margin-top: var(--space-7);
+  }
+  .pressure .caption {
+    margin-bottom: var(--gap-pressure);
+  }
+  .line {
+    padding: var(--pad-pressure);
+    border: 1px solid var(--line-1);
+    border-radius: var(--radius-crop);
+    background: var(--bg-deep);
+  }
+  /* Motion, eye state: colours only, 240 ms, `ease`; under reduced motion they change at once. */
+  @media (prefers-reduced-motion: no-preference) {
+    .numeral,
+    .corners,
+    .frame :global(.tile b),
+    .frame :global(.tile .name) {
+      transition: color var(--eye-state) var(--ease-eye-state);
+    }
+    .frame :global(.tile) {
+      transition:
+        border-left-color var(--eye-state) var(--ease-eye-state),
+        background-color var(--eye-state) var(--ease-eye-state);
+    }
+    .eyes li > :global(*) {
+      transition: opacity var(--eye-state) var(--ease-eye-state);
+    }
+  }
+  /* --bp-narrow: the 390 layout (Page-390-a): one column; no states in words, no tile note, no line under pressure. */
+  @media (max-width: 1023px) {
+    .status {
+      display: block;
+      padding-block: var(--section-top-phone) var(--space-7);
+    }
+    .status .lede {
+      max-width: none;
+      margin-top: var(--space-3);
+      font-size: var(--type-body-phone);
+      line-height: var(--leading-lead-phone);
+    }
+    .usage {
+      max-width: none;
+      margin-top: var(--gap-usage-phone);
+    }
+    .numeral {
+      font-size: var(--type-usage-phone);
+    }
+    .unit {
+      font-size: var(--type-usage-unit);
+    }
+    .states,
+    .tile-note,
+    .pressure {
+      display: none;
+    }
+    .budgets {
+      gap: var(--gap-state-rows);
+      margin-top: var(--gap-states);
+      padding-top: 0;
+    }
+    /* 1.3 times the rail's tile, with the rail's 1440 padding (Tile.astro narrows it below 1024 for the rail). */
+    .budgets :global(.tile) {
+      zoom: var(--tile-zoom-phone);
+      border-left-width: calc(1px / var(--tile-zoom-phone));
+      padding: var(--pad-tile);
+    }
+    .budgets :global(.tile .name) {
+      margin-left: var(--gap-tile-name);
+    }
+    .frame {
+      --c: var(--corner-tile-phone);
+      margin: calc(-1 * var(--pad-tile-frame-phone));
+      padding: var(--pad-tile-frame-phone);
+    }
+    .eyes {
+      display: block;
+      margin-top: var(--gap-eyes-phone);
+      border-bottom: 1px solid var(--line-1);
+    }
+    .eyes li {
+      --ghost-cell-w: var(--ghost-cell-w-small);
+      --ghost-cell-h: var(--ghost-cell-h-small);
+      gap: var(--space-3);
+      padding-block: var(--pad-eye-phone);
+    }
+    .eyes img {
+      height: 64px;
+    }
+    .said {
+      gap: var(--gap-eye-text-phone);
+    }
+    .said .range {
+      font-size: var(--type-key-phone);
+    }
+    .said .text {
+      font-size: var(--type-legend-phone);
+    }
+  }
+</style>

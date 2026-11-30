@@ -60,6 +60,9 @@
   --ghost-hem: #35323d;
   --rail-text: #ececf1;
   --tile-edge: #2e5a55;
+  /* A busy and a hot tile's surface (Page-1440-a, Page-390-a, the status line section; cited in tokens.spec.ts). */
+  --tile-busy: #1e1a15;
+  --tile-hot: #22161c;
   /* the hero's status rail (Page-1440-a, cited in tokens.spec.ts): an unlit effort pip and the lines added */
   --pip-off: #2c2c37;
   --added: #96d292;
@@ -335,6 +338,8 @@
   --gap-tile: 6px;
   --pad-tile: 6px 14px;
   --gap-tile-name: 12px;
+  /* A tile's note to its reset (Page-1440-a, the line under pressure: "ahead", then 10 px, then "↻ 37m"). */
+  --gap-tile-note: 10px;
   --touch-target: 44px;
   /* The status rail with a reading (Page-1440-a, Page-390-a): 22 px either side of the rule between its readings, 6 px
      before the effort's word; at 390 the one plain line at 11 px, 12 px after its ghost. The ghost's cells, 8 x 11 px
@@ -516,6 +521,52 @@
   /* The pane's tab row: three cells between labels (terminal.ts), so a tab laid over the text keeps to its label. */
   --gap-pane-tabs: 3ch;
   --gap-controls-phone: 12px;
+  /* The status line section (Page-1440-a, Page-390-a, data-sec 4): the usage numeral, 128 px bold mono (104 at 390)
+     on a 0.9 line, tracked -0.06em, its % 40 px, 6 px after it; 40 px above the numeral (28 at 390), 14 px to the
+     caption, 10 to the range, 6 to its scale; 28 px above the three states (and above the tiles at 390), 10 px between
+     them, 14 px inside a row, whose text is 16 px; the tile note 12 px. The tiles are the rail's drawn twice as big
+     (1.3 times at 390), their frame 8 px out (6 at 390) with 12 px corners (10). The eye states 72 px down with 20 px
+     inside a cell (32 and 16 at 390, padded 14 px, their text 2 px under the range), the ghost there 6 x 8 px cells at
+     390; the line under pressure padded 20 x 24, its label 12 px over it. */
+  --type-usage: 128px;
+  --type-usage-phone: 104px;
+  --type-usage-unit: 40px;
+  --leading-usage: 0.9;
+  --track-usage: -0.06em;
+  --gap-usage-unit: 6px;
+  --gap-usage: 40px;
+  --gap-usage-phone: 28px;
+  --gap-usage-caption: 14px;
+  --gap-usage-range: 10px;
+  --gap-usage-scale: 6px;
+  --gap-states: 28px;
+  --gap-state-rows: 10px;
+  --gap-state-row: 14px;
+  --type-state: 16px;
+  --type-tile-note: 12px;
+  --tile-zoom: 2;
+  --tile-zoom-phone: 1.3;
+  --pad-tile-frame: 8px;
+  --pad-tile-frame-phone: 6px;
+  --corner-tile: 12px;
+  --corner-tile-phone: 10px;
+  --gap-eyes: 72px;
+  --gap-eyes-phone: 32px;
+  --gap-eye: 20px;
+  --pad-eye-phone: 14px;
+  --gap-eye-text-phone: 2px;
+  --ghost-cell-w-small: 6px;
+  --ghost-cell-h-small: 8px;
+  --pad-pressure: 20px 24px;
+  --gap-pressure: 12px;
+  /* The usage range's handle (handoff-vs-export row 23): 28 px with 5 px corners, 44 px (--touch-target) with 6 px on
+     touch, a 2 px gold edge; its track 2 px tall. Plan ruling (task 11): an eye state the range leaves dims to 40%. */
+  --handle: 28px;
+  --radius-handle: 5px;
+  --radius-handle-touch: 6px;
+  --handle-edge: 2px;
+  --usage-track: 2px;
+  --state-off: 0.4;
   /* The wordmark light's 720 px at 1440 and its six stops, and the side glow, 820 x 520 and blurred 30 px, 260 px left
      of the page and 120 px down (the footer, Footer artboard; the anatomy and the Cockpit features, Page-1440-a). The
      warm-up (src/page/warm-up.ts) draws these same values, so they live here once. */
@@ -613,6 +664,9 @@
   --land-gap: 40ms;
   --land: 180ms;
   --type-cell: calc(300ms / 22);
+  /* The eye state changes colour over 240 ms with `ease` (Motion: eye state; handoff-vs-export row 9). */
+  --eye-state: 240ms;
+  --ease-eye-state: ease;
 }
 /* --bp-narrow: the 390 layout. */
 @media (max-width: 1023px) {

@@ -168,6 +168,8 @@ export const words = {
     heading: ['Three budgets.', 'One glance.'],
     lede: 'Drag the handle. Tile, ghost and mascot change at the same two thresholds.',
     sliderLabel: 'context usage · set by the handle',
+    // The range's accessible name (HANDOFF 7.2); the caption above is its visible label (handoff-vs-export:94-96).
+    sliderName: 'Context usage',
     // Page-1440-a only: the three states beside the slider.
     thresholds: [
       { range: 'under {busy}', text: 'calm. Teal meter, green eyes.' },
@@ -344,11 +346,13 @@ export const words = {
     week: 'week',
     none: '—',
     unknown: '{tile}: unknown',
-    // A reading (Page-1440-a, Components "status tile"): a meter's text value, the tone under the busy threshold, and a
-    // tile's reset; at 390, the one plain line's short names (Page-390-a; HANDOFF section 9).
+    // A reading (Page-1440-a, Components "status tile"): a meter's text value, its tone at each eye state (the status
+    // section's live region says the tone when the slider crosses a threshold), and a tile's reset; at 390, the one plain line's short names (Page-390-a; HANDOFF section 9).
     reading: '{value}%, {tone}',
     readingReset: '{value}%, {tone}, resets {when}',
     calm: 'calm',
+    busy: 'busy',
+    hot: 'hot',
     reset: '↻ {when}',
     line: { context: 'ctx', fiveHour: '5h', week: 'wk' }
   }
