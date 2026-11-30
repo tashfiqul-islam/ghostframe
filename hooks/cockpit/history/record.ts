@@ -64,8 +64,9 @@ export type RecordParts = {
 }
 
 /**
- * The current typed turn's record, fit to keep (`forStore`): its log's steps, what it worked on, its agents, the
- * receipts of its engine turns, and the details of its own steps.
+ * The current typed turn's record: its log's steps (subjects cut at 200 characters), what it worked on, its agents,
+ * the receipts of its engine turns, and the details of its own steps. The session's copy: the store's is made fit to
+ * keep (`forStore`) as it is written, once the session is quiet, never in the turn's end.
  * @param parts what it is built from
  * @returns the record
  */
@@ -74,16 +75,17 @@ export function recordOf(parts: RecordParts): TurnRecord {
   // Its engine turns from its receipts and from its log: a report turn's receipt names only the last (#132).
   const turns = [...new Set([...(log.engineTurns ?? []), ...parts.receipts.map(r => r.turn).filter((t): t is string => t !== null)])]
   // The agents' own steps are kept with the turn's roster, their details with the turn's (they trim together).
-  const roster = [...parts.roster]
+  const roster = parts.roster.map(a => (a.log === undefined ? a : { ...a, log: a.log.map(short) }))
   const ids = new Set([...log.steps, ...roster.flatMap(a => a.log ?? [])].map(s => s.id))
+  const steps: LogStep[] = log.steps.map(short)
 
-  return forStore({
+  return {
     turnNo: log.turnNo,
     turns,
     startedAt: log.startedAt,
     durationMs: log.workedMs,
     last: log.last,
-    steps: [...log.steps],
+    steps,
     dropped: log.dropped,
     files: work.files,
     sources: work.sources,
@@ -95,7 +97,7 @@ export function recordOf(parts: RecordParts): TurnRecord {
     isTrimmed: false,
     narration: [...(parts.narration ?? [])],
     ...(log.label === undefined ? {} : { label: log.label })
-  })
+  }
 }
 
 /** Adds or replaces a turn's record, by its number, keeping the records in turn order. */
