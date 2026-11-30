@@ -84,6 +84,11 @@ Characters of a label resolving left to right from a fixed glyph set, once.
 
 ## The frame
 
+**Hero**:
+The first section of the landing page: the headline, the buttons and the status line's command over the glyph field,
+the lens over the mascot, and the status rail at its foot.
+_Avoid_: banner, header, masthead
+
 **Frame**:
 The one rectangle with four gold corner brackets that the page is built around. It is the lens in the hero, the
 border of the terminal in the demo, the outline of the context tile in the status section, and the slot at the end.

@@ -65,6 +65,36 @@
      tokens.spec.ts): the slit #08080A and its 1 px rim and glow of Gold hi at 70% and 55% */
   --pupil-fill: #08080a;
   --pupil-ring: 0 0 0 1px rgba(255, 243, 201, 0.7), 0 0 16px 2px rgba(255, 243, 201, 0.55);
+  /* The hero (D-hero, Page-1440-a; broken-colours.md:46-48): the frame's tick marks, minor and major, of Bone at 30% and
+     42%; Fog at 7% (the fog), 8.5% (the cold glow low left), 28% fading to 5% (the three traces), 5.5% to 12% (the scan
+     band) and 40% (the crosshair); the dusk glow low right; Obsidian at 60% (the stage's vignette); the eyes' gold glow,
+     Gold at 50% to Gold lo at 16%; the warm light around the lens (13%) and inside the frame (16%; 14% at 390); the two
+     faint outlines behind the frame (Bone at 3.5% and 7%); the frame's scanlines (2.8%), its inner vignette and top
+     edge; the eye slip's hairline, Fog at 95% through Bone at 90%, and its glow. */
+  --tick-minor: rgba(236, 234, 242, 0.3);
+  --tick-major: rgba(236, 234, 242, 0.42);
+  --hero-fog: rgba(126, 200, 190, 0.07);
+  --hero-glow-cold: rgba(126, 200, 190, 0.085);
+  --hero-glow-cold-phone: rgba(126, 200, 190, 0.09);
+  --hero-glow-dusk: rgba(76, 73, 86, 0.34);
+  --hero-trace: rgba(126, 200, 190, 0.28);
+  --hero-trace-end: rgba(126, 200, 190, 0.05);
+  --hero-vignette: rgba(11, 11, 14, 0.6);
+  --scan-band-mid: rgba(126, 200, 190, 0.055);
+  --scan-band-edge: rgba(126, 200, 190, 0.12);
+  --crosshair: rgba(126, 200, 190, 0.4);
+  --eye-glow: rgba(255, 200, 61, 0.5);
+  --eye-glow-edge: rgba(255, 162, 26, 0.16);
+  --lens-glow: rgba(255, 192, 74, 0.13);
+  --frame-glow: rgba(255, 192, 74, 0.16);
+  --frame-glow-phone: rgba(255, 192, 74, 0.14);
+  --frame-after-far: rgba(236, 234, 242, 0.035);
+  --frame-after-near: rgba(236, 234, 242, 0.07);
+  --frame-scanline: rgba(236, 234, 242, 0.028);
+  --frame-vignette: inset 0 0 80px rgba(6, 6, 8, 0.9), inset 0 1px 0 rgba(236, 234, 242, 0.14);
+  --slip-line: rgba(126, 200, 190, 0.95);
+  --slip-line-mid: rgba(236, 234, 242, 0.9);
+  --slip-line-glow: 0 0 14px 1px rgba(126, 200, 190, 0.55);
 
   /* type */
   --sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;
@@ -109,6 +139,8 @@
   --type-switch-phone: 10.5px;
   /* the glyph field's glyphs (handoff build/field-render.ts: '500 13.333px "JetBrains Mono"') */
   --type-field: 13.333px;
+  /* The hero field's bloom copy (D-hero), in the field's own 1120 px: blurred 7 px, 1.9x as bright, 1.5x as saturated. */
+  --field-bloom: blur(7px) brightness(1.9) saturate(1.5);
   /* The small mono captions (Footer: the caption and, at 390, the headings; NotFound: the frame's label and readout;
      the title block at 390), the rulers' numerals on their 13 px line (Page-1440-a, NotFound), the status rail's
      text, and a phone's body text (NotFound at 390). */
@@ -256,6 +288,39 @@
   --pupil-y: 627px;
   --pupil-tilt: 14deg;
   --slip-origin: 560px 652px;
+  /* The hero stage's off-grid points (D-hero, Page-1440-a), in the stage's pixels, which start under the nav band, 96 px
+     down the board: the cold and dusk glows' tops (470 and 500 on the board), the second and third traces (330, 470),
+     the eyes' glows at (501, 187) and (749, 187), the lens light's top (54), the two outlines behind the frame at
+     (408, 162) and (420, 153), the frame's label (116), its notes' left (1020), its readout's left (314), the pointer
+     readout (134) and the 18 px over the hero's buttons. At 390 (Page-390-a, its first 56 px the nav bar): the field
+     at (-85, -132), the cold glow at (-150, 380), the frame's left (51), the mascot 260 px up inside it, the frame's
+     12 px corners and the command block's 12 px text. */
+  --hero-glow-cold-y: 374px;
+  --hero-glow-dusk-y: 404px;
+  --hero-trace-2-y: 234px;
+  --hero-trace-3-y: 374px;
+  --eye-glow-left-x: 501px;
+  --eye-glow-right-x: 749px;
+  --eye-glow-y: 91px;
+  --lens-glow-y: -42px;
+  --frame-after-far-y: 66px;
+  --frame-after-near-x: 420px;
+  --frame-after-near-y: 57px;
+  --frame-label-y: 20px;
+  --frame-note-x: 1020px;
+  --frame-readout-x: 314px;
+  --pointer-readout-y: 38px;
+  --gap-hero-buttons: 18px;
+  --hero-field-x-phone: -85px;
+  --hero-field-y-phone: -188px;
+  --hero-glow-x-phone: -150px;
+  --hero-glow-y-phone: 324px;
+  --hero-frame-x-phone: 51px;
+  --hero-mascot-y-phone: -260px;
+  --corner-frame-phone: 12px;
+  --type-command-phone: 12px;
+  /* The hero's buttons (Page-1440-a, Page-390-a): 15 px. */
+  --type-button: 15px;
   --gap-footer-links: 2px;
   --gap-print: 12px;
   --gap-print-phone: 10px;
@@ -301,6 +366,11 @@
   --stagger: 30ms;
   --slide: 380ms;
   --pupil: 520ms;
+  /* What the pointer drives springs, and a new target interrupts it (Motion: "spring in the build"; handoff-vs-export
+     row 2): a damped spring (ratio 0.82) sampled at 21 points, overshooting 1.1%, settled by the end of its duration. */
+  --spring: linear(0, 0.099, 0.298, 0.506, 0.682, 0.813, 0.902, 0.958, 0.989, 1.004, 1.01, 1.011, 1.009, 1.007, 1.005, 1.003, 1.002, 1.001, 1, 1, 1);
+  /* The scan band drifts down the hero's 704 px in 9 s (D-hero). */
+  --scan: 9s;
   /* The eye slip's cycle (HANDOFF 6.2): every 13 s, active from 88% to 91.4% (0.44 s). */
   --slip: 13s;
   --blink: 1100ms;

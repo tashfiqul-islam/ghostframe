@@ -113,11 +113,11 @@ test('the rail reads the sample session at 1440', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const rail = heroRail(page)
-  const stage = await page.locator('#top [data-stage-scaled]').boundingBox()
   const box = await rail.boundingBox()
-  if (!stage || !box) throw new Error('the hero has no stage or status rail')
-  // Page-1440-a: the rail spans the stage's foot, 800 px down and 100 px tall.
-  expect([box.x, box.y - stage.y, box.width, box.height]).toEqual([0, 800, 1440, 100])
+  if (!box) throw new Error('the hero has no status rail')
+  // Page-1440-a: the rail spans the stage's foot, 800 px down the board and 100 px tall. The board's 0 is the page's
+  // top (its first 96 px are the nav band, which the stage starts under).
+  expect([box.x, box.y, box.width, box.height]).toEqual([0, 800, 1440, 100])
   await expect(rail.getByText(hero.railNote)).toBeVisible()
   await expect(rail.getByText(statusRail.docked)).toBeVisible()
   const texts = [

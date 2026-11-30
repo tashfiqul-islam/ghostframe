@@ -229,6 +229,18 @@ function pairs(origin: string): Pair[] {
       site: { url: at('/does-not-exist/'), width: 1440, act: band(0, 900) },
       ref: { url: ref('NotFound.html'), width: 1440, act: band(0, 900) }
     },
+    // The hero at rest, then with the pointer at (600, 400) on the board: the lens on column 39, row 11. At 1280 and 1024
+    // the stage is the 1440 board scaled by k, beside the board itself; at 390, Page-390-a down to the status rail.
+    ...[1440, 1280, 1024].flatMap(width => [
+      { state: 'hero', width, site: { url: at('/'), width, act: band(0, 900) }, ref: { url: landing1440, width: 1440, act: band(0, 900) } },
+      {
+        state: 'hero-lens',
+        width,
+        site: { url: at('/'), width, act: pointerAt((600 * width) / 1440, 96 + ((400 - 96) * width) / 1440, band(0, 900)) },
+        ref: { url: landing1440, width: 1440, act: pointerAt(600, 400, band(0, 900)) }
+      }
+    ]),
+    { state: 'hero', width: 390, site: { url: at('/'), width: 390, act: band(0, 794) }, ref: { url: landing390, width: 390, act: band(0, 794) } },
     // The hero's status rail with the sample session: at the stage's foot at 1440 (800 px down), the one plain line at
     // 390 (728 px down Page-390-a).
     {

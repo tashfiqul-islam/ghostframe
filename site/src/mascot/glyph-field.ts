@@ -44,6 +44,11 @@ export interface Job {
   load: string
   faces: Face[]
   canvases: OffscreenCanvas[]
+  /**
+   * Each canvas's filter, in the field's 1120 px pixels (its --field-filter, as the hero's bloom sets it), or 'none'.
+   * At least one is 'none': the worker paints that one and copies it, filtered, into the others.
+   */
+  filters: string[]
 }
 
 /** The worker's one reply to a job: done, or the error that stopped it, as `name: message`. */
@@ -149,13 +154,16 @@ export async function drawField(field: Field, targets: readonly HTMLCanvasElemen
   const face = `${token('--weight-mono-medium')} ${token('--type-field')} ${token('--mono')}`
   const load = loadFace()
   const faces = monoFaces()
+  // No --field-filter is no filter: the footer's field and the hero's sharp copy.
+  const filters = targets.map(target => getComputedStyle(target).getPropertyValue('--field-filter').trim() || 'none')
+  if (!filters.includes('none')) throw new Error('drawField needs one canvas without a --field-filter to paint the field into')
   // The size is set before the transfer: a canvas handed to a worker keeps the width and height it had.
   const canvases = targets.map(target => {
     target.width = field.cols * cellW * dpr
     target.height = field.rows * cellH * dpr
     return target.transferControlToOffscreen()
   })
-  const job: Job = { id: jobs++, field, cellW, cellH, dpr, face, load, faces, canvases }
+  const job: Job = { id: jobs++, field, cellW, cellH, dpr, face, load, faces, canvases, filters }
   const painted = new Promise<void>((resolve, reject) => waiting.set(job.id, { resolve, reject }))
   painter().postMessage(job, canvases)
   await painted

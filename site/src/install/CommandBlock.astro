@@ -3,13 +3,16 @@ import { words } from '../content/words'
 
 interface Props {
   command: string
+  /** The blinking block caret after the command, as the hero's command row draws it (Page-1440-a); ambient. */
+  caret?: boolean
 }
-const { command } = Astro.props
+const { command, caret = false } = Astro.props
 ---
 
 <div class="command-block" data-command-block data-state="idle">
   <span class="prompt" aria-hidden="true">❯</span>
   <code data-command translate="no">{command}</code>
+  {caret && <i class="caret" data-ambient aria-hidden="true" />}
   <button type="button" data-copy aria-label={words.copy.label} data-idle={words.copy.idle} data-copied={words.copy.copied} data-blocked={words.copy.blocked}>{words.copy.idle}</button>
   <span class="sr-only" role="status" data-copy-status data-copied={words.copy.saidCopied} data-blocked={words.copy.saidBlocked}></span>
 </div>
@@ -32,6 +35,32 @@ const { command } = Astro.props
   code {
     font: inherit; /* the browser's own monospace would set the command off the cell grid */
     flex: 1;
+    /* Too long for its well (a narrow phone), it ends in an ellipsis rather than pushing the copy button out
+       (Page-390-a); the copy button still copies it whole. */
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The caret follows the command; the copy button keeps the far end. */
+  code:has(+ .caret) {
+    flex: 0 1 auto;
+  }
+  .caret {
+    width: var(--cell-w);
+    height: var(--cell-h);
+    margin-right: auto;
+    background: var(--text);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes caret-blink {
+      50% {
+        opacity: 0;
+      }
+    }
+    .caret {
+      animation: caret-blink var(--blink) steps(1) infinite;
+    }
   }
   button {
     font: var(--weight-label) var(--type-label) / 1 var(--mono);

@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test'
 import {
   categoryScores,
+  lcpElement,
   markdownTable,
   medianIndex,
   presetOf,
@@ -129,4 +130,26 @@ test('a missing or unknown preset throws, naming the variable', () => {
   expect(() => presetOf(undefined)).toThrow('LIGHTHOUSE_PRESET is not set')
   expect(() => presetOf('')).toThrow('LIGHTHOUSE_PRESET is "": set it to mobile or desktop')
   expect(() => presetOf('tablet')).toThrow('LIGHTHOUSE_PRESET is "tablet": set it to mobile or desktop')
+})
+
+// Lighthouse 13 names the LCP element in the LCP breakdown insight: a table of subparts, then the element's node.
+const withLcpNode = (node: Record<string, unknown> | undefined): Report =>
+  reportSchema.parse({
+    categories: {},
+    audits: {
+      'lcp-breakdown-insight': {
+        score: 1,
+        scoreDisplayMode: 'metricSavings',
+        details: { type: 'list', items: [{ type: 'table', items: [] }, ...(node ? [node] : [])] }
+      }
+    }
+  })
+
+test('the LCP element is read from the breakdown insight as its tag, in lower case', () => {
+  const run = withLcpNode({ type: 'node', path: '1,HTML,1,BODY,3,MAIN,0,SECTION,0,DIV,2,H1', selector: 'div.hero > h1', snippet: '<h1>' })
+  expect(lcpElement(run)).toEqual({ tag: 'h1', selector: 'div.hero > h1' })
+})
+
+test('a run whose breakdown names no element throws', () => {
+  expect(() => lcpElement(withLcpNode(undefined))).toThrow('the run names no LCP element')
 })

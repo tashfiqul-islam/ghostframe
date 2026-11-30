@@ -1,33 +1,17 @@
 ---
 import Page from '../layouts/Page.astro'
-import CommandBlock from '../install/CommandBlock.astro'
+import Hero from '../frame/Hero.astro'
 import Words from '../content/Words.astro'
 import TitleBlock from '../page/TitleBlock.astro'
-import Stage from '../page/Stage.astro'
-import Mascot from '../mascot/Mascot.astro'
-import StatusRail from '../status-line/StatusRail.astro'
-import { samples } from '../content/session'
-import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
-const { installCommand: install, paneWidths } = siteData().facts
 // Each section's heading and lede, in HANDOFF section 6's order and ids, until its own piece replaces it.
 const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, privacy, faq } = words
 ---
 
 <Page title={words.landing.title} description={words.landing.description}>
-  {/* The hero's 1440 x 900 stage, holding a placeholder (with the mascot, unframed) until the hero itself. */}
   <section id="top">
-    <Stage width={1440} height={900}>
-      <div class="hero">
-        <h1 translate="no">ghostframe</h1>
-        <CommandBlock command={install} />
-        <Mascot state="busy" />
-      </div>
-      <div class="hero-rail">
-        <StatusRail reading={samples.rail} note={words.hero.railNote} narrow={words.hero.narrow.replace('{oneLine}', String(paneWidths.oneLine))} />
-      </div>
-    </Stage>
+    <Hero />
   </section>
   <section id="anatomy">
     <h2>{anatomy.heading.join(' ')}</h2>
@@ -72,23 +56,10 @@ const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, p
   #top {
     margin-top: var(--cell-h);
   }
-  /* The content column, in the stage's own pixels. */
-  .hero {
-    padding-inline: calc((100% - var(--column)) / 2);
-  }
-  /* Page-1440-a: the status rail spans the stage's foot, from row 50 (800 px) down. */
-  .hero-rail {
-    position: absolute;
-    inset-inline: 0;
-    top: calc(50 * var(--cell-h));
-  }
-  /* --bp-narrow: the stage draws untransformed here, and the 1120 px mascot waits for the hero's own 390 layout. */
+  /* --bp-narrow: no column ruler here (Ruler.astro); the 390 hero starts under the nav bar (Page-390-a). */
   @media (max-width: 1023px) {
-    .hero-rail {
-      position: static;
-    }
-    .hero :global([data-mascot]) {
-      display: none;
+    #top {
+      margin-top: 0;
     }
   }
   /* Section enters (Motion; design inventory, item 40): a section's content rises 8 px and fades in the first time it

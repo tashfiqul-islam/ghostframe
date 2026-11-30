@@ -35,9 +35,9 @@ async function parked(page: Page): Promise<{ wordmark: Point; soft: Point }> {
 }
 
 /** Lengthens the landing page before its scripts run, so the footer starts far below the window. */
-async function farFooter(page: Page): Promise<void> {
+async function farFooter(page: Page, path: string): Promise<void> {
   await page.route(
-    url => url.pathname === '/',
+    url => url.pathname === path,
     async route => {
       const response = await route.fetch()
       const body = (await response.text()).replace(/<main id="main"[^>]*>/, `$&${'<br>'.repeat(300)}`)
@@ -188,8 +188,9 @@ test.describe('the footer at 1440', () => {
   test('paints the glyph field only once the footer nears view, loading its data no sooner', async ({ page }) => {
     const requests: string[] = []
     page.on('request', request => requests.push(new URL(request.url()).pathname))
-    await farFooter(page)
-    await page.goto('/')
+    // On the release notes: the landing page's hero paints its own field from the same data at load (ruling 5).
+    await farFooter(page, '/releases/')
+    await page.goto('/releases/')
     await expect(footer(page).locator('[data-title-block]')).toHaveAttribute('data-measured', '')
     await page.waitForLoadState('networkidle')
     expect(requests.filter(path => path.includes('field'))).toEqual([])

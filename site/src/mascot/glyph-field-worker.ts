@@ -58,13 +58,20 @@ function context(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
   return c
 }
 
+/** How much smaller a filtered copy is drawn before it is scaled back up. */
+const BLOOM_SCALE = 4
+
+/** A CSS filter's lengths, given in the field's own pixels, in a canvas's pixels: dpr times as many. */
+const inCanvasPixels = (filter: string, dpr: number) => filter.replace(/(\d*\.?\d+)px/g, (_, n: string) => `${Number(n) * dpr}px`)
+
 /**
- * Draws the field once into the first target, then copies it into the others. No buffer of its own: the worker stays
+ * Draws the field once into the first unfiltered target, then copies it into the others through each one's filter (the
+ * hero's bloom is blurred here once, not by the compositor on every frame). No buffer of its own: the worker stays
  * alive once done, and a spare canvas would hold about 25 MB at dpr 2 for the page's life.
  */
-function paint({ field, cellW, cellH, dpr, face, canvases }: Job): void {
-  const [first, ...rest] = canvases
-  if (first === undefined) throw new Error('the glyph field job has no canvas to paint')
+function paint({ field, cellW, cellH, dpr, face, canvases, filters }: Job): void {
+  const first = canvases[filters.indexOf('none')]
+  if (first === undefined) throw new Error('the glyph field job has no unfiltered canvas to paint')
   const c = context(first)
 
   c.scale(dpr, dpr)
@@ -90,7 +97,26 @@ function paint({ field, cellW, cellH, dpr, face, canvases }: Job): void {
     }
   }
 
-  for (const target of rest) context(target).drawImage(first, 0, 0)
+  canvases.forEach((target, n) => {
+    if (target === first) return
+    const copy = context(target)
+    const filter = filters[n]!
+    if (filter === 'none') {
+      copy.drawImage(first, 0, 0)
+      return
+    }
+    // shortcut: the filter runs on a copy at a quarter of the size, then scales back up smoothed, which blurs as much
+    // for a sixteenth of the work (at full size, ten pages painting at once held the CPU for seconds); upgrade if a
+    // filter ever needs its exact edges.
+    const { width, height } = target
+    const small = { width: width / BLOOM_SCALE, height: height / BLOOM_SCALE }
+    copy.filter = inCanvasPixels(filter, dpr / BLOOM_SCALE)
+    copy.drawImage(first, 0, 0, small.width, small.height)
+    copy.filter = 'none'
+    copy.globalCompositeOperation = 'copy'
+    copy.imageSmoothingQuality = 'high'
+    copy.drawImage(target, 0, 0, small.width, small.height, 0, 0, width, height)
+  })
 }
 
 // Every job carries the page's faces; the worker adds them with the first, so a later job loads no font twice.

@@ -14,6 +14,7 @@ import { chromeFlags } from './chrome-flags'
 import {
   agentic,
   categoryScores,
+  lcpElement,
   markdownTable,
   medianIndex,
   presetOf,
@@ -209,6 +210,15 @@ if (preset === 'mobile') {
     '%s paints its largest content within 1.8 s on the throttled phone run',
     path => {
       expect(report(path, 'mobile').audits['largest-contentful-paint']?.numericValue).toBeLessThan(LCP_BUDGET_MS)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  // ADR 0018 and the plan's Global Constraints: the landing page's largest content is the hero's headline text.
+  test(
+    "/'s largest contentful paint is the hero's headline",
+    () => {
+      expect(lcpElement(report('/', 'mobile')).tag).toBe('h1')
     },
     TEST_TIMEOUT_MS
   )

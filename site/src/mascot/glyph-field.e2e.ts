@@ -1,9 +1,6 @@
-import { readdirSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 
 import field from './field.json' with { type: 'json' }
-import type { drawField } from './glyph-field'
 
 /** The footer's glyph field canvas, which says data-field-ready="1" once painted. */
 const footerField = (page: Page) => page.getByRole('contentinfo').locator('canvas[data-field]')
@@ -27,47 +24,12 @@ async function paintFooterField(page: Page): Promise<string[]> {
   return errors
 }
 
-/** The built glyph-field module's path on the site: the page imports it as the hero will (plan Task 7). */
-function builtModule(): string {
-  const built = readdirSync(fileURLToPath(new URL('../../dist/_astro', import.meta.url))).filter(name => /^glyph-field\.[\w-]+\.js$/.test(name))
-  expect(built).toHaveLength(1)
-  return `/_astro/${built[0]}`
+/** The page errors raised from here on, as they arrive. */
+function pageErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  return errors
 }
-
-/** Opens / with a canvas for each of `names` (`canvas[data-probe=name]`) at the top of the hero section. */
-async function openWithCanvases(page: Page, names: string[]): Promise<void> {
-  await page.route(
-    url => url.pathname === '/',
-    async route => {
-      const response = await route.fetch()
-      const canvases = names.map(name => `<canvas data-field data-probe="${name}"></canvas>`).join('')
-      await route.fulfill({ response, body: (await response.text()).replace(/<section id="top"[^>]*>/, `$&${canvases}`) })
-    }
-  )
-  await page.goto('/')
-}
-
-/**
- * Calls drawField from the built module on one probe canvas, in the page. Resolves with 'painted', the error's
- * message, or 'pending' when the call has not settled in 3 s (a hang).
- */
-const drawProbe = (page: Page, name: string) =>
-  page.evaluate(
-    async ([url, f, probe]) => {
-      const painter: unknown = await import(url)
-      // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate sends only this callback's source to the page.
-      const isPainter = (m: unknown): m is { drawField: typeof drawField } => typeof m === 'object' && m !== null && 'drawField' in m
-      if (!isPainter(painter)) throw new Error(`${url} exports no drawField`)
-      const canvas = document.querySelector<HTMLCanvasElement>(`canvas[data-probe="${probe}"]`)
-      if (!canvas) throw new Error(`no probe canvas ${probe}`)
-      const settled = painter.drawField(f, [canvas]).then(
-        () => 'painted',
-        (error: unknown) => (error instanceof Error ? error.message : String(error))
-      )
-      return Promise.race([settled, new Promise<string>(done => setTimeout(() => done('pending'), 3000))])
-    },
-    [builtModule(), field, name] as const
-  )
 
 test('the hero and footer fields share one worker', async ({ page }) => {
   const errors: string[] = []
@@ -77,23 +39,59 @@ test('the hero and footer fields share one worker', async ({ page }) => {
   })
   let workers = 0
   page.on('worker', () => workers++)
-  // Until the hero lands (plan Task 7), the test adds the hero's canvas and, at load, calls drawField from the built
-  // module as the hero will; the footer then paints its own field lazily, through the same module.
-  await openWithCanvases(page, ['hero'])
-  expect(await drawProbe(page, 'hero')).toBe('painted')
-  await expect(page.locator('canvas[data-probe="hero"]')).toHaveAttribute('data-field-ready', '1')
+  // The hero paints its two canvases (bloom and sharp) at load; the footer then paints its own field lazily, through the
+  // same module and worker.
+  await page.goto('/')
+  const heroFields = page.locator('#top canvas[data-field]')
+  await expect(heroFields).toHaveCount(2)
+  await Promise.all((await heroFields.all()).map(canvas => expect(canvas).toHaveAttribute('data-field-ready', '1')))
   await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
   await expect(footerField(page)).toHaveAttribute('data-field-ready', '1')
   expect(workers).toBe(1)
   expect(errors).toEqual([])
 })
 
+// The hero's bloom (D-hero: the field blurred 7 px, 1.9x bright, 1.5x saturated, at 55%) is painted blurred by the
+// worker. As a CSS filter, the compositor re-blurred the 1120 x 1392 canvas on every frame the scan band drew, and in
+// software (Linux CI) the frames after load ran late (inp.e2e.ts, 5 of 10 runs).
+test('the hero bloom is blurred once in its canvas, never by a CSS filter', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const fields = page.locator('#top canvas[data-field]')
+  await Promise.all((await fields.all()).map(canvas => expect(canvas).toHaveAttribute('data-field-ready', '1')))
+  const styles = await fields.evaluateAll(list =>
+    list.map(canvas => [canvas.dataset['field'], getComputedStyle(canvas).filter, getComputedStyle(canvas).opacity])
+  )
+  expect(styles).toEqual([
+    ['bloom', 'none', '0.55'],
+    ['sharp', 'none', '1']
+  ])
+  // Painted blurred: the bloom alone at full opacity, its sharp copy hidden, is not the sharp copy alone.
+  const only = async (shown: string) => {
+    await page.locator('#top canvas[data-field]').evaluateAll((list, keep) => {
+      for (const canvas of list) {
+        canvas.style.visibility = canvas.dataset['field'] === keep ? 'visible' : 'hidden'
+        canvas.style.opacity = '1'
+      }
+    }, shown)
+    // The field's part of the stage left of the frame, at 1440 (Desktop Chrome's 1280 window draws the stage scaled).
+    return page.screenshot({ clip: { x: 100, y: 200, width: 280, height: 300 }, animations: 'disabled' })
+  }
+  expect((await only('bloom')).equals(await only('sharp'))).toBe(false)
+})
+
 test('after the worker fails to run, a later drawField fails at once instead of waiting forever', async ({ page }) => {
   // A worker script that throws as it starts: the worker's error event, as a broken deploy would raise it.
   await page.route('**/glyph-field-worker-*.js', route => route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("no painter")' }))
-  await openWithCanvases(page, ['first', 'second'])
-  expect(await drawProbe(page, 'first')).toContain(`the glyph field's worker did not run`)
-  expect(await drawProbe(page, 'second')).toContain(`the glyph field's worker did not run`)
+  const errors = pageErrors(page)
+  const failed = `the glyph field's worker did not run`
+  // The hero's call at load waits for the worker, and fails when it cannot run.
+  await page.goto('/')
+  await expect.poll(() => errors.filter(e => e.includes(failed))).toHaveLength(1)
+  // The footer's call, later, fails at once with the same error instead of waiting for a worker that never answers.
+  await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
+  await expect.poll(() => errors.filter(e => e.includes(failed)), { timeout: 3000 }).toHaveLength(2)
+  await expect(footerField(page)).not.toHaveAttribute('data-field-ready')
 })
 
 test('a token read that fails leaves the canvas its own, so it is not lost to the worker', async ({ page }) => {
@@ -105,10 +103,14 @@ test('a token read that fails leaves the canvas its own, so it is not lost to th
       await route.fulfill({ response, body: (await response.text()).replace('--type-field:', '--type-field-gone:') })
     }
   )
-  await openWithCanvases(page, ['probe'])
-  expect(await drawProbe(page, 'probe')).toBe('tokens.css has no --type-field')
+  const errors = pageErrors(page)
+  await page.goto('/')
+  await expect.poll(() => errors).toContain('tokens.css has no --type-field')
   // A canvas handed to a worker refuses a context of its own (InvalidStateError); one kept by the page gives one.
-  expect(await page.locator('canvas[data-probe="probe"]').evaluate((canvas: HTMLCanvasElement) => canvas.getContext('2d') !== null)).toBe(true)
+  const kept = await page
+    .locator('#top canvas[data-field]')
+    .evaluateAll(list => list.map(canvas => canvas instanceof HTMLCanvasElement && canvas.getContext('2d') !== null))
+  expect(kept).toEqual([true, true])
 })
 
 test.describe('the glyph field waits only for its own font', () => {

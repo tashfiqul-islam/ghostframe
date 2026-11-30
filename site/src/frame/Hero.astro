@@ -1,0 +1,677 @@
+---
+// The hero (GLOSSARY: hero; D-hero, Page-1440-a, Page-390-a; HANDOFF 6.1): the headline, lede, buttons and the status
+// line's command over the glyph field, with the lens over the mascot and the status rail at its foot. From --bp-narrow
+// up it is the 1440 board on a Stage, 1440 x 804: the board from under the nav band, so positions here are the board's,
+// 96 px higher, and the stage scales it by k below 1440. Back to front: the dot grid, the fog and glows, the glyph field
+// twice (a blurred bright copy for bloom, then the sharp one), the traces, the vignette, the fade and the scan band, the
+// eyes' glow, then the lens (the frame and what travels with it, the command row too) and the crosshair, the rulers and
+// labels, the copy, and the rail. Below --bp-narrow it is the 390 board: the frame holds on the eyes over the field, and
+// the copy and the rail follow in the column. The headline is the page's largest paint (ADR 0018): the field is canvas
+// and the mascot inline SVG, neither of which is a candidate.
+import { siteData } from '#build/site-data/site-data'
+import CommandBlock from '../install/CommandBlock.astro'
+import Words from '../content/Words.astro'
+import Mascot from '../mascot/Mascot.astro'
+import StatusRail from '../status-line/StatusRail.astro'
+import Stage from '../page/Stage.astro'
+import Frame from './Frame.astro'
+import { samples } from '../content/session'
+import { words } from '../content/words'
+import { icon } from '../nav/icons'
+
+const { statusLineCommand, repository, paneWidths } = siteData().facts
+const { hero, nav } = words
+const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
+---
+
+<Stage width={1440} height={804}>
+  <div class="hero" data-hero>
+    <div class="window-390">
+    <div class="art">
+      <i class="dots" aria-hidden="true"></i>
+      <i class="fog" aria-hidden="true"></i>
+      <i class="glow cold" aria-hidden="true"></i>
+      <i class="glow dusk" aria-hidden="true"></i>
+      <canvas class="field bloom" data-field="bloom" aria-hidden="true"></canvas>
+      <canvas class="field" data-field="sharp" aria-hidden="true"></canvas>
+      <i class="trace t1" aria-hidden="true"></i>
+      <i class="trace t2" aria-hidden="true"></i>
+      <i class="trace t3" aria-hidden="true"></i>
+      <i class="vignette" aria-hidden="true"></i>
+      <i class="fade" aria-hidden="true"></i>
+      <i class="scan-band" data-ambient aria-hidden="true"></i>
+      <i class="eye-glow left" aria-hidden="true"></i>
+      <i class="eye-glow right" aria-hidden="true"></i>
+      <div class="lens" data-lens>
+        <i class="line h top" aria-hidden="true"></i><i class="line h bottom" aria-hidden="true"></i>
+        <i class="line v left" aria-hidden="true"></i><i class="line v right" aria-hidden="true"></i>
+        <i class="lens-light" aria-hidden="true"></i>
+        <i class="after far" aria-hidden="true"></i>
+        <i class="after near" aria-hidden="true"></i>
+        <div class="window">
+          <Frame hero>
+            <div class="image" data-lens-image><Mascot state="busy" /></div>
+          </Frame>
+        </div>
+        <div class="label" aria-hidden="true">
+          <i class="tick"></i><i class="rule"></i><span><Words of={hero.frame} /></span><i class="rule"></i><i class="tick"></i>
+        </div>
+        <span class="tag rows-note" aria-hidden="true">{hero.rows}</span>
+        <span class="tag readout" aria-hidden="true" data-lens-readout data-template={hero.readout}>{restReadout}</span>
+        <span class="tag inside" aria-hidden="true"><Words of={hero.inside} /></span>
+      </div>
+      <i class="crosshair x" data-crosshair="x" aria-hidden="true"></i>
+      <i class="crosshair y" data-crosshair="y" aria-hidden="true"></i>
+      <i class="row-ticks" aria-hidden="true"></i>
+      <div class="rows" aria-hidden="true">
+        {Array.from({ length: 8 }, (_, n) => <i>{5 * (n + 1)}</i>)}
+      </div>
+      <span class="tag tty" aria-hidden="true">{hero.tty}</span>
+      <span class="tag grid" aria-hidden="true">{hero.grid}</span>
+      <span class="tag pointer" aria-hidden="true" data-pointer-readout data-template={hero.pointer} data-off-grid={hero.offGrid}>{hero.offGrid}</span>
+    </div>
+    </div>
+    <div class="copy">
+      <h1>{hero.heading[0]} <br />{hero.heading[1]}</h1>
+      <div class="lede">
+        <p>{hero.lede}</p>
+        <div class="buttons">
+          <a class="button primary press" href={nav.install.href}>{hero.primary}</a>
+          <a class="button secondary press" href={repository}><Fragment set:html={icon('github', 18)} /><Words of={hero.secondary} /></a>
+        </div>
+      </div>
+      <div class="command" data-lens><CommandBlock command={statusLineCommand} caret /></div>
+    </div>
+    <div class="rail">
+      <StatusRail reading={samples.rail} note={hero.railNote} narrow={hero.narrow.replace('{oneLine}', String(paneWidths.oneLine))} />
+    </div>
+  </div>
+</Stage>
+
+<style>
+  .hero {
+    position: absolute;
+    inset: 0;
+  }
+  .window-390 {
+    display: contents;
+  }
+  .art {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+  }
+  .art > *,
+  .lens > *,
+  .lede,
+  .command,
+  .rail {
+    position: absolute;
+  }
+  /* The stage's 704 px between the nav band and the rail. */
+  .dots,
+  .fog,
+  .vignette {
+    left: 0;
+    top: 0;
+    width: 1440px;
+    height: 704px;
+  }
+  .dots {
+    background: radial-gradient(circle, var(--grid-dot-dim) 0.8px, transparent 1.3px) 0 0 / var(--cell-w) var(--cell-h);
+  }
+  .fog {
+    background: radial-gradient(ellipse 46% 60% at 50% 30%, var(--hero-fog), transparent 70%);
+  }
+  /* The board blurs the two glows and the lens light 20, 24 and 10 px (18 px at 390). Their gradients already fade to
+     nothing at their edges, so the blur is left out: the compositor would re-blur each on every frame the scan band
+     draws, which in software (Linux CI) ran the frames after load late. */
+  .glow {
+    width: 900px;
+  }
+  .cold {
+    left: calc(-25 * var(--cell-w));
+    top: var(--hero-glow-cold-y);
+    height: 420px;
+    background: radial-gradient(closest-side, var(--hero-glow-cold), transparent);
+  }
+  .dusk {
+    left: calc(95 * var(--cell-w));
+    top: var(--hero-glow-dusk-y);
+    height: 400px;
+    background: radial-gradient(closest-side, var(--hero-glow-dusk), transparent);
+  }
+  /* The glyph field (HANDOFF section 5): 140 x 87 cells at (160, -376) on the board, so the eyes sit inside the frame. */
+  .field {
+    left: calc(20 * var(--cell-w));
+    top: calc(-59 * var(--cell-w));
+    width: 1120px;
+    aspect-ratio: 1120 / 1392;
+  }
+  /* The bloom's filter is painted into the canvas by the glyph field's worker (glyph-field.ts reads --field-filter), in
+     the field's own pixels, so it scales with the canvas: 7 px at 1440, 3.5 px in the 390 layout's half-size field. */
+  .bloom {
+    --field-filter: var(--field-bloom);
+    opacity: 0.55;
+  }
+  .trace {
+    left: 0;
+    width: 1440px;
+    height: 1px;
+  }
+  .t1 {
+    top: calc(11 * var(--cell-w));
+    background: linear-gradient(90deg, transparent 58%, var(--hero-trace) 59%, var(--hero-trace-end) 74%, transparent 75%);
+  }
+  .t2 {
+    top: var(--hero-trace-2-y);
+    background: linear-gradient(90deg, transparent 8%, var(--hero-trace) 9%, var(--hero-trace-end) 24%, transparent 25%);
+  }
+  .t3 {
+    top: var(--hero-trace-3-y);
+    background: linear-gradient(90deg, transparent 70%, var(--hero-trace) 71%, var(--hero-trace-end) 86%, transparent 87%);
+  }
+  .vignette {
+    background: radial-gradient(ellipse 62% 70% at 50% 42%, transparent 60%, var(--hero-vignette));
+  }
+  .fade {
+    left: 0;
+    top: calc(32 * var(--cell-h));
+    width: 1440px;
+    height: 192px;
+    background: linear-gradient(180deg, transparent, var(--bg) 40%);
+  }
+  /* The scan band (GLOSSARY): a soft cold band down the stage's 704 px every 9 s; ambient. */
+  .scan-band {
+    left: 0;
+    top: 0;
+    width: 1440px;
+    height: 140px;
+    background: linear-gradient(180deg, transparent, var(--scan-band-mid) 70%, var(--scan-band-edge) 99%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes scan-band {
+      0% {
+        transform: translateY(0);
+        opacity: 0;
+      }
+      10%,
+      90% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(704px);
+        opacity: 0;
+      }
+    }
+    .scan-band {
+      animation: scan-band var(--scan) linear infinite;
+    }
+  }
+  /* The faint gold glow at the eyes (HANDOFF 6.1), always there; the frame hides it at rest. */
+  .eye-glow {
+    top: var(--eye-glow-y);
+    width: 190px;
+    height: 150px;
+    background: radial-gradient(closest-side, var(--eye-glow), var(--eye-glow-edge) 55%, transparent);
+    filter: blur(6px);
+  }
+  .eye-glow.left {
+    left: var(--eye-glow-left-x);
+    transform: rotate(var(--pupil-tilt));
+  }
+  .eye-glow.right {
+    left: var(--eye-glow-right-x);
+    transform: rotate(calc(-1 * var(--pupil-tilt)));
+  }
+
+  /* The lens: the frame and what travels with it, drawn at rest at (432, 144) on the board; lens.ts moves it by
+     transform, and the layer inside the frame the other way. */
+  .lens {
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    white-space: nowrap;
+  }
+  [data-lens],
+  .image {
+    will-change: transform;
+    transition: transform var(--move) var(--ease-out);
+  }
+  [data-follow] [data-lens],
+  [data-follow] .image {
+    transition: transform var(--slide) var(--spring);
+  }
+  .hero :global([data-pupil]) {
+    transition: transform var(--pupil) var(--spring);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-lens],
+    .image,
+    [data-follow] [data-lens],
+    [data-follow] .image {
+      transition: none;
+    }
+  }
+  .line {
+    background: var(--line-1);
+  }
+  .h {
+    left: calc(-250 * var(--cell-w));
+    width: 5000px;
+    height: 1px;
+  }
+  .v {
+    top: calc(-125 * var(--cell-w));
+    width: 1px;
+    height: 3000px;
+  }
+  .line.top {
+    top: calc(6 * var(--cell-w));
+  }
+  .line.bottom {
+    top: calc(62 * var(--cell-w));
+  }
+  .line.left {
+    left: calc(54 * var(--cell-w));
+  }
+  .line.right {
+    left: calc(126 * var(--cell-w));
+  }
+  .lens-light {
+    left: calc(39 * var(--cell-w));
+    top: var(--lens-glow-y);
+    width: 816px;
+    height: 668px;
+    background: radial-gradient(closest-side, var(--lens-glow), transparent);
+    pointer-events: none;
+  }
+  .after {
+    width: 576px;
+    height: 448px;
+    box-sizing: border-box;
+  }
+  .far {
+    left: calc(51 * var(--cell-w));
+    top: var(--frame-after-far-y);
+    border: 1px solid var(--frame-after-far);
+  }
+  .near {
+    left: var(--frame-after-near-x);
+    top: var(--frame-after-near-y);
+    border: 1px solid var(--frame-after-near);
+  }
+  /* The frame, 72 x 28 cells at column 54, row 9 (HANDOFF section 5). */
+  .window {
+    left: calc(54 * var(--cell-w));
+    top: calc(6 * var(--cell-w));
+    width: 576px;
+    height: 448px;
+    box-shadow: var(--frame-shadow);
+  }
+  /* The mascot at the glyph field's origin and size, so image and glyphs register (HANDOFF section 5). */
+  .image {
+    position: absolute;
+    left: calc(-34 * var(--cell-w));
+    top: calc(-65 * var(--cell-w));
+  }
+  .label,
+  .tag {
+    font: var(--weight-label) var(--type-caption) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  /* The board sets each tag's 10 px text on a taller line, which drops it 4 px below its box's top. */
+  .tag {
+    margin-top: var(--space-1);
+    padding: var(--pad-readout);
+    background: var(--bg);
+  }
+  .label {
+    left: calc(54 * var(--cell-w));
+    top: var(--frame-label-y);
+    width: 576px;
+    height: 12px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    background: var(--bg);
+  }
+  .tick {
+    width: 1px;
+    height: 9px;
+    background: var(--text-2);
+  }
+  .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--line-3);
+  }
+  .rows-note {
+    left: var(--frame-note-x);
+    top: calc(7 * var(--cell-w));
+  }
+  .readout {
+    left: var(--frame-readout-x);
+    top: calc(59 * var(--cell-w));
+    width: 100px;
+    text-align: right;
+  }
+  .inside {
+    left: var(--frame-note-x);
+    top: calc(59 * var(--cell-w));
+    color: var(--text);
+  }
+  /* The crosshair (GLOSSARY): two hairlines that follow the pointer with no easing, shown while it drives the lens. */
+  .crosshair {
+    left: 0;
+    top: 0;
+    background: var(--crosshair);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .crosshair.x {
+    width: 1px;
+    height: 704px;
+  }
+  .crosshair.y {
+    width: 1440px;
+    height: 1px;
+  }
+  [data-follow] .crosshair {
+    opacity: 1;
+  }
+  /* The stage's own row ruler, as the 404's: a tick every row at x 76, a numeral every 5 rows at x 56. */
+  .row-ticks {
+    left: var(--not-found-ticks-x);
+    top: 0;
+    width: 4px;
+    height: 704px;
+    background: repeating-linear-gradient(180deg, var(--line-2) 0 1px, transparent 1px var(--cell-h));
+  }
+  .rows {
+    left: calc(7 * var(--cell-w));
+    top: var(--not-found-rows-y);
+    display: flex;
+    flex-direction: column;
+    gap: calc(5 * var(--cell-h) - var(--leading-ruler));
+    width: 16px;
+    font: var(--weight-mono) var(--type-ruler) / var(--leading-ruler) var(--mono);
+    color: var(--text-3);
+    text-align: right;
+  }
+  .rows i {
+    font-style: normal;
+  }
+  .tty {
+    left: calc(12 * var(--cell-w));
+    top: calc(2 * var(--cell-w));
+  }
+  .grid {
+    left: calc(154 * var(--cell-w));
+    top: calc(2 * var(--cell-w));
+  }
+  .pointer {
+    left: calc(154 * var(--cell-w));
+    top: var(--pointer-readout-y);
+    display: inline-block;
+    min-width: 128px;
+    color: var(--calm);
+  }
+
+  /* The copy, drawn over the art. The headline's two lines are one text node broken by <br>, so Chrome counts the h1
+     itself as the largest contentful paint (a block span per line would take that place). */
+  h1 {
+    position: absolute;
+    left: calc(10 * var(--cell-w));
+    top: calc(71 * var(--cell-w));
+    width: 560px;
+    margin: 0;
+    font-size: var(--type-hero);
+    font-weight: var(--weight-display);
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+  .lede {
+    left: calc(116 * var(--cell-w));
+    top: calc(71 * var(--cell-w));
+    width: 432px;
+  }
+  .lede p {
+    margin: 0;
+    font-size: var(--type-body);
+    line-height: 1.5;
+    color: var(--text-2);
+  }
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--gap-hero-buttons);
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-icon);
+    height: var(--space-6);
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-button);
+    font-size: var(--type-button);
+    font-weight: var(--weight-title);
+    text-decoration: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .primary {
+    background: var(--gold);
+    color: var(--bg);
+  }
+  .secondary {
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    background: var(--bg);
+    color: var(--text);
+    font-weight: var(--weight-strong);
+  }
+  .secondary :global(svg) {
+    color: var(--text-2);
+    flex: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .secondary:hover {
+      box-shadow: inset 0 0 0 1px var(--line-3);
+    }
+  }
+  /* The command row under the frame (Page-1440-a): it travels with the lens. */
+  .command {
+    left: calc(54 * var(--cell-w));
+    top: calc(62 * var(--cell-w));
+    width: 576px;
+  }
+  .command :global([data-command-block]) {
+    box-sizing: border-box;
+    padding: 0 var(--gap-command) 0 var(--space-3);
+    background: var(--bg);
+    border: 1px solid var(--line-1);
+    border-top: 0;
+    border-radius: 0;
+  }
+  .command :global([data-copy]) {
+    font-size: var(--type-caption);
+  }
+  .command :global([data-state='idle'] [data-copy]) {
+    color: var(--text-2);
+  }
+  /* Page-1440-a: the rail spans the stage's foot, 800 px down the board. */
+  .rail {
+    left: 0;
+    right: 0;
+    top: calc(44 * var(--cell-h));
+  }
+
+  /* --bp-narrow: the 390 board (Page-390-a), its first 56 px the nav bar, so positions here are 56 px higher. The art is
+     a 390 px box, centred in the column, 344 px tall, the field and the frame in it; then the copy in the column, and the
+     rail 672 px down. Nothing on the lens moves here (lens.ts), and what only the 1440 board draws is left out. */
+  @media (max-width: 1023px) {
+    .hero {
+      position: relative;
+    }
+    /* The page's width below --bp-fluid, where the column has 20 px either side, and the 600 px around the 560 px
+       column above it: the art is centred in it and clipped at its edges, so a phone narrower than 390 px clips the art
+       evenly at the page's edges. */
+    .window-390 {
+      display: flex;
+      justify-content: center;
+      margin-inline: calc(-1 * var(--margin-phone));
+      overflow-x: clip;
+      /* And at its top, under the nav bar; below, the field runs on under the fade into the copy (Page-390-a). */
+      clip-path: inset(0 0 -100% 0);
+    }
+    .art {
+      position: relative;
+      inset: auto;
+      flex: none;
+      width: 390px;
+      height: 344px;
+      overflow: visible;
+    }
+    .dots,
+    .lens {
+      width: 100%;
+      height: 100%;
+    }
+    .fog,
+    .dusk,
+    .trace,
+    .vignette,
+    .scan-band,
+    .eye-glow,
+    .line,
+    .lens-light,
+    .after,
+    .rows-note,
+    .readout,
+    .crosshair,
+    .row-ticks,
+    .rows,
+    .tty,
+    .grid,
+    .pointer,
+    .label .tick,
+    .label .rule {
+      display: none;
+    }
+    .cold {
+      left: var(--hero-glow-x-phone);
+      top: var(--hero-glow-y-phone);
+      width: 560px;
+      height: 360px;
+      background: radial-gradient(closest-side, var(--hero-glow-cold-phone), transparent);
+    }
+    .field {
+      left: var(--hero-field-x-phone);
+      top: var(--hero-field-y-phone);
+      width: 560px;
+    }
+    .fade {
+      top: calc(38 * var(--cell-w));
+      width: 390px;
+      height: 300px;
+      background: linear-gradient(180deg, transparent, var(--bg) 55%);
+    }
+    .window {
+      left: var(--hero-frame-x-phone);
+      top: calc(9 * var(--cell-w));
+      width: 288px;
+      height: 224px;
+      box-shadow: none;
+    }
+    .image {
+      left: calc(-17 * var(--cell-w));
+      top: var(--hero-mascot-y-phone);
+      transform-origin: 0 0;
+      scale: 0.5;
+    }
+    .label {
+      left: var(--hero-frame-x-phone);
+      top: calc(6 * var(--cell-w));
+      width: 288px;
+      height: auto;
+      background: none;
+    }
+    .label span,
+    .inside {
+      padding: var(--pad-readout);
+      background: var(--bg);
+      color: var(--text-2);
+    }
+    .inside {
+      left: auto;
+      right: var(--hero-frame-x-phone);
+      top: calc(6 * var(--cell-w));
+      margin-top: 0;
+    }
+    .copy {
+      position: relative;
+      min-height: 328px;
+    }
+    h1,
+    .lede,
+    .command {
+      position: static;
+      width: auto;
+    }
+    .rail {
+      position: relative;
+      top: auto;
+    }
+    h1 {
+      font-size: var(--type-hero-phone);
+      letter-spacing: var(--track-display);
+    }
+    .lede p {
+      margin-top: var(--space-3);
+      font-size: var(--type-body-phone);
+    }
+    .buttons {
+      margin-top: var(--space-4);
+    }
+    .button {
+      flex: 1;
+      padding: 0;
+    }
+    .command {
+      margin-top: var(--gap-command);
+    }
+    .command :global([data-command-block]) {
+      padding: 0 var(--space-1) 0 var(--gap-command);
+      background: var(--surface-1);
+      border: 1px solid var(--line-2);
+      border-radius: var(--radius-button);
+      font-size: var(--type-command-phone);
+    }
+    .command :global(.caret) {
+      display: none;
+    }
+    .command :global([data-copy]) {
+      border: 0;
+      min-width: var(--touch-target);
+      height: var(--touch-target);
+      padding: 0;
+    }
+  }
+</style>
+
+<script>
+  import field from '../mascot/field.json'
+  import { drawField } from '../mascot/glyph-field'
+  import { wireLens } from './lens'
+
+  const hero = document.querySelector<HTMLElement>('[data-hero]')
+  if (!hero) throw new Error('the landing page has no [data-hero]')
+  wireLens(hero)
+  void drawField(field, [...hero.querySelectorAll<HTMLCanvasElement>('canvas[data-field]')])
+</script>

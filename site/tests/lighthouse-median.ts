@@ -159,3 +159,16 @@ export function markdownTable(preset: string, pages: { path: string; rows: Row[]
   }
   return `${lines.join('\n')}\n`
 }
+
+const lcpNode = z.object({ type: z.literal('node'), path: z.string(), selector: z.string() })
+const lcpBreakdown = z.object({ items: z.array(z.unknown()) })
+
+/** The run's largest contentful paint element, from Lighthouse 13's LCP breakdown insight: its tag and selector. */
+export function lcpElement(run: Report): { tag: string; selector: string } {
+  const items = lcpBreakdown.safeParse(run.audits['lcp-breakdown-insight']?.details).data?.items ?? []
+  const node = items.map(item => lcpNode.safeParse(item).data).find(found => found !== undefined)
+  if (!node) throw new Error('the run names no LCP element')
+  const tag = node.path.split(',').at(-1)
+  if (!tag) throw new Error(`the LCP element's path "${node.path}" names no tag`)
+  return { tag: tag.toLowerCase(), selector: node.selector }
+}

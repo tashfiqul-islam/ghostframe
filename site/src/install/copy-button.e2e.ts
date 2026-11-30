@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test'
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
-const command = siteData().facts.installCommand
+// The landing page's one command block is the hero's (ruling 1): the status line's command.
+const command = siteData().facts.statusLineCommand
 const { copy } = words
 
 test.describe('the copy button', () => {

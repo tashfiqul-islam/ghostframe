@@ -169,7 +169,10 @@ test.describe('the page grid', () => {
       test(`no row ruler numeral shows inside the hero at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto('/')
-        await page.addStyleTag({ content: '[data-fx] { display: none !important; }' })
+        // The hero's art (its dot grid, glows and gradients) is left out of both shots, over the stage's own opaque
+        // ground: Chrome dithers gradients, and the repaint beneath the stage that hiding the ruler causes re-rasters
+        // them a colour step off, which would read as the ruler showing through.
+        await page.addStyleTag({ content: '[data-fx] { display: none !important; } [data-hero] .art { visibility: hidden !important; }' })
         const hero = await page.locator('section#top').boundingBox()
         if (!hero) throw new Error('no hero')
         // The ruler draws outside the content column: its numerals and edge lines, on both sides of the stage.

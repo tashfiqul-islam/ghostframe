@@ -1,12 +1,47 @@
 import { expect, test } from '@playwright/test'
+import { siteData } from '#build/site-data/site-data'
 import { words } from '../src/content/words'
 import { origin } from '../src/site'
+
+declare global {
+  interface Window {
+    lcp: { tag: string | null; size: number; time: number }[]
+  }
+}
 
 test('the landing page names the product and its tagline', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle(words.landing.title)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ghostframe')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(words.hero.heading.join(' '))
 })
+
+test('the hero shows the status line command, ruling 1', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#top [data-command]')).toHaveText(siteData().facts.statusLineCommand)
+})
+
+// ADR 0018: the headline is the largest contentful paint. The eye slip's red copy fades in about 11.4 s after load, so
+// for 13 s no later paint may take its place (Chrome records an element that turns visible late as a new candidate).
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844]
+] as const) {
+  test(`at ${width} the headline stays the largest contentful paint for 13 s`, async ({ page }) => {
+    test.setTimeout(30_000)
+    await page.setViewportSize({ width, height })
+    await page.addInitScript(() => {
+      window.lcp = []
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries() as (PerformanceEntry & { element: Element | null; size: number })[])
+          window.lcp.push({ tag: entry.element?.tagName ?? null, size: entry.size, time: Math.round(entry.startTime) })
+      }).observe({ type: 'largest-contentful-paint', buffered: true })
+    })
+    await page.goto('/')
+    await page.waitForTimeout(13_000)
+    const entries = await page.evaluate(() => window.lcp)
+    expect(entries.at(-1)?.tag, JSON.stringify(entries)).toBe('H1')
+  })
+}
 
 test('a missing page answers with a real 404 status', async ({ page }) => {
   const response = await page.goto('/no-such-page/')

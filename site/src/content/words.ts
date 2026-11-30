@@ -88,7 +88,18 @@ export const words = {
     narrow: 'under {oneLine} cols, one plain line',
     railNote: 'the frame docks here when you scroll · sample session',
     // Page-1440-a: the hero mascot's alt text.
-    mascot: 'The ghostframe mascot, seen through the frame'
+    mascot: 'The ghostframe mascot, seen through the frame',
+    // The frame's labels (D-hero, Page-1440-a): over it, beside it and under it; at 390 the pair over it (Page-390-a).
+    frame: { text: '72 cols · follows the cursor', short: 'frame · 36 × 14' },
+    rows: '28 rows',
+    inside: { text: 'vector inside', short: 'holds on the eyes' },
+    // The readouts (HANDOFF 6.1): the frame's own cell, and the pointer's cell or, with no pointer, off the grid.
+    readout: 'col {col} · row {row}',
+    pointer: 'ptr col {col} · row {row}',
+    offGrid: 'ptr · off grid',
+    // The stage's corner labels (D-hero, Page-1440-a).
+    tty: 'tty 180 × 56',
+    grid: 'text outside · 8 × 16'
   },
   anatomy: {
     name: 'anatomy',
