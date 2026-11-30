@@ -10,6 +10,7 @@ import { widthOf } from './io.ts'
 import { HOT, MIN_W, fallback, len, mark, meter, render } from './render.ts'
 import type { Facts, Options, Seg } from './render.ts'
 import { EMPTY, NORMAL, PRESSURE } from './samples.ts'
+import { specEnv } from './testenv.ts'
 
 const ON: Options = { icons: true, slab: false }
 const STATES: [string, Facts][] = [
@@ -404,7 +405,7 @@ describe('speed', () => {
   test('a whole run of main.ts, warm and git cached, takes under 100 ms (median of 5)', () => {
     const main = join(import.meta.dir, 'main.ts')
     const stdin = Buffer.from(JSON.stringify({ workspace: { current_dir: join(import.meta.dir, '..') }, context_window: { used_percentage: 41 } }))
-    const env = { ...process.env, COLUMNS: '204', GF_FIXTURE: undefined, GF_DEBUG: undefined }
+    const env = specEnv({ ...process.env, COLUMNS: '204', GF_FIXTURE: undefined, GF_DEBUG: undefined })
     const run = (): number => {
       const t0 = performance.now()
       const r = Bun.spawnSync([process.execPath, main], { stdin, env })

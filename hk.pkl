@@ -3,16 +3,17 @@ amends "package://github.com/jdx/hk/releases/download/v2.12.0/hk@2.12.0#/Config.
 // Opt in with `mise run setup` (runs `hk install --mise`). CI runs the same checks.
 local typescript = List("**/*.ts", "**/*.tsx")
 
-// site/ lints and type-checks itself (the site step below); the repo's lint and type-check skip it.
+// site/ lints and type-checks itself (the site step below); the repo's lint and type-check skip it. .claude/ holds local
+// agent state and worktrees (never tracked): no step reads it.
 local oxlint = new Step {
   glob = typescript
-  exclude = List("site/**")
+  exclude = List("site/**", ".claude/**")
   check = "bun run --cwd tools lint"
 }
 
 local oxfmt = new Step {
   glob = List("**/*.{ts,tsx,json,jsonc,md,yml,yaml}")
-  exclude = List("tools/bun.lock")
+  exclude = List("tools/bun.lock", ".claude/**")
   check = "bun run --cwd tools fmt:check"
   fix = "bun run --cwd tools fmt"
 }
@@ -20,7 +21,7 @@ local oxfmt = new Step {
 // tsrs, the Rust port of the TypeScript 7 checker, is the only type checker (tools/package.json).
 local typecheck = new Step {
   glob = List("**/*.ts", "**/*.tsx", "**/tsconfig*.json")
-  exclude = List("site/**")
+  exclude = List("site/**", ".claude/**")
   check = "bun run --cwd tools typecheck"
 }
 

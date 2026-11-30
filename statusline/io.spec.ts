@@ -9,6 +9,7 @@ import { factsOf, limitsOf } from './facts.ts'
 import { cacheDir, dirtyOf, gitOf, headOf, iconsOn, isOwnFile, readLimits, REFRESH_TRIES, refreshGit, spawnRefresh, writeAtomic, writeLimits } from './io.ts'
 import { len, render } from './render.ts'
 import { NORMAL, PRESSURE } from './samples.ts'
+import { specEnv } from './testenv.ts'
 import type { Seg } from './render.ts'
 
 const NOW = Date.UTC(2026, 10, 26, 12, 0, 0)
@@ -17,7 +18,10 @@ const text = (row: readonly Seg[] | undefined): string => (row ?? []).map(s => s
 
 describe('git', () => {
   const git = (cwd: string, ...args: string[]): void => {
-    const r = Bun.spawnSync(['git', '-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { stderr: 'pipe' })
+    const r = Bun.spawnSync(['git', '-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+      stderr: 'pipe',
+      env: specEnv()
+    })
 
     if (r.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr.toString()}`)
   }
@@ -89,7 +93,7 @@ describe('git', () => {
         path,
         String(ms)
       ],
-      { stdout: 'pipe' }
+      { stdout: 'pipe', env: specEnv() }
     )
     const said = await (reader.stdout as ReadableStream<Uint8Array>).getReader().read()
 
@@ -172,7 +176,7 @@ describe('git', () => {
     expect(() => withDebug(cache, () => refreshGit(r, NOW + 1, cache))).not.toThrow()
     const line = Bun.spawnSync([process.execPath, join(import.meta.dir, 'main.ts')], {
       stdin: Buffer.from(JSON.stringify({ workspace: { current_dir: r } })),
-      env: { ...process.env, LOCALAPPDATA: cache, XDG_CACHE_HOME: cache, COLUMNS: '160', GF_ICONS: '0' },
+      env: specEnv({ ...process.env, LOCALAPPDATA: cache, XDG_CACHE_HOME: cache, COLUMNS: '160', GF_ICONS: '0' }),
       stdout: 'pipe'
     })
 

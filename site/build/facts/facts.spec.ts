@@ -163,6 +163,26 @@ describe('checkFacts', () => {
     expect(checkFacts('<section data-demo><pre>bun test, Bun 1.4</pre></section><p>a node in a tree</p>', facts)).toEqual([])
   })
 
+  test('leaves quoted history alone: release notes may name the runtimes a change was about', () => {
+    expect(checkFacts('<ul data-quoted><li>run it on Bun or on Node 22.3</li></ul>', facts)).toEqual([])
+  })
+
+  test('still names a runtime written next to quoted history, outside it', () => {
+    expect(checkFacts('<ul data-quoted><li>Node</li></ul><p>Needs Bun.</p>', facts)).toEqual([
+      '"Bun" names a runtime outside a data-fact="status-line-needs" element; the README says the status line needs "Bun"'
+    ])
+  })
+
+  test('still holds a marked element inside quoted history to the README', () => {
+    expect(checkFacts('<ul data-quoted><li><span data-fact="status-line-needs">Node</span></li></ul>', facts)).toEqual([
+      'status-line-needs says "Node", the README says "Bun"'
+    ])
+  })
+
+  test('still names a version in quoted history that no release states', () => {
+    expect(checkFacts('<ul data-quoted><li>v9.9.9</li></ul>', facts)).toEqual(['version 9.9.9 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)'])
+  })
+
   test('names a command the README does not give', () => {
     expect(checkFacts('<code>/plugin install ghostframe</code>', facts)).toEqual(['command "/plugin install ghostframe" is not in the README'])
   })
