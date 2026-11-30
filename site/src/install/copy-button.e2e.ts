@@ -91,7 +91,8 @@ test.describe('the copy button at load', () => {
             true
           )
         })
-        // The styles ship inline (build.inlineStylesheets): a late stylesheet is a late page.
+        // Its styles are first-viewport styles, inline in the page (stack.md, render path): only a late page brings
+        // them late, so the page is what waits; while they arrive with its markup, the hazard this guards stays shut.
         await page.route(
           url => url.pathname === '/',
           async route => {

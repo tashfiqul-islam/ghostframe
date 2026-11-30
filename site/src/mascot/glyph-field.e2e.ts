@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 
 import field from './field.json' with { type: 'json' }
@@ -24,10 +25,13 @@ async function paintFooterField(page: Page): Promise<string[]> {
   return errors
 }
 
+const styleBodies = (html: string) => [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]!)
+const sha = (body: string) => `'sha256-${createHash('sha256').update(body).digest('base64')}'`
+
 /**
- * Serves the landing page with `edit` applied to its HTML, where its styles ship inline (build.inlineStylesheets), and
- * returns whether the edit changed anything. The edited <style> no longer matches its hash, so the edited page is served
- * without its CSP; what these tests stand for is the field's own handling of the edited styles.
+ * Serves the landing page with `edit` applied to its HTML, where the first viewport's styles (tokens and fonts among
+ * them) ship inline (stack.md, render path), and returns whether the edit changed anything. The page keeps its CSP:
+ * each edited <style>'s hash in the policy is swapped for the edited body's, as build/headers would write it.
  */
 async function editStyles(page: Page, edit: (html: string) => string): Promise<() => boolean> {
   let changed = false
@@ -38,7 +42,15 @@ async function editStyles(page: Page, edit: (html: string) => string): Promise<(
       const original = await response.text()
       const html = edit(original)
       changed ||= html !== original
-      const { 'content-security-policy': _csp, ...headers } = response.headers()
+      const [before, after] = [styleBodies(original), styleBodies(html)]
+      if (before.length !== after.length) throw new Error('an edit may change a <style> body, not add or remove one')
+      const headers = response.headers()
+      for (const [i, body] of before.entries()) {
+        if (body === after[i]) continue
+        const csp = headers['content-security-policy']
+        if (!csp?.includes(sha(body))) throw new Error("the page's CSP does not hash the <style> this edit changes")
+        headers['content-security-policy'] = csp.replace(sha(body), sha(after[i]!))
+      }
       await route.fulfill({ response, headers, body: html })
     }
   )
