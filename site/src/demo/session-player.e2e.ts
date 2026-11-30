@@ -188,26 +188,42 @@ for (const width of [599, 390]) {
   })
 }
 
-test.describe('the demo player on a window shorter than 40% of the section', () => {
-  test.use({ viewport: { width: 568, height: 320 } })
+// Two heights, so the rule cannot hang on where an observer's thresholds happen to fall (review N1).
+for (const height of [320, 300]) {
+  test.describe(`the demo player on a 568 x ${String(height)} window, shorter than 40% of the section`, () => {
+    test.use({ viewport: { width: 568, height } })
 
-  test('the turn plays once the section fills the window', async ({ page }) => {
-    await page.goto('/')
-    const best = await section(page).evaluate(el => el.getBoundingClientRect().height)
-    // 40% of the section is out of reach here: only the window's height can show.
-    expect(320 / best).toBeLessThan(0.4)
-    await section(page).locator('[data-terminal]').scrollIntoViewIfNeeded()
-    await expect(counter(page)).toHaveText(demo.progress.replace('{step}', '23').replace('{steps}', '23'), { timeout: 5000 })
-    // The receipt's beat lands last, after the steps: every row drawn.
-    await expect
-      .poll(() =>
-        section(page)
-          .locator('[data-land]')
-          .evaluateAll(list => list.filter(el => getComputedStyle(el).opacity !== '1').length)
+    test('the turn plays once the section fills the window', async ({ page }) => {
+      await page.goto('/')
+      const best = await section(page).evaluate(el => el.getBoundingClientRect().height)
+      // 40% of the section is out of reach here: only the window's height can show.
+      expect(height / best).toBeLessThan(0.4)
+      // Scrolled 1 px a frame, as a slow visitor scrolls, from 200 px shown until the section's top meets the window's:
+      // a jump would let an observer see the end state at once, and a coarser step could skip past where it stops.
+      await section(page).evaluate(
+        el =>
+          new Promise<void>(done => {
+            scrollBy(0, el.getBoundingClientRect().top - innerHeight + 200)
+            const step = () => {
+              if (el.getBoundingClientRect().top <= 0) return done()
+              scrollBy(0, 1)
+              requestAnimationFrame(step)
+            }
+            requestAnimationFrame(step)
+          })
       )
-      .toBe(0)
+      await expect(counter(page)).toHaveText(demo.progress.replace('{step}', '23').replace('{steps}', '23'), { timeout: 5000 })
+      // The receipt's beat lands last, after the steps: every row drawn.
+      await expect
+        .poll(() =>
+          section(page)
+            .locator('[data-land]')
+            .evaluateAll(list => list.filter(el => getComputedStyle(el).opacity !== '1').length)
+        )
+        .toBe(0)
+    })
   })
-})
+}
 
 test.describe('the demo player at 600', () => {
   test.use({ viewport: { width: 600, height: 844 } })
