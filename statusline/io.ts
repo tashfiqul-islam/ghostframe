@@ -23,6 +23,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, posix, win32 } from 'node:path'
 
 import { isRecord } from '../hooks/shared/calls/fields.ts'
+import { isWindowsOs, programPlaces } from '../hooks/shared/program.ts'
 import type { Git, Limits } from './facts.ts'
 
 /** The widest W draws at, unless GF_MAXW says otherwise: very wide terminals keep the compact layout. */
@@ -280,26 +281,18 @@ export function headOf(dir: string): string | null {
 }
 
 /**
- * git's absolute path, from PATH's absolute folders only. A bare `git` is looked for in the current folder first on
- * Windows, by Node 22.3 and 26 and by Bun 1.4 alike (unless NoDefaultCurrentDirectoryInExePath is set), and a relative
- * entry (`.`, or an empty one) is the current folder anywhere: the status line runs in the opened repository, whose
- * `git.exe` would run as the user.
+ * git's absolute path, from PATH's absolute folders only (hooks/shared/program.ts): the status line runs in the opened
+ * repository, whose `git.exe` would run as the user if a bare `git` were looked for there.
  * @param env the environment (PATH)
  * @param platform the system, as `process.platform` names it
  * @returns the path, or null when no absolute folder on PATH holds git
  */
 export function gitIn(env: Record<string, string | undefined>, platform: string = process.platform): string | null {
-  const path = platform === 'win32' ? win32 : posix
-  const name = platform === 'win32' ? 'git.exe' : 'git'
-
-  for (const folder of (env['PATH'] ?? env['Path'] ?? '').split(path.delimiter)) {
-    if (!path.isAbsolute(folder)) continue
-    const file = path.join(folder, name)
-
+  for (const file of programPlaces('git', env['PATH'] ?? env['Path'], platform)) {
     try {
       const st = statSync(file)
 
-      if (st.isFile() && (platform === 'win32' || (st.mode & 0o111) !== 0)) return file
+      if (st.isFile() && (isWindowsOs(platform) || (st.mode & 0o111) !== 0)) return file
     } catch {
       // not in this folder: look in the next
     }
