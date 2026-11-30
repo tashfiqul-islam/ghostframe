@@ -85,7 +85,8 @@ export function checkFacts(html: string, facts: Facts, releaseVersions: string[]
   for (const said of pageMarked(html, MARKED)) {
     if (said !== facts.statusLineNeeds) findings.push(`${MARKED} says "${said}", the README says "${facts.statusLineNeeds}"`)
   }
-  for (const [name] of pageText(html, { demo: 'skip', marked: 'skip' }).matchAll(runtime))
+  // Quoted history (the release notes) may name the runtimes a change was about; the marked element stays held above.
+  for (const [name] of pageText(html, { demo: 'skip', marked: 'skip', quoted: 'skip' }).matchAll(runtime))
     findings.push(`"${name}" names a runtime outside a data-fact="${MARKED}" element; the README says the status line needs "${facts.statusLineNeeds}"`)
   return findings
 }

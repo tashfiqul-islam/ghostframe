@@ -24,7 +24,7 @@ const { chips } = releaseNotesPage(releases)
       {r.groups.map(g => (
         <section>
           <h3>{g.name}</h3>
-          <ul>
+          <ul data-quoted>
             {g.changes.map(c => (
               <li>
                 <span>{c.scope}</span> {c.text}

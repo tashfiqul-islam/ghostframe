@@ -31,6 +31,14 @@ describe('pageText, marked elements', () => {
   })
 })
 
+describe('pageText, quoted history', () => {
+  const html = '<p>a</p><ul data-quoted><li>b <i>c</i></li></ul><p>d</p>'
+
+  test('keeps it by default and leaves it out on request', () => {
+    expect([pageText(html), pageText(html, { demo: 'skip', quoted: 'skip' })]).toEqual(['a b c d', 'a d'])
+  })
+})
+
 describe('pageMarked', () => {
   test('lists the text of each element marked data-fact="name", collapsed, outside the demo', () => {
     const html =
