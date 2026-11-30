@@ -91,6 +91,19 @@ test.describe('the page grid', () => {
     expect(await pastTheWindow(page)).toEqual([expect.stringMatching(/^p\.too-wide /)])
   })
 
+  test('below 1024 the check sees an element inside the hero stage past the window', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await page.locator('[data-stage-scaled]').evaluate(scaled => {
+      const wide = document.createElement('p')
+      wide.className = 'too-wide'
+      wide.textContent = 'wide'
+      wide.style.width = '4000px'
+      scaled.append(wide)
+    })
+    expect(await pastTheWindow(page)).toEqual([expect.stringMatching(/^p\.too-wide /)])
+  })
+
   for (const width of [1024, 1100, 1280]) {
     test(`every row numeral is whole and inside the page at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
