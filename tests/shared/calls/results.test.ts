@@ -19,6 +19,8 @@ test('change counts never show +0 or −0', async () => {
 
 test('error detail and shell output lose every escape and control', () => {
   expect(firstErrorLine('\x1b[31merror: boom\x1b[0m')).toBe('error: boom')
+  // A tag split by another tag (CodeQL js/incomplete-multi-character-sanitization) does not come back whole.
+  expect(firstErrorLine('<scr<tool_use_error>ipt>error: boom</scr</tool_use_error>ipt>')).toBe('error: boom')
   expect(stepOf('Bash', { command: 'x' }, '\x1b[31merror: boom\x1b[0m', ERR)?.detail).toBe('error: boom')
   expect(clean('\x1b]8;;https://x.dev\x07link\x1b]8;;\x1b\\ \x1b(Bok\x07\x00 \x9bdone\ta\r\nb')).toBe('link ok done\ta\nb')
 })
