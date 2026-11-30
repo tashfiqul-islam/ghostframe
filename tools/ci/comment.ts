@@ -177,7 +177,7 @@ function ciVerdict(ci: CiData | undefined): string {
   if (ci === undefined) return '⏳ Merge gate running'
   if (ci.passed) return '✅ Merge gate passed'
 
-  return `❌ Merge gate failed: ${ci.failed.map(f => (f.local === undefined ? cell(f.name) : `${cell(f.name)} (\`${f.local.replace(/`/g, "'")}\`)`)).join(', ')}`
+  return `❌ Merge gate failed: ${ci.failed.map(f => (f.local === undefined ? cell(f.name) : `${cell(f.name)} (\`${f.local.replace(/`/g, "'").replace(/[\r\n]+/g, ' ')}\`)`)).join(', ')}`
 }
 
 /** The heading's verdict on the budgets: the worst rating's mark, then each rating's count. */
@@ -320,6 +320,13 @@ export function selfTest(eq: (a: unknown, b: unknown, what: string) => void): vo
     'perf: an unknown unit is refused'
   )
   eq(ciDataOf({ passed: 'yes', failed: [], areas: [], ran: [], skipped: [] }), undefined, 'ci: a wrong shape is refused')
+  // A failed job's command is the upload's: a line break in it would end the heading and post the rest as Markdown.
+  const broken = render({ ci: { ...ci, passed: false, failed: [{ name: 'x', local: 'a\n\n@someone [l](https://example.invalid)\r# fake' }] } }, repo)
+  eq(
+    broken.split('\n')[1],
+    '### ❌ Merge gate failed: x (`a @someone [l](https://example.invalid) # fake`) · ⏳ Benchmark budgets running',
+    'comment: a failed job`s command stays on the heading'
+  )
   eq(ciDataOf({ ...ci, shared: ['a`b](https://evil)'] })?.shared, ['a`b](https://evil)'], 'ci: a shared path is read as text')
   eq(
     render({ ci: { ...ci, skipped: [], shared: ['a`b](https://evil)'] } }, repo).includes("`a'b](https://evil)`"),
