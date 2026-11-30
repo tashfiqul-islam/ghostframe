@@ -64,6 +64,9 @@ describe('readBunPin', () => {
 })
 
 describe('lastChanged', () => {
+  // A git hook (pre-push) exports GIT_DIR, GIT_INDEX_FILE and the like; left set, they turn these throwaway
+  // repositories' git calls, and lastChanged's own, onto the repository the hook runs in.
+  for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name]
   const identity = ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com']
   const git = (cwd: string, ...args: string[]) => execFileSync('git', [...identity, ...args], { cwd, encoding: 'utf8' })
   const commit = (repo: string, file: string, date: string) => {
