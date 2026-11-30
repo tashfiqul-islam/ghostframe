@@ -4,11 +4,26 @@
 // The caches and the log live in a per-user cache folder, never the shared temp folder (SECURITY.md, T7): another
 // user on the machine can neither plant a file there nor read one, and a file the current user does not own is
 // ignored all the same.
-import { appendFileSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, posix, win32 } from 'node:path'
 
 import { isRecord } from '../hooks/shared/calls/fields.ts'
+import { isWindowsOs, programPlaces } from '../hooks/shared/program.ts'
 import type { Git, Limits } from './facts.ts'
 
 /** The widest W draws at, unless GF_MAXW says otherwise: very wide terminals keep the compact layout. */
@@ -179,9 +194,46 @@ export function writeAtomic(path: string, text: string, tries = 1): void {
   }
 }
 
+/** git's own `.git` file and `HEAD` are a few dozen bytes: a bigger one is no git file of a status line's concern. */
+const GIT_FILE_MAX = 4096
+
+/**
+ * A small regular file's text, read on every render, so nothing in it can stall one: opened without blocking (a pipe
+ * with no writer would never open otherwise), then checked on the open descriptor to be a regular file of at most
+ * 4 KiB before a byte is read.
+ * @param file the file
+ * @returns its text, or undefined when it is not a small regular file
+ */
+function readSmall(file: string): string | undefined {
+  const fd = openSync(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0))
+
+  try {
+    const st = fstatSync(fd)
+
+    if (!st.isFile() || st.size > GIT_FILE_MAX) return undefined
+    const bytes = Buffer.alloc(st.size)
+
+    return bytes.toString('utf8', 0, readSync(fd, bytes, 0, st.size, 0))
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/**
+ * Whether a git folder named by a `.git` file is off this machine, or no folder at all: on Windows, a path that starts
+ * with two slashes (`\\host\share`, `//host/share`, `\\?\UNC\`, `\\.\pipe\`) would have every render open a network
+ * share (an SMB session, which may send the user's NTLM response) or a device.
+ * @param gitDir the git folder as the `.git` file names it
+ * @param platform the system, as `process.platform` names it
+ * @returns true to refuse it
+ */
+export const isRemoteGitDir = (gitDir: string, platform: string = process.platform): boolean => platform === 'win32' && /^[\\/]{2}/.test(gitDir)
+
 /**
  * The branch a folder's repository is on, read from its `HEAD` file with no git run: the `.git` folder above the
- * folder, or the `.git` file a linked worktree or submodule has, which names its git folder.
+ * folder, or the `.git` file a linked worktree or submodule has, which names its git folder. The `.git` file and
+ * `HEAD` are read only when each is a small regular file (`readSmall`), and a git folder off this machine is refused
+ * (`isRemoteGitDir`): the folder is the opened repository's, and a render must neither stall nor reach a network.
  * shortcut: GIT_DIR and bare repositories are not looked for; the status line runs in a work tree. Upgrade if one shows.
  * @param dir the folder
  * @returns the branch, `detached` when HEAD names a commit, or null outside a repository
@@ -201,10 +253,20 @@ export function headOf(dir: string): string | null {
       // The repository is this one: a .git that cannot be read, or names a git folder that is gone, is no branch,
       // never a parent repository's.
       try {
-        const gitDir = isDir ? dotGit : /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(dotGit, 'utf8'))?.[1]
+        // The `gitdir:` line, read as whole lines (a pattern with a lazy name and trailing blanks backtracked over a
+        // long run of them).
+        const named = isDir
+          ? dotGit
+          : readSmall(dotGit)
+              ?.split('\n')
+              .find(l => l.startsWith('gitdir:'))
+              ?.slice('gitdir:'.length)
+              .trim()
 
-        if (gitDir === undefined) return null
-        const head = readFileSync(join(isAbsolute(gitDir) ? '' : at, gitDir, 'HEAD'), 'utf8').trim()
+        if (named === undefined || named.length === 0 || isRemoteGitDir(named)) return null
+        const head = readSmall(join(isAbsolute(named) ? '' : at, named, 'HEAD'))?.trim()
+
+        if (head === undefined) return null
 
         return /^ref:\s*refs\/heads\/(.+)$/.exec(head)?.[1] ?? 'detached'
       } catch {
@@ -219,20 +281,53 @@ export function headOf(dir: string): string | null {
 }
 
 /**
+ * git's absolute path, from PATH's absolute folders only (hooks/shared/program.ts): the status line runs in the opened
+ * repository, whose `git.exe` would run as the user if a bare `git` were looked for there.
+ * @param env the environment (PATH)
+ * @param platform the system, as `process.platform` names it
+ * @returns the path, or null when no absolute folder on PATH holds git
+ */
+export function gitIn(env: Record<string, string | undefined>, platform: string = process.platform): string | null {
+  for (const file of programPlaces('git', env['PATH'] ?? env['Path'], platform)) {
+    try {
+      const st = statSync(file)
+
+      if (st.isFile() && (isWindowsOs(platform) || (st.mode & 0o111) !== 0)) return file
+    } catch {
+      // not in this folder: look in the next
+    }
+  }
+
+  return null
+}
+
+/** git's path, looked up once per process (`gitIn`). */
+let gitFound: string | null | undefined
+const gitPath = (): string | null => (gitFound === undefined ? (gitFound = gitIn(process.env)) : gitFound)
+
+/**
  * Whether anything in a folder's repository is uncommitted, from at most two git runs, neither of which reads a
  * file's contents: tracked changes, staged or not, by `diff-index` against HEAD (by each file's size and time, so a
  * file written again with the same bytes counts as changed until git next refreshes its index), and only when there
  * are none, any file not ignored and not yet added. A repository with no commits yet has no HEAD to compare: there,
  * anything in its index or folder counts. `git status` read every changed file to compare it, which in a repository
  * with large changed files took half a second and more.
+ * git is run by its absolute path (`gitIn`), never a bare `git`, and with the repository's fsmonitor hook off: the
+ * folder is the opened repository's, and neither a `git.exe` in it nor its config may choose a program to run.
  * @param dir the folder
- * @returns true when something is uncommitted, false when nothing is, null when git failed
+ * @returns true when something is uncommitted, false when nothing is, null when git failed or is not on PATH
  */
 export function dirtyOf(dir: string): boolean | null {
+  const bin = gitPath()
+
+  if (bin === null) {
+    debug('git is not in any absolute folder on PATH')
+    return null
+  }
   // Loaded here, not at the top: node:child_process costs a render 1.5 ms to load, and only a refresh runs git.
   const { spawnSync } = process.getBuiltinModule('node:child_process')
   const git = (...args: string[]): { code: number | null; out: string } => {
-    const r = spawnSync('git', ['-C', dir, '--no-optional-locks', ...args], {
+    const r = spawnSync(bin, ['-c', 'core.fsmonitor=false', '-C', dir, '--no-optional-locks', ...args], {
       stdio: ['ignore', 'pipe', 'ignore'],
       encoding: 'utf8',
       timeout: GIT_TIMEOUT_MS,
