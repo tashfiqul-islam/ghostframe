@@ -167,6 +167,21 @@ test.describe('the glyph field waits only for its own font', () => {
   })
 })
 
+/**
+ * Leaves the footer field the one thing the page draws, under its own filter and its hero copy's mask: everything else
+ * in the body is made invisible. The canvas's box reaches past its hero copy's clip and under the page overlay's
+ * scanlines, the footer lights, lattice and vignette, the frame's mascot and the wordmark, and Chrome's GPU raster of
+ * those gradients and masks is not byte-stable between two captures: about 1 crop in 20 came back with nearly every
+ * pixel 1 or 2 steps off (17 at most, at dpr 2), the field's glyphs unchanged. With the field alone, 160 runs of 160
+ * matched. The style goes on through the CSSOM, which the page's CSP allows.
+ */
+async function fieldAlone(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const el of document.body.querySelectorAll<HTMLElement | SVGElement>('*'))
+      el.style.setProperty('visibility', el.matches('footer canvas[data-field]') ? 'visible' : 'hidden', 'important')
+  })
+}
+
 /** Paints the footer field, then the handoff renderer's field in its place, and compares the two crops' bytes. */
 async function sameAsHandoff(page: Page): Promise<void> {
   await paintFooterField(page)
@@ -187,7 +202,9 @@ async function sameAsHandoff(page: Page): Promise<void> {
     )
     .toEqual([])
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a instanceof CSSTransition && a.playState === 'running').length)).toBe(0)
-  const canvas = page.getByRole('contentinfo').locator('canvas[data-field]')
+  // A hidden footer has no role, so the canvas is found by its selector from here on.
+  const canvas = page.locator('footer canvas[data-field]')
+  await fieldAlone(page)
   const painted = await canvas.screenshot()
   // The reference: docs/design/website/handoff/build/field-render.ts, run on the main thread into a fresh canvas in
   // the same place, with the handoff's own cell, face and colour maths.
@@ -228,6 +245,7 @@ async function sameAsHandoff(page: Page): Promise<void> {
     fresh.getContext('2d')!.drawImage(off, 0, 0)
     el.replaceWith(fresh)
   }, field)
+  await fieldAlone(page)
   const reference = await canvas.screenshot()
   expect(Buffer.compare(painted, reference), 'the footer field crop differs from the handoff renderer').toBe(0)
 }
