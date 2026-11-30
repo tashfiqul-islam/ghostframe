@@ -24,9 +24,7 @@ const DECISIVE = /error|fail|expect|received|assert|exception|panic|not found|no
  */
 export function decisive(excerpt: readonly string[], said: readonly string[]): string[] {
   // The tool's own wrapper tags (`<tool_use_error>`) are not part of the error.
-  const lines = excerpt
-    .map(l => stripTags(l).trim())
-    .filter(l => /[\p{L}\p{N}]/u.test(l) && !/^(error:\s*)?exit code\b/i.test(l) && !said.includes(l))
+  const lines = excerpt.map(l => stripTags(l).trim()).filter(l => /[\p{L}\p{N}]/u.test(l) && !/^(error:\s*)?exit code\b/i.test(l) && !said.includes(l))
   const named = lines.filter(l => DECISIVE.test(l))
 
   return (named.length > 0 ? named : lines.slice(-1)).slice(0, DETAIL_MAX)
