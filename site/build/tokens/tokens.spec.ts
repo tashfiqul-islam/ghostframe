@@ -44,6 +44,9 @@ const citedColours = {
   '--ghost-hem': '#35323d',
   '--rail-text': '#ececf1',
   '--tile-edge': '#2e5a55',
+  // Page-1440-a, the hero's status rail: an unlit effort pip #2C2C37 and the lines added #96D292.
+  '--pip-off': '#2c2c37',
+  '--added': '#96d292',
   // Page-1440-a and D-eyes: the hero mascot's pupils, background:#08080A.
   '--pupil-fill': '#08080a'
 }

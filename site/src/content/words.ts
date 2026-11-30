@@ -326,6 +326,12 @@ export const words = {
     fiveHour: '5-hour',
     week: 'week',
     none: '—',
-    unknown: '{tile}: unknown'
+    unknown: '{tile}: unknown',
+    // A reading (Page-1440-a, Components "status tile"): a meter's text value, the tone under the busy threshold, and a
+    // tile's reset; at 390, the one plain line's short names (Page-390-a; HANDOFF section 9).
+    reading: '{value}%, {tone}',
+    calm: 'calm',
+    reset: '↻ {when}',
+    line: { context: 'ctx', fiveHour: '5h', week: 'wk' }
   }
 } satisfies Record<string, Record<string, Entry | readonly NavLink[]>>

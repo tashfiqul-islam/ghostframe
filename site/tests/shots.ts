@@ -229,6 +229,20 @@ function pairs(origin: string): Pair[] {
       site: { url: at('/does-not-exist/'), width: 1440, act: band(0, 900) },
       ref: { url: ref('NotFound.html'), width: 1440, act: band(0, 900) }
     },
+    // The hero's status rail with the sample session: at the stage's foot at 1440 (800 px down), the one plain line at
+    // 390 (728 px down Page-390-a).
+    {
+      state: 'status-rail',
+      width: 1440,
+      site: { url: at('/'), width: 1440, act: whole('#top [data-status-rail]') },
+      ref: { url: landing1440, width: 1440, act: band(800, 100) }
+    },
+    {
+      state: 'status-rail',
+      width: 390,
+      site: { url: at('/'), width: 390, act: whole('#top [data-status-rail]') },
+      ref: { url: landing390, width: 390, act: band(728, 64) }
+    },
     // A paragraph with its text selected (owner, 2026-11-30: a neutral selection), against the 404 board's own words.
     {
       state: 'selection',

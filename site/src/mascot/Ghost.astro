@@ -1,6 +1,11 @@
 ---
-// The ghost, as the NotFound artboard draws it: six cells of 8 x 11 px across, four rows down, crown to hem, the eyes
-// calm. Decoration wherever it appears here, so it carries no name.
+// The ghost, as the NotFound artboard draws it: six cells of 8 x 11 px across, four rows down, crown to hem, its eyes in
+// the state's colour (green calm, amber busy, red hot). Decoration wherever it appears here, so it carries no name. A
+// box may set --ghost-cell-w and --ghost-cell-h to draw it smaller.
+interface Props {
+  state: 'calm' | 'busy' | 'hot'
+}
+const { state } = Astro.props
 const _ = ''
 const C = 'crown'
 const F = 'face'
@@ -10,13 +15,13 @@ const H = 'hem'
 const cells = [_, C, C, C, C, _, F, E, F, F, E, F, B, B, B, B, B, B, H, _, H, H, _, H]
 ---
 
-<span class="ghost" aria-hidden="true">{cells.map(cell => <i class={cell || undefined} />)}</span>
+<span class="ghost" data-ghost data-state={state} aria-hidden="true">{cells.map(cell => <i class={cell || undefined} />)}</span>
 
 <style>
   .ghost {
     display: grid;
-    grid-template-columns: repeat(6, var(--cell-w));
-    grid-auto-rows: 11px;
+    grid-template-columns: repeat(6, var(--ghost-cell-w));
+    grid-auto-rows: var(--ghost-cell-h);
   }
   .crown {
     background: var(--ghost-crown);
@@ -26,6 +31,12 @@ const cells = [_, C, C, C, C, _, F, E, F, F, E, F, B, B, B, B, B, B, H, _, H, H,
   }
   .eye {
     background: var(--calm-eye);
+  }
+  [data-state='busy'] .eye {
+    background: var(--busy-eye);
+  }
+  [data-state='hot'] .eye {
+    background: var(--hot-eye);
   }
   .body {
     background: var(--ghost-body);

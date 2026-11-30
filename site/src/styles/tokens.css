@@ -58,6 +58,9 @@
   --ghost-hem: #35323d;
   --rail-text: #ececf1;
   --tile-edge: #2e5a55;
+  /* the hero's status rail (Page-1440-a, cited in tokens.spec.ts): an unlit effort pip and the lines added */
+  --pip-off: #2c2c37;
+  --added: #96d292;
   /* the hero mascot's pupils (Page-1440-a, D-eyes; HANDOFF 6.1, a colour outside the Components palette, cited in
      tokens.spec.ts): the slit #08080A and its 1 px rim and glow of Gold hi at 70% and 55% */
   --pupil-fill: #08080a;
@@ -194,6 +197,17 @@
   --pad-tile: 6px 14px;
   --gap-tile-name: 12px;
   --touch-target: 44px;
+  /* The status rail with a reading (Page-1440-a, Page-390-a): 22 px either side of the rule between its readings, 6 px
+     before the effort's word; at 390 the one plain line at 11 px, 12 px after its ghost. The ghost's cells, 8 x 11 px
+     (NotFound, Page-1440-a), are 5 x 7 px in that line. */
+  --gap-rail-rule: 22px;
+  --gap-effort: 6px;
+  --type-rail-phone: 11px;
+  --gap-rail-phone: 12px;
+  --ghost-cell-w: var(--cell-w);
+  --ghost-cell-h: 11px;
+  --ghost-cell-w-phone: 5px;
+  --ghost-cell-h-phone: 7px;
   /* The 404 stage's off-grid points (NotFound artboard): the frame's label 102 px down, the row ticks at x 76, the
      first numeral 82 px down. */
   --not-found-label-y: 102px;
