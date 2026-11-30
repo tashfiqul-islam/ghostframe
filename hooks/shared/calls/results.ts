@@ -7,10 +7,27 @@ import { num, obj, s } from './fields'
 
 export type Tone = { text: string; color: string }
 
+/**
+ * Text without its wrapper tags (`<tool_use_error>`). Removes until nothing changes, so a tag split by another
+ * (`<scr<x>ipt>`) cannot come back whole after one pass.
+ * @param text the text
+ * @returns the text without tags
+ */
+export function stripTags(text: string): string {
+  let prev: string
+  let out = text
+
+  do {
+    prev = out
+    out = out.replace(/<\/?[a-z_-]+>/gi, '')
+  } while (out !== prev)
+
+  return out
+}
+
 /** First meaningful line of an error text, without the "Exit code N" restatement or wrapper tags. */
 export function firstErrorLine(text: string): string {
-  const line = clean(text)
-    .replace(/<\/?[a-z_-]+>/gi, '')
+  const line = stripTags(clean(text))
     .split('\n')
     .map(l => l.trim())
     .find(l => l.length > 0 && !/^(error:\s*)?exit code\b/i.test(l))

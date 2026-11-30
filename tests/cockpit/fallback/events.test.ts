@@ -117,4 +117,6 @@ test('the tool`s wrapper tags are not part of the error; a line that only repeat
   const said = 'No changes to make: old_string and new_string are exactly the same.'
   expect(decisive([`<tool_use_error>${said}</tool_use_error>`], ['notes.txt', said])).toEqual([])
   expect(decisive(['<tool_use_error>Error: File has not been read yet.</tool_use_error>'], [])).toEqual(['Error: File has not been read yet.'])
+  // A tag split by another tag (CodeQL js/incomplete-multi-character-sanitization) does not come back whole.
+  expect(decisive(['<scr<tool_use_error>ipt>Error: boom</scr</tool_use_error>ipt>'], [])).toEqual(['Error: boom'])
 })
