@@ -12,8 +12,12 @@ The one long page at `/`, a run of sections from the hero to the footer.
 _Avoid_: home, index, marketing page
 
 **Section**:
-One numbered part of the landing page, opened by a title block: the hero, the demo, Cockpit features, the status
-line, install, compatibility, how it works, privacy and the FAQ.
+One numbered part of the landing page, opened by a title block: the hero, the anatomy, the demo, Cockpit features, the
+status line, install, compatibility, how it works, privacy and the FAQ.
+
+**Anatomy**:
+The section that names ghostframe's parts beside a schematic of the terminal drawn to scale, its regions keyed A to E.
+_Avoid_: overview, diagram
 
 **Cockpit features**:
 The section that shows each part of Cockpit with a cropped piece of its real output.

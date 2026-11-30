@@ -138,7 +138,8 @@ export const words = {
   features: {
     name: 'cockpit',
     count: '5 parts',
-    heading: ['Cockpit, piece by piece.'],
+    // One line at 1440, two at 390 (Page-1440-a, Page-390-a).
+    heading: ['Cockpit,', 'piece by piece.'],
     items: [
       { name: 'The turn timeline', keys: [{ text: 'turn header: clock time, number', short: 'turn header' }, 'thinking, collapsed', 'receipt'] },
       { name: 'The docked pane', keys: ['five tabs; this one is Files', 'totals for the turn', 'changed by an agent'] },

@@ -65,6 +65,16 @@
      tokens.spec.ts): the slit #08080A and its 1 px rim and glow of Gold hi at 70% and 55% */
   --pupil-fill: #08080a;
   --pupil-ring: 0 0 0 1px rgba(255, 243, 201, 0.7), 0 0 16px 2px rgba(255, 243, 201, 0.55);
+  /* Cockpit's terminal palette (Page-1440-a and Page-390-a, the feature crops; the handoff's --term-* tokens): its
+     plain text, the dimmed machine text, an agent's mark, the timeline's spine, the prompt's card and the failure
+     card. The anatomy schematic's cell dots (Page-1440-a). All cited in tokens.spec.ts. */
+  --term-text: #b2b2bc;
+  --term-machine-dim: #5e918b;
+  --term-agent: #b4a0de;
+  --term-spine: #34343f;
+  --term-card: #14141b;
+  --term-err-card: #1a1216;
+  --schematic-dot: #1b1b22;
   /* The hero (D-hero, Page-1440-a; broken-colours.md:46-48): the frame's tick marks, minor and major, of Bone at 30% and
      42%; Fog at 7% (the fog), 8.5% (the cold glow low left), 28% fading to 5% (the three traces), 5.5% to 12% (the scan
      band) and 40% (the crosshair); the dusk glow low right; Obsidian at 60% (the stage's vignette); the eyes' gold glow,
@@ -417,6 +427,67 @@
   --pad-caption-phone: 12px;
   --gap-footer-phone: 20px;
   --gap-heading-phone: 6px;
+  /* A section's heading and lede at 390 (Page-390-a): the heading's leading, the lede's 1.5; a feature's title, 22 px. */
+  --leading-display-phone: 1;
+  --leading-lead-phone: 1.5;
+  --type-title-phone: 22px;
+  /* A section's padding above its content, 56 px under the title block (40 at 390), and the cockpit's 36 px below at 390
+     (Page-1440-a, Page-390-a). */
+  --section-top: 56px;
+  --section-top-phone: 40px;
+  --section-bottom-cockpit-phone: 36px;
+  /* The anatomy (Page-1440-a, Page-390-a): 28 px above the lede (above the drawing at 390), 36 px above the legend; a
+     legend row's 12 px gap and padding (10 and 11 at 390), its name in 13 px mono (12) and its text in 15 px (14). */
+  --gap-anatomy: 28px;
+  --gap-legend: 36px;
+  --gap-legend-row: 12px;
+  --gap-legend-row-phone: 10px;
+  --pad-legend: 12px;
+  --pad-legend-phone: 11px;
+  --type-key: 13px;
+  --type-key-phone: 12px;
+  --type-legend: 15px;
+  --type-legend-phone: 14px;
+  /* The anatomy schematic, drawn to scale (Page-1440-a: 1 col = 5 px, 1 row = 9 px; at 390 it fills the column): 12 px
+     between its dimension lines (10 at 390), the A to C callouts 150 px down (60), D 180 px in (150), the status line's
+     ticks 4 px apart at 390. */
+  --schematic-col: 5px;
+  --schematic-row: 9px;
+  --gap-schematic: 12px;
+  --gap-schematic-phone: 10px;
+  --schematic-key-y: 150px;
+  --schematic-key-y-phone: 60px;
+  --schematic-d-x: 180px;
+  --schematic-d-x-phone: 150px;
+  --schematic-tick-phone: 4px;
+  --schematic-tick: var(--schematic-col);
+  --schematic-corner: 10px;
+  --schematic-corner-phone: 8px;
+  /* Its fills (broken-colours.md:41-42: ticks and hatch in --line-2): the timeline's hatch, 6 px apart, the pane's the
+     other way, 8 px apart, and the status line's ticks; the cell dots at 1440. */
+  --schematic-hatch-timeline: repeating-linear-gradient(45deg, var(--line-2) 0 1px, transparent 1px 6px);
+  --schematic-hatch-pane: repeating-linear-gradient(-45deg, var(--line-2) 0 1px, transparent 1px 8px);
+  --schematic-dots: radial-gradient(circle, var(--schematic-dot) 0.8px, transparent 1.2px);
+  /* The Cockpit features (Page-1440-a, Page-390-a): 56 px above the rows; a row's 28 px padding at 390; 20 px between
+     the diagram and the title (16 at 390), the diagram 3 px down; 18 px above the keys (14), a key's 7 px padding. A
+     crop: 12.5 px mono (11), padded 20 x 24 (14 x 12, none on the right), 6 px corners; at 390 shifted 54 px left and
+     clipped 62 px in, past the time gutter. */
+  --gap-features: 56px;
+  --pad-feature-phone: 28px;
+  --gap-feature-head: 20px;
+  --feature-icon-drop: 3px;
+  --gap-keys: 18px;
+  --gap-keys-phone: 14px;
+  --pad-key: 7px;
+  --type-crop: 12.5px;
+  --type-crop-phone: 11px;
+  --pad-crop-y: 20px;
+  --pad-crop-x: 24px;
+  --pad-crop-y-phone: 14px;
+  --pad-crop-x-phone: 12px;
+  --radius-crop: 6px;
+  --crop-shift-phone: 54px;
+  --crop-clip-phone: 62px;
   /* The wordmark light's 720 px at 1440 and its six stops, and the footer's glow, 820 x 520 and blurred 30 px (Footer
      artboard). The warm-up (src/page/warm-up.ts) draws these same values, so they live here once. */
   --footer-light-size: 720px;
@@ -473,5 +544,6 @@
   :root {
     --column: min(var(--content-w-narrow), 100% - 2 * var(--margin-phone));
     --outset: var(--space-2);
+    --schematic-tick: var(--schematic-tick-phone);
   }
 }

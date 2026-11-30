@@ -133,7 +133,9 @@ test.describe('on a window 2000 px tall', () => {
       await route.continue()
     })
     await page.goto('/')
-    await expect(page.locator('section#faq')).toHaveAttribute('data-entered', 'view')
+    // The sections in the 2000 px window have entered: the anatomy and the demo under the hero.
+    await expect(page.locator('section#anatomy')).toHaveAttribute('data-entered', 'view')
+    await expect(page.locator('section#demo')).toHaveAttribute('data-entered', 'view')
     await page.waitForTimeout(500)
     expect(await page.locator('html').getAttribute('data-hid')).toBe('')
   })

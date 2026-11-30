@@ -48,7 +48,16 @@ const citedColours = {
   '--pip-off': '#2c2c37',
   '--added': '#96d292',
   // Page-1440-a and D-eyes: the hero mascot's pupils, background:#08080A.
-  '--pupil-fill': '#08080a'
+  '--pupil-fill': '#08080a',
+  // Page-1440-a and Page-390-a, the Cockpit feature crops: color:#B2B2BC (the pre), #5E918B, #B4A0DE, #34343F, and
+  // background:#14141B and #1A1216; the anatomy schematic's radial-gradient(circle,#1B1B22 .8px, ...).
+  '--term-text': '#b2b2bc',
+  '--term-machine-dim': '#5e918b',
+  '--term-agent': '#b4a0de',
+  '--term-spine': '#34343f',
+  '--term-card': '#14141b',
+  '--term-err-card': '#1a1216',
+  '--schematic-dot': '#1b1b22'
 }
 
 describe('tokens.css', () => {

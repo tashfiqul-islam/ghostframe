@@ -273,6 +273,22 @@ function pairs(origin: string): Pair[] {
       ref: { url: ref(`Releases-${String(width)}.html`), width, act: around('button[aria-pressed]', 96) }
     })
   }
+  // The anatomy and the Cockpit features at 1440, 1024 and 390, each whole, beside its board section (data-sec 1 and 3,
+  // 101 and 103 at 390). No board is 1024 wide: its reference is the 1440 board's section, its left 1024 px.
+  for (const width of [1440, 1024, 390]) {
+    const phone = width === 390
+    for (const [state, id, sec] of [
+      ['anatomy', 'anatomy', 1],
+      ['cockpit', 'cockpit', 3]
+    ] as const) {
+      list.push({
+        state,
+        width,
+        site: { url: at('/'), width, act: whole(`#${id}`) },
+        ref: { url: phone ? landing390 : landing1440, width: phone ? 390 : 1440, act: whole(`section[data-sec="${String(phone ? sec + 100 : sec)}"]`) }
+      })
+    }
+  }
   // The grid and the footer at 1440, 1024 and 390. No board is 1024 wide: its reference is the 1440 board's left 1024 px.
   for (const width of [1440, 1024, 390]) {
     const phone = width === 390

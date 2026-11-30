@@ -1,0 +1,339 @@
+---
+// The Cockpit features (GLOSSARY: Cockpit features; Page-1440-a, Page-390-a; HANDOFF section 6, row 3): five rows,
+// each a small diagram and its name over the lettered keys, and a crop of the session's real Cockpit output with the
+// same letters on leader lines. A crop is the story (src/content/features.ts) inside [data-demo], one <pre> of styled
+// runs, never an element per cell. At 390 the keys read their short words and a crop starts after the time gutter.
+import Words from '../content/Words.astro'
+import TitleBlock from '../page/TitleBlock.astro'
+import { crops, type Crop } from '../content/features'
+import { words } from '../content/words'
+import '../page/callout.css'
+
+const { features } = words
+// Each row's diagram, in words.features.items' order: the part of the terminal it is about.
+const diagrams = ['timeline', 'pane', 'receipts', 'rewind', 'fallback'] as const
+const rows = features.items.map((item, i) => {
+  const crop = crops[i]
+  const diagram = diagrams[i]
+  if (!crop || !diagram) throw new Error(`feature ${item.name}: no crop or diagram in src/content/features.ts`)
+  // A callout's line is a class (.line-0 to .line-8 below): the CSP allows no style attribute.
+  if (crop.callouts.some(line => line > 8)) throw new Error(`feature ${item.name}: a callout below line 8 needs a .line-N rule`)
+  if (crop.callouts.length !== item.keys.length) throw new Error(`feature ${item.name}: ${String(item.keys.length)} keys but ${String(crop.callouts.length)} callouts`)
+  return { item, crop, diagram }
+})
+const [first, ...rest] = features.heading
+const letter = (k: number) => String.fromCharCode(65 + k)
+// A crop's text, built here rather than in the template, where a formatter's line breaks would land inside the <pre>.
+// Its runs carry no scope, so the styles reach them through pre :global().
+const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const html = (crop: Crop) =>
+  crop.lines.map(line => line.map(run => (typeof run === 'string' ? escape(run) : `<span class="${run[0]}">${escape(run[1])}</span>`)).join('')).join('\n')
+---
+
+<TitleBlock file="03" name={features.name} count={features.count} />
+<div class="cockpit">
+  <h2>{first}{rest.map(line => <><br class="phone" /> {line}</>)}</h2>
+  <ol class="rows">
+    {
+      rows.map(({ item, crop, diagram }) => (
+        <li class="row" data-feature>
+          <div class="about">
+            <div class="head">
+              <i class:list={['diagram', diagram]} aria-hidden="true" />
+              <h3>{item.name}</h3>
+            </div>
+            <ol class="keys" data-keys>
+              {item.keys.map((key, k) => (
+                <li>
+                  <span class="callout">{letter(k)}</span> <span class="key"><Words of={key} /></span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div class:list={['crop', { gutter: crop.gutter }]} data-demo>
+            <pre translate="no" set:html={html(crop)} />
+            {crop.callouts.map((line, k) => (
+              <span class={`callout line-${String(line)}`} data-callout aria-hidden="true">
+                {letter(k)}
+              </span>
+            ))}
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+</div>
+
+<style>
+  .cockpit {
+    padding-block: var(--section-top) var(--space-8);
+  }
+  h2 {
+    max-width: 900px;
+  }
+  /* The heading breaks only at 390. */
+  .phone {
+    display: none;
+  }
+  .rows,
+  .keys {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rows {
+    margin-top: var(--gap-features);
+  }
+  /* Page-1440-a: a row of twelve columns, the name and keys over four, the crop over eight. */
+  .row {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    align-items: start;
+    padding-block: var(--space-5);
+    border-top: 1px solid var(--line-1);
+  }
+  .about {
+    grid-column: span 4;
+  }
+  .crop {
+    grid-column: span 8;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-feature-head);
+  }
+  h3 {
+    margin: 0;
+    font: var(--weight-title) var(--type-title) / var(--leading-title) var(--sans);
+    letter-spacing: var(--track-title);
+  }
+  /* The diagram: the terminal in small, its timeline, conversation and pane over the status line, with the feature's
+     part drawn in. */
+  .diagram {
+    --lines:
+      linear-gradient(var(--line-3) 0 0) 10px 0 / 1px 40px no-repeat, linear-gradient(var(--line-3) 0 0) 50px 0 / 1px 40px no-repeat,
+      linear-gradient(var(--line-3) 0 0) 0 40px / 72px 1px no-repeat;
+    position: relative;
+    flex: none;
+    width: 72px;
+    height: 46px;
+    margin-top: var(--feature-icon-drop);
+    border: 1px solid var(--line-3);
+    background: var(--lines);
+  }
+  .timeline {
+    background:
+      linear-gradient(var(--text) 0 0) 0 0 / 10px 40px no-repeat,
+      var(--lines);
+  }
+  .pane {
+    background:
+      linear-gradient(var(--text) 0 0) 50px 0 / 22px 40px no-repeat,
+      var(--lines);
+  }
+  .receipts {
+    background:
+      linear-gradient(var(--text) 0 0) 14px 30px / 32px 3px no-repeat,
+      linear-gradient(var(--hot) 0 0) 14px 22px / 32px 3px no-repeat,
+      var(--lines);
+  }
+  .rewind {
+    background:
+      linear-gradient(var(--text) 0 0) 14px 8px / 32px 3px no-repeat,
+      linear-gradient(var(--line-3) 0 0) 14px 16px / 20px 1px no-repeat,
+      linear-gradient(var(--line-3) 0 0) 14px 22px / 26px 1px no-repeat,
+      var(--lines);
+  }
+  /* The fallback: no pane, the timeline one hatched node, the frame broken where the pane would start. */
+  .fallback {
+    background:
+      repeating-linear-gradient(45deg, var(--text-2) 0 1px, transparent 1px 4px) 0 0 / 10px 40px no-repeat,
+      linear-gradient(var(--line-3) 0 0) 10px 0 / 1px 40px no-repeat,
+      linear-gradient(var(--line-3) 0 0) 0 40px / 72px 1px no-repeat;
+  }
+  .fallback::after {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 0;
+    width: 49px;
+    height: 48px;
+    background:
+      linear-gradient(var(--bg) 0 0) 48px 0 / 1px 100% no-repeat,
+      linear-gradient(var(--line-3) 0 0) 47px 0 / 1px 100% no-repeat;
+  }
+  .keys {
+    max-width: 340px;
+    margin-top: var(--gap-keys);
+    border-bottom: 1px solid var(--line-1);
+  }
+  .keys li {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-icon);
+    padding-block: var(--pad-key);
+    border-top: 1px solid var(--line-1);
+  }
+  .key {
+    font: var(--weight-mono) var(--type-key) var(--mono);
+    color: var(--text-2);
+  }
+  /* A crop: the terminal's own palette on Abyss, cut off at its box. */
+  .crop {
+    --pad-y: var(--pad-crop-y);
+    --size: var(--type-crop);
+    position: relative;
+    overflow: hidden;
+    padding: var(--pad-crop-y) var(--pad-crop-x);
+    background: var(--bg-deep);
+    border: 1px solid var(--line-1);
+    border-radius: var(--radius-crop);
+  }
+  pre {
+    margin: 0;
+    font: var(--weight-mono) var(--size) / var(--leading-mono) var(--mono);
+    color: var(--term-text);
+    white-space: pre;
+  }
+  pre :global(.machine) {
+    color: var(--calm);
+  }
+  pre :global(.machine-dim) {
+    color: var(--term-machine-dim);
+  }
+  pre :global(.accent) {
+    color: var(--busy-eye);
+  }
+  pre :global(.bright) {
+    color: var(--text);
+  }
+  pre :global(.rule) {
+    color: var(--line-2);
+  }
+  pre :global(.spine) {
+    color: var(--term-spine);
+  }
+  pre :global(.dim) {
+    color: var(--text-2);
+  }
+  pre :global(.ok) {
+    color: var(--added);
+  }
+  pre :global(.err) {
+    color: var(--hot);
+  }
+  pre :global(.agent) {
+    color: var(--term-agent);
+  }
+  pre :global(.bold) {
+    font-weight: var(--weight-title);
+  }
+  pre :global(.card) {
+    background: var(--term-card);
+  }
+  pre :global(.failure) {
+    background: var(--term-err-card);
+  }
+  /* A crop's callout stands at the right of the line it points at, on a 40 px leader. */
+  .crop .callout {
+    --line: 0;
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--pad-y) + var(--line) * var(--size) * var(--leading-mono) + 1px);
+    right: var(--space-3);
+  }
+  .crop .line-1 {
+    --line: 1;
+  }
+  .crop .line-2 {
+    --line: 2;
+  }
+  .crop .line-3 {
+    --line: 3;
+  }
+  .crop .line-4 {
+    --line: 4;
+  }
+  .crop .line-5 {
+    --line: 5;
+  }
+  .crop .line-6 {
+    --line: 6;
+  }
+  .crop .line-7 {
+    --line: 7;
+  }
+  .crop .line-8 {
+    --line: 8;
+  }
+  .crop .callout::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: 40px;
+    height: 1px;
+    background: var(--line-3);
+  }
+  /* --bp-narrow: the 390 layout (Page-390-a): each row stacked, its crop under the keys and faded at the right. */
+  /* The crop fades out under its callouts (Page-390-a). At 1440 no line reaches it; from 1024 to 1439 a long line
+     would run under the letters. */
+  .crop::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 72px;
+    background: linear-gradient(90deg, transparent, var(--bg-deep) 60%);
+  }
+  @media (max-width: 1023px) {
+    .cockpit {
+      padding-block: var(--section-top-phone) var(--section-bottom-cockpit-phone);
+    }
+    .phone {
+      display: inline;
+    }
+    .rows {
+      margin-top: var(--space-5);
+    }
+    .row {
+      display: block;
+      padding-block: var(--pad-feature-phone);
+    }
+    .head {
+      gap: var(--space-3);
+    }
+    h3 {
+      font-size: var(--type-title-phone);
+    }
+    .keys {
+      max-width: none;
+      margin-top: var(--gap-keys-phone);
+      border-bottom: 0;
+    }
+    .key {
+      font-size: var(--type-key-phone);
+    }
+    .crop {
+      --pad-y: var(--pad-crop-y-phone);
+      --size: var(--type-crop-phone);
+      margin-top: var(--space-3);
+      padding: var(--pad-crop-y-phone) 0 var(--pad-crop-y-phone) var(--pad-crop-x-phone);
+    }
+    .gutter pre {
+      margin-left: calc(-1 * var(--crop-shift-phone));
+      clip-path: inset(0 0 0 var(--crop-clip-phone));
+    }
+    .crop .callout {
+      width: 16px;
+      height: 16px;
+      line-height: 16px;
+      font-size: var(--type-caption);
+      right: var(--space-2);
+    }
+    .crop .callout::before {
+      display: none;
+    }
+  }
+</style>

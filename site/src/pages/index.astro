@@ -1,12 +1,14 @@
 ---
 import Page from '../layouts/Page.astro'
 import Hero from '../frame/Hero.astro'
+import Anatomy from '../anatomy/Anatomy.astro'
+import Features from '../features/Features.astro'
 import Words from '../content/Words.astro'
 import TitleBlock from '../page/TitleBlock.astro'
 import { words } from '../content/words'
 
 // Each section's heading and lede, in HANDOFF section 6's order and ids, until its own piece replaces it.
-const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, privacy, faq } = words
+const { demo, statusLine, ghost, compatibility, howItWorks, privacy, faq } = words
 ---
 
 <Page title={words.landing.title} description={words.landing.description}>
@@ -14,8 +16,7 @@ const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, p
     <Hero />
   </section>
   <section id="anatomy">
-    <h2>{anatomy.heading.join(' ')}</h2>
-    <p data-lede>{anatomy.lede}</p>
+    <Anatomy />
   </section>
   <section id="demo" data-demo>
     <TitleBlock file="02" name={demo.name} count={demo.count} />
@@ -23,7 +24,7 @@ const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, p
     <p data-demo-lede><Words of={demo.lede} /></p>
   </section>
   <section id="cockpit">
-    <h2>{features.heading.join(' ')}</h2>
+    <Features />
   </section>
   <section id="status-line">
     <h2>{statusLine.heading.join(' ')}</h2>
@@ -60,6 +61,26 @@ const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, p
   @media (max-width: 1023px) {
     #top {
       margin-top: 0;
+    }
+  }
+  /* A section's heading and lede (Page-1440-a, Page-390-a): 64 px display (40 at 390), the lede 22 px (18). */
+  section :global(h2) {
+    margin: 0;
+    font: var(--weight-display) var(--type-display) / var(--leading-display) var(--sans);
+    letter-spacing: var(--track-display);
+  }
+  section :global([data-lede]) {
+    font: var(--weight-lead) var(--type-lead) / var(--leading-lead) var(--sans);
+    color: var(--text);
+  }
+  @media (max-width: 1023px) {
+    section :global(h2) {
+      font-size: var(--type-display-phone);
+      line-height: var(--leading-display-phone);
+    }
+    section :global([data-lede]) {
+      font-size: var(--type-body);
+      line-height: var(--leading-lead-phone);
     }
   }
   /* Section enters (Motion; design inventory, item 40): a section's content rises 8 px and fades in the first time it
