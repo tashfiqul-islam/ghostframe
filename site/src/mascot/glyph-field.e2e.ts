@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 import field from './field.json' with { type: 'json' }
 
+// No Playwright trace: recording one snapshots the page on its main thread, which the long-task count below catches.
+test.use({ trace: 'off' })
+
 declare global {
   interface Window {
     longTasks: { type: string; start: number; duration: number; blocking: number }[]
