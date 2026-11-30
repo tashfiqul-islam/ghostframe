@@ -8,7 +8,7 @@ import type { FileChange, TurnRecord, TurnWork } from '../../types'
 import { filesFromCommand, filesFromDiff, noteFiles } from './sections/files'
 import type { Counted } from './sections/files'
 import { isOffProject } from '../shared/url'
-import { asFolder, compared, diffArgs, diskPath, git, ignoresCase, isSame, landsOutside, realPath, slashed } from './guard'
+import { asFolder, compared, diffArgs, diskPath, git, GIT_ENV, ignoresCase, isSame, landsOutside, realPath, slashed } from './guard'
 import { stripCd } from '../shared/look/command'
 import { noteSources, sameUrl } from './sections/sources'
 import type { SourcePage } from '../../types'
@@ -569,7 +569,7 @@ export async function workDiff($: EngineInterface, path: string): Promise<string
   if (cwd === undefined) return []
 
   try {
-    const diff = await $.process.run(['git', ...diffArgs(path)], { cwd })
+    const diff = await $.process.run(['git', ...diffArgs(path)], { cwd, env: { ...GIT_ENV } })
     const rows = diff.exitCode === 0 ? diff.stdout.split('\n') : []
     const from = rows.findIndex(r => r.startsWith('@@'))
 

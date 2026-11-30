@@ -56,14 +56,23 @@ export const isSame = (real: string | null | undefined, path: string, isCaseless
   real !== undefined && real !== null && compared(real, isCaseless) === compared(path, isCaseless)
 
 /**
+ * What every git run here sets over the host's environment: the repository's fsmonitor program off. `git diff` and
+ * `git ls-files` run a repository's `core.fsmonitor` command (git 2.54), and a shell step's work tree may be a folder
+ * the model named in a command the person has not approved yet (work.ts, otherTree). Set as git's environment config
+ * (GIT_CONFIG_COUNT), not `-c`, so the command line stays git's own.
+ */
+export const GIT_ENV: Readonly<Record<string, string>> = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.fsmonitor', GIT_CONFIG_VALUE_0: 'false' }
+
+/**
  * A git command in the work tree, given up after 5 s: a hung git (a lock, a network drive) never holds the session.
+ * The repository's fsmonitor program never runs (`GIT_ENV`).
  * @param $ the engine interface
  * @param args git's arguments
  * @param cwd where it runs
  * @returns what it printed
  */
 export async function git($: EngineInterface, args: readonly string[], cwd: string): Promise<Awaited<ReturnType<EngineInterface['process']['run']>>> {
-  const ran = $.process.run(['git', ...args], { cwd, timeoutMs: GIT_TIMEOUT_MS })
+  const ran = $.process.run(['git', ...args], { cwd, env: { ...GIT_ENV }, timeoutMs: GIT_TIMEOUT_MS })
   // The engine kills a child past its timeout; this also gives up on a call that never comes back. A timer, not a
   // `$.clock.sleep`: a sleep is the hook's own time, and one left running would charge the hook's budget for it.
   let timer: { cancel: () => void } | undefined
