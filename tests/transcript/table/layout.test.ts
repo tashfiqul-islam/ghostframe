@@ -218,3 +218,15 @@ test('streamLayout: freezes on the first complete row, holds while live, re-flow
   expect(kept.drawn.layout.widths).toEqual([3, 6])
   expect(kept.hold).toEqual(hold)
 })
+
+test('a header of 1,500 columns and no rows is laid out at once: the widest cells clip together, never one cell a pass', () => {
+  const table = parseTable([`|${'aaaaaaaaa|'.repeat(1_500)}`, `|${'-|'.repeat(1_500)}`])
+
+  if (table === undefined) throw new Error('not a table')
+  const start = performance.now()
+  const layout = layoutTable(table, 100)
+
+  expect(performance.now() - start).toBeLessThan(100)
+  // Nine columns and their gaps take 105 cells of 100: the five left-most of the widest give one each.
+  expect(layout).toEqual({ widths: [8, 8, 8, 8, 8, 9, 9, 9, 9], hidden: 1_491 })
+})
