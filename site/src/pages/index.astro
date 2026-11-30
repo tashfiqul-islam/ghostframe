@@ -4,6 +4,7 @@ import CommandBlock from '../install/CommandBlock.astro'
 import Words from '../content/Words.astro'
 import TitleBlock from '../page/TitleBlock.astro'
 import Stage from '../page/Stage.astro'
+import Mascot from '../mascot/Mascot.astro'
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
@@ -13,12 +14,13 @@ const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, p
 ---
 
 <Page title={words.landing.title} description={words.landing.description}>
-  {/* The hero's 1440 x 900 stage, holding a placeholder until the hero itself. */}
+  {/* The hero's 1440 x 900 stage, holding a placeholder (with the mascot, unframed) until the hero itself. */}
   <section id="top">
     <Stage width={1440} height={900}>
       <div class="hero">
         <h1 translate="no">ghostframe</h1>
         <CommandBlock command={install} />
+        <Mascot state="busy" />
       </div>
     </Stage>
   </section>
@@ -68,6 +70,12 @@ const { anatomy, demo, features, statusLine, ghost, compatibility, howItWorks, p
   /* The content column, in the stage's own pixels. */
   .hero {
     padding-inline: calc((100% - var(--column)) / 2);
+  }
+  /* --bp-narrow: the stage draws untransformed here, and the 1120 px mascot waits for the hero's own 390 layout. */
+  @media (max-width: 1023px) {
+    .hero :global([data-mascot]) {
+      display: none;
+    }
   }
   /* Section enters (Motion; design inventory, item 40): a section's content rises 8 px and fades in the first time it
      is in view, 40 ms apart (section.ts). It waits from the first paint, set by the head script's data-js on <html>, so

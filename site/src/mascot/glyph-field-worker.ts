@@ -93,16 +93,20 @@ function paint({ field, cellW, cellH, dpr, face, canvases }: Job): void {
   for (const target of rest) context(target).drawImage(first, 0, 0)
 }
 
-/** The worker's one job: the page's mono faces, then the field's own face, then the paint. */
+// Every job carries the page's faces; the worker adds them with the first, so a later job loads no font twice.
+let facesAdded = false
+
+/** One job: the page's mono faces (the first job only), then the field's own face, then the paint. */
 async function run(job: Job): Promise<void> {
-  for (const { family, src, descriptors } of job.faces) scope.fonts.add(new FontFace(family, src, descriptors))
+  if (!facesAdded) for (const { family, src, descriptors } of job.faces) scope.fonts.add(new FontFace(family, src, descriptors))
+  facesAdded = true
   await faceLoaded(scope.fonts, job.load)
   paint(job)
 }
 
 scope.addEventListener('message', ({ data }) => {
   run(data).then(
-    () => scope.postMessage({ painted: true }, []),
-    (error: unknown) => scope.postMessage({ error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) }, [])
+    () => scope.postMessage({ id: data.id, painted: true }, []),
+    (error: unknown) => scope.postMessage({ id: data.id, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) }, [])
   )
 })

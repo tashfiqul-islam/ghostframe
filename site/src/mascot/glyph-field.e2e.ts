@@ -1,6 +1,12 @@
+import { readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 
 import field from './field.json' with { type: 'json' }
+import type { drawField } from './glyph-field'
+
+/** The footer's glyph field canvas, which says data-field-ready="1" once painted. */
+const footerField = (page: Page) => page.getByRole('contentinfo').locator('canvas[data-field]')
 
 // No Playwright trace: recording one snapshots the page on its main thread, which the long-task count below catches.
 test.use({ trace: 'off' })
@@ -17,9 +23,48 @@ async function paintFooterField(page: Page): Promise<string[]> {
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
   await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
-  await expect(page.locator('html')).toHaveAttribute('data-field-ready', '1')
+  await expect(footerField(page)).toHaveAttribute('data-field-ready', '1')
   return errors
 }
+
+test('the hero and footer fields share one worker', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  let workers = 0
+  page.on('worker', () => workers++)
+  // Until the hero lands (plan Task 7), the test adds the hero's canvas and, at load, calls drawField from the built
+  // module as the hero will; the footer then paints its own field lazily, through the same module.
+  await page.route(
+    url => url.pathname === '/',
+    async route => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()).replace(/<section id="top"[^>]*>/, '$&<canvas data-field data-hero-field></canvas>') })
+    }
+  )
+  const built = readdirSync(fileURLToPath(new URL('../../dist/_astro', import.meta.url))).filter(name => /^glyph-field\.[\w-]+\.js$/.test(name))
+  expect(built).toHaveLength(1)
+  await page.goto('/')
+  await page.evaluate(
+    async ([url, f]) => {
+      const painter: unknown = await import(url)
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate sends only this callback's source to the page.
+      const isPainter = (m: unknown): m is { drawField: typeof drawField } => typeof m === 'object' && m !== null && 'drawField' in m
+      if (!isPainter(painter)) throw new Error(`${url} exports no drawField`)
+      const hero = document.querySelector<HTMLCanvasElement>('canvas[data-hero-field]')
+      if (!hero) throw new Error('no hero canvas')
+      await painter.drawField(f, [hero])
+    },
+    [`/_astro/${built[0]}`, field] as const
+  )
+  await expect(page.locator('canvas[data-hero-field]')).toHaveAttribute('data-field-ready', '1')
+  await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
+  await expect(footerField(page)).toHaveAttribute('data-field-ready', '1')
+  expect(workers).toBe(1)
+  expect(errors).toEqual([])
+})
 
 test.describe('the glyph field waits only for its own font', () => {
   test('paints when the local fallback face is unavailable on the machine (no Courier New, as on Linux)', async ({ page }) => {
@@ -49,6 +94,7 @@ test.describe('the glyph field waits only for its own font', () => {
       return route.abort()
     })
     expect(await paintFooterField(page)).toEqual([])
+    expect(seen.indexOf('worker')).toBeGreaterThanOrEqual(0)
     expect(seen.slice(seen.indexOf('worker'))).toContain('font aborted')
   })
 
@@ -69,7 +115,7 @@ test.describe('the glyph field waits only for its own font', () => {
     await page.goto('/')
     await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
     expect((await error).message).toContain(`SyntaxError: Could not resolve '500 no-size "JetBrains Mono"' as a font`)
-    await expect(page.locator('html')).not.toHaveAttribute('data-field-ready')
+    await expect(footerField(page)).not.toHaveAttribute('data-field-ready')
     expect(rewritten).toBe(true)
   })
 })
@@ -179,11 +225,11 @@ test.describe('at 1440', () => {
     )
     await page.goto('/')
     await page.waitForLoadState('networkidle')
-    await expect(page.locator('html')).not.toHaveAttribute('data-field-ready')
+    await expect(footerField(page)).not.toHaveAttribute('data-field-ready')
     // From here on the page only paints the field.
     const from = await page.evaluate(() => performance.now())
     await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
-    await expect(page.locator('html')).toHaveAttribute('data-field-ready', '1')
+    await expect(footerField(page)).toHaveAttribute('data-field-ready', '1')
     // The window stays open 1 s past the paint: the work that follows it (a worker's teardown, traced at 230 to 290 ms
     // on the main thread when the page terminated it) counts too.
     const tasks = await page.evaluate(

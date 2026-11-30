@@ -58,6 +58,10 @@
   --ghost-hem: #35323d;
   --rail-text: #ececf1;
   --tile-edge: #2e5a55;
+  /* the hero mascot's pupils (Page-1440-a, D-eyes; HANDOFF 6.1, a colour outside the Components palette, cited in
+     tokens.spec.ts): the slit #08080A and its 1 px rim and glow of Gold hi at 70% and 55% */
+  --pupil-fill: #08080a;
+  --pupil-ring: 0 0 0 1px rgba(255, 243, 201, 0.7), 0 0 16px 2px rgba(255, 243, 201, 0.55);
 
   /* type */
   --sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;
@@ -226,6 +230,13 @@
   --hero-copy-frame-x: 102px;
   --hero-copy-frame-y: 65px;
   --hero-copy-mascot-y: -195px;
+  /* The hero mascot (HANDOFF 6.1 and 6.2), in the 1120 px drawing's own pixels: the pupils' top-left corners at (445,
+     627) and (665, 627), each slit tilted 14 degrees toward the nose; the eye slip swells about (560, 652). */
+  --pupil-left-x: 445px;
+  --pupil-right-x: 665px;
+  --pupil-y: 627px;
+  --pupil-tilt: 14deg;
+  --slip-origin: 560px 652px;
   --gap-footer-links: 2px;
   --gap-print: 12px;
   --gap-print-phone: 10px;
@@ -271,6 +282,8 @@
   --stagger: 30ms;
   --slide: 380ms;
   --pupil: 520ms;
+  /* The eye slip's cycle (HANDOFF 6.2): every 13 s, active from 88% to 91.4% (0.44 s). */
+  --slip: 13s;
   --blink: 1100ms;
   /* A section's first time in view (Motion: section enters): its content rises 8 px and fades in, 320 ms, 40 ms apart. */
   --enter: 320ms;

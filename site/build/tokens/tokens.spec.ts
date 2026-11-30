@@ -43,7 +43,9 @@ const citedColours = {
   '--ghost-body': '#403d49',
   '--ghost-hem': '#35323d',
   '--rail-text': '#ececf1',
-  '--tile-edge': '#2e5a55'
+  '--tile-edge': '#2e5a55',
+  // Page-1440-a and D-eyes: the hero mascot's pupils, background:#08080A.
+  '--pupil-fill': '#08080a'
 }
 
 describe('tokens.css', () => {

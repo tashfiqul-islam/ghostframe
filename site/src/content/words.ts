@@ -86,7 +86,9 @@ export const words = {
     secondary: { text: 'View source', short: 'Source' },
     // Page-390-a, under the command: the status line's one-line fallback.
     narrow: 'under {oneLine} cols, one plain line',
-    railNote: 'the frame docks here when you scroll · sample session'
+    railNote: 'the frame docks here when you scroll · sample session',
+    // Page-1440-a: the hero mascot's alt text.
+    mascot: 'The ghostframe mascot, seen through the frame'
   },
   anatomy: {
     name: 'anatomy',
