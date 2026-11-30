@@ -60,3 +60,17 @@ test('citations: links become blue superscripts numbered through the message; on
   expect(parseCited('no links here', new Map())).toBe(undefined)
   expect(parseCited('a [rel](./x.md) link', new Map())).toBe(undefined)
 })
+
+test('a long run of backticks, or a bare URL ending in a long run of dots, is read in linear time', () => {
+  const cases = [`${'`'.repeat(40_000)}a https://e.co/x`, `see https://e.co/${'.'.repeat(40_000)}`]
+  const slow = cases.filter(text => {
+    const start = performance.now()
+
+    parseCited(text, new Map())
+
+    return performance.now() - start >= 100
+  })
+
+  expect(slow).toEqual([])
+  expect(parseCited('see https://e.co/a.b?!', new Map())?.cites.map(c => c.url)).toEqual(['https://e.co/a.b'])
+})

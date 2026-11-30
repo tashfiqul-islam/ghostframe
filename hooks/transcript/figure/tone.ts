@@ -7,6 +7,21 @@ import { C } from '../../shared/tokens'
 const BOX = /[─-╿]/
 const BARS = /[█▃▄▅▆▇]/
 
+/**
+ * Whether a `[====----]` bar starts at `i`: read in place up to the first character that is not `=` or `-` (joining the
+ * rest of the row at every `[` made a row of brackets quadratic).
+ * @param chars the row's characters
+ * @param i where the `[` is
+ * @returns whether a bar starts there
+ */
+function isBarAt(chars: readonly string[], i: number): boolean {
+  let j = i + 1
+
+  while (chars[j] === '=' || chars[j] === '-') j++
+
+  return j > i + 1 && chars[j] === ']'
+}
+
 /** One figure row as coloured parts. */
 export function toneRow(line: string): Part[] {
   const chars = graphemesOf(line)
@@ -20,7 +35,7 @@ export function toneRow(line: string): Part[] {
     const next = chars[i + 1]
 
     // A `[====----]` bar: brackets and track in the rule's tone, the fill as a rail.
-    if (ch === '[' && /^\[[=-]+\]/.test(chars.slice(i).join(''))) {
+    if (ch === '[' && isBarAt(chars, i)) {
       inBar = true
       return C.hairline
     }

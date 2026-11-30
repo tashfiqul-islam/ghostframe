@@ -60,30 +60,113 @@ export function spansOf(runs: readonly Run[], base: string, quiet = false): Span
 // Inline markdown we don't lay out ourselves: links, images, autolinks, bare URLs, html, strike, escapes.
 const NOT_SIMPLE_INLINE = /\[|\]|<|>|https?:\/\/|www\.|~~|\\|\$\$/
 
+// ─── Code spans ──────────────────────────────────────────────────────────────
+// A code span as the pattern `(`+)[^`]+?\1` found it, found without the pattern: tried at every start in a long run of
+// backticks that nothing closes, it read the rest of the text from each one (quadratic on model text). From any place,
+// the first span opens with the rest of the run there and closes with the start of the next run, as long as the
+// shorter of the two; with no run after, there is none.
+
+/** A code span: where it starts and ends, its backtick run and its body. */
+export type CodeSpan = { start: number; end: number; run: string; body: string }
+
+/** The text's backtick runs, each `[start, end)`, in order. */
+export const backtickRuns = (s: string): (readonly [number, number])[] => [...s.matchAll(/`+/g)].map(m => [m.index, m.index + m[0].length] as const)
+
+/**
+ * The first code span from `from` on, as `(`+)[^`]+?\1` would find it searching from there.
+ * @param s the text
+ * @param runs its backtick runs (`backtickRuns`)
+ * @param from where the search starts
+ * @returns the span, or undefined when there is none
+ */
+export function nextCode(s: string, runs: readonly (readonly [number, number])[], from: number): CodeSpan | undefined {
+  let lo = 0
+  let hi = runs.length
+
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+
+    if ((runs[mid]?.[1] ?? 0) <= from) lo = mid + 1
+    else hi = mid
+  }
+  const open = runs[lo]
+  const close = runs[lo + 1]
+
+  if (open === undefined || close === undefined) return undefined
+  const k = Math.min(open[1] - Math.max(open[0], from), close[1] - close[0])
+
+  return { start: open[1] - k, end: close[0] + k, run: s.slice(open[1] - k, open[1]), body: s.slice(open[1], close[0]) }
+}
+
+/**
+ * The text cut at its code spans, as `s.split(/((`+)[^`]+?\2)/)` would: text, span, its run, text, and so on.
+ * @param s the text
+ * @returns the pieces
+ */
+export function splitCode(s: string): string[] {
+  const runs = backtickRuns(s)
+  const out: string[] = []
+  let last = 0
+
+  for (let c = nextCode(s, runs, 0); c !== undefined; c = nextCode(s, runs, c.end)) {
+    out.push(s.slice(last, c.start), s.slice(c.start, c.end), c.run)
+    last = c.end
+  }
+  out.push(s.slice(last))
+
+  return out
+}
+
+/**
+ * The text without its code spans, as `s.replace(/(`+)[^`]+?\1/g, '')` would leave it.
+ * @param s the text
+ * @returns the rest
+ */
+export const withoutCode = (s: string): string =>
+  splitCode(s)
+    .filter((_, i) => i % 3 === 0)
+    .join('')
+
+// Bold and italic, the other inline marks `parseInline` reads: each body stops at its own mark's next character.
+const EMPHASIS = /\*\*([^*]+?)\*\*|__([^_]+?)__|\*([^*\s][^*]*?)\*|(?<![\w])_([^_\s][^_]*?)_(?![\w])/g
+
 /** `code`, **bold**, *italic* / _italic_ only; anything else (or unbalanced) → undefined. */
 export function parseInline(s: string): Run[] | undefined {
-  if (NOT_SIMPLE_INLINE.test(s.replace(/(`+)[^`]+?\1/g, ''))) {
+  if (NOT_SIMPLE_INLINE.test(withoutCode(s))) {
     return undefined
   }
 
   const runs: Run[] = []
-  const re = /(`+)([^`]+?)\1|\*\*([^*]+?)\*\*|__([^_]+?)__|\*([^*\s][^*]*?)\*|(?<![\w])_([^_\s][^_]*?)_(?![\w])/g
+  const ticks = backtickRuns(s)
+  const re = new RegExp(EMPHASIS)
   let last = 0
+  // The next code span and the next emphasis from `last` on, each found again only once `last` passes it: the first
+  // to start is the one the single pattern (code first) would have matched there.
+  let code = nextCode(s, ticks, 0)
+  let mark = re.exec(s)
 
-  for (let m = re.exec(s); m !== null; m = re.exec(s)) {
-    if (m.index > last) {
-      runs.push({ t: s.slice(last, m.index), s: 'plain' })
+  for (;;) {
+    if (code !== undefined && code.start < last) code = nextCode(s, ticks, last)
+    if (mark !== null && mark.index < last) {
+      re.lastIndex = last
+      mark = re.exec(s)
+    }
+    const isCode = code !== undefined && (mark === null || code.start <= mark.index)
+    const start = isCode ? (code?.start ?? 0) : mark?.index
+
+    if (start === undefined) break
+    if (start > last) {
+      runs.push({ t: s.slice(last, start), s: 'plain' })
     }
 
-    if (m[2] !== undefined) {
-      runs.push({ t: m[2].trim(), s: 'code' })
-    } else if (m[3] !== undefined || m[4] !== undefined) {
-      runs.push({ t: m[3] ?? m[4] ?? '', s: 'bold' })
-    } else {
-      runs.push({ t: m[5] ?? m[6] ?? '', s: 'italic' })
+    if (isCode && code !== undefined) {
+      runs.push({ t: code.body.trim(), s: 'code' })
+      last = code.end
+    } else if (mark !== null) {
+      if (mark[1] !== undefined || mark[2] !== undefined) runs.push({ t: mark[1] ?? mark[2] ?? '', s: 'bold' })
+      else runs.push({ t: mark[3] ?? mark[4] ?? '', s: 'italic' })
+      last = mark.index + mark[0].length
     }
-
-    last = m.index + m[0].length
   }
 
   if (last < s.length) {
