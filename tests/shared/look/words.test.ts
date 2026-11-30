@@ -45,7 +45,16 @@ test('13.6: every row of the short results table', () => {
   expect(shell('oxfmt', 'Formatted 38 files in 20ms').text).toBe('38 files')
   expect(shell('bun --version', '1.4.4\n').text).toBe('1.4.4')
   expect(shell('git status', 'On branch main\nnothing to commit, working tree clean').text).toBe('clean')
+  expect(shell('git -C ../repo -c color.ui=never status', 'nothing to commit, working tree clean').text).toBe('clean')
   expect(shell('ls', Array.from({ length: 14 }, (_, i) => `f${i}`).join('\n')).text).toBe('14 entries')
+})
+
+test('13.6: a long run of git options that never reaches status is read in linear time (CodeQL js/redos)', () => {
+  // CodeQL's worst case: each `-!` could be an option or the previous option's value, so the old pattern took seconds.
+  const start = performance.now()
+
+  expect(resultWord('Bash', bash(`git${' -! -!'.repeat(26)}`), { result: { stdout: 'working tree clean', stderr: '' } }).text).not.toBe('clean')
+  expect(performance.now() - start).toBeLessThan(100)
 })
 
 test('13.6: no short result reads as the exit; failures name theirs; never wider than 14 cells', () => {
