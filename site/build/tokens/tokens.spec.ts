@@ -57,6 +57,14 @@ const citedColours = {
   '--term-spine': '#34343f',
   '--term-card': '#14141b',
   '--term-err-card': '#1a1216',
+  // Page-1440-a, the demo terminal: the diff card's background:#16161D (head), #0F0F14, #1D1317 and #111B15, a done
+  // step's bar color:#3F6E68 and the pane's DONE badge background:#132019.
+  '--term-diff-head': '#16161d',
+  '--term-diff': '#0f0f14',
+  '--term-diff-del': '#1d1317',
+  '--term-diff-add': '#111b15',
+  '--term-ok-bar': '#3f6e68',
+  '--term-ok-card': '#132019',
   '--schematic-dot': '#1b1b22'
 }
 
@@ -235,6 +243,8 @@ const artboardValues = {
   '--mark-scanline': 'rgba(11, 11, 14, 0.18)',
   '--hero-copy-edge': 'rgba(236, 234, 242, 0.18)',
   '--side-glow': 'rgba(126, 200, 190, 0.06)',
+  // Page-1440-a data-sec 2, the demo's side glow: radial-gradient(closest-side,rgba(76,73,86,.26),transparent).
+  '--side-glow-dusk': 'rgba(76, 73, 86, 0.26)',
   // Page-390-b: the ambient motion switch, font-size:10.5px;letter-spacing:.13em.
   '--type-switch-phone': '10.5px',
   // The 404 (NotFound.dc.html): the search frame's outline rgba(236,234,242,.18) and shadow 0 32px 64px -24px

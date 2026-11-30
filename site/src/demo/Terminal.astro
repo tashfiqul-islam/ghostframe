@@ -1,0 +1,225 @@
+---
+// The demo terminal (GLOSSARY: demo; Page-1440-a, D-terminal, Page-390-a; HANDOFF 7.1): the finished turn, built from
+// the session at build time. At 1440 a 1280 x 656 box, 160 x 41 cells of the grid, its text at 12.5 px on 20 px rows
+// (handoff-vs-export row 1): the conversation left, the 520 px pane right with its five tabs (the Timeline shown, the
+// others hidden until the tabs are armed), and the foot: the prompt over the bare status rail at the turn's end. Below
+// --bp-narrow, the 350 x 452 crop: the conversation past its time gutter at 11 px, then the pane, in a box that scrolls
+// sideways on its own, over the rail's one plain line. Real text, one <pre translate="no"> per region, one span per
+// run, never an element per cell.
+import { samples, session, type RailReading } from '../content/session'
+import { words } from '../content/words'
+import StatusRail from '../status-line/StatusRail.astro'
+import { conversation, html, pane } from './terminal'
+
+const { tabs } = session.pane
+// The rail as the turn ends: the hero's sample reading with the session's three budgets (HANDOFF 7.1: up to 47 / 36 / 8).
+const [context, fiveHour, week] = samples.rail.tiles
+const reading: RailReading = {
+  ...samples.rail,
+  tiles: [
+    { ...context, value: session.statusLine.context },
+    { ...fiveHour, value: session.statusLine.fiveHour },
+    { ...week, value: session.statusLine.week }
+  ]
+}
+---
+
+<div class="terminal" data-terminal>
+  <div class="crop" data-crop tabindex="0" role="region" aria-label={words.demo.cropLabel}>
+    <pre class="conversation" translate="no" data-conversation set:html={html(conversation(session))} />
+    <div class="pane" data-pane>
+      <div class="tabs" role="tablist" aria-label={words.demo.paneTabs} hidden>
+        {
+          tabs.map(tab => (
+            <button type="button" role="tab" aria-selected={tab.id === 'timeline' ? 'true' : 'false'} aria-controls={`demo-pane-${tab.id}`}>
+              {tab.count ? `${tab.label} ${tab.count}` : tab.label}
+            </button>
+          ))
+        }
+      </div>
+      {tabs.map(tab => <pre id={`demo-pane-${tab.id}`} translate="no" data-pane-tab={tab.id} hidden={tab.id !== 'timeline'} set:html={html(pane(session, tab.id))} />)}
+    </div>
+  </div>
+  <div class="foot">
+    <div class="prompt" aria-hidden="true"><span class="mark">❯</span> <i class="cursor"></i></div>
+    <StatusRail reading={reading} />
+  </div>
+</div>
+
+<style>
+  /* The frame (HANDOFF section 6): a 1 px inner outline at 18% white and gold corners, over Obsidian. */
+  .terminal {
+    --corner: var(--corner-frame);
+    position: relative;
+    width: 1280px;
+    height: 656px;
+    outline: 1px solid var(--frame-edge);
+    outline-offset: -1px;
+    background: var(--bg);
+  }
+  .terminal::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--corner-weight));
+    pointer-events: none;
+    background:
+      linear-gradient(var(--gold) 0 0) left top / var(--corner) var(--corner-weight) no-repeat,
+      linear-gradient(var(--gold) 0 0) left top / var(--corner-weight) var(--corner) no-repeat,
+      linear-gradient(var(--gold) 0 0) right top / var(--corner) var(--corner-weight) no-repeat,
+      linear-gradient(var(--gold) 0 0) right top / var(--corner-weight) var(--corner) no-repeat,
+      linear-gradient(var(--gold) 0 0) left bottom / var(--corner) var(--corner-weight) no-repeat,
+      linear-gradient(var(--gold) 0 0) left bottom / var(--corner-weight) var(--corner) no-repeat,
+      linear-gradient(var(--gold) 0 0) right bottom / var(--corner) var(--corner-weight) no-repeat,
+      linear-gradient(var(--gold) 0 0) right bottom / var(--corner-weight) var(--corner) no-repeat;
+  }
+  .crop {
+    position: absolute;
+    inset: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 520px;
+    height: 544px;
+    overflow: hidden;
+  }
+  pre {
+    margin: 0;
+    font: var(--weight-mono) var(--type-crop) / var(--leading-mono) var(--mono);
+    color: var(--term-text);
+    white-space: pre;
+  }
+  .conversation {
+    padding: var(--pad-term-y) var(--pad-term-x);
+  }
+  .pane {
+    padding: var(--pad-term-y) var(--pad-term-x);
+    border-left: 1px solid var(--line-1);
+    background: var(--surface-1);
+  }
+  .foot {
+    position: absolute;
+    inset: auto 0 0;
+    box-sizing: border-box;
+    height: 112px;
+    padding: var(--pad-term-foot) var(--pad-term-x) 0;
+    border-top: 1px solid var(--line-1);
+    background: var(--bg);
+  }
+  .prompt {
+    margin-bottom: var(--pad-term-foot);
+    font: var(--weight-mono) var(--type-rail) var(--mono);
+  }
+  .mark {
+    color: var(--gold);
+  }
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 16px;
+    vertical-align: -3px;
+    background: var(--text);
+  }
+  /* The terminal's palette (Page-1440-a): the runs' tones, as terminal.ts names them. */
+  pre :global(.machine) {
+    color: var(--calm);
+  }
+  pre :global(.machine-dim) {
+    color: var(--term-machine-dim);
+  }
+  pre :global(.accent) {
+    color: var(--busy-eye);
+  }
+  pre :global(.bright) {
+    color: var(--text);
+  }
+  pre :global(.rule) {
+    color: var(--line-2);
+  }
+  pre :global(.spine) {
+    color: var(--term-spine);
+  }
+  pre :global(.dim) {
+    color: var(--text-2);
+  }
+  pre :global(.ok) {
+    color: var(--added);
+  }
+  pre :global(.ok-bar) {
+    color: var(--term-ok-bar);
+  }
+  pre :global(.err) {
+    color: var(--hot);
+  }
+  pre :global(.agent) {
+    color: var(--term-agent);
+  }
+  pre :global(.bold) {
+    font-weight: var(--weight-title);
+  }
+  pre :global(.card) {
+    background: var(--term-card);
+  }
+  pre :global(.ok-card) {
+    background: var(--term-ok-card);
+  }
+  pre :global(.diff-head) {
+    background: var(--term-diff-head);
+  }
+  pre :global(.diff) {
+    background: var(--term-diff);
+  }
+  pre :global(.diff-del) {
+    background: var(--term-diff-del);
+  }
+  pre :global(.diff-add) {
+    background: var(--term-diff-add);
+  }
+  /* --bp-narrow: the 390 crop (Page-390-a), in the column. */
+  @media (max-width: 1023px) {
+    .terminal {
+      --corner: var(--corner-frame-phone);
+      width: auto;
+      height: 452px;
+    }
+    /* The crop fades out at its right edge, over the scrolling text. */
+    .terminal::before {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      right: 0;
+      width: 56px;
+      height: 400px;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, var(--bg));
+    }
+    .crop {
+      display: flex;
+      height: 400px;
+      overflow: auto hidden;
+    }
+    pre {
+      font-size: var(--type-crop-phone);
+    }
+    .conversation {
+      flex: none;
+      padding: var(--pad-crop-y-phone) var(--pad-crop-x-phone) 0 0;
+      margin-left: calc(-1 * var(--crop-shift-phone));
+      clip-path: inset(0 0 0 var(--crop-clip-phone));
+    }
+    .pane {
+      flex: none;
+      padding: var(--pad-crop-y-phone) var(--pad-crop-x-phone);
+    }
+    /* The rail's plain line stays on one line, run past the padding and cut at the box, as Page-390-a draws it. */
+    .foot {
+      height: 52px;
+      padding: var(--pad-term-foot-phone);
+      overflow: hidden;
+    }
+    .foot :global([data-rail-line]) {
+      white-space: nowrap;
+    }
+    .prompt {
+      display: none;
+    }
+  }
+</style>

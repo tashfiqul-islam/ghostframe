@@ -86,13 +86,14 @@ test.describe('a section', () => {
   test('tabbing into a section that has not entered shows it at once, with no transition', async ({ page }) => {
     await page.goto('/')
     await lengthen(page)
-    // A link at the end of the FAQ, below the fold: the keyboard reaches it with one Tab from the element before it.
+    // A link at the end of the FAQ, below the fold: the keyboard reaches it with one Tab from the element before it, at
+    // the end of the demo, after its crop (a tab stop) and far enough above that focusing it leaves the FAQ out of view.
     await page.locator('section#faq').evaluate(faq => {
       const before = document.createElement('a')
       before.href = '#faq'
       before.textContent = 'before'
       before.id = 'before-link'
-      document.querySelector('section#top')!.append(before)
+      document.querySelector('section#demo')!.append(before)
       const link = document.createElement('a')
       link.href = '#faq'
       link.textContent = 'inside'
@@ -108,8 +109,8 @@ test.describe('a section', () => {
   })
 })
 
-test.describe('on a window 2000 px tall', () => {
-  test.use({ viewport: { width: 1440, height: 2000 } })
+test.describe('on a window 2800 px tall', () => {
+  test.use({ viewport: { width: 1440, height: 2800 } })
 
   test('no section shows, then hides: the waiting state is there before the first paint', async ({ page }) => {
     // Every frame from the first, each section child that was ever drawn opaque and later transparent.
@@ -133,7 +134,8 @@ test.describe('on a window 2000 px tall', () => {
       await route.continue()
     })
     await page.goto('/')
-    // The sections in the 2000 px window have entered: the anatomy, the demo and the top of the Cockpit features.
+    // The sections in the 2800 px window have entered: the anatomy, the demo and the top of the Cockpit features (row
+    // 166, at 2656 px, Page-1440-a).
     await expect(page.locator('section#anatomy')).toHaveAttribute('data-entered', 'view')
     await expect(page.locator('section#demo')).toHaveAttribute('data-entered', 'view')
     await expect(page.locator('section#cockpit')).toHaveAttribute('data-entered', 'view')

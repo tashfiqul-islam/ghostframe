@@ -133,7 +133,12 @@ export const words = {
     progress: 'step {step} of {steps} · tabs respond',
     conversation: 'conversation',
     pane: 'pane',
-    swipe: '{at} of {of} · swipe'
+    swipe: '{at} of {of} · swipe',
+    // The names of the 390 view switch (Page-390-a: aria-label "Demo view"), the pane's tab row and the box the 390 crop
+    // scrolls in (HANDOFF 7.1: "a label").
+    views: 'Demo view',
+    paneTabs: 'Pane tabs',
+    cropLabel: 'The scripted session, as the terminal prints it'
   },
   features: {
     name: 'cockpit',

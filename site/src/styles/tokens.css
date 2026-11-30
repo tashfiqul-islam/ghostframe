@@ -46,6 +46,8 @@
   --mark-scanline: rgba(11, 11, 14, 0.18);
   --hero-copy-edge: rgba(236, 234, 242, 0.18);
   --side-glow: rgba(126, 200, 190, 0.06);
+  /* the demo's side glow at the right (Page-1440-a, data-sec 2; a colour outside the palette, cited in tokens.spec.ts) */
+  --side-glow-dusk: rgba(76, 73, 86, 0.26);
   /* the 404 (NotFound artboard): the dim grid outside the search frame (a colour outside the Components palette, cited
      in tokens.spec.ts), the frame's outline (Bone at 18%) and its one shadow; the ghost's four greys, crown to hem
      (cited too); the status rail's text and a tile's left edge (cited too) */
@@ -74,6 +76,14 @@
   --term-spine: #34343f;
   --term-card: #14141b;
   --term-err-card: #1a1216;
+  /* The demo terminal (Page-1440-a, data-sec 2): the diff card's head, its context, removed and added lines, a done
+     step's bar and the pane's DONE badge. Cited in tokens.spec.ts. */
+  --term-diff-head: #16161d;
+  --term-diff: #0f0f14;
+  --term-diff-del: #1d1317;
+  --term-diff-add: #111b15;
+  --term-ok-bar: #3f6e68;
+  --term-ok-card: #132019;
   --schematic-dot: #1b1b22;
   /* The hero (D-hero, Page-1440-a; broken-colours.md:46-48): the frame's tick marks, minor and major, of Bone at 30% and
      42%; Fog at 7% (the fog), 8.5% (the cold glow low left), 28% fading to 5% (the three traces), 5.5% to 12% (the scan
@@ -488,6 +498,22 @@
   --radius-crop: 6px;
   --crop-shift-phone: 54px;
   --crop-clip-phone: 62px;
+  /* The demo (Page-1440-a, Page-390-a; handoff-vs-export row 1): the section 64 px down to its heading (40 at 390), 56
+     px to the terminal (20 at 390, after the 24 px down view switch); the grid label 28 px over the terminal, the
+     controls 16 px under it (12 at 390). The terminal's text padded 22 x 24 at 1440 and its foot 12 x 24, the prompt
+     12 px over the rail; at 390 the foot padded 16 x 12. A control's 12 px mono, padded 7 x 12 (14 at the side at 390);
+     the pager's 16 x 3 bars, 6 px apart. */
+  --gap-demo: 56px;
+  --gap-demo-phone: 20px;
+  --pad-term-y: 22px;
+  --pad-term-x: var(--space-4);
+  --pad-term-foot: 12px;
+  --pad-term-foot-phone: 16px 12px 0;
+  --type-control: 12px;
+  --pad-control: 7px 12px;
+  --pad-control-phone: 0 14px;
+  --gap-pager: 6px;
+  --gap-controls-phone: 12px;
   /* The wordmark light's 720 px at 1440 and its six stops, and the side glow, 820 x 520 and blurred 30 px, 260 px left
      of the page and 120 px down (the footer, Footer artboard; the anatomy and the Cockpit features, Page-1440-a). The
      warm-up (src/page/warm-up.ts) draws these same values, so they live here once. */
@@ -517,6 +543,24 @@
     color-mix(in srgb, var(--side-glow) 22.4%, transparent) 70%,
     color-mix(in srgb, var(--side-glow) 12%, transparent) 80%,
     color-mix(in srgb, var(--side-glow) 4%, transparent) 90%,
+    transparent
+  );
+  /* The demo's dusk glow, the mirror at the page's right edge (Page-1440-a, data-sec 2: right -260 px): the same ellipse
+     and the same 11 stops. shortcut: the stops repeat the one above, since a custom property resolves its var()s where
+     it is declared, not where it is used; upgrade to one stop list when @function ships in every engine. */
+  --side-glow-blurred-right: radial-gradient(
+    calc(var(--side-glow-w) / 2 + var(--side-glow-pad-x)) calc(var(--side-glow-h) / 2 + var(--side-glow-pad-y)) at
+      calc(100% - (var(--side-glow-x) + var(--side-glow-w) / 2)) calc(var(--side-glow-y) + var(--side-glow-h) / 2),
+    color-mix(in srgb, var(--side-glow-dusk) 88%, transparent),
+    color-mix(in srgb, var(--side-glow-dusk) 84.2%, transparent) 10%,
+    color-mix(in srgb, var(--side-glow-dusk) 75.6%, transparent) 20%,
+    color-mix(in srgb, var(--side-glow-dusk) 65.4%, transparent) 30%,
+    color-mix(in srgb, var(--side-glow-dusk) 54.8%, transparent) 40%,
+    color-mix(in srgb, var(--side-glow-dusk) 44%, transparent) 50%,
+    color-mix(in srgb, var(--side-glow-dusk) 33.2%, transparent) 60%,
+    color-mix(in srgb, var(--side-glow-dusk) 22.4%, transparent) 70%,
+    color-mix(in srgb, var(--side-glow-dusk) 12%, transparent) 80%,
+    color-mix(in srgb, var(--side-glow-dusk) 4%, transparent) 90%,
     transparent
   );
   --light-mark-fill: radial-gradient(

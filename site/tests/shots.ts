@@ -289,6 +289,17 @@ function pairs(origin: string): Pair[] {
       })
     }
   }
+  // The demo, whole, at 1440, 1280, 1024 and 390, beside its board section (data-sec 2, 102 at 390); 1280 and 1024 beside
+  // the 1440 board's, its left part.
+  for (const width of [1440, 1280, 1024, 390]) {
+    const phone = width === 390
+    list.push({
+      state: 'demo',
+      width,
+      site: { url: at('/'), width, act: whole('#demo') },
+      ref: { url: phone ? landing390 : landing1440, width: phone ? 390 : 1440, act: whole(`section[data-sec="${phone ? '102' : '2'}"]`) }
+    })
+  }
   // The grid and the footer at 1440, 1024 and 390. No board is 1024 wide: its reference is the 1440 board's left 1024 px.
   for (const width of [1440, 1024, 390]) {
     const phone = width === 390

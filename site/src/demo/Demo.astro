@@ -1,0 +1,222 @@
+---
+// The demo (GLOSSARY: demo; Page-1440-a, Page-390-a; HANDOFF 7.1), static: the title block, the heading and lede, and
+// the figure, the 1440 drawing of the grid label, the terminal and the controls. Between 1024 and 1439 the figure is one
+// transform of that drawing by k = width / 1440 from its top centre, as a stage scales (HANDOFF section 9). It is not a
+// <Stage>: a stage's frame is positioned against the body, and a section's content rises in by transform (index.astro),
+// which would make the section the frame's box (ruling, task 9). Below --bp-narrow the 390 layout: the view switch, the
+// crop and the pager. The finished turn reads with JavaScript off; the controls, the tabs and the text version wait,
+// hidden, for the player to arm them.
+import Words from '../content/Words.astro'
+import TitleBlock from '../page/TitleBlock.astro'
+import { words } from '../content/words'
+import Terminal from './Terminal.astro'
+import TextVersion from './TextVersion.astro'
+
+const { demo } = words
+const steps = '23'
+const progress = demo.progress.replace('{step}', steps).replace('{steps}', steps)
+const swipe = demo.swipe.replace('{at}', '1').replace('{of}', '2')
+---
+
+<TitleBlock file="02" name={demo.name} count={demo.count} />
+<div class="head">
+  <h2>{demo.heading.join(' ')}</h2>
+  <p data-demo-lede><Words of={demo.lede} /></p>
+</div>
+<div class="figure">
+  <div class="drawing">
+    <div class="switch" role="tablist" aria-label={demo.views} hidden>
+      <button type="button" role="tab" aria-selected="true">{demo.conversation}</button>
+      <button type="button" role="tab" aria-selected="false">{demo.pane}</button>
+    </div>
+    <span class="grid" data-grid-label>{demo.grid}</span>
+    <Terminal />
+    <TextVersion />
+    <div class="controls" data-demo-controls hidden>
+      <span class="pager"><i class="on"></i><i></i><span>{swipe}</span></span>
+      <span class="buttons">
+        <button type="button">{demo.pause}</button>
+        <button type="button" class="replay">{demo.replay}</button>
+        <button type="button">{demo.readAsText}</button>
+      </span>
+      <span class="progress">{progress}</span>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Page-1440-a: the heading over six columns, the lede over the other six, 8 px down. */
+  .head {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    padding-top: var(--space-7);
+  }
+  h2 {
+    grid-column: span 6;
+    max-width: 640px;
+  }
+  p {
+    grid-column: span 6;
+    max-width: 560px;
+    margin: var(--space-2) 0 0;
+    font: var(--weight-body) var(--type-body) / var(--leading-body) var(--sans);
+    color: var(--text-2);
+  }
+  /* The drawing is 1280 x 736 at 1440: the grid label, the terminal 28 px down, the controls 16 px under it. */
+  .figure {
+    --k: 1;
+    position: relative;
+    box-sizing: content-box;
+    height: 736px;
+    margin-top: var(--gap-demo);
+    padding-bottom: var(--space-8);
+  }
+  .drawing {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1280px;
+    height: 736px;
+    transform: translateX(-50%) scale(var(--k));
+    transform-origin: top center;
+  }
+  /* --bp-wide: below 1440, k = width / 1440, as Stage.astro takes it: 100cqw with no query container is the viewport,
+     which counts a classic scrollbar. shortcut: under a classic scrollbar, from 1024 to 1439 px, the drawing and its
+     height are one scrollbar width too large (about 1.5 % at 1024, 1 % at 1439), and the column's margin takes the
+     overshoot, so the page never scrolls sideways; upgrade with Stage.astro, when a page-width unit without the
+     scrollbar ships. */
+  @media (max-width: 1439px) {
+    .figure {
+      --k: tan(atan2(100cqw, var(--stage-w)));
+      height: calc(736px * var(--k));
+    }
+  }
+  /* The grid label: a dimension line, a 9 px tick at each end and --line-3 either side of the label. */
+  .grid {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 12px;
+    padding-inline: calc(var(--space-2) + 1px);
+    background:
+      linear-gradient(var(--text-2) 0 0) left center / 1px 9px no-repeat,
+      linear-gradient(var(--text-2) 0 0) right center / 1px 9px no-repeat;
+  }
+  .grid::before,
+  .grid::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line-3);
+  }
+  .grid,
+  .pager > span,
+  .progress {
+    font: var(--weight-label) var(--type-caption) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .drawing > :global([data-terminal]) {
+    margin-top: var(--space-3);
+  }
+  .controls:not([hidden]) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: var(--space-3);
+  }
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .buttons button {
+    padding: var(--pad-control);
+    font: var(--weight-mono) var(--type-control) var(--mono);
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+  }
+  .pager {
+    display: none;
+    align-items: center;
+    gap: var(--gap-pager);
+  }
+  .pager i {
+    width: 16px;
+    height: 3px;
+    background: var(--line-2);
+  }
+  .pager .on {
+    background: var(--text);
+  }
+  .pager > span {
+    margin-left: var(--space-2);
+  }
+  /* --bp-narrow: the 390 layout (Page-390-a), in the column. */
+  @media (max-width: 1023px) {
+    .head {
+      display: block;
+      padding-top: var(--section-top-phone);
+    }
+    p {
+      margin-top: var(--space-3);
+      font-size: var(--type-body-phone);
+      line-height: var(--leading-lead-phone);
+    }
+    .figure {
+      --k: 1;
+      height: auto;
+      margin-top: var(--space-4);
+      padding-bottom: var(--space-7);
+    }
+    .drawing {
+      position: static;
+      width: auto;
+      height: auto;
+      transform: none;
+    }
+    .grid,
+    .progress {
+      display: none;
+    }
+    .switch:not([hidden]) {
+      display: flex;
+    }
+    .switch button {
+      flex: 1;
+      height: var(--touch-target);
+      font: var(--weight-label) var(--type-label) var(--mono);
+      letter-spacing: var(--track-label);
+      text-transform: uppercase;
+      color: var(--text-2);
+      border: 1px solid var(--line-2);
+    }
+    .switch [aria-selected='true'] {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+    .drawing > :global([data-terminal]) {
+      margin-top: var(--gap-demo-phone);
+    }
+    .controls:not([hidden]) {
+      margin-top: var(--gap-controls-phone);
+    }
+    .pager {
+      display: flex;
+    }
+    .buttons button {
+      height: var(--touch-target);
+      padding: var(--pad-control-phone);
+    }
+  }
+  /* --bp-fluid: below 600 there is no Replay (handoff-vs-export row 17). */
+  @media (max-width: 599px) {
+    .replay {
+      display: none;
+    }
+  }
+</style>

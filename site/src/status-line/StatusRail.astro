@@ -17,9 +17,10 @@ type Props =
     }
   | {
       reading: RailReading
-      /** The label over the rail at 1440, and the one over the plain line below --bp-narrow. */
-      note: string
-      narrow: string
+      /** The label over the rail at 1440, and the one over the plain line below --bp-narrow. With neither the rail is
+       bare: no labels and no band of its own, for a box that draws the band (the demo terminal's foot). */
+      note?: string
+      narrow?: string
     }
 const props = Astro.props
 const { statusRail } = words
@@ -37,14 +38,16 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
 ---
 
 {
-  reading && 'note' in props ? (
-    <div class="rail" data-status-rail data-reading>
+  reading && 'reading' in props ? (
+    <div class:list={['rail', { bare: props.note === undefined }]} data-status-rail data-reading>
       <style is:inline set:html={effort} />
       <div class="column">
-        <div class="labels wide">
-          <span>{props.note}</span>
-          <span>{statusRail.docked}</span>
-        </div>
+        {props.note !== undefined && (
+          <div class="labels wide">
+            <span>{props.note}</span>
+            <span>{statusRail.docked}</span>
+          </div>
+        )}
         <div class="row wide">
           <Ghost state="calm" />
           <div class="what">
@@ -75,9 +78,11 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
             ))}
           </div>
         </div>
-        <div class="labels narrow">
-          <span>{props.narrow}</span>
-        </div>
+        {props.narrow !== undefined && (
+          <div class="labels narrow">
+            <span>{props.narrow}</span>
+          </div>
+        )}
         <div class="one narrow">
           <Ghost state="calm" />
           <span data-rail-line>
@@ -215,6 +220,16 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
   .narrow {
     display: none;
   }
+  /* Bare: the box around it draws the band. */
+  .rail.bare {
+    min-height: 0;
+    padding-block: 0;
+    border: 0;
+    background: none;
+  }
+  .bare .column {
+    width: auto;
+  }
   /* --bp-narrow in tokens.css: the tiles take their own row under the slot; with a reading, the one plain line. */
   @media (max-width: 1023px) {
     .tiles {
@@ -228,6 +243,9 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
     }
     [data-reading] .column {
       width: auto;
+    }
+    .rail.bare {
+      border-image: none;
     }
     .wide {
       display: none;
