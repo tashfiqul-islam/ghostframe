@@ -6,6 +6,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    commit-message:
+      prefix: ci(actions)
     groups:
       actions:
         patterns: ['*']
@@ -15,8 +17,12 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    commit-message:
+      # Title format (tools/commitlint.config.ts) allows the scope deps, not Dependabot's deps-dev, and 100 characters.
+      prefix: build(deps)
+      prefix-development: build(deps)
     groups:
-      dev-tools:
+      dev:
         patterns: ['*']
   - package-ecosystem: bun
     directory: /tools/live
@@ -24,8 +30,12 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    commit-message:
+      # Title format (tools/commitlint.config.ts) allows the scope deps, not Dependabot's deps-dev, and 100 characters.
+      prefix: build(deps)
+      prefix-development: build(deps)
     groups:
-      live-checks:
+      live:
         patterns: ['*']
   - package-ecosystem: bun
     directory: /docs/assets
@@ -33,8 +43,12 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    commit-message:
+      # Title format (tools/commitlint.config.ts) allows the scope deps, not Dependabot's deps-dev, and 100 characters.
+      prefix: build(deps)
+      prefix-development: build(deps)
     groups:
-      screenshots:
+      shots:
         patterns: ['*']
   - package-ecosystem: bun
     directory: /site
@@ -42,6 +56,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    commit-message:
+      # Title format (tools/commitlint.config.ts) allows the scope deps, not Dependabot's deps-dev, and 100 characters.
+      prefix: build(deps)
+      prefix-development: build(deps)
     groups:
       site:
         patterns: ['*']
