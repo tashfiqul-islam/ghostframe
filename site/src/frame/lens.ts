@@ -63,6 +63,9 @@ export function wireLens(hero: HTMLElement): void {
 
   const follow = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse' || !fine.matches || narrow.matches) return
+    // Owner, 2026-11-30: the command block travels with the frame, so the frame holds while the pointer is on it and COPY
+    // stays put under the hand; the next move off it follows from wherever the pointer is.
+    if (event.target instanceof Element && event.target.closest('[data-command-block]')) return
     cached ??= hero.getBoundingClientRect()
     const box = cached
     const k = box.width / 1440

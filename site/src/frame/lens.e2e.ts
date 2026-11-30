@@ -149,6 +149,46 @@ test.describe('the lens', () => {
   })
 })
 
+/** The frame's target, as lens.ts last wrote it on the lens around it (the CSS springs toward it). */
+const target = (page: Page) =>
+  page.locator('#top [data-frame]').evaluate(el => {
+    const lens = el.closest<HTMLElement>('[data-lens]')
+    if (!lens) throw new Error('the frame sits outside a [data-lens]')
+    return lens.style.transform
+  })
+
+// Owner, 2026-11-30 (handoff-vs-export row 43): the command block travels with the frame, so the frame holds still
+// while the pointer is on it, and COPY does not move as you reach for it; leaving the block, the frame follows again.
+test.describe('the lens holds still while the pointer is on COPY', () => {
+  for (const width of [1440, 1280]) {
+    test(`at ${width} the frame keeps its place on the command block, and follows again off it`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      await pointAt(page, 600, 400)
+      await expect.poll(() => frameAt(page)).toEqual(cellFor(600, 400))
+      const before = await target(page)
+      const copy = await page.locator('#top [data-copy]').boundingBox()
+      if (!copy) throw new Error('the hero has no COPY button')
+      // Onto COPY, then a little across it, as a hand reaching for it does.
+      await page.mouse.move(copy.x + copy.width / 2, copy.y + copy.height / 2)
+      await page.mouse.move(copy.x + copy.width / 2 + 3, copy.y + copy.height / 2 + 2)
+      await page.waitForTimeout(500)
+      expect(await target(page)).toBe(before)
+      expect(await frameAt(page)).toEqual(cellFor(600, 400))
+      await pointAt(page, 900, 300)
+      await expect.poll(() => frameAt(page)).toEqual(cellFor(900, 300))
+    })
+  }
+
+  test('keyboard focus on COPY never moves the frame', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.locator('#top [data-copy]').focus()
+    await page.waitForTimeout(300)
+    expect(await frameAt(page)).toEqual(REST)
+  })
+})
+
 // lens.ts keeps the stage's box between moves: it must take the new one when the window resizes or the page scrolls.
 test.describe('the lens after the stage moves', () => {
   test('snaps to the right cell after the window is resized under the pointer', async ({ page }) => {
