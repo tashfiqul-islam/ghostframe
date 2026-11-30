@@ -35,7 +35,8 @@ export function firstErrorLine(text: string): string {
   return line ?? ''
 }
 
-const lineCount = (t: string) => (t.length === 0 ? 0 : t.replace(/\n+$/, '').split('\n').length)
+// `(?<!\n)` starts the match only where a run of newlines starts, so a long run that does not end the text fails once.
+const lineCount = (t: string) => (t.length === 0 ? 0 : t.replace(/(?<!\n)\n+$/, '').split('\n').length)
 
 /** +a −r from a structuredPatch. */
 export function patchCounts(patch: unknown): { adds: number; dels: number } | undefined {

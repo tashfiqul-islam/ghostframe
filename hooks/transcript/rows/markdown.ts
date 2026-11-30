@@ -123,7 +123,7 @@ const LAID_OUT_CHARS = 1_000_000
 const laidOut = new Map<string, Part[][]>()
 
 function layOut(text: string, ctx: AnswerContext): Part[][] {
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\s+$/, '').split('\n')
+  const lines = text.replace(/\r\n?/g, '\n').trimEnd().split('\n')
   const out: Part[][] = []
   let hasLead = ctx.hasLead
   let i = 0
@@ -275,8 +275,9 @@ const isBlank = (row: readonly Part[] | undefined) =>
 export type Footnote = { n: number; url: string }
 
 // A footnote line Claude wrote, alone on its line: `[1]: https://…`, `[^1]: https://…`, `[1] https://…`, `[1]: url "Title"`,
-// `[1] Title — url`; markdown around the URL dropped.
-const FOOTNOTE_LINE = /^\s*\[\^?(\d+)\]:?\s+(?:\S.*?\s+[—–-]\s+)?[*_`<]*(https?:\/\/[^\s*_`>]+)[*_`>]*(?:\s+"[^"]*")?\s*$/
+// `[1] Title — url`; markdown around the URL dropped. One blank before the dash: `.*?` already takes any others, so a
+// long run of blanks splits one way only.
+const FOOTNOTE_LINE = /^\s*\[\^?(\d+)\]:?\s+(?:\S.*?\s[—–-]\s+)?[*_`<]*(https?:\/\/[^\s*_`>]+)[*_`>]*(?:\s+"[^"]*")?\s*$/
 
 /**
  * The footnotes Claude wrote (7.4): its own `[n]` reference lines, taken out of the prose and drawn as footnote lines.
