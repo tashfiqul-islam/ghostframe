@@ -23,6 +23,7 @@ const shipped = Object.fromEntries(BRAND_FILES.map(p => [`public/brand/${p}`, br
 
 const pages = {
   'dist/index.html': '<h1>ghostframe</h1><p>v1.0.0</p><code>/plugin install ghostframe@ghostframe</code>',
+  'dist/_headers': "/*\n  Content-Security-Policy: default-src 'self'\n",
   'src/styles/tokens.css': ':root { --gold: #ffc83d; }',
   'src/page/a.css': '.a { color: var(--gold); }'
 }
@@ -34,7 +35,7 @@ describe('checkSite', () => {
   })
 
   test('fails on a site with no dist/ rather than passing with nothing to check', () => {
-    const { ['dist/index.html']: _page, ...rest } = clean
+    const { ['dist/index.html']: _page, ['dist/_headers']: _headers, ...rest } = clean
     expect(() => checkSite({ site: siteWith(rest), repo })).toThrow(/no .*dist: run the build first/)
   })
 
@@ -164,20 +165,67 @@ describe('checkSite', () => {
   })
 })
 
+/** Random text from a 64-letter alphabet: it barely gzips, so its gzipped size is easy to aim at. */
+const noise = (length: number) => randomBytes(length).toString('base64').slice(0, length).replace(/[+/=]/g, 'x')
+
+/** A page of `pad` noise whose level-9 gzipped size falls within 512 bytes under `target`. */
+function pageGzipped(target: number, pad: (text: string) => string): string {
+  let length = target
+  for (;;) {
+    const html = pad(noise(length))
+    const bytes = Bun.gzipSync(html, { level: 9 }).length
+    if (bytes <= target && bytes > target - 512) return html
+    length += Math.round((target - 256 - bytes) * 1.2)
+  }
+}
+const page = (head: string, body: string) => `<html><head>${head}</head><body><h1>ghostframe</h1>${body}</body></html>`
+
 describe('checkSite, first paint', () => {
-  test('names a page that links a stylesheet: its styles ship inline', () => {
-    const site = siteWith({ ...clean, 'dist/index.html': '<link rel="stylesheet" href="/_astro/a.css"><h1>ghostframe</h1>' })
+  test('names a stylesheet linked in <head>, in any attribute order or quoting: first paint would wait for it', () => {
+    const site = siteWith({
+      ...clean,
+      'dist/index.html': page(`<link rel="stylesheet" href="/_astro/a.css"><link href='/_astro/b.css' rel=stylesheet>`, '')
+    })
     expect(checkSite({ site, repo })).toEqual([
-      'dist/index.html: links the stylesheet /_astro/a.css; first paint would wait for it, so styles ship inline (build.inlineStylesheets)'
+      'dist/index.html: links the stylesheet /_astro/a.css in <head>; first paint would wait for it, so below-fold styles link in <body> (build/css/below-fold.ts)',
+      'dist/index.html: links the stylesheet /_astro/b.css in <head>; first paint would wait for it, so below-fold styles link in <body> (build/css/below-fold.ts)'
     ])
   })
 
-  test('names a page whose gzipped bytes pass the two-round-trip budget', () => {
-    // Hex text gzips to about half its length: 96 KB of it is about 48 KB gzipped, over the 40 KB budget.
-    const big = `<h1>ghostframe</h1><!-- ${randomBytes(48 * 1024).toString('hex')} -->`
-    const [finding, ...rest] = checkSite({ site: siteWith({ ...clean, 'dist/index.html': big }), repo })
+  test('takes a stylesheet linked in <body>, before its section, with no finding', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': page('', '<link rel="stylesheet" href="/_astro/demo.x.css"><section id="demo"></section>') })
+    expect(checkSite({ site, repo })).toEqual([])
+  })
+
+  test('takes a page just under the 40 KB gzipped budget, and names one over it', () => {
+    const under = pageGzipped(40 * 1024, text => page('', `<!-- ${text} -->`))
+    expect(checkSite({ site: siteWith({ ...clean, 'dist/index.html': under }), repo })).toEqual([])
+    const over = pageGzipped(41 * 1024, text => page('', `<!-- ${text} -->`))
+    const [finding, ...rest] = checkSite({ site: siteWith({ ...clean, 'dist/index.html': over }), repo })
     expect(rest).toEqual([])
-    expect(finding).toMatch(/^dist\/index\.html: \d+ bytes gzipped, over the 40960-byte budget/)
+    expect(finding).toMatch(/^dist\/index\.html: the page is \d+ bytes gzipped, over its 40960-byte budget \(two round trips\)$/)
+  })
+
+  test('takes inline styles just under their 14 KB gzipped budget, and names them over it', () => {
+    const under = pageGzipped(14 * 1024, text => page(`<style>/* ${text} */</style>`, ''))
+    expect(checkSite({ site: siteWith({ ...clean, 'dist/index.html': under }), repo })).toEqual([])
+    const over = pageGzipped(15 * 1024, text => page(`<style>/* ${text} */</style>`, ''))
+    const [finding, ...rest] = checkSite({ site: siteWith({ ...clean, 'dist/index.html': over }), repo })
+    expect(rest).toEqual([])
+    expect(finding).toMatch(/^dist\/index\.html: its inline styles are \d+ bytes gzipped, over their 14336-byte budget \(first viewport only\)$/)
+  })
+
+  test('names a CSP line over its 1,400-character budget', () => {
+    const csp = `  Content-Security-Policy: default-src 'self'; style-src 'self' ${"'sha256-x' ".repeat(140)}`
+    const site = siteWith({ ...clean, 'dist/_headers': `/*\n${csp}\n` })
+    expect(checkSite({ site, repo })).toEqual([
+      `dist/_headers: the CSP line is ${csp.length} characters, over its 1400-character budget (one per-page value style, stack.md render path)`
+    ])
+  })
+
+  test('fails on a build with no _headers rather than pass with no CSP to measure', () => {
+    const { ['dist/_headers']: _headers, ...rest } = clean
+    expect(checkSite({ site: siteWith(rest), repo })).toEqual(['dist/_headers: missing; build/headers/write.ts writes it'])
   })
 })
 

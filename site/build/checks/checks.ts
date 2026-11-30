@@ -34,11 +34,11 @@ export function checkSite({ site, repo }: Inputs): string[] {
     const html = readFileSync(page, 'utf8')
     for (const finding of checkFacts(html, facts, releaseVersions)) at(page, finding)
     for (const name of internalNames(html)) at(page, `internal name "${name}"`)
+    if (page.endsWith('.html')) for (const finding of firstPaintFindings(html)) at(page, finding)
   }
-
-  for (const page of files(join(site, 'dist')).filter(f => f.endsWith('.html'))) {
-    for (const finding of firstPaintFindings(page)) at(page, finding)
-  }
+  const headers = join(site, 'dist', '_headers')
+  if (!existsSync(headers)) at(headers, 'missing; build/headers/write.ts writes it')
+  else for (const finding of cspFindings(readFileSync(headers, 'utf8'))) at(headers, finding)
 
   const source = files(site, SKIP)
   for (const file of source.filter(f => /\.(js|mjs|cjs|jsx)$/.test(f))) at(file, 'hand-written JavaScript; the site is TypeScript only (ADR 0023)')
@@ -66,23 +66,49 @@ export function checkSite({ site, repo }: Inputs): string[] {
   return findings
 }
 
-// First paint on Lighthouse's mobile run (Lantern: 150 ms round trips, HTTP/1.1, TCP slow start from 10 segments)
-// waits for the page, then for every stylesheet it links. Three linked stylesheets put a cold connection (300 ms, and
-// 450 ms once one passed the window three connections share) behind the page, and FCP passed 1075 ms, the last that
-// scores 1. With every style inline, first paint waits for the page alone: 600 ms to 14.6 KB, 750 ms to 43.8 KB, 150 ms
-// more per 30 KB after that. 40 KB keeps the page in two round trips with room for the response headers.
-const PAGE_GZIP_BUDGET = 40 * 1024
+// The render path (docs/design/website/stack.md). On Lighthouse's mobile run (Lantern: 150 ms round trips, HTTP/1.1,
+// TCP slow start from 10 segments) first paint waits for the page and every stylesheet linked in <head>; a stylesheet linked in <body>
+// loads at Medium priority and does not hold it. The page then arrives in 600 ms up to 14.6 KB, 750 ms up to 43.8 KB,
+// and 150 ms more per 30 KB after that, against an FCP that scores 1 only up to about 1074 ms. 40 KB keeps the page in
+// two round trips with room for its response headers; 14 KB holds the first viewport's inline styles.
+export const PAGE_GZIP_BUDGET = 40 * 1024
+export const INLINE_CSS_GZIP_BUDGET = 14 * 1024
+// The CSP is one _headers line of at most 2,000 characters (build/headers); every inline script and value style adds a
+// hash of about 55. The budget keeps room for about ten more.
+const CSP_BUDGET = 1400
 
-/** A page's first-paint findings: a linked (render-blocking) stylesheet, or gzipped bytes over the budget. */
-function firstPaintFindings(page: string): string[] {
-  const html = readFileSync(page)
-  const findings = [...html.toString('utf8').matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/g)].map(
-    m => `links the stylesheet ${m[1]}; first paint would wait for it, so styles ship inline (build.inlineStylesheets)`
-  )
-  // Level 9, as tests/serve.ts serves it to Lighthouse.
-  const bytes = Bun.gzipSync(html, { level: 9 }).length
-  if (bytes > PAGE_GZIP_BUDGET) findings.push(`${bytes} bytes gzipped, over the ${PAGE_GZIP_BUDGET}-byte budget for two round trips`)
+/** A page's gzipped bytes and its inline styles' (level 9, as tests/serve.ts serves them to Lighthouse). */
+export function firstPaintSizes(html: string): { page: number; styles: number } {
+  const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('')
+  return { page: Bun.gzipSync(html, { level: 9 }).length, styles: Bun.gzipSync(styles, { level: 9 }).length }
+}
+
+/** A page's first-paint findings: a stylesheet linked in <head>, or the page or its inline styles over budget. */
+function firstPaintFindings(html: string): string[] {
+  const headEnd = html.indexOf('</head>')
+  const head = headEnd < 0 ? '' : html.slice(0, headEnd)
+  const findings = [...head.matchAll(/<link\b[^>]*>/g)]
+    .map(([tag]) => tag)
+    .filter(tag => /\brel=["']?stylesheet\b/.test(tag))
+    .map(
+      tag =>
+        `links the stylesheet ${tag.match(/\bhref=["']?([^"'\s>]+)/)?.[1] ?? '(no href)'} in <head>; first paint would wait for it, so below-fold styles link in <body> (build/css/below-fold.ts)`
+    )
+  const { page, styles } = firstPaintSizes(html)
+  if (page > PAGE_GZIP_BUDGET) findings.push(`the page is ${page} bytes gzipped, over its ${PAGE_GZIP_BUDGET}-byte budget (two round trips)`)
+  if (styles > INLINE_CSS_GZIP_BUDGET) {
+    findings.push(`its inline styles are ${styles} bytes gzipped, over their ${INLINE_CSS_GZIP_BUDGET}-byte budget (first viewport only)`)
+  }
   return findings
+}
+
+/** The _headers file's CSP line over its budget. */
+function cspFindings(headers: string): string[] {
+  const line = headers.split('\n').find(l => l.trimStart().startsWith('Content-Security-Policy:'))
+  if (line === undefined) return ['no Content-Security-Policy line']
+  return line.length > CSP_BUDGET
+    ? [`the CSP line is ${line.length} characters, over its ${CSP_BUDGET}-character budget (one per-page value style, stack.md render path)`]
+    : []
 }
 
 /** The CSS of a stylesheet, or of an .astro file's <style> blocks (its markup and scripts are not styles). */

@@ -230,10 +230,23 @@ mini build (3.5 KB) is the measured upgrade (risk 3).
   otherwise; HTTP/3 is a zone toggle. Early Hints on Workers needs a workaround and gains little on cacheable pages: not
   used. Speculation Rules: one inline `prefetch` rule for `/releases/` (Chromium only, harmless elsewhere), hashed in
   the CSP. bfcache: nothing sets `no-store`, no `unload` handlers.
-- Render path: every page's styles inline (`build.inlineStylesheets: 'always'`, each `<style>` hashed in the CSP), so
-  first paint waits for the page alone; no render-blocking script, fonts preloaded, the hero text is the LCP. The
-  site checks hold each page to 40 KB gzipped: on Lighthouse's mobile run a page within 43.8 KB arrives in two round
-  trips (FCP about 900 ms), and three linked stylesheets had pushed `/` to 1203 ms.
+- Render path. First paint waits for the page alone; fonts are preloaded, and the hero text is the LCP. On
+  Lighthouse's mobile run a page arrives in about 600 ms up to 14.6 KB and 750 ms up to 43.8 KB, against an FCP that
+  scores 1 only up to about 1074 ms. Three stylesheets linked in `<head>` had pushed `/` to 1203 ms.
+  - Inline: the first viewport's styles, that is the tokens, fonts, page shell, nav, hero, frame, stage and status
+    rail. `/` carries 12.7 KB of them, gzipped.
+  - In `<body>`: each below-fold section's styles, as its own hashed, immutably cached stylesheet, linked just before
+    its section (`build/css/below-fold.ts`). The sections are the anatomy, demo, Cockpit features, status line section
+    and footer. Chrome loads such a link at Medium priority and holds back only the content after it. Lighthouse's
+    simulation leaves it out of first paint.
+  - A new section's styles join a below-fold group, not the inline styles.
+  - A piece's own values (meter, stage, demo beats, footer lattice) are custom properties, which the CSP will not allow
+    as a style attribute. They merge into one `<style>` per page (`build/css/value-styles.ts`): one CSP hash per page.
+  - No script work runs inside the first paint. The inline head script marks the first frame, and scripts whose
+    observers would call back there wait for it (`src/page/first-frame.ts`). Otherwise Lighthouse's simulation makes
+    first paint wait for those scripts' downloads.
+  - The site checks hold the budgets: no stylesheet in `<head>`; each page at most 40 KB gzipped; its inline styles
+    at most 14 KB; the CSP line at most 1,400 characters. `mise run checks` prints each page against its budgets.
 - Headers, written by the build (`build/headers`, checked in the walking skeleton):
 
 | Header                       | Value                                                                                                                                                                                                                                                             |
