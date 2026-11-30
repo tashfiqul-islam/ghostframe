@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // A stage's frame is positioned against the body, so it spans the page exactly (Stage.astro): no positioned box may sit
-// between a stage and the body. These hold every page with a stage to that.
+// between a stage and the body, unless it spans the page too (the 404's board does). These hold every staged page to
+// that.
 const STAGED = ['/', '/404.html']
 
 /** Each stage frame's left edge and width, and the page's width without a scrollbar. */
