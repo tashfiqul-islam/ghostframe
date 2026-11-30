@@ -8,21 +8,31 @@ import { num, obj, s } from './fields'
 export type Tone = { text: string; color: string }
 
 /**
- * Text without its wrapper tags (`<tool_use_error>`). Removes until nothing changes, so a tag split by another
- * (`<scr<x>ipt>`) cannot come back whole after one pass.
+ * Text without its wrapper tags (`<tool_use_error>`), as removing them until none remain would leave it: a tag split
+ * by another (`<scr<x>ipt>`) cannot come back whole. One pass: a tag can only end at the `>` just read, so the text
+ * kept so far never holds one, and nested tags (`<a<a<a>>>`) cost no pass each.
  * @param text the text
  * @returns the text without tags
  */
 export function stripTags(text: string): string {
-  let prev: string
-  let out = text
+  const out: string[] = []
+  // opens[n]: where a tag would start if the first n kept characters end in `<`, `</` or `<` and name letters; else -1.
+  const opens = [-1]
 
-  do {
-    prev = out
-    out = out.replace(/<\/?[a-z_-]+>/gi, '')
-  } while (out !== prev)
+  for (const ch of text) {
+    const at = opens[out.length] ?? -1
+    const named = out.length - at > (out[at + 1] === '/' ? 2 : 1)
 
-  return out
+    if (ch === '>' && at !== -1 && named) {
+      out.length = at
+      opens.length = at + 1
+      continue
+    }
+    opens.push(ch === '<' ? out.length : ch === '/' ? (at === out.length - 1 ? at : -1) : /[a-z_-]/i.test(ch) ? at : -1)
+    out.push(ch)
+  }
+
+  return out.join('')
 }
 
 /** First meaningful line of an error text, without the "Exit code N" restatement or wrapper tags. */
