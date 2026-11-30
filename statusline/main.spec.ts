@@ -5,11 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { cacheDir } from './io.ts'
+import { specEnv } from './testenv.ts'
 
 const MAIN = join(import.meta.dir, 'main.ts')
 
 const run = (json: unknown, env: Record<string, string>): { code: number; out: string; err: string } => {
-  const r = Bun.spawnSync([process.execPath, MAIN], { stdin: Buffer.from(JSON.stringify(json)), env, stdout: 'pipe', stderr: 'pipe' })
+  const r = Bun.spawnSync([process.execPath, MAIN], { stdin: Buffer.from(JSON.stringify(json)), env: specEnv(env), stdout: 'pipe', stderr: 'pipe' })
 
   return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() }
 }

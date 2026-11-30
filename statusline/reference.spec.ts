@@ -9,6 +9,7 @@ import { STATUS } from '../hooks/shared/look/palette.ts'
 import { render } from './render.ts'
 import type { Seg } from './render.ts'
 import { NORMAL, PRESSURE } from './samples.ts'
+import { specEnv } from './testenv.ts'
 
 type Cell = { ch: string; fg: string | null; bg: string | null; b: boolean }
 
@@ -47,7 +48,7 @@ function cellsOfAnsi(line: string): Cell[] {
 const cellsOf = (row: readonly Seg[]): Cell[] => row.flatMap(s => Array.from(s.t, ch => ({ ch, fg: s.fg ?? null, bg: s.bg ?? null, b: s.b === true })))
 
 function reference(state: 'normal' | 'pressure', width: number): Cell[][] {
-  const r = Bun.spawnSync(['bun', PREVIEW, '--width', String(width), '--state', state], { stdout: 'pipe', stderr: 'pipe' })
+  const r = Bun.spawnSync(['bun', PREVIEW, '--width', String(width), '--state', state], { stdout: 'pipe', stderr: 'pipe', env: specEnv() })
   const lines = r.stdout.toString().split('\n')
   // The two rows come after the second rule: label, rule, prompt, rule, row, row.
   const rules = lines.flatMap((l, i) => (l.includes('─'.repeat(20)) ? [i] : []))
