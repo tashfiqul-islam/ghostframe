@@ -1,12 +1,27 @@
 // The status line's I/O: git's answer, the rate-limit cache across sessions, the icons setting, colour depth.
 import { describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 
 import { ansi, depthOf, xterm256 } from './ansi.ts'
 import { factsOf, limitsOf } from './facts.ts'
-import { cacheDir, dirtyOf, gitOf, headOf, iconsOn, isOwnFile, readLimits, REFRESH_TRIES, refreshGit, spawnRefresh, writeAtomic, writeLimits } from './io.ts'
+import {
+  cacheDir,
+  dirtyOf,
+  gitIn,
+  gitOf,
+  headOf,
+  iconsOn,
+  isOwnFile,
+  isRemoteGitDir,
+  readLimits,
+  REFRESH_TRIES,
+  refreshGit,
+  spawnRefresh,
+  writeAtomic,
+  writeLimits
+} from './io.ts'
 import { len, render } from './render.ts'
 import { NORMAL, PRESSURE } from './samples.ts'
 import { specEnv } from './testenv.ts'
@@ -441,4 +456,97 @@ describe('colour depth', () => {
     expect(xterm256('#808080')).toBe(244)
     expect(xterm256('#17171F')).toBe(234)
   })
+})
+
+// The status line runs in the opened folder, which a lower-trust author may have made: neither a program in it, nor
+// its git files, may run a program, stall a render or reach a network.
+describe('the opened repository (SECURITY.md, T2 and T8)', () => {
+  const isWindows = process.platform === 'win32'
+  const config = ['user.name=t', 'user.email=t@t', 'commit.gpgsign=false', 'maintenance.auto=false', 'gc.auto=0'].flatMap(c => ['-c', c])
+  const git = (cwd: string, ...args: string[]): void => {
+    const r = Bun.spawnSync(['git', '-C', cwd, ...config, ...args], { stderr: 'pipe', env: specEnv() })
+
+    if (r.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr.toString()}`)
+  }
+  const clean = (): string => {
+    const at = mkdtempSync(join(tmpdir(), 'gf-git-'))
+
+    git(at, 'init', '-q', '-b', 'main')
+    writeFileSync(join(at, 'a.txt'), 'one\n')
+    git(at, 'add', 'a.txt')
+    git(at, 'commit', '-q', '-m', 'one')
+
+    return at
+  }
+
+  test('a git.exe in the current folder never runs: git comes from an absolute folder on PATH', () => {
+    const repo = clean()
+    const planted = mkdtempSync(join(tmpdir(), 'gf-planted-'))
+
+    // A program that is not git and exits 1, which `diff-index --quiet` would read as "changed".
+    if (isWindows) copyFileSync(join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'whoami.exe'), join(planted, 'git.exe'))
+    else {
+      writeFileSync(join(planted, 'git'), '#!/bin/sh\nexit 1\n')
+      chmodSync(join(planted, 'git'), 0o755)
+    }
+    // Windows looks in the current folder unless this is set; elsewhere a `.` on PATH is the current folder.
+    const { NoDefaultCurrentDirectoryInExePath: _, ...env } = specEnv()
+    const path = isWindows ? (env['PATH'] ?? env['Path'] ?? '') : `.${delimiter}${env['PATH'] ?? ''}`
+    const r = Bun.spawnSync(
+      [
+        process.execPath,
+        '-e',
+        `console.log(JSON.stringify((await import(${JSON.stringify(join(import.meta.dir, 'io.ts'))})).dirtyOf(${JSON.stringify(repo)})))`
+      ],
+      {
+        cwd: planted,
+        env: { ...env, PATH: path },
+        stdout: 'pipe',
+        stderr: 'pipe'
+      }
+    )
+
+    expect(r.stdout.toString().trim() || r.stderr.toString()).toBe('false')
+    expect(gitIn({ PATH: ['.', '', 'relative', 'bin'].join(delimiter) })).toBeNull()
+  })
+
+  test('a .git file past 4 KiB is not read: a long blank run once took a quadratic match on every render', () => {
+    const at = mkdtempSync(join(tmpdir(), 'gf-git-'))
+
+    writeFileSync(join(at, '.git'), `gitdir: a${' '.repeat(65_536)}b`)
+    const start = performance.now()
+
+    expect(headOf(at)).toBeNull()
+    expect(performance.now() - start).toBeLessThan(100)
+  })
+
+  test('a git folder named off this machine is refused on Windows: a share, a device, a \\\\?\\ path', () => {
+    for (const p of ['\\\\host\\share\\x', '//host/share/x', '\\\\?\\UNC\\host\\x', '\\\\.\\pipe\\x', '\\\\?\\C:\\repo\\.git']) {
+      expect([p, isRemoteGitDir(p, 'win32')]).toEqual([p, true])
+    }
+    expect(isRemoteGitDir('C:\\repo\\.git', 'win32')).toBe(false)
+    expect(isRemoteGitDir('//host/share/x', 'linux')).toBe(false)
+  })
+
+  test.skipIf(!isWindows)('Windows: a .git file naming its git folder by a \\\\?\\ path is no branch, though the folder is real', () => {
+    const repo = clean()
+    const linked = mkdtempSync(join(tmpdir(), 'gf-git-'))
+
+    writeFileSync(join(linked, '.git'), `gitdir: \\\\?\\${join(repo, '.git')}\n`)
+    expect(headOf(repo)).toBe('main')
+    expect(headOf(linked)).toBeNull()
+  })
+
+  test.skipIf(isWindows)(
+    'a HEAD that is a pipe with no writer is no branch, and never holds the render',
+    () => {
+      const at = mkdtempSync(join(tmpdir(), 'gf-git-'))
+
+      mkdirSync(join(at, 'g'))
+      writeFileSync(join(at, '.git'), 'gitdir: g\n')
+      expect(Bun.spawnSync(['mkfifo', join(at, 'g', 'HEAD')]).exitCode).toBe(0)
+      expect(headOf(at)).toBeNull()
+    },
+    2_000
+  )
 })
