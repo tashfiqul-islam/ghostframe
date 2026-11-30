@@ -27,7 +27,9 @@ export function holdTimers(on: On): void {
  * session start). The plugin runs in its own realm, so no test moves its `Date.now`: `pastRewindInterval` waits it out.
  * @param on the test's `on`
  */
-export const quickRewindChecks = (on: On): void => mock.env(on, { GHOSTFRAME_REWIND_CHECK_MS: '50' })
+export const QUICK_REWIND = { GHOSTFRAME_REWIND_CHECK_MS: '50' } as const
+
+export const quickRewindChecks = (on: On): void => mock.env(on, QUICK_REWIND)
 
 /** Waits out the shortest rewind interval (`quickRewindChecks`), so the next idle draw checks again. */
 export async function pastRewindInterval(): Promise<void> {

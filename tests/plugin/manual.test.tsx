@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { pastRewindInterval, quickRewindChecks } from '../support/clock'
+import { pastRewindInterval, QUICK_REWIND } from '../support/clock'
 import { ON, PANE, T0 } from '../support/cockpit'
 import type { Engine } from '../support/engine'
 import { groupOf, rowsOf, site } from '../support/fallback'
@@ -15,10 +15,11 @@ async function manualSession(
   $: Engine,
   on: Parameters<typeof liveEngine>[0],
   isDocked: boolean,
-  gone: ReadonlySet<string> = new Set()
+  gone: ReadonlySet<string> = new Set(),
+  env: Readonly<Record<string, string>> = {}
 ): Promise<{ now: number }> {
   const clock = { now: T0 }
-  liveEngine(on, clock, isDocked, MANUAL, gone)
+  liveEngine(on, clock, isDocked, MANUAL, gone, env)
   await $.session.start({ cwd: String.raw`D:\Projects\cockpit-live`, surface: 'terminal', isInteractive: true } as never)
   // The session's start seats the pane where it docks; its first draw places it.
   if (isDocked) await (await $.ui.mount(PANE)).unmount()
@@ -163,8 +164,7 @@ test(
 test('18. a rewind took turn 10 out: the pane shows turn 9, turn 10 leaves history, and the next turn is TURN 10 again', LONG, async ($, on) => {
   const gone = new Set<string>()
   // The pane's rewind check at most every 50 ms, not 1.5 s.
-  quickRewindChecks(on)
-  const clock = await manualSession($, on, true, gone)
+  const clock = await manualSession($, on, true, gone, QUICK_REWIND)
   await turns($, clock, 10)
   expect((await paneRows($)).some(r => /TURN 10 /.test(r))).toBe(true)
 

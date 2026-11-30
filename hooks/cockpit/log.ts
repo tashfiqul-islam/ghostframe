@@ -44,9 +44,11 @@ import { fileDiff, resetSnapshots, snapshotBefore } from './history/snapshots'
 import { restoredLog } from './history/record'
 import { changeRecord, compacted, dropTurns, loadHistory, markCompacted, saveTurn, setPin } from './history/store'
 import { clearSwitch } from './tui'
+import { GIT_ENV } from './guard'
 import { flowNow, isNarrationAt } from '../shared/flow'
 import { changeHeld, type Held, heldValue, loadHeld, nextTick } from '../shared/held'
 import { noteRead } from '../shared/trace'
+import { runProgram } from '../shared/run'
 import { detailsNow, noteEnd, noteStart, restoreDetails } from './keys/details'
 import { noteShown } from './mode'
 import { commitIn, hookWords, ruledStatement } from './steps/failures'
@@ -446,7 +448,7 @@ async function withCommit($: EngineInterface, e: ToolCallInput, ran: Outcome, cw
   const at = commits.dir === undefined ? cwd : /^(?:[A-Za-z]:|[/\\~])/.test(commits.dir) || cwd === undefined ? commits.dir : `${cwd}/${commits.dir}`
 
   try {
-    const head = await $.process.run(['git', 'log', '-1', '--format=%h%x09%s'], at === undefined ? {} : { cwd: at })
+    const head = await runProgram($, ['git', 'log', '-1', '--format=%h%x09%s'], { env: { ...GIT_ENV }, ...(at === undefined ? {} : { cwd: at }) })
     const [sha = '', subject = ''] = head.stdout.trim().split('\t')
 
     return head.exitCode === 0 && /^[0-9a-f]{7,40}$/.test(sha) ? { ...ran, commit: { sha: sha.slice(0, 7), subject } } : ran

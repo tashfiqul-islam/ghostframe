@@ -4,7 +4,7 @@ import { ON, PANE, T0 } from '../support/cockpit'
 import type { Engine, On } from '../support/engine'
 import { aTurn } from '../support/history'
 import { liveEngine, liveTurn, MANUAL } from '../support/live'
-import { holdTimers, pastRewindInterval, quickRewindChecks } from '../support/clock'
+import { holdTimers, pastRewindInterval, QUICK_REWIND, quickRewindChecks } from '../support/clock'
 
 // A compaction takes the rows before its summary out of the conversation: `$.session.messages({ after })` finds none
 // of them, as it finds none after a rewind. The pane must tell the two apart, and keep the session it has drawn.
@@ -56,11 +56,10 @@ async function compactedSession(
   store = new Map<string, unknown>()
 ): Promise<{ clock: { now: number }; gone: Set<string>; before: string[] }> {
   const gone = new Set<string>()
-  quickRewindChecks(on)
   storeIn(on, store)
   on('session.id', () => ({ value: 'compacted' }))
   const clock = { now: T0 }
-  liveEngine(on, clock, true, MANUAL, gone)
+  liveEngine(on, clock, true, MANUAL, gone, QUICK_REWIND)
   const summary = { role: 'user', text: 'This session is being continued from a previous conversation.', toolUses: [] }
   on('session.compact', () => ({ messages: [summary] as never }))
   on('ui.log', () => ({ value: undefined }))

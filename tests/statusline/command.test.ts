@@ -1,7 +1,9 @@
 import type { EngineInterface } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
+import { forgetPrograms } from '../../hooks/shared/run'
 import { REMOVE, runStatusline } from '../../hooks/statusline/command'
+import { argvOf } from '../support/programs'
 
 // `/ghostframe-statusline` on an in-memory disk (the dialog itself is checked live, tools/live): it never writes without a yes, always keeps
 // a backup, changes only the statusLine entry, and uninstall gives back the entry that was there before.
@@ -20,19 +22,29 @@ const PREBUILT = new Map([
 ])
 
 /** What is on PATH: Bun's version, Node's (`v24.22.3`), or null for not there; and whether the plugin has its script. */
-type Machine = { bun?: string | null; node?: string | null; prebuilt?: boolean; home?: string }
+/** `planted`: the working folder holds a bun and a node of its own, and PATH starts with `.` and an empty entry. */
+type Machine = { bun?: string | null; node?: string | null; prebuilt?: boolean; home?: string; planted?: boolean }
 
-// The engine interface as the command uses it, on an in-memory disk: env, fs, process.run and ui.log.
+// Each machine's PATH is a folder of its own, and the hooks forget the last machine's programs (hooks/shared/run.ts).
+let machines = 0
+
+// The engine interface as the command uses it, on an in-memory disk: env, fs, process.run and ui.log. Bun and Node, when
+// there, are in the one folder on PATH, and runs name them by that path.
 function machine(disk: Disk, m: Machine = {}): { $: EngineInterface; runs: string[][]; logs: string[] } {
-  const { bun = '1.4.4', node = 'v24.22.3', prebuilt = true, home = HOME } = m
+  const { bun = '1.4.4', node = 'v24.22.3', prebuilt = true, home = HOME, planted = false } = m
   const runs: string[][] = []
   const logs: string[] = []
   const plugin = (path: string): string | undefined => (prebuilt ? PREBUILT.get(path) : undefined)
+  const bin = `/machine-${++machines}/bin`
+  // Another machine: the programs found on the last one's PATH are not this one's.
+  forgetPrograms()
+  const onPath = (path: string): boolean => (path === `${bin}/bun` && bun !== null) || (path === `${bin}/node` && node !== null)
   const $ = {
     plugin: { root: ROOT },
-    env: { get: async (name: string) => (name === 'USERPROFILE' ? home : undefined) },
+    session: { info: async () => ({ platform: 'linux' }) },
+    env: { get: async (name: string) => (name === 'USERPROFILE' ? home : name === 'PATH' ? (planted ? `.::${bin}` : bin) : undefined) },
     fs: {
-      exists: async (path: string) => disk.has(path) || plugin(path) !== undefined,
+      exists: async (path: string) => disk.has(path) || plugin(path) !== undefined || onPath(path) || (planted && /^(?:\.[\\/])?(?:bun|node)$/.test(path)),
       read: async (path: string) => {
         const text = disk.get(path) ?? plugin(path)
 
@@ -45,8 +57,12 @@ function machine(disk: Disk, m: Machine = {}): { $: EngineInterface; runs: strin
       }
     },
     process: {
-      run: async (argv: string[]) => {
-        runs.push([...argv])
+      run: async (path: string[]) => {
+        // A program is run by its path on PATH, never by a bare name the current folder could answer.
+        if (!onPath(path[0] ?? '')) throw new Error(`not run from PATH: ${path[0]}`)
+        const argv = argvOf(path)
+
+        runs.push(argv)
         const version = argv[0] === 'bun' ? bun : argv[0] === 'node' ? node : null
 
         if (version === null) throw new Error(`spawn ${argv[0]} ENOENT`)
@@ -110,6 +126,19 @@ test('install takes bun when it is on PATH, and node 22.3 or newer only without 
   expect(await command({})).toBe(`bun '${HOME}/.claude/ghostframe/statusline.js'`)
   expect(await command({ bun: null })).toBe(`node '${HOME}/.claude/ghostframe/statusline.js'`)
   expect(await command({ bun: null, node: 'v22.3.0' })).toBe(`node '${HOME}/.claude/ghostframe/statusline.js'`)
+})
+
+test('a bun or node planted in the working folder, on a PATH that starts with `.`, is never run: only PATH`s absolute folder', async () => {
+  const disk: Disk = new Map([[SETTINGS, settings(PERSONAL)]])
+  const m = machine(disk, { planted: true, bun: null })
+
+  // The machine refuses any run not by PATH's absolute folder, so a planted one would fail the install.
+  await runStatusline(m.$, 'install', yes)
+  // bun is planted only: it is never run, and the install takes PATH's node.
+  expect(m.runs.map(r => r[0])).toEqual(['node'])
+  expect((JSON.parse(disk.get(SETTINGS) ?? '{}') as { statusLine: { command: string } }).statusLine.command).toBe(
+    `node '${HOME}/.claude/ghostframe/statusline.js'`
+  )
 })
 
 test('install from a copy with no prebuilt script (a source checkout) says how to build it, and touches nothing', async () => {

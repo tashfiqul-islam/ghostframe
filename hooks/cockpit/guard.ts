@@ -6,14 +6,25 @@
 import type { EngineInterface } from 'claude-code'
 
 import { isAtHome, onDisk } from '../shared/url'
+import { runProgram } from '../shared/run'
 
 const GIT_TIMEOUT_MS = 5_000 // a git call that takes longer is given up: FILES falls back to the commands' targets
 
 /** Whether a platform's disk ignores case in a path: Windows' and macOS's; any other, or one not known, compares exactly. */
 export const isCaselessOn = (platform: string | undefined): boolean => platform === 'windows' || platform === 'macos'
 
+/**
+ * What every `git diff` here says first: no external diff tool (`diff.external`, a `diff.<driver>.command`) and no
+ * text converter (`diff.<driver>.textconv`), each a program a repository's config names. A clean filter has no such
+ * switch: git runs in a folder outside the project only once the person let a command there run (work.ts, otherTree).
+ */
+export const NO_DIFF_PROGRAMS: readonly string[] = ['--no-ext-diff', '--no-textconv']
+
 /** git's arguments for one file's diff against HEAD: the path after `--`, so a name such as `-x` is never an option. */
-export const diffArgs = (path: string): string[] => ['diff', 'HEAD', '--', path]
+export const diffArgs = (path: string): string[] => ['diff', ...NO_DIFF_PROGRAMS, 'HEAD', '--', path]
+
+/** git's arguments for the work tree's changed files against HEAD, with their line counts. */
+export const NUMSTAT_ARGS: readonly string[] = ['diff', ...NO_DIFF_PROGRAMS, '--numstat', '-z', '--no-renames', 'HEAD', '--']
 
 /** A path with forward slashes and no trailing one; Windows' long forms (`\\?\D:\…`, `\\?\UNC\host\…`) as plain ones. */
 export const slashed = (path: string): string =>
@@ -56,14 +67,24 @@ export const isSame = (real: string | null | undefined, path: string, isCaseless
   real !== undefined && real !== null && compared(real, isCaseless) === compared(path, isCaseless)
 
 /**
+ * What every git run here sets over the host's environment: the repository's fsmonitor program off. `git diff` and
+ * `git ls-files` run a repository's `core.fsmonitor` command (git 2.54). Set as git's environment config
+ * (GIT_CONFIG_COUNT), not `-c`, so the command line stays git's own: `$.process.run`'s `env` is set over the host's
+ * own environment (the engine's ProcessRunInit), so PATH and the rest stay as they are.
+ */
+export const GIT_ENV: Readonly<Record<string, string>> = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.fsmonitor', GIT_CONFIG_VALUE_0: 'false' }
+
+/**
  * A git command in the work tree, given up after 5 s: a hung git (a lock, a network drive) never holds the session.
+ * git runs by its absolute path, never a `git.exe` in the work tree (shared/run.ts), and the repository's fsmonitor program
+ * never runs (`GIT_ENV`).
  * @param $ the engine interface
  * @param args git's arguments
  * @param cwd where it runs
  * @returns what it printed
  */
 export async function git($: EngineInterface, args: readonly string[], cwd: string): Promise<Awaited<ReturnType<EngineInterface['process']['run']>>> {
-  const ran = $.process.run(['git', ...args], { cwd, timeoutMs: GIT_TIMEOUT_MS })
+  const ran = runProgram($, ['git', ...args], { cwd, env: { ...GIT_ENV }, timeoutMs: GIT_TIMEOUT_MS })
   // The engine kills a child past its timeout; this also gives up on a call that never comes back. A timer, not a
   // `$.clock.sleep`: a sleep is the hook's own time, and one left running would charge the hook's budget for it.
   let timer: { cancel: () => void } | undefined

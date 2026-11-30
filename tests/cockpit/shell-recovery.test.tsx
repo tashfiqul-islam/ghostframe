@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { ON, PANE, T0, statAsSpelled } from '../support/cockpit'
+import { argvOf, programs } from '../support/programs'
 import type { Engine, On } from '../support/engine'
 import { holdTimers } from '../support/clock'
 
@@ -36,19 +37,20 @@ async function turnOf($: Engine, on: On, command: string, changes: string): Prom
     return e.tool === 'Edit' ? { isError: true, result: NOT_READ, text: NOT_READ } : { result: { stdout: '', stderr: '' }, text: '' }
   })
   on('process.run', (_, e) => {
-    const argv = e.argv.join(' ')
+    const argv = argvOf(e.argv).join(' ')
     const out = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '' } }) as never
 
     if (argv === 'git rev-parse --show-toplevel') return out('/repo\n')
     if (argv === 'git rev-parse --verify --quiet HEAD') return out('f00d\n')
     if (argv === 'git rev-parse --show-prefix') return out('\n')
     // The turn's start, then after the shell step.
-    if (argv.startsWith('git diff --numstat')) return out(diffs++ === 0 ? '' : changes)
+    if (argv.startsWith('git diff --no-ext-diff --no-textconv --numstat')) return out(diffs++ === 0 ? '' : changes)
 
     return out('')
   })
   on('fs.read', () => ({ value: 'b\n' }))
   statAsSpelled(on)
+  programs(on)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: false })
   await $.prompt.submit({ text: 'fix a.ts', wait: false, origin: { kind: 'composer' } })
   await $.turn.start({ text: 'fix a.ts', turnId: 't1' })

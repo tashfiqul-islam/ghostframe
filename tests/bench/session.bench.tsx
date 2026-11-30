@@ -106,9 +106,8 @@ for (const config of CONFIGS.filter(c => ONLY.length === 0 || ONLY.includes(c.na
     { options: { cockpit: config.cockpit }, timeoutMs: 600_000, plugins: [{ name: 'ghostframe-perf', tier: 'prepend', register }] },
     async ($, on) => {
       const clock = { now: 0 }
-      mock.env(on, { GHOSTFRAME_PERF: '1' })
       mock.store(on)
-      liveEngine(on, clock, true, REC)
+      liveEngine(on, clock, true, REC, new Set(), { GHOSTFRAME_PERF: '1' })
       on('session.id', () => ({ value: 'bench-session' }))
       // A model response as the engine streams it: some thinking, then the answer in small pieces.
       on('turn.step', async function* (_, e) {
