@@ -24,6 +24,27 @@ async function paintFooterField(page: Page): Promise<string[]> {
   return errors
 }
 
+/**
+ * Serves the landing page with `edit` applied to its HTML, where its styles ship inline (build.inlineStylesheets), and
+ * returns whether the edit changed anything. The edited <style> no longer matches its hash, so the edited page is served
+ * without its CSP; what these tests stand for is the field's own handling of the edited styles.
+ */
+async function editStyles(page: Page, edit: (html: string) => string): Promise<() => boolean> {
+  let changed = false
+  await page.route(
+    url => url.pathname === '/',
+    async route => {
+      const response = await route.fetch()
+      const original = await response.text()
+      const html = edit(original)
+      changed ||= html !== original
+      const { 'content-security-policy': _csp, ...headers } = response.headers()
+      await route.fulfill({ response, headers, body: html })
+    }
+  )
+  return () => changed
+}
+
 /** The page errors raised from here on, as they arrive. */
 function pageErrors(page: Page): string[] {
   const errors: string[] = []
@@ -96,15 +117,10 @@ test('after the worker fails to run, a later drawField fails at once instead of 
 
 test('a token read that fails leaves the canvas its own, so it is not lost to the worker', async ({ page }) => {
   // Without --type-field the field's face cannot be named: the read throws.
-  await page.route(
-    url => url.pathname.endsWith('.css'),
-    async route => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('--type-field:', '--type-field-gone:') })
-    }
-  )
+  const rewritten = await editStyles(page, html => html.replace('--type-field:', '--type-field-gone:'))
   const errors = pageErrors(page)
   await page.goto('/')
+  expect(rewritten()).toBe(true)
   await expect.poll(() => errors).toContain('tokens.css has no --type-field')
   // A canvas handed to a worker refuses a context of its own (InvalidStateError); one kept by the page gives one.
   const kept = await page
@@ -115,20 +131,10 @@ test('a token read that fails leaves the canvas its own, so it is not lost to th
 
 test.describe('the glyph field waits only for its own font', () => {
   test('paints when the local fallback face is unavailable on the machine (no Courier New, as on Linux)', async ({ page }) => {
-    let rewritten = false
-    await page.route(
-      url => url.pathname.endsWith('.css'),
-      async route => {
-        const response = await route.fetch()
-        const original = await response.text()
-        const css = original.replace(/local\(Courier New\),\s*local\(CourierNewPSMT\)/, 'local(No Such Face Anywhere)')
-        rewritten ||= css !== original
-        await route.fulfill({ response, body: css })
-      }
-    )
+    const rewritten = await editStyles(page, html => html.replace(/local\(Courier New\),\s*local\(CourierNewPSMT\)/, 'local(No Such Face Anywhere)'))
     expect(await paintFooterField(page)).toEqual([])
     // The rewrite took: a page whose CSS no longer names Courier New is what this test stands for.
-    expect(rewritten).toBe(true)
+    expect(rewritten()).toBe(true)
   })
 
   test('paints in the browser fallback face when the JetBrains Mono download fails', async ({ page }) => {
@@ -147,23 +153,13 @@ test.describe('the glyph field waits only for its own font', () => {
 
   test('raises a font-load failure other than a failed download, instead of painting anyway', async ({ page }) => {
     // A field size the font loader cannot parse makes the load reject with a SyntaxError, not a NetworkError.
-    let rewritten = false
-    await page.route(
-      url => url.pathname.endsWith('.css'),
-      async route => {
-        const response = await route.fetch()
-        const original = await response.text()
-        const css = original.replace('--type-field:13.333px', '--type-field:no-size')
-        rewritten ||= css !== original
-        await route.fulfill({ response, body: css })
-      }
-    )
+    const rewritten = await editStyles(page, html => html.replace('--type-field:13.333px', '--type-field:no-size'))
     const error = page.waitForEvent('pageerror')
     await page.goto('/')
     await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
     expect((await error).message).toContain(`SyntaxError: Could not resolve '500 no-size "JetBrains Mono"' as a font`)
     await expect(footerField(page)).not.toHaveAttribute('data-field-ready')
-    expect(rewritten).toBe(true)
+    expect(rewritten()).toBe(true)
   })
 })
 

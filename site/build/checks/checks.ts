@@ -36,6 +36,10 @@ export function checkSite({ site, repo }: Inputs): string[] {
     for (const name of internalNames(html)) at(page, `internal name "${name}"`)
   }
 
+  for (const page of files(join(site, 'dist')).filter(f => f.endsWith('.html'))) {
+    for (const finding of firstPaintFindings(page)) at(page, finding)
+  }
+
   const source = files(site, SKIP)
   for (const file of source.filter(f => /\.(js|mjs|cjs|jsx)$/.test(f))) at(file, 'hand-written JavaScript; the site is TypeScript only (ADR 0023)')
 
@@ -59,6 +63,25 @@ export function checkSite({ site, repo }: Inputs): string[] {
     for (const width of undeclaredBreakpoints(css, tokens)) at(file, `breakpoint ${width} is not a --bp-* token in tokens.css`)
     if (!VALUE_SOURCES.has(relative(site, file).replaceAll('\\', '/'))) for (const finding of rawValues(styleOf(file, css))) at(file, finding)
   }
+  return findings
+}
+
+// First paint on Lighthouse's mobile run (Lantern: 150 ms round trips, HTTP/1.1, TCP slow start from 10 segments)
+// waits for the page, then for every stylesheet it links. Three linked stylesheets put a cold connection (300 ms, and
+// 450 ms once one passed the window three connections share) behind the page, and FCP passed 1075 ms, the last that
+// scores 1. With every style inline, first paint waits for the page alone: 600 ms to 14.6 KB, 750 ms to 43.8 KB, 150 ms
+// more per 30 KB after that. 40 KB keeps the page in two round trips with room for the response headers.
+const PAGE_GZIP_BUDGET = 40 * 1024
+
+/** A page's first-paint findings: a linked (render-blocking) stylesheet, or gzipped bytes over the budget. */
+function firstPaintFindings(page: string): string[] {
+  const html = readFileSync(page)
+  const findings = [...html.toString('utf8').matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/g)].map(
+    m => `links the stylesheet ${m[1]}; first paint would wait for it, so styles ship inline (build.inlineStylesheets)`
+  )
+  // Level 9, as tests/serve.ts serves it to Lighthouse.
+  const bytes = Bun.gzipSync(html, { level: 9 }).length
+  if (bytes > PAGE_GZIP_BUDGET) findings.push(`${bytes} bytes gzipped, over the ${PAGE_GZIP_BUDGET}-byte budget for two round trips`)
   return findings
 }
 

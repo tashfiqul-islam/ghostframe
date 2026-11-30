@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -160,6 +161,23 @@ describe('checkSite', () => {
       'src/page/c.astro': '<style>@media (max-width: 768px) { .c { color: var(--gold); } }</style>'
     })
     expect(checkSite({ site, repo })).toEqual(['src/page/c.astro: breakpoint 768px is not a --bp-* token in tokens.css'])
+  })
+})
+
+describe('checkSite, first paint', () => {
+  test('names a page that links a stylesheet: its styles ship inline', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': '<link rel="stylesheet" href="/_astro/a.css"><h1>ghostframe</h1>' })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.html: links the stylesheet /_astro/a.css; first paint would wait for it, so styles ship inline (build.inlineStylesheets)'
+    ])
+  })
+
+  test('names a page whose gzipped bytes pass the two-round-trip budget', () => {
+    // Hex text gzips to about half its length: 96 KB of it is about 48 KB gzipped, over the 40 KB budget.
+    const big = `<h1>ghostframe</h1><!-- ${randomBytes(48 * 1024).toString('hex')} -->`
+    const [finding, ...rest] = checkSite({ site: siteWith({ ...clean, 'dist/index.html': big }), repo })
+    expect(rest).toEqual([])
+    expect(finding).toMatch(/^dist\/index\.html: \d+ bytes gzipped, over the 40960-byte budget/)
   })
 })
 

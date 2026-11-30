@@ -230,8 +230,10 @@ mini build (3.5 KB) is the measured upgrade (risk 3).
   otherwise; HTTP/3 is a zone toggle. Early Hints on Workers needs a workaround and gains little on cacheable pages: not
   used. Speculation Rules: one inline `prefetch` rule for `/releases/` (Chromium only, harmless elsewhere), hashed in
   the CSP. bfcache: nothing sets `no-store`, no `unload` handlers.
-- Render path: one small stylesheet per page (Astro inlines the small ones), no render-blocking script, fonts
-  preloaded, the hero text is the LCP.
+- Render path: every page's styles inline (`build.inlineStylesheets: 'always'`, each `<style>` hashed in the CSP), so
+  first paint waits for the page alone; no render-blocking script, fonts preloaded, the hero text is the LCP. The
+  site checks hold each page to 40 KB gzipped: on Lighthouse's mobile run a page within 43.8 KB arrives in two round
+  trips (FCP about 900 ms), and three linked stylesheets had pushed `/` to 1203 ms.
 - Headers, written by the build (`build/headers`, checked in the walking skeleton):
 
 | Header                       | Value                                                                                                                                                                                                                                                             |

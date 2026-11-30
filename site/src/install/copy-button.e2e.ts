@@ -91,10 +91,14 @@ test.describe('the copy button at load', () => {
             true
           )
         })
-        await page.route('**/_astro/*.css', async route => {
-          await new Promise(resolve => setTimeout(resolve, 400))
-          await route.continue()
-        })
+        // The styles ship inline (build.inlineStylesheets): a late stylesheet is a late page.
+        await page.route(
+          url => url.pathname === '/',
+          async route => {
+            await new Promise(resolve => setTimeout(resolve, 400))
+            await route.continue()
+          }
+        )
         await page.goto('/')
         await page.waitForTimeout(300)
         const seen = await page.locator('html').getAttribute('data-copy-transitions')
