@@ -6,8 +6,11 @@ import type { Engine, On } from '../support/engine'
 import { respond } from '../support/respond'
 import { holdTimers } from '../support/clock'
 import { linesOf } from '../../hooks/cockpit/work'
+import { timed } from '../support/prepush'
 
-test('a file of a long newline run that does not end the text is counted in linear time', () => {
+const timing = timed(test)
+
+timing('a file of a long newline run that does not end the text is counted in linear time', () => {
   const start = performance.now()
 
   expect(linesOf(`${'\n'.repeat(200_000)}x`)).toBe(200_001)

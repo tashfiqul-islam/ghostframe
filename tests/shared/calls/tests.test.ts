@@ -3,8 +3,11 @@ import { expect, test } from 'claude-code/testing'
 import { parseTests } from '../../../hooks/shared/calls/tests'
 import { runnerOf } from '../../../hooks/shared/calls/describe'
 import { LINEAR_MS, ms } from '../../support/linear'
+import { timed } from '../../support/prepush'
 
-test('linear: a long pytest-like summary line', () => {
+const timing = timed(test)
+
+timing('linear: a long pytest-like summary line', () => {
   expect(ms(() => parseTests(`== ${'1 passed in 1s '.repeat(2500)}`))).toBeLessThan(LINEAR_MS)
   expect(parseTests('===== 3 failed, 142 passed, 2 skipped in 3.21s =====')).toEqual({ passed: 142, failed: 3, skipped: 2 })
 })

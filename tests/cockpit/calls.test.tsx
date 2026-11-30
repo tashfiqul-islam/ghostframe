@@ -3,6 +3,9 @@ import { expect, test } from 'claude-code/testing'
 import { ON, PANE, T0, posixPath } from '../support/cockpit'
 import type { Engine, On } from '../support/engine'
 import { holdTimers } from '../support/clock'
+import { timed } from '../support/prepush'
+
+const timing = timed(test)
 
 // A tool.call hook answers the call and returns: the work tree's diff, the new files' counts and the snapshots' diffs
 // are worked out after it, never inside it, and nothing kept grows with each call.
@@ -121,7 +124,7 @@ const CALLS = [
 // Judged by the middle of the 20 calls, which a busy runner moves little, and by a looser cap on the slowest one, which
 // a real hang (a git run waited on) still breaks: the slowest alone went over 100 ms on runner noise (106 ms on macOS
 // CI, 111 ms locally under the full suite).
-test(
+timing(
   '20 calls with 40,000 untracked files: the middle call returns in under 100 ms and none over 300 ms, and what it reads stays flat',
   LONG,
   async ($, on) => {
@@ -148,7 +151,7 @@ test(
   }
 )
 
-test('a shell call in a slow work tree returns at once; its files reach FILES after it, by the turn`s end', LONG, async ($, on) => {
+timing('a shell call in a slow work tree returns at once; its files reach FILES after it, by the turn`s end', LONG, async ($, on) => {
   const tree: Tree = { untracked: [] }
   await started($, on, tree)
   let open = () => undefined as void
@@ -170,7 +173,7 @@ test('a shell call in a slow work tree returns at once; its files reach FILES af
   expect(rows).toContainEqual(expect.stringMatching(/^ {4}notes\.txt +\+5/))
 })
 
-test('an Edit that rewrites a 5,000-line file returns in under 100 ms; its diff, or the budget`s note, shows after', LONG, async ($, on) => {
+timing('an Edit that rewrites a 5,000-line file returns in under 100 ms; its diff, or the budget`s note, shows after', LONG, async ($, on) => {
   const tree: Tree = { untracked: [] }
   await started($, on, tree)
   let open = () => undefined as void

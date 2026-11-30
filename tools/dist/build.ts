@@ -299,6 +299,22 @@ function tracked(root: string): string[] {
   return r.stdout.split('\0').filter(f => f !== '')
 }
 
+/** The line of tests/support/prepush.ts that holds the pre-push flag. */
+const PREPUSH_LINE = /^export const IS_PREPUSH: boolean = .*$/m
+
+/**
+ * tests/support/prepush.ts as the plugin's test sandbox, which has no environment, should read it: the flag written
+ * into the file, true under the pre-push hook and as it is otherwise.
+ * @param source the file's text
+ * @param isPrepush whether GHOSTFRAME_PREPUSH is set
+ * @returns the text for the test folder
+ */
+export function prepushSupport(source: string, isPrepush: boolean): string {
+  if (!PREPUSH_LINE.test(source)) throw new Error('tests/support/prepush.ts has no `export const IS_PREPUSH: boolean = ...` line')
+
+  return isPrepush ? source.replace(PREPUSH_LINE, 'export const IS_PREPUSH: boolean = true') : source
+}
+
 /**
  * Runs the plugin's tests against the built bundle: the dist branch's files in a temporary folder, the tests and the
  * sources they import beside them (never over a built file), then `claude plugin test` on that folder.
@@ -317,6 +333,9 @@ async function suite(root: string): Promise<number> {
       mkdirSync(dirname(join(dir, f)), { recursive: true })
       cpSync(join(root, f), join(dir, f))
     }
+    const flag = join(dir, 'tests', 'support', 'prepush.ts')
+
+    writeFileSync(flag, prepushSupport(readFileSync(flag, 'utf8'), process.env['GHOSTFRAME_PREPUSH'] === '1'))
     console.log(`dist: the plugin's tests against ${join(dir, 'hooks', 'register.js')}`)
 
     return spawnSync('claude', ['plugin', 'test', dir], { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1
@@ -419,6 +438,17 @@ async function selfTest(): Promise<void> {
     }
   } finally {
     for (const r of roots) rmSync(r, { recursive: true, force: true })
+  }
+  // The pre-push flag reaches the plugin's test sandbox, which has no environment, as text in its copy of the support file.
+  const support = readFileSync(join(import.meta.dir, '..', '..', 'tests', 'support', 'prepush.ts'), 'utf8')
+
+  if (!prepushSupport(support, true).includes('IS_PREPUSH: boolean = true')) fail('the pre-push flag was not written as true')
+  if (prepushSupport(support, false) !== support) fail('the support file changed without the pre-push flag')
+  try {
+    prepushSupport('export const x = 1', true)
+    fail('a support file with no flag line passed')
+  } catch (error) {
+    if (String(error).includes('self-test')) throw error
   }
   console.log('dist self-test: ok')
 }

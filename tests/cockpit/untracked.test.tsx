@@ -3,6 +3,9 @@ import { expect, mock, test } from 'claude-code/testing'
 import { ON, PANE, T0, posixPath } from '../support/cockpit'
 import type { Engine, On } from '../support/engine'
 import { holdTimers } from '../support/clock'
+import { timed } from '../support/prepush'
+
+const timing = timed(test)
 
 // A work tree with a big untracked folder (a cache, node_modules before its .gitignore, build output): 40,000 small
 // files and 20 large binaries. Git answers at once; what Cockpit does with the list is what costs. Before these
@@ -94,7 +97,7 @@ async function started($: Engine, on: On, tree: Tree): Promise<{ seen: Seen; clo
 
 const projectReads = (seen: Seen) => seen.reads.filter(p => p.startsWith('/repo/'))
 
-test('the pane`s first draw comes at once after the session starts, before any git call answers', LONG, async ($, on) => {
+timing('the pane`s first draw comes at once after the session starts, before any git call answers', LONG, async ($, on) => {
   const clock = { now: T0 }
   const seen: Seen = { reads: [], stats: [], git: [], drawnAfterGit: undefined }
   engine(on, clock, seen, { untracked: [...SMALL, ...LARGE], hang: argv => argv.startsWith('git') })

@@ -5,6 +5,9 @@ import type { Block } from '../../../hooks/transcript/blocks/split'
 import { foldOutput } from '../../../hooks/transcript/activity/row'
 import { FINISHED } from '../../support/finished'
 import { LINEAR_MS, ms, RUN } from '../../support/linear'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 const REPORT = `Prose cells in tables now wrap instead of being cut, and Phase 3 (the activity timeline and the diff card) is built. Validate passes (warnings only), tsc exits 0 even with unused-variable checks on, and all 32 tests pass. None of it has been checked on screen yet.
 
@@ -88,7 +91,7 @@ test('every streamed prefix keeps every word exactly once, in order', async () =
     }
   }
 })
-test('linear: trailing-space trim in blocks and shell output', () => {
+timing('linear: trailing-space trim in blocks and shell output', () => {
   expect(ms(() => splitBlocks(`a${RUN}b`))).toBeLessThan(LINEAR_MS)
   expect(ms(() => foldOutput(`a${RUN}b`))).toBeLessThan(LINEAR_MS)
 })

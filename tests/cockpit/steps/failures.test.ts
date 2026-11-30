@@ -4,6 +4,9 @@ import { commitIn, failureKey, fixes, hookWords, keyOf, keyText, negativeAnswer,
 import { subjectOf } from '../../../hooks/cockpit/steps/kinds'
 import { endTurn, failureCounts, newLog, newTurn, receiptOf, settleStep, startStep } from '../../../hooks/cockpit/steps/log'
 import type { StepLog } from '../../../types'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 const PROJECT = 'D:\\Projects\\ghostframe'
 const key = (kind: string, command: string, file = '') => keyText(failureKey(kind, command, file, PROJECT))
@@ -196,7 +199,7 @@ test('7.10: a command commits only when one of its statements runs git commit, i
   expect(subjectCommand('bun test 2>&1 | tail -20', 'bash')).toBe('bun test')
 })
 
-test('7.10: a long run of git options that never reaches commit is read in linear time (CodeQL js/redos)', () => {
+timing('7.10: a long run of git options that never reaches commit is read in linear time (CodeQL js/redos)', () => {
   // CodeQL's worst cases (alerts 9, 10, 11): each repeated word could parse two ways, so the old pattern took seconds.
   const slow = [`git${' -C --=!'.repeat(26)}`, `git -C ${'"" -C '.repeat(26)}`, `git -${'-- -'.repeat(26)}`].filter(command => {
     const start = performance.now()

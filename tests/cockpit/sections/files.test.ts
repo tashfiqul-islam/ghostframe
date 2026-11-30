@@ -2,6 +2,9 @@ import { expect, test } from 'claude-code/testing'
 
 import { deleted, filesFromCommand, filesFromDiff, noteFiles, shownPath, writeTargets } from '../../../hooks/cockpit/sections/files'
 import type { FileChange } from '../../../types'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 const edit = (files: readonly FileChange[], path: string, adds: number, dels: number) =>
   noteFiles(
@@ -73,7 +76,7 @@ test('a here-string or heredoc body writes nothing, and a heredoc ends only on a
   expect(writeTargets('cat <<EOF > a.md\nEO\nx > inside.txt\nEOF')).toEqual(['a.md'])
 })
 
-test('8.7: command text with openers that never close, blanks before a carriage return, or a long newline run is read in linear time', () => {
+timing('8.7: command text with openers that never close, blanks before a carriage return, or a long newline run is read in linear time', () => {
   const write = `${'\n'.repeat(100_000)}x`
   const cases: [string, () => unknown][] = [
     ['here-strings', () => writeTargets("@'\n".repeat(20_000))],

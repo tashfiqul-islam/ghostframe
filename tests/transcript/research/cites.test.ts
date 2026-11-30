@@ -6,12 +6,15 @@ import { footnoteLines } from '../../../hooks/transcript/research/footnotes'
 import { partsWidth } from '../../../hooks/shared/parts'
 import { LINEAR_MS, ms, RUN } from '../../support/linear'
 import { W } from '../../support/view'
+import { timed } from '../../support/prepush'
 
-test('linear: a parenthesised URL after a long run of spaces', () => {
+const timing = timed(test)
+
+timing('linear: a parenthesised URL after a long run of spaces', () => {
   expect(ms(() => parseCited(`a${RUN}b [x](https://x.dev/a)`, new Map()))).toBeLessThan(LINEAR_MS)
 })
 
-test('linear: a repo ref scan over a long slash-less word', () => {
+timing('linear: a repo ref scan over a long slash-less word', () => {
   expect(ms(() => parseCited(`${'a'.repeat(40000)} [x](https://x.dev/a)`, new Map()))).toBeLessThan(LINEAR_MS)
 })
 
@@ -61,7 +64,7 @@ test('citations: links become blue superscripts numbered through the message; on
   expect(parseCited('a [rel](./x.md) link', new Map())).toBe(undefined)
 })
 
-test('a long run of backticks, or a bare URL ending in a long run of dots, is read in linear time', () => {
+timing('a long run of backticks, or a bare URL ending in a long run of dots, is read in linear time', () => {
   const cases = [`${'`'.repeat(40_000)}a https://e.co/x`, `see https://e.co/${'.'.repeat(40_000)}`]
   const slow = cases.filter(text => {
     const start = performance.now()

@@ -11,6 +11,9 @@ import { len, render } from './render.ts'
 import { NORMAL, PRESSURE } from './samples.ts'
 import { specEnv } from './testenv.ts'
 import type { Seg } from './render.ts'
+import { timed } from '../tests/support/prepush.ts'
+
+const timing = timed(test)
 
 const NOW = Date.UTC(2026, 10, 26, 12, 0, 0)
 const dir = mkdtempSync(join(tmpdir(), 'gf-statusline-spec-'))
@@ -133,7 +136,7 @@ describe('git', () => {
     expect(readdirSync(join(path, '..')).filter(f => f.endsWith('.tmp'))).toEqual([])
   })
 
-  test('a render never waits on a held cache file: it skips its mark and leaves the answer to the refresh', async () => {
+  timing('a render never waits on a held cache file: it skips its mark and leaves the answer to the refresh', async () => {
     const r = repo()
     const cache = fresh()
 
@@ -249,7 +252,7 @@ describe('git', () => {
     })
   })
 
-  test('this repository: a branch, and a cached answer read in well under a frame', () => {
+  timing('this repository: a branch, and a cached answer read in well under a frame', () => {
     const root = join(import.meta.dir, '..')
     const cache = fresh()
 

@@ -4,6 +4,9 @@ import { vw } from '../../hooks/shared/text'
 import { splitBlocks } from '../../hooks/transcript/blocks/split'
 import { parseInline, runWidth, toWords, wrapPlain, wrapWords, spansOf } from '../../hooks/transcript/prose'
 import { bare, UNBROKEN } from '../support/unbroken'
+import { timed } from '../support/prepush'
+
+const timing = timed(test)
 
 const REPLY = [
   'A branch is a pointer to a commit. A worktree is a second checked-out folder, so you can have two branches open side by side without stashing.',
@@ -118,7 +121,7 @@ for (const [name, said] of Object.entries(CHIPPED)) {
   }
 }
 
-test('a long run of backticks that nothing closes is read in linear time; a span still closes on the shorter run', () => {
+timing('a long run of backticks that nothing closes is read in linear time; a span still closes on the shorter run', () => {
   const start = performance.now()
 
   expect(parseInline(`${'`'.repeat(40_000)}a`)).toBeUndefined()

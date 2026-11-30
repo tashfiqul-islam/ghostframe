@@ -4,6 +4,9 @@ import { stepOf } from '../../../hooks/transcript/activity/steps'
 import { changeParts, firstErrorLine, stripTags } from '../../../hooks/shared/calls/results'
 import { clean } from '../../../hooks/shared/calls/tests'
 import { OK, ERR } from '../../support/step'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 test('change counts never show +0 or −0', async () => {
   const edit = (lines: string[]) =>
@@ -25,7 +28,7 @@ test('error detail and shell output lose every escape and control', () => {
   expect(clean('\x1b]8;;https://x.dev\x07link\x1b]8;;\x1b\\ \x1b(Bok\x07\x00 \x9bdone\ta\r\nb')).toBe('link ok done\ta\nb')
 })
 
-test('wrapper tags come off as removing them until none remain would leave the text, and nested ones in linear time', () => {
+timing('wrapper tags come off as removing them until none remain would leave the text, and nested ones in linear time', () => {
   expect(stripTags('<a<b>>x</c>')).toBe('x')
   expect(stripTags('</>, <1>, a < b > c, <//a>')).toBe('</>, <1>, a < b > c, <//a>')
   expect(stripTags('<A_b-c>ok</A_b-c>')).toBe('ok')

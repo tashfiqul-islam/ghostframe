@@ -3,6 +3,9 @@ import { expect, test } from 'claude-code/testing'
 import { stripCd } from '../../../hooks/shared/look/command'
 import { kindWord, resultWord, toolLabel } from '../../../hooks/shared/look/words'
 import { vw } from '../../../hooks/shared/text'
+import { timed } from '../../support/prepush'
+
+const timing = timed(test)
 
 const bash = (command: string) => ({ command })
 
@@ -49,7 +52,7 @@ test('13.6: every row of the short results table', () => {
   expect(shell('ls', Array.from({ length: 14 }, (_, i) => `f${i}`).join('\n')).text).toBe('14 entries')
 })
 
-test('13.6: a long run of git options that never reaches status is read in linear time (CodeQL js/redos)', () => {
+timing('13.6: a long run of git options that never reaches status is read in linear time (CodeQL js/redos)', () => {
   // CodeQL's worst case: each `-!` could be an option or the previous option's value, so the old pattern took seconds.
   const start = performance.now()
 

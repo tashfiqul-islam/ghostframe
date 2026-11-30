@@ -2,8 +2,11 @@ import { expect, test } from 'claude-code/testing'
 
 import { splitBlocks } from '../../../hooks/transcript/blocks/split'
 import { LINEAR_MS, ms } from '../../support/linear'
+import { timed } from '../../support/prepush'
 
-test('heading: a long run of spaces parses in linear time, closing hashes still go', () => {
+const timing = timed(test)
+
+timing('heading: a long run of spaces parses in linear time, closing hashes still go', () => {
   expect(ms(() => splitBlocks(`# a${' '.repeat(3000)}b`))).toBeLessThan(LINEAR_MS)
   expect(splitBlocks('# Title ##')).toEqual([{ kind: 'heading', text: 'Title' }])
   expect(splitBlocks('## Next steps')).toEqual([{ kind: 'heading', text: 'Next steps' }])
