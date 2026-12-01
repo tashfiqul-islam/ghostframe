@@ -8,7 +8,7 @@
 //
 //   bun tools/scripts/preflight.ts --check       the checkout is ready for the gate (the gate runs this first)
 //   bun tools/scripts/preflight.ts --self-test   the checks catch what they should
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -69,6 +69,15 @@ const fail = (what: string): never => {
 
 function selfTest(): void {
   const root = mkdtempSync(join(tmpdir(), 'gf-preflight-'))
+
+  try {
+    selfTestIn(root)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+function selfTestIn(root: string): void {
   const write = (path: string, json: unknown): void => {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), JSON.stringify(json))

@@ -4,7 +4,7 @@
 // chosen files under its tests/, each renamed to *.test.ts(x). A file keeps its folder under tests/, so its
 // relative imports resolve as they do in the repo.
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 
@@ -15,7 +15,7 @@ const PLUGIN = ['.claude-plugin', 'hooks', 'types']
 const COPIED = [join('tests', 'support'), join('tests', 'fixtures'), join('tests', 'tsconfig.json'), join('tools', 'perf', 'probe', 'hooks')]
 
 /** What one harness run printed and how it ended. */
-export type HarnessRun = { status: number; output: string; root: string }
+export type HarnessRun = { status: number; output: string }
 
 /**
  * Copies the plugin and the given test files into a temporary root and runs the harness there.
@@ -23,7 +23,7 @@ export type HarnessRun = { status: number; output: string; root: string }
  * @param env extra variables for the harness
  * @param plugin the folder the plugin's own code (manifest, hooks, types) is copied from; this tree when not given
  * @param overrides files written into the root after the copy, by root-relative path
- * @returns the harness's exit status and its whole output
+ * @returns the harness's exit status and its whole output; the root is removed when the run is over, a failed one included
  */
 export function runInRoot(
   files: readonly string[],
@@ -33,6 +33,14 @@ export function runInRoot(
 ): HarnessRun {
   const root = mkdtempSync(join(tmpdir(), 'ghostframe-bench-'))
 
+  try {
+    return runIn(root, files, env, plugin, overrides)
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
+
+function runIn(root: string, files: readonly string[], env: Record<string, string>, plugin: string, overrides: Readonly<Record<string, string>>): HarnessRun {
   for (const part of PLUGIN) cpSync(join(plugin, part), join(root, part), { recursive: true })
   for (const part of COPIED) cpSync(join(REPO, part), join(root, part), { recursive: true })
   for (const file of files) {
@@ -58,7 +66,7 @@ export function runInRoot(
 
   if (run.error !== undefined) throw run.error
 
-  return { status: run.status ?? 1, output: `${run.stdout}${run.stderr}`, root }
+  return { status: run.status ?? 1, output: `${run.stdout}${run.stderr}` }
 }
 
 if (import.meta.main) {

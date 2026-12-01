@@ -11,10 +11,10 @@
 //   bun tools/ci/ci.ts --check               the map against the workflows and the tracked files
 //   bun tools/ci/ci.ts --self-test
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, posix, resolve } from 'node:path'
 
+import { leakMessage, privateTemp } from './leaks'
 import { MARKER, OLD_MARKERS, ciDataOf, perfDataOf, render, selfTest as commentSelfTest, stateOf, type CiData, type State } from './comment'
 import { labelChange, labelConfigOf, labelProblems, labelSync, labelsFor, selfTest as labelsSelfTest, titleOf } from './labels'
 import {
@@ -265,17 +265,19 @@ export function failureOf(job: string, step: Step, output: string, code: number)
 
 /**
  * Runs one step through bash, its output streamed and kept; on a failure, its summary goes to the end of the log and
- * to the job summary.
+ * to the job summary. The step gets a temp folder of its own (`CI_TMP`, and every `tmpdir()` in it), and a step that
+ * leaves a `gf-*` or `ghostframe-bench-*` folder in it fails, naming the folder (#139).
  * @param job the job's id
  * @param step the step
  * @returns its exit code
  */
 async function runStep(job: string, step: Step): Promise<number> {
-  const scratch = join(tmpdir(), 'gf-ci')
+  const env = { ...process.env }
+  const scratch = privateTemp(env)
 
-  mkdirSync(scratch, { recursive: true })
+  env['CI_TMP'] = scratch.root
   console.log(`$ ${step.run}`)
-  const p = Bun.spawn(['bash', '-c', step.run], { cwd: ROOT, env: { ...process.env, CI_TMP: scratch }, stdout: 'pipe', stderr: 'pipe' })
+  const p = Bun.spawn(['bash', '-c', step.run], { cwd: ROOT, env, stdout: 'pipe', stderr: 'pipe' })
   let output = ''
   const pump = async (s: ReadableStream<Uint8Array>, to: NodeJS.WriteStream): Promise<void> => {
     for await (const chunk of s) {
@@ -287,10 +289,14 @@ async function runStep(job: string, step: Step): Promise<number> {
   }
 
   await Promise.all([pump(p.stdout, process.stdout), pump(p.stderr, process.stderr)])
-  const code = await p.exited
+  const exit = await p.exited
+  const left = scratch.finish()
+  const leak = left.length === 0 ? '' : `error: ${leakMessage(left)}`
+  const code = exit === 0 && leak !== '' ? 1 : exit
 
+  if (leak !== '') console.error(leak)
   if (code !== 0) {
-    const summary = failureOf(job, step, output, code)
+    const summary = failureOf(job, step, `${output}\n${leak}`, code)
 
     console.log(`\n${summary}`)
     const file = process.env['GITHUB_STEP_SUMMARY']

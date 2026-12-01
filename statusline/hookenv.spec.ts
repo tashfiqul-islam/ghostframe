@@ -1,12 +1,13 @@
 // The pre-push gate runs these specs from a git hook, which exports GIT_DIR and its kin. A spec that let them through
 // once wrote core.bare and core.worktree into the developer's own repository. Here the io specs run with GIT_DIR, as
 // the hook sets it, pointed at a throwaway repository, which must come out byte for byte the same.
-import { expect, test } from 'bun:test'
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { afterAll, expect, test } from 'bun:test'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { specEnv } from './testenv.ts'
+import { removeTemp, specEnv, tempDir } from './testenv.ts'
+
+afterAll(removeTemp)
 
 /** Every file under `root`, by its relative path, with its bytes. */
 const filesOf = (root: string): Record<string, string> =>
@@ -21,7 +22,7 @@ const filesOf = (root: string): Record<string, string> =>
   )
 
 test('the io specs, run under a git hook`s GIT_DIR, leave that repository`s config and files unchanged', () => {
-  const repo = mkdtempSync(join(tmpdir(), 'gf-hook-repo-'))
+  const repo = tempDir('gf-hook-repo-')
   // No auto-maintenance: run detached after the commit, it would add and remove a lock file while the files are read.
   const git = (...args: string[]): void => {
     const config = ['user.name=t', 'user.email=t@t', 'commit.gpgsign=false', 'maintenance.auto=false', 'gc.auto=0'].flatMap(c => ['-c', c])

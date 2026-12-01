@@ -84,6 +84,22 @@ second: `bun run --cwd tools test:properties`, part of `mise run check` and of t
 smallest input that breaks the invariant and the seed to replay it. They are what OpenSSF Scorecard's Fuzzing check
 counts for TypeScript: it looks for a `fast-check` import in a `*.ts` file.
 
+## Temp folders
+
+A spec, self-test or benchmark that makes a temp folder removes it when it is done, a failed test included: a status line
+spec takes its folders from `tempDir` (`statusline/testenv.ts`) and removes them with `afterAll(removeTemp)`, a benchmark
+from `tempDir` in `tools/bench/temp.ts`, which removes them when the process ends, and anything else with a `finally`.
+
+A run that leaves a `gf-*` or `ghostframe-bench-*` folder behind fails, naming it. Each `bun test` run (a `bunfig.toml`
+at the repository root, in `tools/` and in `tools/live/` names `tools/leaks.preload.ts`) and each CI step
+(`tools/ci/ci.ts`) gets a temp folder of its own, with `TEMP`, `TMP` and `TMPDIR` pointed at it, and what is left in it
+when the run ends is what it leaked. So two runs on one machine (two worktrees' gates, say) never blame each other, and
+the machine's own temp folder is never read. `tools/properties/leaks.spec.ts` tests the guard.
+
+The benchmarks keep their reports in `.scratch/` (git ignores it), not in a temp folder: `bench-report.json` from
+`tools/bench/run.ts` (unless `--report` says where), `perf/` from `check.ts` (unless `--out` does) and `live.json` from
+`live.ts`.
+
 ## The spec's screens
 
 `tests/support/screens.ts` is generated from the spec's section 12 by `bun run --cwd tools screens`. The screen tests
