@@ -16,7 +16,7 @@
     "mockgen": "bun mockgen/gen/build.ts ../docs/design/history/cockpit-v7.md",
     "validate": "cd .. && claude plugin validate .",
     "test": "cd .. && bun tools/dist/build.ts --test",
-    "preflight": "cd .. && bun tools/scripts/preflight.ts --self-test && bun tools/scripts/preflight.ts --check",
+    "preflight": "cd .. && bun tools/scripts/preflight.ts --self-test && bun tools/scripts/preflight.ts --check && bun tools/scripts/git-env.ts --self-test",
     "check": "bun run preflight && bun run typecheck && bun run boundaries && bun run lint && bun run fmt:check && bun run validate && bun run test && bun run test:statusline && bun run test:properties",
     "typecheck:statusline": "cd .. && tsrs -p statusline",
     "test:statusline": "cd .. && bun test ./statusline",
