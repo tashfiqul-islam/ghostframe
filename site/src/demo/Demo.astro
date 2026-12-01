@@ -230,6 +230,7 @@ const swipe = demo.swipe.replace('{at}', '1').replace('{of}', '2')
 <script>
   import { wireCrop } from './crop'
   import { wirePlayer } from './session-player'
+  import { afterFirstFrame } from '../page/first-frame'
 
   const figure = document.querySelector<HTMLElement>('[data-demo-figure]')
   const crop = figure?.querySelector<HTMLElement>('[data-crop]')
@@ -238,6 +239,10 @@ const swipe = demo.swipe.replace('{at}', '1').replace('{of}', '2')
   if (!figure || !crop || !list || !pager) throw new Error('the demo has no figure, crop, view switch or pager')
   // Under reduced motion the finished turn stays as it was built, with no controls (HANDOFF 7.1).
   const armed = matchMedia('(prefers-reduced-motion: no-preference)').matches
-  wireCrop(crop, armed ? { list, pager } : undefined)
-  if (armed) wirePlayer(figure)
+  // Both measure the page (the crop's observer, the player's in-view check), so they start after the first frame
+  // (stack.md, render path; first-frame.e2e.ts).
+  afterFirstFrame(() => {
+    wireCrop(crop, armed ? { list, pager } : undefined)
+    if (armed) wirePlayer(figure)
+  })
 </script>

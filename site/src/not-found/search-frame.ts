@@ -6,6 +6,7 @@
 // cover touch; ruling: as the footer light, plus a tap places it). From --bp-narrow down the stage is the 390 layout
 // (no board; owner, 2026-11-30): the 390 hero's 36 x 14 cell frame hunting a ghost lower down a 48 x 32 cell grid, at
 // full size, in its own pixels. Above it, the 1440 artboard's pixels, drawn at k = width / 1440.
+import { afterFirstFrame } from '../page/first-frame'
 
 interface Point {
   x: number
@@ -106,9 +107,9 @@ export function wireSearchFrame(stage: HTMLElement): void {
   const settle = () => place(reduced.matches ? geometry().found : geometry().rest)
   if (!reduced.matches) {
     place(geometry().rest)
-    // Lay out the rest state before transitions switch on, so the frame does not slide away from the ghost on load.
-    stage.getBoundingClientRect()
-    stage.toggleAttribute('data-live', true)
+    // Transitions switch on once the first frame has drawn the rest state, so the frame does not slide away from the
+    // ghost on load. Forcing that layout here instead would run the page's whole first layout inside this script.
+    afterFirstFrame(() => stage.toggleAttribute('data-live', !reduced.matches))
   }
   board.addEventListener('pointermove', follow)
   board.addEventListener('pointerdown', follow)

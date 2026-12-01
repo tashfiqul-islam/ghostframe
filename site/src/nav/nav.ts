@@ -3,6 +3,7 @@
 // current link when the pointer leaves, or hides when there is none. Without JavaScript, CSS rests it on the current
 // link (Nav.astro, data-rest).
 import { decodeLabel } from './label-decode'
+import { afterFirstFrame } from '../page/first-frame'
 
 /** Sent to a nav when another script changes which of its links is current (the docked bar's section tracking). */
 export const CURRENT_CHANGED = 'nav-current-changed'
@@ -43,5 +44,7 @@ export function wireNav(nav: HTMLElement): void {
   nav.addEventListener(CURRENT_CHANGED, () => {
     if (!hot) moveTo(current())
   })
-  moveTo(current(), true)
+  // data-rest has the frame on the current link until then; measuring the link before the first frame would run the
+  // page's whole first layout inside this script (first-frame.e2e.ts).
+  afterFirstFrame(() => moveTo(current(), true))
 }
