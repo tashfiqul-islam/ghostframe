@@ -52,7 +52,8 @@ PR 1's and PR 2's constraints stand ([pr-1.md](pr-1.md), [pr-2.md](pr-2.md), Glo
   - the part counts beside each heading;
   - the compare range's `..`;
   - Internal's `+ show` and `- hide`;
-  - a link's hover colour in a change row and the header's links.
+  - a link's hover colour in a change row and the header's links;
+  - the pressed filter chip's count, and the version frame's `v` and compare arrow.
 - **Reading page.** The release notes page is a reading page: no boot curtain, and no scan band outside the version
   frame (HANDOFF §16). The scan band inside the frame carries `data-ambient`.
 - **Render path (ADR 0033).**

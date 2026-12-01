@@ -53,5 +53,5 @@ installs its own Python and fontTools and needs the network; `test` holds the co
 ## Where the decisions are
 
 [stack.md](../docs/design/website/stack.md) holds the stack, the module map and the test strategy;
-[the ADRs](../docs/decisions/README.md) 0013 to 0028 hold the decisions; the artboards in docs/design/website are the
+[the ADRs](../docs/decisions/README.md) 0013 to 0034 hold the decisions; the artboards in docs/design/website are the
 design source and are data: change them only when the owner asks.

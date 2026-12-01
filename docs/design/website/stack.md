@@ -637,3 +637,50 @@ Where the build settled something this file states otherwise, the build's choice
   `/404.html` 760, `/releases/` 610; desktop LCP 232, 205 and 175; mobile TBT 41, 60 and 59; desktop TBT 0 everywhere.
 - **The wordmark's two fill colours** are the owner's: `#56525f` and `#2b2932` (the reference's Footer.html:495;
   `--wordmark-top` and `--wordmark-bottom` in `tokens.css`).
+
+### PR 3: the release notes and the boot curtain
+
+- **The release prose comes from the release doc** (ADR 0034, amending 0019 for prose): the summary, highlights,
+  "Also in", requirements and known limits come from `docs/development/releases/<version>.md`; change rows come only
+  from `CHANGELOG.md`, and git gives numbers, dates and short commits, never a subject.
+- **The release state comes from the tag** `v<version>`: tagged and newest reads `latest` with the changelog's date,
+  tagged and older the date alone, untagged `on main · not tagged yet` in amber with no date. The state can lag a tag by
+  one deploy.
+- **The Markdown twin keeps quoted history apart**: `/releases/index.md` puts every sentence taken from the changelog or
+  the release doc between a `<!-- quoted -->` and a `<!-- /quoted -->` line, which the checks read as `[data-quoted]`,
+  so main's quoted-history rule holds in Markdown too.
+- **The boot curtain's gate** is the inline head script: on a page marked `data-boot-page` (`/` only) it sets
+  `data-boot` once per session (`sessionStorage['gf-boot']`), only wider than `--bp-narrow`, never under reduced motion
+  or with ambient motion off; storage that throws means no curtain. Below `--bp-narrow` the curtain never shows and
+  does not spend `gf-boot`. It covers the stage's art only (the headline is the page's own from the first paint), and
+  repaints only the log, the hex dump, the targeting lines, the frame copy and the eyes' band: the board's full-stage
+  veil, frame hold and flash cost desktop Speed Index its score of 1.
+- **Per page, PR 3, Windows, Lighthouse 13.6.0** (`dist/` with the pending changelog; medians of three):
+
+  | Page         | Page, gzipped      | Inline styles, gzipped | JS gzipped (inline + network)   | Mobile LCP / TBT | Desktop LCP / TBT |
+  | ------------ | ------------------ | ---------------------- | ------------------------------- | ---------------- | ----------------- |
+  | `/`          | 39,542 of 40,960 B | 13,447 of 14,336 B     | 50,707 B (2,963 + 47,744)       | 854 ms / 14 ms   | 534 ms / 0 ms     |
+  | `/404.html`  | 15,571 of 40,960 B | 9,752 of 14,336 B      | 20,072 B mobile, 32,975 desktop | 762 ms / 51 ms   | 221 ms / 0 ms     |
+  | `/releases/` | 26,391 of 40,960 B | 9,874 of 14,336 B      | 23,622 B (2,435 + 21,187)       | 832 ms / 24 ms   | 221 ms / 0 ms     |
+
+  Speed Index on `/`: mobile 1,192 to 1,238 ms over three runs (the curtain shows nowhere below `--bp-narrow`;
+  Lighthouse scores mobile Speed Index 1 up to about 1,970 ms). Desktop, with the curtain playing, 703 to 724 ms over
+  five runs, each scored 1, against about 740 ms, where the score would round below 1.
+
+- **Headroom.** `/` has 1,418 B of page and 889 B of inline styles left: the next first-viewport addition to `/` needs
+  a trim first (the curtain's hex dump is the largest piece). `/releases/` has 14,569 B of page left. With no
+  changelog it is 15,244 B, so release 1.0.0 (86 change rows, four highlights, four "Also in" items) costs 11,147 B
+  gzipped: one more release that size fits, and the one after it needs older releases folded or moved first.
+- **Mobile TBT on `/` is unchanged by PR 3.** The curtain's markup is `display: none` below `--bp-narrow`, so a phone
+  parses it (about 3 ms of a 4x-throttled load) and never styles or lays it out. An interleaved A/B on this machine
+  (ten runs each) read a median of 13 ms on main (`d1ca0a3`) and 6.5 ms on PR 3; throttled traces of the two loads
+  agree within noise on style, layout and script. The TBT a run shows depends on whether the document's second long
+  task (about 97 ms simulated) ends after FCP, the same on both. Lighthouse scores TBT 1 only up to 64 ms, so a single
+  slow run can fail: CI's main runs after #184 read 0 to 29 ms with one at 301 ms.
+- **Desktop Speed Index on `/` is marginal on this Windows machine with or without the curtain** (the page without it
+  scored 0.99 on 3 of 5 local runs in task 6); Linux CI scores it 1 on every run.
+- **Local mobile LCP is bimodal on Windows.** The h1 is the LCP element in every run, but Lantern sometimes simulates it
+  at about 1,656 ms instead of with first paint (`/releases/` in 2 of 3 runs once, `/` at 2,109 ms in 1 of 3; the
+  same with or without PR 3's last change). The rerun passed 9 of 9; Linux CI has not shown it.
+- **Linux CI**, Site run on `TODO(controller): the pushed SHA`: TODO(controller): the Website build and both
+  Lighthouse jobs' numbers per page (LCP, TBT, JS), mobile and desktop.

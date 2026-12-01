@@ -1,8 +1,8 @@
-// Screenshots of every state PR 1 built, each beside the same frame of its artboard, for the design review.
+// Screenshots of every state the site builds, each beside the same frame of its artboard, for the design review.
 // Usage, after `mise run build`: bun tests/shots.ts [outDir]. It builds nothing: it serves dist/ with tests/serve.ts on a
 // free port (never 4400, the browser tests' port), drives Chrome, and writes <state>-<width>-site.png and
 // <state>-<width>-ref.png. GF_REFERENCE names the folder of reference pages (docs/design/website/reference in a
-// checkout that has them); there is no default.
+// checkout that has them); there is no default. GF_SHOTS keeps only the states whose name starts with it.
 import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -28,6 +28,8 @@ interface Side {
   url: string
   width: number
   act: (page: Page, clipWidth: number) => Promise<Clip>
+  /** A frame of the page's own CSS animations: each is paused at this many ms as soon as the page loads (the boot). */
+  at?: number
 }
 
 interface Pair {
@@ -119,6 +121,42 @@ const selected =
     }, selector)
     const b = await box(page, selector)
     return { x: 0, y: b.y - 24, width: clipWidth, height: b.height + 48 }
+  }
+
+/** The whole page, the window grown to it first. */
+async function fullPage(page: Page, clipWidth: number): Promise<Clip> {
+  await tall(page)
+  const height = await page.evaluate(() => document.documentElement.scrollHeight)
+  return { x: 0, y: 0, width: clipWidth, height }
+}
+
+/** The whole page after clicking the first element matching `selector` (a board's own filter chip or rail link). */
+const clickedThen =
+  (selector: string, then: Side['act']) =>
+  async (page: Page, clipWidth: number): Promise<Clip> => {
+    await page.click(selector)
+    return then(page, clipWidth)
+  }
+
+/** The first viewport after scrolling the first element matching `selector` to its top (the rail marker follows). */
+const scrolledToElement =
+  (selector: string) =>
+  async (page: Page, clipWidth: number): Promise<Clip> => {
+    await page.evaluate(sel => {
+      const el = document.querySelector(sel)
+      if (!el) throw new Error(`no ${sel} to scroll to`)
+      el.scrollIntoView({ block: 'start' })
+    }, selector)
+    return { x: 0, y: 0, width: clipWidth, height: 900 }
+  }
+
+/** The band around the first element matching `selector`, after pressing `key` (f reaches the filter). */
+const pressedThen =
+  (key: string, selector: string, height: number) =>
+  async (page: Page, clipWidth: number): Promise<Clip> => {
+    await page.keyboard.press(key)
+    const b = await box(page, selector)
+    return { x: 0, y: b.y - 24, width: clipWidth, height }
   }
 
 /** The artboard's 390 menu panel: the outermost 390 px box around the menu bar of the Nav board. */
@@ -334,6 +372,58 @@ function pairs(origin: string): Pair[] {
       }
     )
   }
+  // The release notes (Releases-1440 and Releases-390), each state whole: at rest, filtered to Fixes and to Internal
+  // (the board's own chips; the site's ?show=), at 1440, 1024 and 390. No board is 1024 wide: its reference is the 1440
+  // board, its left 1024 px.
+  for (const width of [1440, 1024, 390]) {
+    const board = ref(`Releases-${width === 390 ? '390' : '1440'}.html`)
+    const refWidth = width === 390 ? 390 : 1440
+    for (const [state, show, chip] of [
+      ['releases', '', ''],
+      ['releases-fixes', '?show=fixes', 'FIXES'],
+      ['releases-internal', '?show=internal', 'INTERNAL']
+    ] as const) {
+      list.push({
+        state,
+        width,
+        site: { url: at(`/releases/${show}`), width, act: fullPage },
+        ref: { url: board, width: refWidth, act: chip ? clickedThen(`[data-f="${chip}"]`, fullPage) : fullPage }
+      })
+    }
+  }
+  // At 1440: f puts focus on the first chip, and the rail marks the part in view (Fixes, scrolled to its top).
+  const releases1440 = ref('Releases-1440.html')
+  list.push(
+    {
+      state: 'releases-f',
+      width: 1440,
+      site: { url: at('/releases/'), width: 1440, act: pressedThen('f', 'button[aria-pressed]', 96) },
+      ref: { url: releases1440, width: 1440, act: pressedThen('f', '[data-f]', 96) }
+    },
+    {
+      state: 'releases-rail',
+      width: 1440,
+      site: { url: at('/releases/'), width: 1440, act: scrolledToElement('#v1\\.0\\.0-fixes') },
+      ref: { url: releases1440, width: 1440, act: clickedThen('[data-rk="Fixes"]', band(0, 900)) }
+    },
+    // At 390 the rail is the section picker, a native select.
+    {
+      state: 'releases-picker',
+      width: 390,
+      site: { url: at('/releases/'), width: 390, act: around('[data-section-picker]', 120) },
+      ref: { url: ref('Releases-390.html'), width: 390, act: around('button[aria-haspopup]', 120) }
+    }
+  )
+  // The boot curtain at 1440 beside the Boot board, frozen at each step of its timeline (HANDOFF 10.1): attach, read,
+  // resolve, dock, wake, cut. A fresh page each, so the once-per-session gate lets it play.
+  for (const ms of [0, 420, 630, 1300, 1500, 1650]) {
+    list.push({
+      state: `boot-${String(ms)}`,
+      width: 1440,
+      site: { url: at('/'), width: 1440, act: band(0, 900), at: ms },
+      ref: { url: ref('Boot.html'), width: 1440, act: band(0, 900), at: ms }
+    })
+  }
   return list
 }
 
@@ -342,10 +432,20 @@ async function shoot(browser: Browser, side: Side, clipWidth: number, height: nu
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(side.url)
+  if (side.at !== undefined) {
+    // Frozen before the fonts settle: the boot leaves at 2400 ms, and a paused animation keeps its frame in the shot.
+    await page.evaluate(ms => {
+      // Time-based ones only: a scroll-driven animation's time is a progress, not ms.
+      for (const animation of document.getAnimations().filter(a => a.timeline instanceof DocumentTimeline)) {
+        animation.pause()
+        animation.currentTime = ms
+      }
+    }, side.at)
+  }
   await settle(page)
   const clip = await side.act(page, clipWidth)
   await settle(page)
-  await page.screenshot({ path: file, clip, animations: 'disabled' })
+  await page.screenshot({ path: file, clip, animations: side.at === undefined ? 'disabled' : 'allow' })
   await page.close()
   if (errors.length > 0) throw new Error(`${side.url}: ${errors.join('; ')}`)
   return clip
@@ -373,7 +473,9 @@ const server = Bun.spawn(['bun', join(site, 'tests/serve.ts'), join(site, 'dist'
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   await serverUp(port, 100)
-  for (const pair of pairs(`http://localhost:${String(port)}`)) {
+  // GF_SHOTS, when set, keeps only the states whose name starts with it (`releases`, `boot`).
+  const only = Bun.env['GF_SHOTS'] ?? ''
+  for (const pair of pairs(`http://localhost:${String(port)}`).filter(p => p.state.startsWith(only))) {
     const name = `${pair.state}-${String(pair.width)}`
     const refClip = await shoot(browser, pair.ref, pair.width, 900, join(outDir, `${name}-ref.png`))
     await shoot(browser, pair.site, pair.width, pair.siteHeightFromRef ? refClip.height : 900, join(outDir, `${name}-site.png`))
