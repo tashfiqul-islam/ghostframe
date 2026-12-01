@@ -44,11 +44,11 @@ describe('readSiteData', () => {
 })
 
 describe('readSiteData, brand files', () => {
-  test('BRAND_FILES lists the state mascots, social cards and webmanifest', () => {
+  // No web manifest: it would ship unlinked, naming icons the site does not serve (plan ruling 19, amended).
+  test('BRAND_FILES lists the state mascots and social cards, and no webmanifest', () => {
     expect([...BRAND_FILES]).toEqual([
       'icons/favicon-32.png',
       'icons/apple-touch-icon.png',
-      'icons/site.webmanifest',
       'ghostframe-mascot.svg',
       'ghostframe-mascot-green.svg',
       'ghostframe-mascot-amber.svg',

@@ -28,8 +28,16 @@ test.describe('the compatibility section', () => {
     const note = section(page).locator('[data-row]').nth(windows).locator('[data-note]')
     const guide = rows[windows]!.note
     if (typeof guide !== 'string') throw new Error("the Windows Terminal row's note is the guide's Notes cell")
-    await expect(note).toHaveText(guide.replaceAll('`', ''))
+    // As drawn: the 390 short note waits hidden beside it.
+    await expect(note).toHaveText(guide.replaceAll('`', ''), { useInnerText: true })
     await expect(note.locator('code')).toHaveText('CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT=1')
+  })
+
+  // Fix wave item 12: the line under the rows is on no board (Page-1440-b, Page-390-b).
+  test('no source line under the rows', async ({ page }) => {
+    await page.goto('/')
+    await expect(section(page).getByText('Marks and notes come from')).toHaveCount(0)
+    await expect(section(page).getByRole('link')).toHaveCount(0)
   })
 
   test('the title block counts the rows rendered', async ({ page }) => {
@@ -55,5 +63,11 @@ test.describe('the compatibility section at 390', () => {
     expect(await section(page).locator('[data-row] [data-label]').allInnerTexts()).toEqual(rows.map(row => short(row.label)))
     const block = section(page).locator('[data-title-block] [data-label]')
     await expect(block.getByText(`${words.titleBlock.file} 07 · compatibility · ${rows.length}`, { exact: true })).toBeVisible()
+  })
+
+  // Fix wave item 16: at 390 every row prints its mark's short note, as Page-390-b does, not the guide's full note.
+  test("each row's note is its mark's short note", async ({ page }) => {
+    await page.goto('/')
+    expect(await section(page).locator('[data-row] [data-note]').allInnerTexts()).toEqual(rows.map(row => words.compatibility.notes[row.mark].short))
   })
 })

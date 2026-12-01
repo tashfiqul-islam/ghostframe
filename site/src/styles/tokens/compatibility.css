@@ -3,7 +3,7 @@
 :root {
   /* Page-1440-b data-sec 7, Page-390-b data-sec 107: the rows 48 px under the heading (24 at 390), each 16 px above and
      below (14) over a rule; the label 17 px (16), the mark 12 px mono (11) after its 10 px square, 10 px apart, the
-     note 15.5 px (13.5, 4 px after the mark and 6 px under the label at 390). The source line under the rows is 13 px. */
+     note 15.5 px (13.5, 4 px after the mark and 6 px under the label at 390). */
   --gap-compat-rows: 48px;
   --gap-compat-rows-phone: 24px;
   --pad-compat-row: 16px;
@@ -17,5 +17,4 @@
   --type-compat-note: 15.5px;
   --type-compat-note-phone: 13.5px;
   --gap-compat-mark-phone: 6px;
-  --type-compat-source: 13px;
 }

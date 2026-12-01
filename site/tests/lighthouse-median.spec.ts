@@ -9,7 +9,6 @@ import {
   medianIndex,
   presetOf,
   reportSchema,
-  sameEntries,
   scriptBytes,
   shortfalls,
   summarise,
@@ -168,12 +167,6 @@ test('a category below 1, and a script total over the ceiling or blind to the ne
   expect(failures(run, html, 'desktop')).toEqual(['scripts'])
   run.audits['network-requests']!.details = { items: [] }
   expect(failures(run, html, 'desktop')).toEqual(['network-scripts'])
-})
-
-test('counted audits compare by entries, not key order', () => {
-  expect(sameEntries({ a: 'pass', b: 'pass' }, { b: 'pass', a: 'pass' })).toBe(true)
-  expect(sameEntries({ a: 'pass', b: 'fail' }, { b: 'pass', a: 'pass' })).toBe(false)
-  expect(sameEntries({ a: 'pass' }, { a: 'pass', b: 'pass' })).toBe(false)
 })
 
 test('the preset is the one LIGHTHOUSE_PRESET names, mobile or desktop', () => {

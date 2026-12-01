@@ -8,7 +8,7 @@ import { builtFile, builtPages } from '#build/page-text/pages'
 const LINE_LIMIT = 2000
 
 // A JSON data block (JSON-LD, application/json): the browser never runs it, so neither the CSP nor the budget counts it.
-const JSON_DATA = /\btype\s*=\s*(["']?)application\/(?:ld\+)?json\1(?=[\s/>]|$)/i
+const JSON_DATA = /(?<![\w-])type\s*=\s*(["']?)application\/(?:ld\+)?json\1(?=[\s/>]|$)/i
 
 /** The body of every inline script (one without `src`) in a page: what the CSP hashes and the script budget counts. */
 export function inlineScripts(html: string): string[] {

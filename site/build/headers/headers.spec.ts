@@ -38,6 +38,12 @@ describe('JSON-LD is not an inline script', () => {
     expect(inlineScripts(html)).toEqual(['b()', '{"imports":{}}'])
   })
 
+  // A data-type attribute is not the script's type: a script that says data-type="application/json" still runs, so the
+  // CSP must hash it and the budget count it (fix wave item 13).
+  test('inlineScripts keeps a script whose only JSON type is a data-type attribute', () => {
+    expect(inlineScripts('<script data-type="application/json">c()</script>')).toEqual(['c()'])
+  })
+
   test('the CSP adds no hash for it', () => {
     const csp = /Content-Security-Policy: (.+)/.exec(siteHeaders(distWith({ 'index.html': page })))?.[1] ?? ''
     expect(csp).toContain(`script-src 'self' ${sha('a()')};`)

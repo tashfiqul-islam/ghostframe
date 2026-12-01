@@ -453,8 +453,8 @@ What the architecture review changed (improve-codebase-architecture; the owner a
 - Every page: title and description from `words.ts`; canonical from `site.ts`; OG and X tags; one `h1`; landmarks; skip
   link. The landing page: `WebSite` and `SoftwareApplication` JSON-LD; a JSON-LD block is data, which CSP does not check.
 - Social cards: the brand kit's `og-image.png` for Open Graph and `twitter-card.png` for X, both static, from
-  `docs/design/brand/social/`; the favicons, app icons and `site.webmanifest` from `docs/design/brand/icons/`, all
-  listed in `BRAND_FILES` and shipped as exported.
+  `docs/design/brand/social/`; the favicon and app icon from `docs/design/brand/icons/`, all listed in `BRAND_FILES`
+  and shipped as exported. The brand kit's `site.webmanifest` does not ship (below: no web app manifest).
 - Files: `sitemap.xml`, `robots.txt` (all crawlers, the sitemap), `/llms.txt`, `index.md` and `releases/index.md`
   copies, `releases/feed.xml`; `_headers` sets their content types.
 - Headers: the table in areas 10 and 11. HSTS on the zone.

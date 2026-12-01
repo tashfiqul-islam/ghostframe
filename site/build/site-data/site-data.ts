@@ -21,13 +21,12 @@ export const SITE_INPUTS = [
   'statusline'
 ] as const
 
-/** The brand files the site serves, by their path in docs/design/brand: the icons and manifest, the mascot and its three
- * states (calm, busy, hot), the lockup and wordmark, and the two social cards (plan ruling 19). build/brand/copy.ts
- * copies them unchanged. */
+/** The brand files the site serves, by their path in docs/design/brand: the icons (no web manifest, which would name
+ * icons the site does not serve), the mascot and its three states (calm, busy, hot), the lockup and wordmark, and the
+ * two social cards (plan ruling 19). build/brand/copy.ts copies them unchanged. */
 export const BRAND_FILES = [
   'icons/favicon-32.png',
   'icons/apple-touch-icon.png',
-  'icons/site.webmanifest',
   'ghostframe-mascot.svg',
   'ghostframe-mascot-green.svg',
   'ghostframe-mascot-amber.svg',

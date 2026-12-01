@@ -91,7 +91,8 @@ Each is `what · why · cost if wrong`. Each task carries its own.
     956 px, and the row ranges are measured live. Cost: none.
 18. The demo counter shows "step 23 of 23" at the end, and progress is `round(23 × shown / 9)`. Cost: none.
 19. The site is dark only, against brand `head.html`'s `color-scheme: dark light`. Why: HANDOFF:86. BRAND_FILES gains
-    the three state mascots, the two social cards and `site.webmanifest`. Cost: none.
+    the three state mascots and the two social cards. Amended (fix wave item 11): `site.webmanifest` is not shipped; it
+    would ship unlinked, naming icons that 404 (stack.md: no web app manifest). Cost: none.
 20. Your three items (2026-11-30). The 404 at 390 gets a real 390 layout, which replaces handoff-vs-export row 39. The
     1024 footer keeps a gap. `::selection` takes `--line-3` behind `--text`.
 
@@ -168,7 +169,7 @@ Each is `what · why · cost if wrong`. Each task carries its own.
 - [ ] **Step 1: Write the failing tests.**
   - `fonts.spec.ts`: "the glyph list holds ◆" and "the mono subset carries weight 700".
   - `words.e2e.ts`: each new section's heading shows the long text at 1440 and the short text at 390.
-  - A site-data spec: "BRAND_FILES lists the state mascots, social cards and webmanifest".
+  - A site-data spec: "BRAND_FILES lists the state mascots and social cards, and no webmanifest" (amended, ruling 19).
 - [ ] **Step 2: Run them.** Expected: they fail.
 - [ ] **Step 3: Implement.**
   - Move the words and data in.

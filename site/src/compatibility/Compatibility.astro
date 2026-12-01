@@ -5,19 +5,22 @@
 // left out (words.compatibility.rows).
 import '../styles/tokens/compatibility.css'
 import { siteData } from '#build/site-data/site-data'
-import { compatibilityRows } from '../content/compatibility'
+import { type CompatibilityRow, compatibilityRows } from '../content/compatibility'
 import Words from '../content/Words.astro'
 import { type Wording, words } from '../content/words'
 import TitleBlock from '../page/TitleBlock.astro'
 
 const { compatibility } = words
-const { repository } = siteData().facts
 const rows = compatibilityRows(siteData().facts.compatibility)
 const counted = (text: string) => text.replace('{count}', String(rows.length))
 const { count } = compatibility
 /** A note's runs: plain text, and code where the guide wraps it in backticks. */
 const runs = (note: string) => note.split('`').map((text, i) => ({ text, code: i % 2 === 1 }))
-const forms = (note: Wording) => (typeof note === 'string' ? [{ text: note, only: undefined }] : [{ text: note.text, only: 'wide' }, { text: note.short, only: 'narrow' }])
+// The note in full from --bp-narrow up; at 390 the mark's short note, as Page-390-b prints every row (fix wave item 16).
+const forms = (note: Wording, mark: CompatibilityRow['mark']) => [
+  { text: typeof note === 'string' ? note : note.text, only: 'wide' },
+  { text: compatibility.notes[mark].short, only: 'narrow' }
+]
 ---
 
 <TitleBlock file="07" name={compatibility.name} count={typeof count === 'string' ? counted(count) : { text: counted(count.text), short: counted(count.short) }} />
@@ -38,7 +41,7 @@ const forms = (note: Wording) => (typeof note === 'string' ? [{ text: note, only
             {row.mark}
           </span>
           <span class="note" data-note>
-            {forms(row.note).map(form => (
+            {forms(row.note, row.mark).map(form => (
               <span class={form.only}>{runs(form.text).map(run => (run.code ? <code>{run.text}</code> : run.text))}</span>
             ))}
           </span>
@@ -46,9 +49,6 @@ const forms = (note: Wording) => (typeof note === 'string' ? [{ text: note, only
       ))
     }
   </ul>
-  <p class="source">
-    {compatibility.source} <a href={`${repository}/blob/main/docs/guide/compatibility.md`}>{compatibility.guide}</a>.
-  </p>
 </div>
 
 <style>
@@ -137,16 +137,7 @@ const forms = (note: Wording) => (typeof note === 'string' ? [{ text: note, only
     color: var(--text);
     overflow-wrap: anywhere;
   }
-  .source {
-    margin: 0;
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--line-1);
-    font: var(--weight-mono) var(--type-compat-source) var(--mono);
-    color: var(--text-2);
-  }
-  .source a {
-    color: var(--text);
-  }
+
   .narrow {
     display: none;
   }

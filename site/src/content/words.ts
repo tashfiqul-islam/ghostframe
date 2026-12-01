@@ -285,10 +285,7 @@ export const words = {
       'CI ONLY': { text: 'Tests run in CI.', short: 'tests in CI' },
       UNTESTED: { text: 'No live check yet.', short: 'no live check yet' },
       'DOES NOT RUN': { text: 'It needs the official Claude Code CLI.', short: 'needs the Claude Code CLI' }
-    } satisfies Record<Mark, Wording>,
-    // The line under the rows (Page-1440-b), saying where the marks come from; the link is the guide on GitHub.
-    source: 'Marks and notes come from',
-    guide: 'the compatibility guide'
+    } satisfies Record<Mark, { text: string; short: string }>
   },
   howItWorks: {
     name: 'architecture',

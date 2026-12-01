@@ -145,7 +145,9 @@ test.describe('the usage slider at 1440', () => {
     await expect(meter).toHaveAttribute('aria-valuetext', statusRail.reading.replace('{value}', '47').replace('{tone}', statusRail.calm))
   })
 
-  test('the state changes at eyeThresholds.busy and .hot, colours only, in 240 ms, and nothing moves', async ({ page }) => {
+  // @timing: it reads the 240 ms crossing while it runs, so it runs alone, after the other browser tests
+  // (playwright.config.ts; fix wave item 14).
+  test('the state changes at eyeThresholds.busy and .hot, colours only, in 240 ms, and nothing moves', { tag: '@timing' }, async ({ page }) => {
     await setTo(page, busy - 1)
     await settle(page)
     expect(await drawn(page)).toEqual(expected('calm'))
