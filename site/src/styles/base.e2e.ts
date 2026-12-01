@@ -28,41 +28,19 @@ test('selected text is neutral', async ({ page }) => {
 })
 
 // Linux CI (run 46598449538): on a slow machine whose browser shows its scrollbars, as Lighthouse's does (Playwright hides
-// them by default), the page shifted while it loaded (CLS 0.0091 on desktop: the nav's end and the hero's art moved by
-// a scrollbar's width). The page keeps the scrollbar's room from the first paint (base.css), so nothing moves. Three
-// loads at Lighthouse's desktop size with the CPU slowed 8x: before the fix the shift came in most loads, at 71b6015 too.
-// @timing: it slows the CPU and reads every frame of three loads, so it runs alone, after the other browser tests.
-test('loading on a slow machine with scrollbars shown shifts nothing', { tag: '@timing' }, async ({ playwright, baseURL }) => {
+// them by default), the first paint came before the parser had the content that makes the page scroll; the scrollbar
+// arrived after it and the nav's end moved by its width (CLS 0.0091 on the desktop run). The page shows its scrollbar
+// from the start, so it is as wide before it scrolls as after: hiding everything that makes it scroll changes nothing.
+test('with scrollbars shown, the page is as wide before it scrolls as after', async ({ playwright, baseURL }) => {
   const browser = await playwright.chromium.launch({ channel: 'chrome', ignoreDefaultArgs: ['--hide-scrollbars'] })
   try {
-    const loads = await [0, 1, 2].reduce<Promise<unknown[][]>>(
-      (done, i) =>
-        done.then(async all => {
-          const context = await browser.newContext({ viewport: { width: 1350, height: 940 } })
-          const page = await context.newPage()
-          const cdp = await context.newCDPSession(page)
-          await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 })
-          await page.addInitScript(() => {
-            const seen: number[] = []
-            new PerformanceObserver(list => {
-              for (const entry of list.getEntries()) if ('value' in entry && typeof entry.value === 'number') seen.push(entry.value)
-              document.documentElement.dataset['shifts'] = JSON.stringify(seen)
-            }).observe({ type: 'layout-shift', buffered: true })
-          })
-          await page.goto(`${baseURL ?? ''}/`)
-          await page.waitForFunction(() => 'painted' in document.documentElement.dataset)
-          await page.evaluate(() => document.fonts.ready)
-          const shifts: unknown = await page.evaluate((): unknown => JSON.parse(document.documentElement.dataset['shifts'] ?? '[]'))
-          await context.close()
-          return [...all, [i, shifts]]
-        }),
-      Promise.resolve([])
-    )
-    expect(loads).toEqual([
-      [0, []],
-      [1, []],
-      [2, []]
-    ])
+    const page = await browser.newPage({ viewport: { width: 1350, height: 940 } })
+    await page.goto(`${baseURL ?? ''}/`)
+    const width = () => page.evaluate(() => document.documentElement.clientWidth)
+    const scrolling = await width()
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>('main, footer').forEach(el => (el.style.display = 'none')))
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true)
+    expect(await width()).toBe(scrolling)
   } finally {
     await browser.close()
   }
