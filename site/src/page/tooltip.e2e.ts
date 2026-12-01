@@ -7,18 +7,22 @@ import { words } from '../content/words'
 const copy = (page: Page) => page.locator('section#install [data-step="2"]').getByRole('button', { name: words.copy.label })
 const tooltip = (page: Page) => page.getByRole('tooltip', { includeHidden: true })
 
+/** Scrolls to the button and waits until its section has risen in (section.ts), so it stands still under the pointer. */
+async function settled(page: Page): Promise<void> {
+  await copy(page).scrollIntoViewIfNeeded()
+  await expect(page.locator('section#install')).toHaveAttribute('data-entered', 'view')
+  await expect
+    .poll(() => page.locator('section#install').evaluate(s => s.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition).length))
+    .toBe(0)
+}
+
 test.describe('the tooltip', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('shows on fine-pointer hover, over the button, and closes on Esc', async ({ page }) => {
     await page.goto('/')
     await expect(tooltip(page)).toBeHidden()
-    await copy(page).scrollIntoViewIfNeeded()
-    // The section has risen in (section.ts), so the button stands where the tooltip measures it.
-    await expect(page.locator('section#install')).toHaveAttribute('data-entered', 'view')
-    await expect
-      .poll(() => page.locator('section#install').evaluate(s => s.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition).length))
-      .toBe(0)
+    await settled(page)
     await copy(page).hover()
     await expect(tooltip(page)).toBeVisible()
     await expect(tooltip(page)).toHaveText(words.copy.tooltip)
@@ -33,7 +37,8 @@ test.describe('the tooltip', () => {
 
   test('stays while the pointer moves onto it, and closes when the pointer leaves both', async ({ page }) => {
     await page.goto('/')
-    await copy(page).scrollIntoViewIfNeeded()
+    // Hovered while the section still rose, the button moved from under the pointer and the hover never landed (CI).
+    await settled(page)
     await copy(page).hover()
     await tooltip(page).hover()
     await expect(tooltip(page)).toBeVisible()
