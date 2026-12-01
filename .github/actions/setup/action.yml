@@ -22,6 +22,13 @@ runs:
       with:
         install_args: ${{ inputs.tools }}
 
+    # No later step installs a tool: `mise run` and `mise exec` would fetch any pinned tool this job did not list,
+    # without the token or the cache, and GitHub rate-limits those downloads (#169). A step that calls a tool its job
+    # does not list fails on the missing command; ci.ts --check holds each job's tools to what its steps call.
+    - name: Forbid later tool installs
+      shell: bash
+      run: echo "MISE_AUTO_INSTALL=false" >> "$GITHUB_ENV"
+
     # Bun's download cache, by the lockfiles installed from it (tools/, and site/ for the website's jobs): a run with the
     # same lockfiles downloads nothing.
     - name: Restore dependency cache
