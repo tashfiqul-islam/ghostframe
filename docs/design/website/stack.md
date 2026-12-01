@@ -112,7 +112,7 @@ with its artboard evidence, implementation, JS cost, reduced-motion and no-JS be
 | Copy button, three states                     | one delegated listener; idle, copied, blocked (selects the command, announces it)                                                                                                                             |                                   0.4 KB | same                      | command selectable                           |
 | Footer light                                  | pointer handler, two radial lights by `transform`                                                                                                                                                             |                                  0.24 KB | parked at centre          | parked                                       |
 | 404 find-the-ghost                            | the search frame follows the pointer; the hidden link activates when found                                                                                                                                    |                              1.9 KB page | frame starts on the ghost | three plain exits                            |
-| Release notes filters, `f`, rail marker       | toggle buttons, `?show=`, `f` with an off control beside the hint, remembered per browser (`localStorage` in `try`/`catch`; with storage blocked the control still works for the visit), IntersectionObserver |                                  0.74 KB | jumps                     | all groups shown                             |
+| Release notes filters, `f`, rail marker       | toggle buttons, `?show=`, `f` with an off control beside the hint, remembered per browser (`localStorage` in `try`/`catch`; with storage blocked the control still works for the visit), IntersectionObserver |     1.64 KB measured (0.74 KB estimated) | jumps                     | all groups shown                             |
 | Per-day chart                                 | build-time HTML and CSS from git                                                                                                                                                                              |                                        0 | static                    | static                                       |
 
 Landing page total, one bundle: about 12.1 KB gzipped, 6.7 KB of which is the glyph field's data.
@@ -240,9 +240,12 @@ mini build (3.5 KB) is the measured upgrade (risk 3).
     and the journey's frame. Chrome loads such a link at Medium priority and holds back only the content after it. Lighthouse's
     simulation leaves it out of first paint.
   - Where tokens live. `src/styles/tokens.css` holds the first viewport's tokens and those two or more sections share;
-    it is inline on every page. A token only one below-fold section uses lives in `src/styles/tokens/<group>.css`,
-    which that section's component imports, so it rides in the group's stylesheet. The site checks name any module
-    outside the group that uses one, and a token file no group carries.
+    it is inline on every page. A token only one page's first viewport uses lives in
+    `src/styles/page-tokens/<page>.css`, which that page's component imports, so it is inline on that page alone; the
+    page and the modules that build it are listed in `PAGE_TOKENS` (`build/tokens/tokens.ts`). A token only one
+    below-fold section uses lives in `src/styles/tokens/<group>.css`, which that section's component imports, so it
+    rides in the group's stylesheet. The site checks name any module outside the group or page that uses one, a token
+    file no group carries, a page token file for no listed page, and one no component imports.
   - A new section's styles join a below-fold group, not the inline styles.
   - A piece's own values (meter, stage, demo beats, footer lattice) are custom properties, which the CSP will not allow
     as a style attribute. They merge into one `<style>` per page (`build/css/value-styles.ts`): one CSP hash per page.
@@ -321,7 +324,7 @@ site/
       index.astro  404.astro  releases/index.astro  releases/feed.xml.ts
       llms.txt.ts  robots.txt.ts  sitemap.xml.ts  index.md.ts  releases/index.md.ts
     layouts/Page.astro         head, canonical, skip link, the head script (motion switch, boot gate)
-    styles/                    tokens.css and tokens/<group>.css (the only token sources), base.css, motion.css
+    styles/                    tokens.css, tokens/<group>.css and page-tokens/<page>.css (the only token sources), base.css, motion.css
     content/                   the site's words (words.ts, Words.astro) and data: session.ts, faq.ts, status-line.ts
     page/                      pieces of the page itself: sections' title blocks, ruler, section label, heading echo, the
                                stage scaling, and the shared controls every area uses (tabs, tooltip, press)
@@ -634,3 +637,62 @@ Where the build settled something this file states otherwise, the build's choice
   `/404.html` 760, `/releases/` 610; desktop LCP 232, 205 and 175; mobile TBT 41, 60 and 59; desktop TBT 0 everywhere.
 - **The wordmark's two fill colours** are the owner's: `#56525f` and `#2b2932` (the reference's Footer.html:495;
   `--wordmark-top` and `--wordmark-bottom` in `tokens.css`).
+
+### PR 3: the release notes and the boot curtain
+
+- **The release prose comes from the release doc** (ADR 0034, amending 0019 for prose): the summary, highlights,
+  "Also in", requirements and known limits come from `docs/development/releases/<version>.md`; change rows come only
+  from `CHANGELOG.md`, and git gives numbers, dates and short commits, never a subject.
+- **The release state comes from the tag** `v<version>`: tagged and newest reads `latest` with the changelog's date,
+  tagged and older the date alone, untagged `on main · not tagged yet` in amber with no date. The state can lag a tag by
+  one deploy.
+- **The Markdown twin keeps quoted history apart**: `/releases/index.md` puts every sentence taken from the changelog or
+  the release doc between a `<!-- quoted -->` and a `<!-- /quoted -->` line, which the checks read as `[data-quoted]`,
+  so main's quoted-history rule holds in Markdown too.
+- **The boot curtain's gate** is the inline head script: on a page marked `data-boot-page` (`/` only) it sets
+  `data-boot` once per session (`sessionStorage['gf-boot']`), only wider than `--bp-narrow`, never under reduced motion
+  or with ambient motion off; storage that throws means no curtain. Below `--bp-narrow` the curtain never shows and
+  does not spend `gf-boot`. It covers the stage's art only (the headline is the page's own from the first paint), and
+  repaints only the log, the hex dump, the targeting lines, the frame copy and the eyes' band: the board's full-stage
+  veil, frame hold and flash cost desktop Speed Index its score of 1.
+- **Per page, PR 3, Windows, Lighthouse 13.6.0** (`dist/` with the pending changelog; medians of three, the mobile
+  ones from the passing rerun: the first mobile run read LCP 1,656 ms on `/releases/` and 2,109 ms on one `/` run):
+
+  | Page         | Page, gzipped      | Inline styles, gzipped | JS gzipped (inline + network)   | Mobile LCP / TBT | Desktop LCP / TBT |
+  | ------------ | ------------------ | ---------------------- | ------------------------------- | ---------------- | ----------------- |
+  | `/`          | 39,539 of 40,960 B | 13,447 of 14,336 B     | 50,707 B (2,963 + 47,744)       | 854 ms / 14 ms   | 534 ms / 0 ms     |
+  | `/404.html`  | 15,572 of 40,960 B | 9,752 of 14,336 B      | 20,072 B mobile, 32,975 desktop | 762 ms / 51 ms   | 221 ms / 0 ms     |
+  | `/releases/` | 26,410 of 40,960 B | 9,874 of 14,336 B      | 23,622 B (2,435 + 21,187)       | 832 ms / 24 ms   | 221 ms / 0 ms     |
+
+  Speed Index on `/`: mobile 1,192 to 1,238 ms over three runs (the curtain shows nowhere below `--bp-narrow`;
+  Lighthouse scores mobile Speed Index 1 up to about 1,970 ms). Desktop, with the curtain playing, 703 to 724 ms over
+  five runs, each scored 1, against about 740 ms, where the score would round below 1.
+
+- **Headroom.** `/` has 1,421 B of page and 889 B of inline styles left: the next first-viewport addition to `/` needs
+  a trim first (the curtain's hex dump is the largest piece). `/releases/` has 14,550 B of page left. With no
+  changelog it is 15,245 B, so release 1.0.0 (86 change rows, four highlights, four "Also in" items) costs 11,165 B
+  gzipped: one more release that size fits, and the one after it needs older releases folded or moved first.
+- **Mobile TBT on `/`: no measurable cost from PR 3 locally; on Linux the risk is single-run variance.** The curtain's
+  markup is `display: none` below `--bp-narrow`, so a phone parses it (about 3 ms of a 4x-throttled load) and never
+  styles or lays it out; throttled traces of main (`d1ca0a3`) and PR 3 agree within noise on style, layout and script.
+  An interleaved A/B on Windows (ten runs each) read medians of 13 ms on main and 6.5 ms on PR 3, but single runs spread
+  from 0 to 38 ms on both, so the medians separate nothing. The TBT a run shows depends on whether the document's second
+  long task (about 97 ms simulated) ends after FCP. Linux CI, three runs a job: main after #184 read 301, 4, 0; 29, 0,
+  1; and 11, 0, 5. PR 3 read 50, 27 (the median run), 71 on `542d470`, the third failing TBT, and 5, 12 (the median
+  run), 4 on `c6f98ea`. Lighthouse scores TBT 1 only up to 64 ms, so one slow run near that line can fail a job on
+  either branch.
+- **Desktop Speed Index on `/` is marginal on this Windows machine with or without the curtain**: in task 6's
+  measurements the page with the curtain hidden read 705, 756, 739, 760 and 694 ms, scoring 0.99 on 3 of the 5 (the
+  score rounds below 1 from about 740 ms). Linux CI scores it 1 on every run.
+- **Local mobile LCP is bimodal on Windows.** The h1 is the LCP element in every run, but Lantern sometimes simulates it
+  at about 1,656 ms instead of with first paint (`/releases/` in 2 of 3 runs once, `/` at 2,109 ms in 1 of 3; the
+  same with or without PR 3's last change). The rerun passed 9 of 9; Linux CI has not shown it.
+- **Linux CI on `c6f98ea`** ([run 46738811476](https://github.com/tashfiqul-islam/ghostframe/actions/runs/46738811476),
+  all green), runs 1, 2 and 3, every run passing; (m) marks the median run, the one Lighthouse's `computeMedianRun` picks
+  from the three, which is not always the median of a column's values:
+
+  | Page         | Mobile TBT, ms | Mobile LCP, ms    | Desktop TBT, ms | Desktop LCP, ms   | JS gzipped (inline + network) |
+  | ------------ | -------------- | ----------------- | --------------- | ----------------- | ----------------------------- |
+  | `/`          | 5, 12 (m), 4   | 876, 836 (m), 813 | 0, 0, 0         | 233, 234 (m), 236 | 50,707 B (2,963 + 47,744)     |
+  | `/404.html`  | 0, 0, 0 (m)    | 817, 809, 810 (m) | 0, 0, 0         | 210, 212 (m), 215 | 20,072 mobile, 32,975 desktop |
+  | `/releases/` | 0, 0 (m), 0    | 775, 815 (m), 838 | 0, 0, 0         | 210, 222 (m), 224 | 23,622 B (2,435 + 21,187)     |

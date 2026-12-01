@@ -1,6 +1,6 @@
 # 0019. The release notes read release-please's text, and git only for counts
 
-Status: accepted.
+Status: accepted; amended by [0034](0034-website-release-doc-prose.md) for prose.
 
 ## Context
 

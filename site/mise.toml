@@ -54,12 +54,15 @@ description = "Run the specs (bun test; the Lighthouse spec runs in its own task
 # No sources: the specs read files across the repository (its configs, the CI map, the site inputs), more than a
 # list here would keep up with, and the run takes about 3 seconds.
 depends = ["sync"]
-run = "bun test ./build ./src ./tests/chrome-flags.spec.ts ./tests/dev-scan.spec.ts ./tests/lighthouse-median.spec.ts"
+run = "bun test ./build ./src ./tests/chrome-flags.spec.ts ./tests/dev-scan.spec.ts ./tests/lighthouse-median.spec.ts ./tests/git-env.spec.ts"
 
 [tasks.build]
 description = "Build the site into dist/: the brand copy, Astro, then _headers"
 run = ["bun build/brand/copy.ts", "astro build", "bun build/headers/write.ts"]
 # The repository files the site reads are SITE_INPUTS (build/site-data); build/checks/tasks.spec.ts holds this list to it.
+# shortcut: git history and tags (the release counts and states, the start of history, the sitemap's lastmod) are
+# inputs mise cannot list, so a commit or tag alone does not rebuild; `mise run --force build` does, and CI always builds
+# fresh. Upgrade when a stale local build misleads someone: list .git's HEAD and refs/tags here, or drop the sources.
 sources = [
   "src/**/*",
   "build/**/*.ts",
@@ -71,6 +74,8 @@ sources = [
   "../.claude-plugin/plugin.json",
   "../README.md",
   "../CHANGELOG.md",
+  "../release-please-config.json",
+  "../docs/development/releases/**/*",
   "../docs/design/brand/**/*",
   "../docs/guide/compatibility.md",
   "../hooks/**/*",

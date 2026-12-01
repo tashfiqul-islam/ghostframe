@@ -1,8 +1,13 @@
 // What a reader sees on a built page, which every check of a page's words reads (facts, internal names, font
 // coverage). Scripts and styles are not text. The demo (`[data-demo]`) is left out: its scripted session is a story,
-// not a statement about ghostframe. Quoted history (`[data-quoted]`, the release notes' changes) is never prose to a
+// not a statement about ghostframe; so is the boot curtain (`[data-boot-curtain]`), whose log and hex dump are the Boot
+// board's. Quoted history (`[data-quoted]`, the release notes' changes) is never prose to a
 // check: it is what was said then, not what ghostframe states now, so only its `data-fact` elements are read. The page
 // is read by Bun's HTML parser (HTMLRewriter), never by tag patterns.
+
+/** The lines around quoted history in a Markdown page (plan ruling 13); the checks read them as `<div data-quoted>`. */
+export const QUOTED = '<!-- quoted -->'
+export const UNQUOTED = '<!-- /quoted -->'
 
 /**
  * `html`'s visible text, tags removed, entities decoded, runs of white space collapsed to one space, quoted history
@@ -56,7 +61,7 @@ function read(html: string, demo: 'skip' | 'keep', marked: 'skip' | 'keep'): { t
       }
     })
     .on('script, style', { element: el => within(el, n => (hidden += n)) })
-    .on('[data-demo]', { element: el => within(el, n => (inDemo += n)) })
+    .on('[data-demo], [data-boot-curtain]', { element: el => within(el, n => (inDemo += n)) })
     .on('[data-quoted]', { element: el => within(el, n => (inQuoted += n)) })
     .on('[data-fact]', {
       element(el) {

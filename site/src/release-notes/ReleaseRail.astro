@@ -1,0 +1,192 @@
+---
+// A release's rail (GLOSSARY: rail marker; Releases-1440, Releases-390; HANDOFF 16, step 4): the version in a small
+// gold-cornered frame, then one 36 px link per part of the entry on a vertical line, with the gold marker that
+// release-rail.ts slides to the part in view. At 390 it is a 48 px bar, the version and a native <select> picker
+// (part-picker.ts); without JS the picker is hidden and the links show as a list of jump links (plan ruling 11).
+import releaseCss from '../styles/tokens/release.css?raw'
+import { readTokens } from '#build/tokens/tokens'
+import { words } from '../content/words'
+
+export interface Part {
+  /** The part's key: its data-part, and the end of its id, `v<version>-<key>`. */
+  key: string
+  label: string
+  /** The rows it holds, where the board prints a count. */
+  count?: number
+}
+interface Props {
+  version: string
+  parts: Part[]
+}
+const { version, parts } = Astro.props
+const said = words.releaseNotes.entry
+// The marker's step, in px: the row's own token, so the two never part.
+const row = readTokens(releaseCss).get('--rail-row')
+if (!row?.endsWith('px')) throw new Error('tokens/release.css has no --rail-row in px')
+---
+
+<nav class="rail" data-release-rail data-row={Number.parseFloat(row)} aria-label={`${said.rail} ${version}`}>
+  <div class="tag">
+    <span class="version">v{version}</span>
+    <select class="picker" data-part-picker aria-label={`${said.picker} ${version}`}>
+      {parts.map(p => <option value={`#v${version}-${p.key}`} data-part={p.key}>{p.label}</option>)}
+    </select>
+  </div>
+  <div class="parts">
+    <i class="marker" data-rail-marker aria-hidden="true"></i>
+    {
+      parts.map(p => (
+        <a href={`#v${version}-${p.key}`} data-part={p.key}>
+          <span>{p.label}</span>
+          {p.count !== undefined && <span class="count">{p.count}</span>}
+        </a>
+      ))
+    }
+  </div>
+</nav>
+
+<style>
+  /* Releases-1440: 232 px, sticky 96 px from the top. */
+  .rail {
+    position: sticky;
+    top: var(--space-8);
+    align-self: start;
+    width: 232px;
+  }
+  /* The version in its 56 px frame: Surface 1 in the frame's outline, with 8 px gold corners. */
+  .tag {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    margin-left: calc(-1 * var(--space-3));
+    padding: 0 var(--space-3);
+    background: var(--surface-1);
+    outline: 1px solid var(--frame-edge);
+    outline-offset: -1px;
+  }
+  .tag::after {
+    --c: var(--cell-w);
+    --w: var(--corner-weight);
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--corner-weight));
+    pointer-events: none;
+    background:
+      linear-gradient(var(--gold) 0 0) left top / var(--c) var(--w) no-repeat,
+      linear-gradient(var(--gold) 0 0) left top / var(--w) var(--c) no-repeat,
+      linear-gradient(var(--gold) 0 0) right top / var(--c) var(--w) no-repeat,
+      linear-gradient(var(--gold) 0 0) right top / var(--w) var(--c) no-repeat,
+      linear-gradient(var(--gold) 0 0) left bottom / var(--c) var(--w) no-repeat,
+      linear-gradient(var(--gold) 0 0) left bottom / var(--w) var(--c) no-repeat,
+      linear-gradient(var(--gold) 0 0) right bottom / var(--c) var(--w) no-repeat,
+      linear-gradient(var(--gold) 0 0) right bottom / var(--w) var(--c) no-repeat;
+  }
+  .version {
+    font: var(--weight-mono-medium) var(--type-rail-version) var(--mono);
+    color: var(--text);
+  }
+  /* The picker is the 390 bar's alone. */
+  .picker {
+    display: none;
+  }
+  .parts {
+    position: relative;
+    margin: var(--space-3) 0 0 var(--space-1);
+    border-left: 1px solid var(--line-3);
+  }
+  .marker {
+    position: absolute;
+    z-index: 1;
+    left: var(--rail-mark-x);
+    top: var(--rail-mark-y);
+    width: 9px;
+    height: 9px;
+    background: var(--gold);
+    box-shadow: var(--rail-mark-glow);
+  }
+  /* release-rail.ts slides it to the part in view (HANDOFF 16: 380 ms, --ease-weight); under reduced motion it jumps. */
+  @media (prefers-reduced-motion: no-preference) {
+    .marker {
+      transition: transform var(--slide) var(--ease-weight);
+    }
+  }
+  a {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    box-sizing: border-box;
+    height: var(--rail-row);
+    padding: var(--pad-rail-link);
+    font: var(--weight-mono) var(--type-nav) var(--mono);
+    color: var(--text-2);
+    text-decoration: none;
+  }
+  a::before {
+    content: '';
+    position: absolute;
+    left: var(--rail-dot-x);
+    top: var(--rail-dot-y);
+    width: 5px;
+    height: 5px;
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--line-3);
+  }
+  /* A group the filters hide takes its link with it (filters.ts); display: flex above would keep it showing. */
+  a[hidden] {
+    display: none;
+  }
+  a[aria-current] {
+    color: var(--text);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      color: var(--text);
+    }
+  }
+  .count {
+    color: var(--text-3);
+  }
+
+  /* --bp-narrow: Releases-390's 48 px bar, the version and the picker, styled as the board's button. */
+  @media (max-width: 1023px) {
+    .rail {
+      position: static;
+      width: auto;
+    }
+    .tag {
+      height: 48px;
+      margin-left: 0;
+      padding: 0 var(--space-1) 0 var(--space-3);
+    }
+    .version {
+      font-size: var(--type-rail-version-phone);
+    }
+    .marker {
+      display: none;
+    }
+    /* With JS the picker stands in for the links; without it, the links are the jump list. */
+    :global(html[data-js]) .picker {
+      display: block;
+      height: var(--touch-target);
+      max-width: 60%;
+      padding: 0 var(--space-3);
+      border: 0;
+      background: none;
+      font: var(--weight-mono) var(--type-nav) var(--mono);
+      color: var(--text-2);
+    }
+    :global(html[data-js]) .parts {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import { wireReleaseRail } from './release-rail'
+  import { wirePartPicker } from './part-picker'
+  for (const rail of document.querySelectorAll<HTMLElement>('[data-release-rail]')) wireReleaseRail(rail)
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-part-picker]')) wirePartPicker(select)
+</script>

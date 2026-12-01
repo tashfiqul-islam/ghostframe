@@ -1,16 +1,18 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { BRAND_FILES } from '../site-data/site-data'
 import { checkSite } from './checks'
+import { removeTemp, tempDir } from '../../tests/temp-dir'
+
+afterAll(removeTemp)
 
 const repo = join(import.meta.dir, '..', 'site-data', 'fixtures', 'repo')
 
 /** A throwaway site/ folder: `files` maps a path inside it to its content. */
 function siteWith(files: Record<string, string | Buffer>): string {
-  const root = mkdtempSync(join(tmpdir(), 'site-'))
+  const root = tempDir('site-')
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), content)
@@ -96,6 +98,21 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual(['dist/index.md: command "/plugin install other" is not in the README'])
   })
 
+  // Plan ruling 13: the release notes' Markdown copy marks quoted history with two comment lines.
+  test('a quoted block in a Markdown page is quoted history', () => {
+    const quoted = siteWith({ ...clean, 'dist/releases/index.md': '# Notes\n\n<!-- quoted -->\n\n- **deps:** bump fontkit to 3.0.0\n\n<!-- /quoted -->\n' })
+    expect(checkSite({ site: quoted, repo })).toEqual([])
+    const outside = siteWith({ ...clean, 'dist/releases/index.md': '# Notes\n\n- **deps:** bump fontkit to 3.0.0\n' })
+    expect(checkSite({ site: outside, repo })).toEqual(['dist/releases/index.md: version 3.0.0 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)'])
+  })
+
+  test('an unmatched quoted marker in a Markdown page fails, naming the file', () => {
+    for (const body of ['<!-- quoted -->\nbump fontkit\n', 'bump fontkit\n<!-- /quoted -->\n', '<!-- quoted -->\n<!-- quoted -->\n<!-- /quoted -->\n']) {
+      const site = siteWith({ ...clean, 'dist/releases/index.md': body })
+      expect(() => checkSite({ site, repo })).toThrow(/releases[\\/]index\.md: unmatched <!-- \/?quoted --> marker/)
+    }
+  })
+
   test('`@v2` in an action ref is not an internal name', () => {
     const site = siteWith({ ...clean, 'dist/index.html': '<section data-demo><pre>uses: oven-sh/setup-bun@v2</pre></section><p>Cockpit v8</p>' })
     expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])
@@ -160,6 +177,14 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual(['src/page/b.astro: undeclared token --golden'])
   })
 
+  test('names a :hover rule outside the fine-pointer query, and passes one inside it', () => {
+    const site = siteWith({
+      ...clean,
+      'src/page/b.astro': '<style>.b:hover { color: var(--gold); } @media (hover: hover) and (pointer: fine) { .c:hover { color: var(--gold); } }</style>'
+    })
+    expect(checkSite({ site, repo })).toEqual(['src/page/b.astro: .b:hover outside @media (hover: hover) and (pointer: fine)'])
+  })
+
   test("reads a group's own token file, and names a module outside that group that uses one of its tokens", () => {
     const site = siteWith({
       ...clean,
@@ -182,6 +207,40 @@ describe('checkSite', () => {
   test('names a token file no below-fold group carries', () => {
     const site = siteWith({ ...clean, 'src/styles/tokens/glossary.css': ':root { --gap-glossary: 40px; }' })
     expect(checkSite({ site, repo })).toEqual(['src/styles/tokens/glossary.css: no below-fold group named glossary carries it (build/css/below-fold.ts)'])
+  })
+
+  // A page's component imports its page token file, so the file is inline on that page alone.
+  const releasesPage = {
+    'src/styles/page-tokens/releases.css': ':root { --type-version: 96px; }',
+    'src/release-notes/ReleaseNotes.astro': "---\nimport '../styles/page-tokens/releases.css'\n---\n<style>.r { font-size: var(--type-version); }</style>"
+  }
+
+  test("reads a page's own token file, and names a module on another page that uses one of its tokens", () => {
+    const site = siteWith({
+      ...clean,
+      ...releasesPage,
+      // The landing page's inline CSS, and tokens.css on every page, cannot see the release notes page's tokens.
+      'src/page/Hero.astro': '<style>.h { font-size: var(--type-version); }</style>',
+      'src/styles/tokens.css': ':root { --gold: #ffc83d; --type-hero: var(--type-version); }'
+    })
+    const where = 'is declared only in src/styles/page-tokens/releases.css, which only the releases page carries; move it to tokens.css'
+    expect(checkSite({ site, repo })).toEqual([`src/page/Hero.astro: --type-version ${where}`, `src/styles/tokens.css: --type-version ${where}`])
+  })
+
+  test('names a page token file no component imports', () => {
+    const site = siteWith({ ...clean, 'src/styles/page-tokens/releases.css': ':root { --type-version: 96px; }' })
+    expect(checkSite({ site, repo })).toEqual([
+      'src/styles/page-tokens/releases.css: no component imports it, so no page carries it inline (build/tokens/tokens.ts, PAGE_TOKENS)'
+    ])
+  })
+
+  test('names a page token file for a page PAGE_TOKENS does not know', () => {
+    const site = siteWith({
+      ...clean,
+      'src/styles/page-tokens/glossary.css': ':root { --gap-glossary: 40px; }',
+      'src/glossary/Glossary.astro': "---\nimport '../styles/page-tokens/glossary.css'\n---\n<style>.g { margin-top: var(--gap-glossary); }</style>"
+    })
+    expect(checkSite({ site, repo })).toEqual(['src/styles/page-tokens/glossary.css: no page named glossary in PAGE_TOKENS (build/tokens/tokens.ts)'])
   })
 
   test('names a raw design value in a stylesheet or an .astro style, and leaves tokens.css and markup alone', () => {

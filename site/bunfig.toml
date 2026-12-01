@@ -6,3 +6,7 @@ exact = true
 # Each package sees only what it declares: an import of an undeclared package (one that hoisting happens to put in
 # node_modules) fails here instead of working by accident. Bun's default for a single package is "hoisted".
 linker = "isolated"
+
+[test]
+# Clears git's hook variables (GIT_DIR and its kin) before any spec loads: tests/git-env.ts.
+preload = ["./tests/git-env.ts"]

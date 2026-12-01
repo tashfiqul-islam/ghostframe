@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
-import { rawValues, readSiteTokens, readTokens, undeclaredBreakpoints, undeclaredTokens } from './tokens'
+import { bareHovers, rawValues, readSiteTokens, readTokens, undeclaredBreakpoints, undeclaredTokens } from './tokens'
 
 const site = join(import.meta.dir, '..', '..')
 // tokens.css and each below-fold group's own token file.
@@ -137,6 +137,23 @@ describe('rawValues', () => {
 
   test('reads no comment', () => {
     expect(rawValues('/* padding: 12px; color: #fff; */ .d { margin: 0; }')).toEqual([])
+  })
+})
+
+describe('bareHovers', () => {
+  test('names a :hover rule outside @media (hover: hover) and (pointer: fine), however deep', () => {
+    const css = `.a:hover { color: var(--gold); }
+    @media (max-width: 1023px) { .b a:hover, .c { color: var(--text); } }`
+    expect(bareHovers(css)).toEqual([
+      '.a:hover outside @media (hover: hover) and (pointer: fine)',
+      '.b a:hover, .c outside @media (hover: hover) and (pointer: fine)'
+    ])
+  })
+
+  test('passes a :hover inside the fine-pointer query, nested or not, and reads no comment', () => {
+    const css = `/* a:hover { } */ @media (hover: hover) and (pointer: fine) { a:hover { color: var(--text); } }
+    @media (max-width: 1023px) { @media (hover: hover) and (pointer: fine) { .b:hover { color: var(--text); } } }`
+    expect(bareHovers(css)).toEqual([])
   })
 })
 

@@ -96,18 +96,24 @@ function expectCornersAround(drawn: Awaited<ReturnType<typeof corners>>, box: Bo
   })
 }
 
-/** Brings a stop's section in and waits for it to rise into place, then stands the stop in the middle of the window. */
+/**
+ * Brings a stop's section in and waits for it to rise into place, then stands the stop in the middle of the window.
+ * The wait, here and in stillsTop: a section entered by `view` rises in; one shown at once (`focus`, which section.ts
+ * gives every section when its module arrives after the fail-safe, as under load) has nothing to wait for. A
+ * transition the scroll retargets is cancelled and its `finished` rejects: it has ended too, so each one is waited for
+ * until it settles.
+ */
 async function centre(page: Page, stop: Locator): Promise<void> {
   await stop.scrollIntoViewIfNeeded()
   const section = page.locator('main section').filter({ has: stop })
-  await expect(section).toHaveAttribute('data-entered', 'view')
+  await expect(section).toHaveAttribute('data-entered', /./)
   await section.evaluate(el =>
-    Promise.all(
+    Promise.allSettled(
       el
         .getAnimations({ subtree: true })
         .filter(a => a instanceof CSSTransition)
         .map(a => a.finished)
-    )
+    ).then(() => undefined)
   )
   await stop.evaluate(el => el.scrollIntoView({ block: 'center' }))
   await twoFrames(page)
@@ -118,14 +124,14 @@ async function centre(page: Page, stop: Locator): Promise<void> {
 async function stillsTop(page: Page): Promise<number> {
   const stills = page.locator('[data-ghost-stages]')
   await stills.scrollIntoViewIfNeeded()
-  await expect(page.locator('section#ghost')).toHaveAttribute('data-entered', 'view')
+  await expect(page.locator('section#ghost')).toHaveAttribute('data-entered', /./)
   await stills.evaluate(el =>
-    Promise.all(
+    Promise.allSettled(
       el
         .getAnimations()
         .filter(a => a instanceof CSSTransition)
         .map(a => a.finished)
-    )
+    ).then(() => undefined)
   )
   return stills.evaluate(el => el.getBoundingClientRect().top + scrollY)
 }
@@ -192,7 +198,7 @@ test.describe('the journey at 1440', () => {
       .evaluate(el => getComputedStyle(el))
     expect(transition.transitionDuration).toBe('0.32s')
     expect(transition.transitionTimingFunction).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)')
-    await dock.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)))
+    await dock.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true }).map(a => a.finished)).then(() => undefined))
     expectSameBox(await boxOf(dock), await boxOf(railGhost(page)), 'the docked slot')
     expectCornersAround(await corners(dock), await boxOf(railGhost(page)), 'the docked slot')
     await scrollPage(page, install - 300)

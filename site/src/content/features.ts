@@ -27,6 +27,26 @@ export type Tone =
   | 'bright failure'
 export type Run = string | readonly [Tone, string]
 
+/**
+ * Each class a tone is made of, and the one declaration that draws it: [CSS property, token]. The one source for the
+ * crop styles Features.astro and Highlight.astro each write (crop-tones.spec.ts holds both to it).
+ */
+export const CROP_TONES: Readonly<Record<string, readonly [property: string, token: string]>> = {
+  machine: ['color', '--calm'],
+  'machine-dim': ['color', '--term-machine-dim'],
+  accent: ['color', '--busy-eye'],
+  bright: ['color', '--text'],
+  rule: ['color', '--line-2'],
+  spine: ['color', '--term-spine'],
+  dim: ['color', '--text-2'],
+  ok: ['color', '--added'],
+  err: ['color', '--hot'],
+  agent: ['color', '--term-agent'],
+  bold: ['font-weight', '--weight-title'],
+  card: ['background', '--term-card'],
+  failure: ['background', '--term-err-card']
+}
+
 export interface Crop {
   lines: readonly (readonly Run[])[]
   /** The line each callout points at, A first. */
@@ -34,6 +54,15 @@ export interface Crop {
   /** At 390 the crop starts after the time gutter (Page-390-a); the docked pane has none. */
   gutter: boolean
 }
+
+const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+/**
+ * A crop's text as the HTML of one <pre>: each run a span of its tone's classes. Built in script rather than in a
+ * template, where a formatter's line breaks would land inside the <pre> (Features.astro, Highlight.astro).
+ */
+export const cropHtml = (crop: Crop): string =>
+  crop.lines.map(line => line.map(run => (typeof run === 'string' ? escape(run) : `<span class="${run[0]}">${escape(run[1])}</span>`)).join('')).join('\n')
 
 const blank = '         '
 

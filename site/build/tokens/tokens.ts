@@ -1,19 +1,33 @@
 // The design tokens live in src/styles/tokens.css, the first viewport's and those two or more sections share, inline
-// in every page; and in src/styles/tokens/<group>.css, the tokens only one below-fold section uses, carried in that
-// group's stylesheet (build/css/below-fold.ts). These read them, so tests and build checks see the same values the
+// in every page; in src/styles/tokens/<group>.css, the tokens only one below-fold section uses, carried in that
+// group's stylesheet (build/css/below-fold.ts); and in src/styles/page-tokens/<page>.css, the tokens only one page's
+// first viewport uses, inline on that page alone (PAGE_TOKENS). These read them, so tests and build checks see the same values the
 // browser does, and nothing else holds a copy.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** The token files of the site/ folder `site`, as paths inside it: tokens.css first, then each group's file. */
+/**
+ * The pages with a token file of their own (src/styles/page-tokens/<page>.css): the tokens only that page's first
+ * viewport uses. The page's component imports the file, so it is inline on that page alone, and only the modules that
+ * build the page (paths inside site/) may use its tokens.
+ */
+export const PAGE_TOKENS: Record<string, RegExp> = {
+  releases: /^src\/(?:release-notes|pages\/releases)\//,
+  landing: /^src\/(?:motion\/BootCurtain|pages\/index)\.astro$/
+}
+
+/** The token files of the site/ folder `site`, as paths inside it: tokens.css, each group's file, each page's file. */
 export function tokenFiles(site: string): string[] {
-  const groups = join(site, 'src', 'styles', 'tokens')
-  const own = existsSync(groups)
-    ? readdirSync(groups)
-        .filter(f => f.endsWith('.css'))
-        .toSorted()
-    : []
-  return ['src/styles/tokens.css', ...own.map(f => `src/styles/tokens/${f}`)]
+  const own = (folder: string) => {
+    const dir = join(site, 'src', 'styles', folder)
+    return existsSync(dir)
+      ? readdirSync(dir)
+          .filter(f => f.endsWith('.css'))
+          .toSorted()
+          .map(f => `src/styles/${folder}/${f}`)
+      : []
+  }
+  return ['src/styles/tokens.css', ...own('tokens'), ...own('page-tokens')]
 }
 
 /** Every token the site declares, across its token files. */
@@ -67,6 +81,32 @@ export function rawValues(css: string): string[] {
       : []
     literals.push(...[...value.matchAll(COLOUR)].map(m => m[0]))
     for (const literal of literals) found.push(`raw ${literal} in "${property}: ${value}"; take it from tokens.css`)
+  }
+  return found
+}
+
+const FINE_POINTER = /^@media\b[^{]*\(\s*hover\s*:\s*hover\s*\)[^{]*\(\s*pointer\s*:\s*fine\s*\)/
+
+/**
+ * Each rule in `css` whose selector holds :hover with no `@media (hover: hover) and (pointer: fine)` around it (PR 1's
+ * rule): a tap on a touch screen would leave the hover state stuck. Named by its selector, in order.
+ */
+export function bareHovers(css: string): string[] {
+  const text = stripComments(css)
+  const found: string[] = []
+  const open: string[] = []
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (char === '{') {
+      const prelude = text.slice(start, i).trim().replace(/\s+/g, ' ')
+      if (prelude.includes(':hover') && !open.some(p => FINE_POINTER.test(p))) found.push(`${prelude} outside @media (hover: hover) and (pointer: fine)`)
+      open.push(prelude)
+      start = i + 1
+    } else if (char === '}') {
+      open.pop()
+      start = i + 1
+    } else if (char === ';') start = i + 1
   }
   return found
 }

@@ -1,49 +1,61 @@
 ---
-import { releaseNotesPage } from '#build/release-notes/releases'
-import { siteData } from '#build/site-data/site-data'
+// The release notes page's content (GLOSSARY: release notes): the header band and header, the filter bar, then one
+// entry per release, newest first. The page passes site data in; with no release it shows the empty header alone.
+import { type ReleaseEntry, releaseNotesPage } from '#build/release-notes/releases'
+import TitleBlock from '../page/TitleBlock.astro'
 import { words } from '../content/words'
+import ReleaseHeader from './ReleaseHeader.astro'
+import FilterBar from './FilterBar.astro'
+import Release from './Release.astro'
+// The page's own first-viewport tokens, inline on this page alone (build/tokens/tokens.ts, PAGE_TOKENS).
+import '../styles/page-tokens/releases.css'
 
-const { releases } = siteData()
-const { chips } = releaseNotesPage(releases)
+interface Props {
+  releases: ReleaseEntry[]
+  /** The root commit, where the oldest release's start of history begins. */
+  start: { date: string; commit: string }
+}
+const { releases, start } = Astro.props
+const said = words.releaseNotes
+const { chips, feed, notes } = releaseNotesPage(releases)
+const count = `${releases.length} ${releases.length === 1 ? said.version : said.versions}`
 ---
 
-<h1>{words.releaseNotes.heading}</h1>
-<div role="group" aria-label={words.releaseNotes.filters} class="filters">
-  {
-    chips.map(c => (
-      <button type="button" aria-pressed={c.group === null ? 'true' : 'false'}>
-        {c.label} {c.count}
-      </button>
-    ))
-  }
+<section class="release-head">
+  <TitleBlock file="releases" label={`${said.band} · ${count}`} />
+  <ReleaseHeader releases={releases} notes={notes[0]} feed={feed} />
+</section>
+{chips.length > 0 && <FilterBar chips={chips} />}
+{/* The entries are the below-fold group `release`: its stylesheet's link goes just before this (build/css/below-fold.ts). */}
+<div class="release-entry">
+  {releases.map((release, i) => <Release release={release} newest={i === 0} start={i === releases.length - 1 ? start : undefined} />)}
 </div>
-{
-  releases.map(r => (
-    <article id={`v${r.version}`}>
-      <h2>{r.version}</h2>
-      {r.groups.map(g => (
-        <section>
-          <h3>{g.name}</h3>
-          <ul data-quoted>
-            {g.changes.map(c => (
-              <li>
-                <span>{c.scope}</span> {c.text}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </article>
-  ))
-}
 
 <style>
-  .filters button {
-    min-height: 44px;
-    padding-inline: var(--pad-filter);
-    font: var(--weight-label) var(--type-label) / 1 var(--mono);
-    letter-spacing: 0.13em;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-chip);
+  /* Releases-1440: 56 px under the band, 64 px above the filter bar (36 and 40 at 390). */
+  .release-head > :global([data-release-header]) {
+    padding-top: var(--section-top);
+  }
+  /* Under the column ruler's band, as the landing page's hero. */
+  .release-head {
+    margin-top: var(--cell-h);
+    padding-bottom: var(--space-7);
+  }
+  /* clip, never hidden: hidden makes a scroll container, and the rail's sticky would stick to it (handoff-vs-export
+     row 28). Its margin keeps the rail's version frame whole: the frame stands 16 px out, its gold corners 2 px beyond.
+     One token: calc(var(--space-3) + var(--corner-weight)) computed as 0px in a probe (cause not found). The margin
+     opens all four sides; release.e2e.ts holds that nothing else in the entry paints past its box. */
+  .release-entry {
+    overflow: clip;
+    overflow-clip-margin: var(--space-4);
+  }
+  @media (max-width: 1023px) {
+    .release-head > :global([data-release-header]) {
+      padding-top: var(--release-top-phone);
+    }
+    .release-head {
+      margin-top: 0;
+      padding-bottom: calc(5 * var(--cell-w));
+    }
   }
 </style>

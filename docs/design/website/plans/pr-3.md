@@ -46,8 +46,14 @@ PR 1's and PR 2's constraints stand ([pr-1.md](pr-1.md), [pr-2.md](pr-2.md), Glo
 - **Release text.** It comes from release-please (`CHANGELOG.md`) and from the release doc
   (`docs/development/releases/<version>.md`, ruling 1). Git supplies numbers, dates and short commits only, never a
   commit subject (ADR 0019).
-- **Gold.** PR 1's gold rule gains one exception: the `cockpit` scope in a change row, as `Releases-1440` draws it
-  (HANDOFF §16: hooks teal, cockpit gold, statusline amber, the rest grey).
+- **Gold.** PR 1's gold rule gains release-page exceptions, each as `Releases-1440` and `Releases-390` draw it
+  (handoff-vs-export row 72):
+  - the `cockpit` scope in a change row (HANDOFF §16: hooks teal, cockpit gold, statusline amber, the rest grey);
+  - the part counts beside each heading;
+  - the compare range's `..`;
+  - Internal's `+ show` and `- hide`;
+  - a link's hover colour in a change row and the header's links;
+  - the pressed filter chip's count, and the version frame's `v` and compare arrow.
 - **Reading page.** The release notes page is a reading page: no boot curtain, and no scan band outside the version
   frame (HANDOFF §16). The scan band inside the frame carries `data-ambient`.
 - **Render path (ADR 0033).**
@@ -56,14 +62,18 @@ PR 1's and PR 2's constraints stand ([pr-1.md](pr-1.md), [pr-2.md](pr-2.md), Glo
   - The release header and filter bar are inline; the entry is the below-fold group `release`.
   - A token only the entry uses lives in `site/src/styles/tokens/release.css`. A token the first viewport uses lives
     in `tokens.css`.
-- **Type.** The releases h1 is 48 px at 1440 and 34 px with line height 1.02 at 390 (handoff-vs-export row 22). The
-  version in its frame is 96 px mono. Each is a new token.
+- **Type.** The releases h1 takes the display type, 64 px at 1440 and 40 px with line height 1 at 390. The 48 px and
+  34 px with line height 1.02 of handoff-vs-export row 22 are each release's title, the h2 (row 57). The version in its
+  frame is 96 px mono. Each new size is a new token.
 - **Boot timeline in ms** (HANDOFF §10.1): 0 attach, 420 read, 630 resolve, 1300 dock, 1500 wake, 1650 cut. The node
-  is removed at 2400. The field and frame layers are `visibility: hidden` until 440 and 1200. Each value is a token in
-  `tokens.css`. The boot may animate `clip-path` (stepped reveals) and `visibility` besides `transform` and `opacity`
+  is removed at 2400. Each mark is a token in `page-tokens/landing.css`, inline on `/` alone (built: only the landing
+  page's first viewport uses them). The frame copy is `visibility: hidden` until 1300; there is no field layer (ruling
+  17, as built). The boot may animate `clip-path` (stepped reveals) and `visibility` besides `transform` and `opacity`
   (HANDOFF §10, rule 2); nothing else.
 - **JavaScript.** About 0.74 KB gzipped for the release notes behaviour and 0.5 KB for the curtain (inventory). The
-  ceiling stays 120 KB per page.
+  ceiling stays 120 KB per page. Measured after Task 4: the release notes behaviour is about 1.64 KB gzipped (the
+  filters 865 B inline, the rail and picker 774 B), over the estimate because each module fails fast with a message,
+  the picker tells a keyboard from a pointer, and the f key has its off control.
 - **Budgets.** Lighthouse 100 × 4 and Agentic Browsing 3 of 3 on every page, mobile and desktop; CLS 0; mobile LCP
   under 1.8 s; axe clean at WCAG 2.2 AA; no running animation under reduced motion. The landing page's LCP element
   stays the h1.
@@ -130,12 +140,16 @@ Each is `what · why · evidence · cost if wrong`. Each task carries its own.
     It sets `gf-boot` at once. Storage that throws means no curtain. The curtain markup exists on `/` only. · Why:
     HANDOFF §10.1 and stack.md's Boot curtain row. · Cost: none.
 
-16. The curtain's eyes are no `<img>` and no SVG `<image>`. They are `<use href>` of the hero mascot's eye group,
-    animated by CSS. · An `<img>` became a late LCP candidate at about 1.8 s; inline SVG shapes are never candidates.
-    · handoff-vs-export row 27 (the canvas served this aim). · A test asserts no LCP entry falls inside the curtain.
-    If you want the canvas exactly, that is one task.
-17. The noise layers are repeating CSS gradients, not PNGs. · `noise-tile-a/b.png` are not in the repository. · PR 2
-    ruling 14 is the same call. · Cost: the noise texture differs from the reference.
+16. The curtain's eyes are no `<img>` and no SVG `<image>`. As built, there is no copy of the eyes at all: a copy of
+    the frame (outline and gold corners) docks on the lens's rest cell over the real hero, shutters close on the eyes'
+    band, and a gold slit reopens them onto the real mascot (task 6, ruling 1; it replaces the planned `<use href>`).
+    · An `<img>` became a late LCP candidate at about 1.8 s; inline SVG shapes are never candidates. · handoff-vs-export
+    row 27 (the canvas served this aim). · A test asserts no LCP entry falls inside the curtain. If you want the canvas
+    exactly, that is one task.
+17. Dropped as built: the board's full-stage noise veil, its rows resolving to the field, the frame hold and the flash.
+    Repainting most of the viewport for 1.8 s cost desktop Speed Index its score of 1 (task 6's ruling round); the
+    curtain repaints only the log, the hex dump, the targeting lines, the frame copy and the eyes' band. (The plan had
+    the noise as repeating CSS gradients, `noise-tile-a/b.png` not being in the repository.) · Cost: no noise texture.
 18. The curtain's CSS is inline: it must cover the stage from the first paint. It must fit the 14 KB inline budget,
     and `/` carried 11.9 KB before it. If it does not fit, stop and bring the numbers. Never move the budget.
 19. The hex dump is built at build time by `hexDump(text, rows)` from `words.boot.dump`, with the command from facts.
@@ -273,7 +287,7 @@ Each is `what · why · evidence · cost if wrong`. Each task carries its own.
   - `releases.spec.ts`: `roadLabel` on a three-day fixture history, asserted literally. `releaseNotesPage([])` gives
     `{ chips: [], feed: '/releases/feed.xml' }`.
   - `release-header.e2e.ts`:
-    - At 1440 the h1 is `words.releaseNotes.heading`, 48 px. At 390 it is 34 px with line height 1.02.
+    - At 1440 the h1 is `words.releaseNotes.heading`, 64 px. At 390 it is 40 px with line height 1 (row 57).
     - The version frame shows the newest version from site data, its state chip (amber `on main · not tagged yet`
       today), the commit count and change count from the page model, and the compare range from `history.from` and
       `.to`.
@@ -445,9 +459,11 @@ Each is `what · why · evidence · cost if wrong`. Each task carries its own.
   - `site/src/motion/head.ts`;
   - `site/src/layouts/Page.astro` (`boot?: boolean`, `data-boot-page`);
   - `site/src/pages/index.astro`;
-  - `site/src/frame/Hero.astro` (the curtain inside the stage; an `id` on the mascot's eye group);
+  - `site/src/frame/Hero.astro` (the curtain inside the stage; as built, a frame copy docks over the real frame and
+    the slit opens onto the real eyes, so the eye group takes no `id`);
   - `site/src/content/words.ts` (`boot`, from `content.ts:250-270` and the board);
-  - `site/src/styles/tokens.css` (the boot timings).
+  - `site/src/styles/page-tokens/landing.css` (the boot timings, as built: one page's first viewport, not
+    `tokens.css`).
 
 **Interfaces:**
 
@@ -476,9 +492,9 @@ Each is `what · why · evidence · cost if wrong`. Each task carries its own.
 - [ ] **Step 2: Run them.** Expected: they fail.
 - [ ] **Step 3: Implement.**
   - The CSS keyframes follow `motion.css` §4 at run-once and `fill: forwards`. Each percentage there is ms ÷ 80.
-  - The log lines type with stepped `clip-path`. The noise rows resolve to the real glyph field beneath (ruling 17).
+  - The log lines type with stepped `clip-path`. (Built without the noise rows: ruling 17.)
   - The targeting lines cross. The frame copy snaps to the lens's rest cell (432, 144) at 1300. A gold slit opens
-    into the eyes at 1500 (ruling 16). The curtain cuts at 1650.
+    onto the real eyes at 1500 (ruling 16). The curtain cuts at 1650.
   - The curtain is `aria-hidden="true"` and `pointer-events: none`.
   - Measure `/`'s inline styles before and after (ruling 18).
 - [ ] **Step 4: Verify.**

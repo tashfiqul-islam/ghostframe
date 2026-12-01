@@ -1,0 +1,486 @@
+---
+// One release's entry (GLOSSARY: release, release doc; Releases-1440, Releases-390; HANDOFF 16, step 4): its rail beside
+// the article. The article, in order: the state chip and compare range, the title, the summary, the highlights, "Also
+// in", one list per changelog group (Internal closed), Requirements and Known limits side by side, the install block
+// on the newest release, and the start of history on the oldest. The release's words (CHANGELOG.md and its release doc)
+// are quoted history; the version, state, counts, range and commands are what the site states now, outside it.
+import { installCommands } from '#build/facts/facts'
+import { inlineHtml } from '#build/release-notes/release-doc'
+import { type ReleaseEntry, formatDay, groupKey } from '#build/release-notes/releases'
+import { siteData } from '#build/site-data/site-data'
+import { words } from '../content/words'
+import CommandBlock from '../install/CommandBlock.astro'
+import ChangeRow from './ChangeRow.astro'
+import Highlight from './Highlight.astro'
+import ReleaseRail, { type Part } from './ReleaseRail.astro'
+import '../styles/tokens/release.css'
+
+interface Props {
+  release: ReleaseEntry
+  newest: boolean
+  /** The root commit, shown on the oldest release alone. */
+  start?: { date: string; commit: string } | undefined
+}
+const { release, newest, start } = Astro.props
+const { version, state, doc, history, groups } = release
+const said = words.releaseNotes
+const entry = said.entry
+const { facts } = siteData()
+const { repository } = facts
+const install = newest ? installCommands(facts) : []
+const id = (key: string) => `v${version}-${key}`
+const key = groupKey
+// The changelog group Internal opens on demand (plan ruling 10).
+const INTERNAL = 'Internal'
+const parts: Part[] = [
+  ...(doc && doc.highlights.length > 0 ? [{ key: 'highlights', label: entry.highlights, count: doc.highlights.length }] : []),
+  ...(doc && doc.also.length > 0 ? [{ key: 'also', label: `${entry.also} ${version}`, count: doc.also.length }] : []),
+  ...groups.map(g => ({ key: key(g.name), label: g.name, count: g.changes.length })),
+  ...(doc && doc.requirements.length > 0 ? [{ key: 'requirements', label: entry.requirements }] : []),
+  ...(doc && doc.limits.length > 0 ? [{ key: 'limits', label: entry.limits }] : []),
+  ...(install.length > 0 ? [{ key: 'install', label: entry.install }] : [])
+]
+if (new Set(parts.map(p => p.key)).size !== parts.length) throw new Error(`release ${version}: two parts share a key (${parts.map(p => p.key).join(', ')})`)
+---
+
+<article id={`v${version}`} class="release">
+  <ReleaseRail version={version} parts={parts} />
+  <div class="body" data-release-body>
+    <div class="meta">
+      {
+        state.kind === 'untagged' && (
+          <span class="chip untagged" data-state>
+            <i aria-hidden="true" />
+            {said.states.untagged}
+          </span>
+        )
+      }
+      {
+        state.kind === 'latest' && (
+          <span class="chip latest" data-state>
+            <i aria-hidden="true" />
+            {said.states.latest}
+          </span>
+        )
+      }
+      {state.kind !== 'untagged' && <span class="date" data-state-date>{formatDay(state.date)}</span>}
+      <span class="compare" data-compare>
+        {entry.compare} {history.from}<span class="dots">..</span>{history.to}
+      </span>
+    </div>
+    <h2>{entry.title} {version}</h2>
+    {
+      doc && (
+        <div class="summary" data-quoted data-summary>
+          {doc.summary.map(p => (
+            <p set:html={inlineHtml(p)} />
+          ))}
+        </div>
+      )
+    }
+    {
+      doc && doc.highlights.length > 0 && (
+        <section class="part" id={id('highlights')}>
+          <h3>
+            {entry.highlights} <span class="n" data-count>{doc.highlights.length}</span>
+          </h3>
+          <div class="highlights" data-highlights>
+            {doc.highlights.map((h, index) => (
+              <Highlight index={index} title={h.title} text={h.text} />
+            ))}
+          </div>
+        </section>
+      )
+    }
+    {
+      doc && doc.also.length > 0 && (
+        <section class="part" id={id('also')}>
+          <h3>
+            {entry.also} {version} <span class="n" data-count>{doc.also.length}</span>
+          </h3>
+          <ul class="also" data-quoted>
+            {doc.also.map(a => (
+              <li data-also>
+                <h4 set:html={inlineHtml(a.title)} />
+                <p set:html={inlineHtml(a.text)} />
+                {a.items.length > 0 && (
+                  <ul class="items">
+                    {a.items.map(item => (
+                      <li set:html={inlineHtml(item)} />
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+    {
+      groups.map(g => (
+        <section class="part" id={id(key(g.name))} data-group={key(g.name)}>
+          <h3>
+            {g.name} <span class="n" data-count>{g.changes.length}</span>
+          </h3>
+          {g.name === INTERNAL ? (
+            <details class="more">
+              <summary>
+                <span>
+                  {g.changes.length} {entry.changes}{' '}
+                  <span class="scopes" data-quoted>
+                    · {[...new Set(g.changes.flatMap(c => (c.scope === null ? [] : [c.scope])))].join(', ')}
+                  </span>
+                </span>
+                <span class="show">{entry.show}</span>
+                <span class="hide">{entry.hide}</span>
+              </summary>
+              <ul class="changes" data-quoted>
+                {g.changes.map(change => (
+                  <ChangeRow change={change} repository={repository} />
+                ))}
+              </ul>
+            </details>
+          ) : (
+            <ul class="changes" data-quoted>
+              {g.changes.map(change => (
+                <ChangeRow change={change} repository={repository} />
+              ))}
+            </ul>
+          )}
+        </section>
+      ))
+    }
+    {
+      doc && (doc.requirements.length > 0 || doc.limits.length > 0) && (
+        <div class="pair">
+          {doc.requirements.length > 0 && (
+            <section id={id('requirements')}>
+              <h3 class="sub">{entry.requirements}</h3>
+              <ul class="list" data-quoted>
+                {doc.requirements.map(r => (
+                  <li data-requirement>
+                    <span set:html={inlineHtml(r)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {doc.limits.length > 0 && (
+            <section id={id('limits')}>
+              <h3 class="sub">{entry.limits}</h3>
+              <ul class="list" data-quoted>
+                {doc.limits.map(l => (
+                  <li data-limit>
+                    <span set:html={inlineHtml(l)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )
+    }
+    {
+      install.length > 0 && (
+        <section class="part" id={id('install')} data-release-install>
+          <h3>{entry.install}</h3>
+          <div class="commands">
+            {install.map(command => (
+              <CommandBlock command={command} />
+            ))}
+          </div>
+        </section>
+      )
+    }
+    {
+      start && (
+        <p class="start" id={id('start')} data-release-start>
+          <i class="mark" aria-hidden="true" />
+          <span>
+            {entry.start} · {formatDay(start.date)} · {start.commit}
+          </span>
+          <i class="dash" aria-hidden="true" />
+        </p>
+      )
+    }
+  </div>
+</article>
+
+<style>
+  /* Releases-1440: the 232 px rail and the article, up to 976 px, 72 px apart; 64 px above, 96 px below. */
+  .release {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--gap-release-rail);
+    padding-block: var(--space-7) var(--space-8);
+    border-top: 1px solid var(--line-1);
+  }
+  .body {
+    flex: 1;
+    min-width: 0;
+    max-width: 976px;
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-command);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 28px;
+    padding: 0 var(--pad-chip);
+    font: var(--weight-label) var(--type-label) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  .chip i {
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+  }
+  .untagged {
+    color: var(--state-untagged);
+  }
+  .latest {
+    color: var(--state-latest);
+  }
+  .date {
+    font: var(--weight-mono) var(--type-label) var(--mono);
+    color: var(--text);
+  }
+  .compare {
+    margin-left: auto;
+    font: var(--weight-mono) var(--type-nav) var(--mono);
+    color: var(--text-2);
+  }
+  .dots {
+    color: var(--gold);
+  }
+  h2 {
+    margin: var(--gap-text) 0 0;
+    font: var(--weight-display) var(--type-release-title) / 1 var(--sans);
+    letter-spacing: var(--track-hero);
+  }
+  .summary p {
+    max-width: 720px;
+    margin: var(--gap-text) 0 0;
+    font: var(--weight-lead) var(--type-body) / var(--leading-lead) var(--sans);
+    color: var(--text-2);
+  }
+  .summary :global(strong) {
+    font-weight: inherit;
+    color: var(--text);
+  }
+  /* A part: its heading over a hairline, 72 px under the part before, its count in gold mono. */
+  .part,
+  .pair {
+    margin-top: var(--gap-release-part);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--line-1);
+  }
+  h3 {
+    display: flex;
+    align-items: baseline;
+    gap: var(--gap-command);
+    margin: 0;
+    font: var(--weight-title) var(--type-title) / var(--leading-title) var(--sans);
+    letter-spacing: var(--track-release-part);
+  }
+  .n {
+    font: var(--weight-mono) var(--type-release-count) var(--mono);
+    color: var(--gold);
+  }
+  .highlights {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--gap-highlights) var(--space-5);
+    margin-top: var(--space-5);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .also,
+  .changes {
+    margin-top: var(--space-3);
+    border-bottom: 1px solid var(--line-1);
+  }
+  .also > li {
+    padding-block: var(--pad-also);
+    border-top: 1px solid var(--line-1);
+  }
+  .also h4 {
+    margin: 0;
+    font: var(--weight-strong) var(--type-also-title) / var(--leading-title) var(--sans);
+  }
+  .also p,
+  .items,
+  .list li {
+    max-width: 640px;
+    font: var(--weight-lead) var(--type-release-text) / var(--leading-lead) var(--sans);
+    color: var(--text-2);
+  }
+  .also p {
+    margin: var(--space-1) 0 0;
+  }
+  .items {
+    margin-top: var(--space-2);
+    padding-left: var(--space-3);
+    list-style: square;
+  }
+  .body :global(code) {
+    padding: var(--pad-readout);
+    border-radius: var(--radius-chip);
+    background: var(--surface-2);
+    font-family: var(--mono);
+    font-size: 0.9em;
+    color: var(--text);
+  }
+  .body :global(a:not([data-pr], [data-commit])) {
+    color: var(--text);
+  }
+  /* Internal: a 48 px bar that opens the list (design inventory row 45). */
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 48px;
+    margin-top: var(--space-3);
+    padding: 0 var(--space-3);
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    font: var(--weight-mono) var(--type-change) var(--mono);
+    color: var(--text);
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .scopes {
+    color: var(--text-2);
+  }
+  .show,
+  .hide {
+    color: var(--gold);
+  }
+  .hide,
+  details[open] .show {
+    display: none;
+  }
+  details[open] .hide {
+    display: inline;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-5);
+  }
+  .sub {
+    font-size: var(--type-release-sub);
+  }
+  .list {
+    margin-top: var(--space-3);
+  }
+  .list li {
+    display: flex;
+    gap: var(--gap-command);
+    align-items: baseline;
+    padding-block: var(--pad-requirement);
+    border-top: 1px solid var(--line-1);
+  }
+  .list li::before {
+    content: '';
+    flex: none;
+    width: 5px;
+    height: 5px;
+    background: var(--line-3);
+    translate: 0 -3px;
+  }
+  .commands {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 640px;
+    margin-top: var(--space-3);
+  }
+  .start {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--gap-release-part) 0 0;
+    font: var(--weight-mono) var(--type-nav) var(--mono);
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .mark {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    box-sizing: border-box;
+    border: 1px solid var(--text-2);
+  }
+  .dash {
+    flex: 1;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, var(--line-3) 0 var(--space-1), transparent var(--space-1) var(--space-2));
+  }
+
+  /* --bp-narrow: Releases-390, one column: the rail's bar over the article. */
+  @media (max-width: 1023px) {
+    .release {
+      display: block;
+      padding-block: var(--space-4) var(--space-7);
+    }
+    .meta {
+      margin-top: var(--space-5);
+    }
+    .chip,
+    .compare {
+      font-size: var(--type-caption);
+    }
+    h2 {
+      margin-top: var(--gap-release-title-phone);
+      font-size: var(--type-release-title-phone);
+      line-height: var(--leading-release-title-phone);
+    }
+    .summary p {
+      margin-top: var(--space-3);
+      font-size: var(--type-body-phone);
+      line-height: var(--leading-lead-phone);
+    }
+    .part,
+    .pair {
+      margin-top: var(--space-6);
+      padding-top: var(--gap-text);
+    }
+    h3 {
+      font-size: var(--type-release-part-phone);
+    }
+    .n {
+      font-size: var(--type-release-count-phone);
+    }
+    .highlights {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--gap-highlights-phone);
+    }
+    .pair {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--space-5);
+    }
+    .also p,
+    .items,
+    .list li {
+      font-size: var(--type-release-text-phone);
+    }
+    .start {
+      white-space: normal;
+      margin-top: var(--space-6);
+    }
+  }
+</style>

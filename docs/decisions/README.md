@@ -22,7 +22,7 @@ Short records of decisions already made: the context, the decision, and what fol
 | [0016](0016-website-motion-without-a-library.md)       | The website's motion uses the platform, with no animation library                                    |
 | [0017](0017-website-font-subsets.md)                   | The website builds its own font subsets, with the terminal's glyphs                                  |
 | [0018](0018-website-brand-art-as-exported.md)          | The website ships brand art as exported, and inlines the hero mascot                                 |
-| [0019](0019-website-reads-release-please.md)           | The release notes read release-please's text, and git only for counts                                |
+| [0019](0019-website-reads-release-please.md)           | The release notes read release-please's text, and git only for counts (amended by 0034)              |
 | [0020](0020-website-on-workers-static-assets.md)       | The website is an assets-only Worker, with headers written at build                                  |
 | [0021](0021-website-ci-job-always-runs.md)             | One website CI job that always runs, and skips its work when site/ is untouched (superseded by 0029) |
 | [0022](0022-website-own-package.md)                    | site/ is its own package, beside the plugin, with no workspace                                       |
@@ -37,3 +37,4 @@ Short records of decisions already made: the context, the decision, and what fol
 | [0031](0031-website-fonts-regenerate-on-demand.md)     | The website's font subsets regenerate on demand, and Python is not in the toolchain                  |
 | [0032](0032-website-mono-bold.md)                      | The website's mono subset carries weight 700                                                         |
 | [0033](0033-website-render-path.md)                    | The website inlines the first viewport's styles and links each below-fold section's in its body      |
+| [0034](0034-website-release-doc-prose.md)              | The release notes read the release doc for their prose                                               |

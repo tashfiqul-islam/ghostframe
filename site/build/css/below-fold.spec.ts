@@ -36,17 +36,25 @@ describe('BELOW_FOLD', () => {
     expect(of('/x/site/src/how-it-works/Checked.astro?astro&type=style&index=0&lang.css')).toBe('how-it-works')
     expect(of('/x/site/src/privacy/Privacy.astro?astro&type=style&index=0&lang.css')).toBe('privacy')
     expect(of('/x/site/src/faq/Faq.astro?astro&type=style&index=0&lang.css')).toBe('faq')
+    for (const piece of ['Release', 'ReleaseRail', 'ChangeRow', 'Highlight']) {
+      expect(of(`/x/site/src/release-notes/${piece}.astro?astro&type=style&index=0&lang.css`)).toBe('release')
+    }
     // Each group's own token file rides in its stylesheet; tokens.css stays inline.
     for (const name of BELOW_FOLD.map(g => g.name)) expect(of(`D:\\x\\site\\src\\styles\\tokens\\${name}.css`)).toBe(name)
     expect(of('/x/site/src/styles/tokens.css')).toBeUndefined()
     expect(of('/x/site/src/motion/MotionSwitch.astro?astro&type=style&index=0&lang.css')).toBe('footer')
     const inline = [
       'frame/Hero.astro',
+      // The boot curtain covers the hero's art from the first paint.
+      'motion/BootCurtain.astro',
       'nav/Nav.astro',
       'status-line/StatusRail.astro',
       'status-line/Meter.astro',
       'page/TitleBlock.astro',
-      'install/CommandBlock.astro'
+      'install/CommandBlock.astro',
+      'release-notes/ReleaseNotes.astro',
+      'release-notes/ReleaseHeader.astro',
+      'release-notes/FilterBar.astro'
     ]
     for (const first of inline) {
       expect(of(`/x/site/src/${first}?astro&type=style&index=0&lang.css`)).toBeUndefined()
@@ -62,6 +70,15 @@ describe('placeBelowFold', () => {
         .replace('<section id="anatomy">', `${link('anatomy')}<section id="anatomy">`)
         .replace('<footer class="footer"', `${link('footer')}<footer class="footer"`)
     )
+  })
+
+  test("puts the release entry's link just before the entries, and none in the head", () => {
+    const releases =
+      `<html><head><style>.a{}</style>${link('release')}</head><body><main><section class="release-head"></section>` +
+      '<div class="release-entry" data-astro-cid-x><article id="v1.0.0"></article></div></main></body></html>'
+    const html = placeBelowFold(releases)
+    expect(html.slice(0, html.indexOf('</head>'))).not.toContain('<link')
+    expect(html).toContain(`${link('release')}<div class="release-entry"`)
   })
 
   test('leaves a page with no below-fold link as it is', () => {

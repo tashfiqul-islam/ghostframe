@@ -1,0 +1,370 @@
+---
+// The boot curtain (GLOSSARY: Motion; HANDOFF 10.1; Boot.dc.html; handoff build/motion.css section 4, each percentage
+// there ms / 80): once per session, over the hero stage's art and under its copy, so the headline is the page's own
+// from the first paint (ADR 0025). A terminal log types and the page's own copy scrolls by in hex, the targeting lines
+// cross, a copy of the frame docks on the lens's rest cell (432, 144) at 1300 ms and closes over the eyes, a gold slit
+// reopens them at 1500 ms, and the curtain cuts at 1650 ms. The real hero shows through everywhere else: the board's
+// full-stage noise veil, its frame hold and its flash repainted most of the viewport for 1.8 s, which cost desktop
+// Speed Index its score of 1 (PR 3 task 6, ruling round). Only CSS keyframes, each run once; boot-curtain.ts removes
+// it. It shows only while <html data-boot> (motion/head.ts) and from --bp-narrow up: the Boot board is the 1440 stage.
+// Every text block is one line, so none is a larger paint than the headline (ruling 16: no LCP candidate).
+import field from '../mascot/field.json'
+import landingCss from '../styles/page-tokens/landing.css?raw'
+import '../styles/page-tokens/landing.css'
+import { readTokens } from '#build/tokens/tokens'
+import { siteData } from '#build/site-data/site-data'
+import { words } from '../content/words'
+import { hexDump } from './hex-dump'
+
+const { version, statusLineCommand } = siteData().facts
+const { boot, hero } = words
+const tokens = readTokens(landingCss)
+const ms = (name: string) => {
+  const value = tokens.get(name)
+  if (!value?.endsWith('ms')) throw new Error(`page-tokens/landing.css has no ${name} in ms`)
+  return Number.parseFloat(value)
+}
+// The log's stamps are the timeline's own: the command at --boot-type, then a line every (resolve - read) from read.
+const [type, read, resolve] = [ms('--boot-type'), ms('--boot-read'), ms('--boot-resolve')]
+const stamp = (t: number) => `T+${String(t).padStart(4, '0')}`
+const lines = boot.lines.map(line => line.replace('{cells}', String(field.cols * field.rows)))
+const pad = Math.max(...lines.map(line => line.length))
+// Boot.dc.html: 40 rows of 6 bytes, 0000 to 00ea.
+const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
+---
+
+<div class="boot" data-boot-curtain aria-hidden="true">
+  <i class="cross n"></i><i class="cross s"></i><i class="cross w"></i><i class="cross e"></i>
+  <div class="dock"><i class="shut up"></i><i class="shut down"></i><i class="slit"></i></div>
+  <div class="log">
+    <div class="dim">{boot.header.replace('{version}', version).replace('{tty}', hero.tty)}</div>
+    <div class="typed"><span class="t">{stamp(type)}</span>  <b class="cursor"></b><span class="cmd"><span class="prompt">❯</span> {boot.command}</span></div>
+    {
+      lines.map((line, i) => (
+        <div class="k line">
+          <span class="t">{stamp(read + i * (resolve - read))}</span>  {line.padEnd(pad)}<span class="dots">........</span> <span class="ok">{boot.ok}</span>
+        </div>
+      ))
+    }
+    <div class="line bar"><i class="fill"></i>{lines.map((_, i) => <span class="k pct">{`${(100 * (i + 1)) / lines.length}%`}</span>)}</div>
+  </div>
+  <div class="hex">
+    <div class="scroll">{dump.map(row => <div><span class="t">{row.offset}</span>  {row.hex}  <span class="dim">|{row.ascii}|</span></div>)}</div>
+  </div>
+</div>
+
+<style>
+  .boot {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1440px;
+    height: 704px;
+    pointer-events: none;
+    animation:
+      boot-cut 140ms steps(1, end) var(--boot-cut) forwards,
+      boot-gone var(--boot-gone) forwards;
+  }
+  @media (width > 1023px) {
+    :global(html[data-boot]) .boot {
+      display: block;
+    }
+  }
+  .boot > *,
+  .boot :is(.shut, .slit) {
+    position: absolute;
+  }
+  /* The targeting lines cross in 200 ms to the dock, on the lens's lines. */
+  .cross {
+    background: var(--line-1);
+    transform-origin: 0 0;
+    animation: boot-cross-x 200ms var(--ease-weight) calc(var(--boot-dock) - 200ms) both;
+  }
+  .n,
+  .s {
+    width: 1440px;
+    height: 1px;
+  }
+  .n {
+    top: calc(6 * var(--cell-w));
+  }
+  .s {
+    top: calc(62 * var(--cell-w));
+    transform-origin: 100% 0;
+  }
+  .w,
+  .e {
+    width: 1px;
+    height: 704px;
+    animation-name: boot-cross-y;
+  }
+  .w {
+    left: calc(54 * var(--cell-w));
+  }
+  .e {
+    left: calc(126 * var(--cell-w));
+    transform-origin: 0 100%;
+  }
+  /* The frame's copy snaps from 105% onto the real frame at the dock; its shutters part from a gold slit at the
+     wake. */
+  .dock {
+    left: calc(54 * var(--cell-w));
+    top: calc(6 * var(--cell-w));
+    width: 576px;
+    height: 448px;
+    animation:
+      boot-hidden var(--boot-dock),
+      boot-dock 180ms var(--ease-weight) var(--boot-dock);
+  }
+  /* The frame's outline and its gold corners (Frame.astro's, drawn here as one box masked to its corners). */
+  .dock {
+    outline: 1px solid var(--frame-edge);
+    outline-offset: -1px;
+  }
+  .dock::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--corner-weight));
+    border: var(--corner-weight) solid var(--gold);
+    mask: conic-gradient(at var(--corner-frame) var(--corner-frame), transparent 75%, var(--gold) 0) 0 0 / calc(100% - var(--corner-frame))
+      calc(100% - var(--corner-frame));
+  }
+  /* The shutters close only the eyes' band, 40 to 192 px down the frame: the slit opens there, and the rest of the
+     mascot is never repainted (Speed Index). */
+  .shut {
+    left: 0;
+    width: 100%;
+    height: 76px;
+    background: var(--bg-deep);
+    animation: boot-open 240ms var(--ease-weight) var(--boot-wake) forwards;
+  }
+  .down {
+    top: calc(14.5 * var(--cell-w));
+    transform-origin: 0 100%;
+  }
+  .up {
+    top: calc(5 * var(--cell-w));
+    transform-origin: 0 0;
+  }
+  .slit {
+    left: 0;
+    top: calc(14.5 * var(--cell-w));
+    width: 100%;
+    height: 1px;
+    background: var(--gold);
+    box-shadow: var(--boot-slit-glow);
+    opacity: 0;
+    animation: boot-slit 180ms var(--ease-weight) calc(var(--boot-wake) - 80ms);
+  }
+  /* The log (Boot.dc.html at 68, 116 on the board): the command types, then a line every 210 ms, its dots typing and
+     its ok 174 ms after it, and the progress bar fills in 24 steps with its count. */
+  .log,
+  .hex {
+    font: var(--type-field) / var(--space-4) var(--mono);
+    white-space: pre;
+  }
+  .log {
+    left: calc(8.5 * var(--cell-w));
+    top: calc(1.25 * var(--cell-h));
+    width: 336px;
+    box-sizing: border-box;
+    padding: calc(1.5 * var(--cell-w));
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    color: var(--text);
+  }
+  .dim {
+    color: var(--text-2);
+  }
+  .t {
+    color: var(--term-machine-dim);
+  }
+  .typed {
+    position: relative;
+  }
+  .cursor {
+    position: absolute;
+    left: calc(8 * var(--cell-w));
+    top: var(--space-1);
+    width: var(--cell-w);
+    height: var(--cell-h);
+    background: var(--text);
+    visibility: hidden;
+    animation: boot-shown var(--boot-type);
+  }
+  .cmd,
+  .dots {
+    display: inline-block;
+  }
+  .cmd {
+    animation: boot-type calc(var(--boot-read) - var(--boot-type)) steps(22, end) var(--boot-type) both;
+  }
+  .prompt {
+    color: var(--gold);
+  }
+  .line,
+  .pct {
+    --t: calc(var(--boot-read) + var(--i, 0) * (var(--boot-resolve) - var(--boot-read)));
+  }
+  .k:nth-child(2 of .k) {
+    --i: 1;
+  }
+  .k:nth-child(3 of .k) {
+    --i: 2;
+  }
+  .k:nth-child(4 of .k) {
+    --i: 3;
+  }
+  .line {
+    animation:
+      boot-hidden var(--t),
+      boot-jolt 68ms steps(1, end) var(--t);
+  }
+  .dots {
+    color: var(--line-3);
+    animation: boot-type 170ms steps(8, end) var(--t) both;
+  }
+  .ok {
+    color: var(--calm-eye);
+    animation: boot-hidden calc(var(--t) + 174ms);
+  }
+  .bar {
+    display: grid;
+    grid-template-columns: 256px 1fr;
+    align-items: center;
+    margin-top: var(--space-3);
+  }
+  .bar::before,
+  .fill,
+  .pct {
+    grid-area: 1 / 1;
+  }
+  .bar::before,
+  .fill {
+    content: '';
+    height: var(--meter-h);
+    background: var(--meter-track);
+  }
+  .fill {
+    background: repeating-linear-gradient(90deg, var(--calm) 0 var(--meter-seg), transparent var(--meter-seg) var(--cell-w));
+    animation: boot-type 805ms steps(24, end) var(--boot-read) both;
+  }
+  .pct {
+    grid-column: 2;
+    justify-self: end;
+    visibility: hidden;
+    animation: boot-shown calc(var(--boot-resolve) - var(--boot-read)) calc(var(--t) + 174ms);
+  }
+  /* Inherit, not visible: the curtain's boot-gone then hides it too, should the node never be removed. */
+  .pct:last-child {
+    visibility: inherit;
+    animation: boot-hidden calc(var(--t) + 174ms);
+  }
+  /* The hex dump (Boot.dc.html at 1096, 128): 40 rows, scrolled 16 rows in 16 steps from 260 ms. */
+  .hex {
+    left: calc(137 * var(--cell-w));
+    top: calc(2 * var(--cell-h));
+    width: 264px;
+    height: 384px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    line-height: var(--cell-h);
+    color: var(--term-text);
+  }
+  .scroll {
+    animation: boot-scroll 1140ms steps(16, end) 260ms both;
+  }
+  @keyframes boot-cut {
+    0% {
+      opacity: 0;
+    }
+    28.6% {
+      opacity: 0.75;
+    }
+    57.1% {
+      opacity: 0;
+    }
+    78.6% {
+      opacity: 0.4;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes boot-gone {
+    to {
+      visibility: hidden;
+    }
+  }
+  @keyframes boot-hidden {
+    from,
+    to {
+      visibility: hidden;
+    }
+  }
+  @keyframes boot-shown {
+    from,
+    to {
+      visibility: visible;
+    }
+  }
+  @keyframes boot-cross-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes boot-cross-y {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes boot-dock {
+    from {
+      transform: scale(1.05);
+    }
+  }
+  @keyframes boot-open {
+    to {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes boot-slit {
+    from {
+      opacity: 1;
+      transform: scaleX(0);
+    }
+    50% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes boot-type {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes boot-jolt {
+    from {
+      transform: translateX(4px);
+    }
+    50% {
+      transform: translateX(-1px);
+    }
+  }
+  @keyframes boot-scroll {
+    to {
+      transform: translateY(-256px);
+    }
+  }
+</style>
+
+<script>
+  import { wireBootCurtain } from './boot-curtain'
+
+  const curtain = document.querySelector<HTMLElement>('[data-boot-curtain]')
+  if (!curtain) throw new Error('the landing page has no [data-boot-curtain]')
+  wireBootCurtain(curtain)
+</script>

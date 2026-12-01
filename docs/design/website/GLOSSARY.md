@@ -221,11 +221,17 @@ _Avoid_: changelog page, releases page
 **Release**:
 One version's entry: its state, title, summary, highlights, groups of changes, requirements and known limits.
 
+**Release doc**:
+`docs/development/releases/<version>.md`, the human summary above a release's notes. The release notes take its summary,
+highlights, "Also in", requirements and known limits ([ADR 0034](../../decisions/0034-website-release-doc-prose.md)).
+
 **Release state**:
 Whether a release is tagged: on main and not tagged yet, the latest, or a plain date.
 
 **Group**:
-One kind of change in a release, as release-please names it: Features, Fixes, Performance, Docs or Internal.
+One kind of change in a release, as release-please names it: Features, Fixes, Performance, Docs or Internal, and
+`⚠ BREAKING CHANGES` when a commit is marked breaking. Its key, in ids, links and `?show=`, is its name as a slug:
+`breaking-changes`.
 _Avoid_: section, category
 
 **Change row**:
@@ -237,9 +243,22 @@ One of a release's headline changes, shown with a cropped piece of real output.
 **Filter chip**:
 A toggle in the filter bar that shows one group.
 
+**Part**:
+One block of a release's entry: the highlights, "Also in", each group, the requirements, the known limits or the
+install block. The release rail links one per part.
+_Avoid_: section (a landing page section is another thing)
+
 **Release rail**:
 The sticky column beside a release with one link per part, and its marker.
 _Avoid_: rail (on its own), sidebar, table of contents
+
+**Rail marker**:
+The gold square on the release rail's line that slides to the link of the part in view.
+_Avoid_: indicator, cursor
+
+**Part picker**:
+The native select that stands in for the release rail's links at 390: it lists the parts and jumps to the one chosen.
+_Avoid_: section picker, dropdown
 
 **Road to 1.0.0**:
 The per-day bar chart of commits before the first release.

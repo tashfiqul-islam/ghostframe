@@ -210,6 +210,16 @@ test.describe('at 1440', { tag: '@timing' }, () => {
     expect(worst, evidence).toBeLessThan(INP_BUDGET_MS)
   })
 
+  test('the release notes answer a filter chip press within 200 ms', async ({ page }) => {
+    await open(page, '/releases/')
+    const chips = page.getByRole('group', { name: words.releaseNotes.filters }).getByRole('button')
+    const count = await chips.count()
+    for (let i = 1; i < count; i++) await chips.nth(i).click()
+    await chips.first().click()
+    const { worst, evidence } = await slowest(page)
+    expect(worst, evidence).toBeLessThan(INP_BUDGET_MS)
+  })
+
   test('the wait for frames fails when the page holds the main thread after load', async ({ page }) => {
     await page.addInitScript(() =>
       addEventListener('load', () =>

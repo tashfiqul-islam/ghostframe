@@ -145,6 +145,16 @@ function readCompatibility(root: string): Facts['compatibility'] {
   return [...systems, ...terminals, { surface: tools[1]!, mark: 'DOES NOT RUN' }]
 }
 
+/**
+ * The release notes' install block: the README's commands up to the status line's, as the install section shows them
+ * (the rest undo). The page and its Markdown copy both list these.
+ */
+export function installCommands({ commands, statusLineCommand }: Pick<Facts, 'commands' | 'statusLineCommand'>): string[] {
+  const install = commands.slice(0, commands.indexOf(statusLineCommand) + 1)
+  if (install.length === 0) throw new Error('fact "commands": README.md gives no status line command')
+  return install
+}
+
 /** The facts of the repository at `root`. Throws a message naming the fact and the file that should hold it. */
 export function readFacts(root: string): Facts {
   const plugin = pluginJson.parse(JSON.parse(readFileSync(join(root, PLUGIN_JSON), 'utf8')))

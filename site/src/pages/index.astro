@@ -19,7 +19,7 @@ import '../styles/tokens/journey.css'
 import '../frame/journey.css'
 ---
 
-<Page title={words.landing.title} description={words.landing.description} shareDescription={words.social.description}>
+<Page title={words.landing.title} description={words.landing.description} shareDescription={words.social.description} boot>
   <script slot="head" type="application/ld+json" is:inline set:html={landingJsonLd(siteData().facts, { origin, description: words.landing.description })} />
   <link slot="head" rel="alternate" type="text/markdown" href="/index.md" title={words.page.markdown} />
   <section id="top">

@@ -14,6 +14,10 @@ describe('pageText', () => {
     expect(pageText('<section data-demo><pre>Bun 1.4.1</pre></section><p>v1.0.0</p>')).toBe('v1.0.0')
   })
 
+  test("leaves out the boot curtain: its log and hex dump are the board's story, not a statement", () => {
+    expect(pageText('<div data-boot-curtain aria-hidden="true"><div>T+0120 ghostframe --attach</div><div>0000 67 68</div></div><p>v1.0.0</p>')).toBe('v1.0.0')
+  })
+
   test('keeps a section that is not the demo', () => {
     expect(pageText('<section id="install"><p>v1.0.0</p></section>')).toBe('v1.0.0')
   })

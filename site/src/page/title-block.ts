@@ -16,7 +16,9 @@ export const ROWS_AT_1440: Record<string, readonly [from: number, to: number]> =
   '09': [539, 567],
   '10': [567, 623],
   // The footer, Page-1440-b's last band.
-  '11': [623, 667]
+  '11': [623, 667],
+  // The release notes' header band (Releases-1440: rows 6 to 46).
+  releases: [6, 46]
 }
 
 export function rowRange(from: number, to: number): string {

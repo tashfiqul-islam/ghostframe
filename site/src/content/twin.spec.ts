@@ -9,6 +9,11 @@ const text = landingMarkdown(facts)
 const long = (w: string | { text: string }) => (typeof w === 'string' ? w : w.text)
 
 describe("the landing page's Markdown copy", () => {
+  test("carries none of the boot curtain's story: its command, log or hex dump text", () => {
+    for (const line of [words.boot.command, ...words.boot.lines.map(l => l.split('{')[0]!), words.boot.dump.split('{')[0]!.trim()])
+      expect(text).not.toContain(line)
+  })
+
   test('opens with the H1 and the description as a blockquote, as llms.txt does', () => {
     expect(text.split('\n').slice(0, 3)).toEqual(['# ghostframe', '', `> ${words.landing.description}`])
   })

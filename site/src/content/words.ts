@@ -118,6 +118,16 @@ export const words = {
     tty: 'tty 180 × 56',
     grid: 'text outside · 8 × 16'
   },
+  // The boot curtain (HANDOFF 10.1; the handoff's content.ts `boot` and Boot.dc.html): its log and the text its hex
+  // dump encodes. {version} is facts.version, {tty} the hero's tty label, {cells} the glyph field's cells (field.json)
+  // and {command} facts.statusLineCommand.
+  boot: {
+    header: 'ghostframe {version} · {tty}',
+    command: 'ghostframe --attach',
+    lines: ['reading the grid', 'resolving {cells} cells', 'docking the frame', 'waking the ghost'],
+    ok: 'ok',
+    dump: 'ghostframe: the cockpit for Claude Code. {command}. runs inside your own session. '
+  },
   anatomy: {
     name: 'anatomy',
     count: '5 parts',
@@ -342,8 +352,57 @@ export const words = {
     title: 'Release notes · ghostframe',
     feed: 'ghostframe release notes',
     description: 'Every ghostframe release, newest first.',
-    heading: 'Release notes',
-    filters: 'Show changes'
+    // The Markdown copy's link title (rel="alternate"); the copy's H1 is the feed's title.
+    markdown: 'Release notes, as Markdown',
+    // The header, the filter bar and the road chart (Releases-1440, Releases-390). The version, counts, dates and
+    // compare range are facts from site data, never words.
+    heading: ['Every change,', 'on the record.'],
+    lede: {
+      text: 'What shipped in each version of ghostframe, newest first. The notes are written from the commits on main.',
+      short: 'What shipped in each version of ghostframe, newest first. Written from the commits on main.'
+    },
+    // With no changelog (outside CI) the page has no release to show.
+    empty: 'No release yet.',
+    band: 'releases',
+    version: 'version',
+    versions: 'versions',
+    frame: 'latest version',
+    states: { untagged: 'on main · not tagged yet', latest: 'latest' },
+    commits: 'commits',
+    notes: 'in the notes',
+    // Read between the compare range's two ends, where the frame draws an arrow (aria-hidden).
+    rangeTo: 'to',
+    feedLink: 'Atom feed',
+    github: { text: 'Releases on GitHub', short: 'Releases' },
+    road: {
+      title: 'The road to',
+      perDay: 'Commits per day on main',
+      to: 'to',
+      gold: 'Gold is the release week.',
+      days: 'days'
+    },
+    filters: 'Filter changes',
+    order: 'newest first',
+    hint: { before: 'press', key: 'f', after: 'to filter' },
+    // The control beside the hint that turns the f key off and on (plan ruling 9; WCAG 2.1.4).
+    filterKey: { label: 'f key', on: 'on', off: 'off' },
+    // One release's entry (Releases-1440, Releases-390; HANDOFF 16, step 4): the rail's name and its parts, in the
+    // entry's order. Group names come from the changelog, the rest of the text from the release doc.
+    entry: {
+      title: 'ghostframe',
+      compare: 'compare',
+      rail: 'Parts of',
+      picker: 'Jump to a part of',
+      highlights: 'Highlights',
+      also: 'Also in',
+      requirements: 'Requirements',
+      limits: 'Known limits',
+      install: 'Install',
+      start: 'start of history',
+      changes: 'changes',
+      show: '+ show',
+      hide: '- hide'
+    }
   },
   // From the handoff's content.ts `notFound`; the label over the frame and the readout from the NotFound artboard. The
   // exits reuse the nav's words; Source links to the repository fact.

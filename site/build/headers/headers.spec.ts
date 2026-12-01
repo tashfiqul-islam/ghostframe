@@ -1,12 +1,14 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { inlineScripts, siteHeaders } from './headers'
+import { removeTemp, tempDir } from '../../tests/temp-dir'
+
+afterAll(removeTemp)
 
 function distWith(files: Record<string, string>): string {
-  const dist = mkdtempSync(join(tmpdir(), 'dist-'))
+  const dist = tempDir('dist-')
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dist, path)), { recursive: true })
     writeFileSync(join(dist, path), content)
@@ -95,8 +97,9 @@ describe('siteHeaders', () => {
   })
 
   // RFC 7763: Markdown is text/markdown; the default for an unknown extension would make a browser download it.
-  test("names the Markdown copy's content type", () => {
+  test("names the Markdown copies' content type", () => {
     expect(headers).toContain('/index.md\n  Content-Type: text/markdown; charset=utf-8')
+    expect(headers).toContain('/releases/index.md\n  Content-Type: text/markdown; charset=utf-8')
   })
 
   test('fails when the CSP outgrows one _headers line (2,000 characters)', () => {

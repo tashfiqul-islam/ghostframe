@@ -33,7 +33,7 @@ describe('the first frame', () => {
     browser()
     const seen: string[] = []
     afterFirstFrame(() => seen.push('started'))
-    beforePaint()
+    beforePaint('1023px')
     expect(painted()).toBe(false)
     run(frames)
     // Inside the frame: an observer started here would call back in the frame's own paint.
@@ -45,7 +45,7 @@ describe('the first frame', () => {
   // A start reads layout: run inside the module's evaluation, it joined that task, past mobile's blocking time (#182).
   test('a script that loads after the first frame starts in the next task, never inside its own evaluation', () => {
     browser()
-    beforePaint()
+    beforePaint('1023px')
     run(frames)
     run(timers)
     const seen: string[] = []

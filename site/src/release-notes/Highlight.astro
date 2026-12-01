@@ -1,0 +1,207 @@
+---
+// A highlight (GLOSSARY: release notes; Releases-1440, Releases-390; HANDOFF 16, step 4): a visual over the release
+// doc's title and sentence. The visual maps by position (plan ruling 5): highlights 1 to 3 take the Cockpit features'
+// crops 1 to 3, the fourth the status rail's tiles beside the ghost, and a later one none. The visual is the story, so it
+// sits in [data-demo]; the doc's words are quoted history.
+import { inlineHtml } from '#build/release-notes/release-doc'
+import { siteData } from '#build/site-data/site-data'
+import { cropHtml, crops } from '../content/features'
+import { samples } from '../content/session'
+import { TONES, toneOf, type Tone } from '../content/status-line'
+import { words } from '../content/words'
+import Ghost from '../mascot/Ghost.astro'
+import Tile from '../status-line/Tile.astro'
+
+interface Props {
+  /** The highlight's position in the doc, from 0. */
+  index: number
+  title: string
+  text: string
+}
+const { index, title, text } = Astro.props
+const crop = index < 3 ? crops[index] : undefined
+const tiles = index === 3 ? samples.rail.tiles : undefined
+// The ghost's eyes take the worst tile's tone, as the status rail's do.
+const thresholds = siteData().facts.eyeThresholds
+const eyes = (tiles ?? []).map(tile => toneOf(tile.value, thresholds)).reduce<Tone>((worst, tone) => (TONES.indexOf(tone) > TONES.indexOf(worst) ? tone : worst), 'calm')
+const { statusRail } = words
+---
+
+<div class="highlight" data-highlight>
+  {
+    (crop || tiles) && (
+      <div class="frame">
+        {crop && (
+          <div class="visual" data-demo>
+            <pre translate="no" set:html={cropHtml(crop)} />
+          </div>
+        )}
+        {tiles && (
+          <div class="visual tiles" data-demo>
+            <div class="ghost">
+              <Ghost state={eyes} />
+              <span class="tone">{statusRail[eyes]}</span>
+            </div>
+            <div class="meters">
+              {tiles.map(tile => (
+                <Tile name={statusRail[tile.name]} value={tile.value} reset={'reset' in tile ? tile.reset : undefined} pace={'pace' in tile ? tile.pace : undefined} />
+              ))}
+            </div>
+          </div>
+        )}
+        <span class="number" aria-hidden="true">{index + 1}</span>
+      </div>
+    )
+  }
+  <div data-quoted data-highlight-text>
+    <h4 set:html={inlineHtml(title)} />
+    <p set:html={inlineHtml(text)} />
+  </div>
+</div>
+
+<style>
+  .highlight {
+    display: flex;
+    flex-direction: column;
+  }
+  .frame {
+    position: relative;
+  }
+  /* A crop of real output on Abyss, cut off at its 186 px box. */
+  .visual {
+    position: relative;
+    box-sizing: border-box;
+    height: 186px;
+    overflow: hidden;
+    padding: var(--pad-highlight-visual);
+    background: var(--bg-deep);
+    border: 1px solid var(--line-1);
+    border-radius: var(--radius-crop);
+  }
+  .number {
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    width: 20px;
+    height: 20px;
+    font: var(--weight-title) var(--type-label) var(--mono);
+    line-height: 20px;
+    text-align: center;
+    color: var(--bg);
+    background: var(--text);
+  }
+  pre {
+    margin: 0;
+    font: var(--weight-mono) var(--type-crop) / var(--leading-mono) var(--mono);
+    color: var(--term-text);
+    white-space: pre;
+  }
+  /* The crop tones: CROP_TONES (content/features.ts) is their one source; crop-tones.spec.ts holds these rules to it. */
+  pre :global(.machine) {
+    color: var(--calm);
+  }
+  pre :global(.machine-dim) {
+    color: var(--term-machine-dim);
+  }
+  pre :global(.accent) {
+    color: var(--busy-eye);
+  }
+  pre :global(.bright) {
+    color: var(--text);
+  }
+  pre :global(.rule) {
+    color: var(--line-2);
+  }
+  pre :global(.spine) {
+    color: var(--term-spine);
+  }
+  pre :global(.dim) {
+    color: var(--text-2);
+  }
+  pre :global(.ok) {
+    color: var(--added);
+  }
+  pre :global(.err) {
+    color: var(--hot);
+  }
+  pre :global(.agent) {
+    color: var(--term-agent);
+  }
+  pre :global(.bold) {
+    font-weight: var(--weight-title);
+  }
+  pre :global(.card) {
+    background: var(--term-card);
+  }
+  pre :global(.failure) {
+    background: var(--term-err-card);
+  }
+  /* The fourth: the ghost and its tone beside the three tiles, on the frame's dot grid. */
+  .tiles {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    font: var(--weight-mono) var(--type-rail) / var(--leading-highlight-tiles) var(--mono);
+    color: var(--rail-text);
+    background:
+      radial-gradient(circle, var(--grid-dot-dim) 0.8px, transparent 1.3px) 0 0 / var(--cell-w) var(--cell-h),
+      var(--bg-deep);
+  }
+  .ghost {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .tone {
+    font: var(--weight-label) var(--type-caption) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .meters {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  h4 {
+    margin: var(--gap-text) 0 0;
+    font: var(--weight-title) var(--type-body) / var(--leading-title) var(--sans);
+    letter-spacing: var(--track-highlight-title);
+  }
+  p {
+    max-width: 440px;
+    margin: var(--gap-highlight-text) 0 0;
+    font: var(--weight-lead) var(--type-release-text) / var(--leading-lead) var(--sans);
+    color: var(--text-2);
+  }
+  p :global(code) {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    color: var(--text);
+  }
+  /* --bp-narrow: Releases-390 clips each visual on the right under a fade. */
+  @media (max-width: 1023px) {
+    .visual {
+      padding: var(--pad-highlight-visual-phone);
+      /* A mask reads alpha only: any opaque colour keeps what it covers. */
+      mask-image: linear-gradient(90deg, var(--bg-deep) calc(100% - var(--highlight-fade)), transparent);
+    }
+    .number {
+      top: 0;
+      left: 0;
+    }
+    h4 {
+      margin-top: var(--gap-highlight-title-phone);
+      font-size: var(--type-highlight-title-phone);
+    }
+    p {
+      max-width: none;
+      margin-top: var(--space-1);
+      font-size: var(--type-release-text-phone);
+      line-height: var(--leading-lead-phone);
+    }
+  }
+</style>
