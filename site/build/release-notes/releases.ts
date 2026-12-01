@@ -72,8 +72,11 @@ export function readReleases(changelog: string): Release[] {
   return releases
 }
 
-/** The release notes' Atom feed (RFC 4287): one entry per release, its changes as an HTML list. */
-export function atomFeed(releases: Release[], origin: string): string {
+/**
+ * The release notes' Atom feed (RFC 4287): one entry per release, its changes as an HTML list. The feed's own updated
+ * date (required) is the newest release's, or start (the start of history) when there is none.
+ */
+export function atomFeed(releases: Release[], origin: string, start: string): string {
   const page = `${origin}/releases/`
   const entries = releases.map(r => {
     const html = r.groups
@@ -94,7 +97,7 @@ export function atomFeed(releases: Release[], origin: string): string {
     '<feed xmlns="http://www.w3.org/2005/Atom">',
     `  <id>${page}</id>`,
     '  <title>ghostframe release notes</title>',
-    `  <updated>${releases[0]!.date}T00:00:00Z</updated>`,
+    `  <updated>${releases[0]?.date ?? start}T00:00:00Z</updated>`,
     `  <link rel="self" href="${page}feed.xml"/>`,
     `  <link rel="alternate" href="${page}"/>`,
     '  <author><name>ghostframe</name></author>',

@@ -74,7 +74,7 @@ describe('readReleases', () => {
 
 describe('atomFeed', () => {
   test('writes one entry per release with a stable id, linked to the release notes', () => {
-    const feed = atomFeed(readReleases(pending), 'https://site.example')
+    const feed = atomFeed(readReleases(pending), 'https://site.example', '2026-11-18')
     expect(feed).toStartWith('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">')
     expect(feed).toContain('<id>https://site.example/releases/#v1.0.0</id>')
     expect(feed).toContain('<link rel="alternate" href="https://site.example/releases/#v1.0.0"/>')
@@ -85,9 +85,16 @@ describe('atomFeed', () => {
   test('escapes markup in a change sentence', () => {
     const feed = atomFeed(
       readReleases('## 1.0.0 (2026-11-28)\n\n### Fixes\n\n* **hooks:** keep <b> & friends ([abc1234](https://x/commit/abc1234))\n'),
-      'https://site.example'
+      'https://site.example',
+      '2026-11-18'
     )
     expect(feed).toContain('keep &amp;lt;b&amp;gt; &amp;amp; friends')
+  })
+
+  test('with no release (no changelog outside CI) is a valid feed with no entry, updated at the start of history', () => {
+    const feed = atomFeed([], 'https://site.example', '2026-11-18')
+    expect(feed).toContain('<updated>2026-11-18T00:00:00Z</updated>')
+    expect(feed).not.toContain('<entry>')
   })
 })
 
