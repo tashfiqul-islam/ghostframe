@@ -49,13 +49,17 @@ export interface SiteData {
   brand: Map<string, Buffer>
 }
 
+/** Whether the build reads no changelog: outside CI (`CI` unset) with no CHANGELOG.md. In CI one is always required. */
+export const readsNoChangelog = (repo: string, env: Record<string, string | undefined> = process.env): boolean =>
+  !env['CI'] && !existsSync(join(repo, 'CHANGELOG.md'))
+
 /**
  * The site data of the repository at `repo`. Throws, naming the input, when one is missing or wrong. Main has no
  * CHANGELOG.md until release-please's first release; CI fetches it from the release branch (ci.yml). Outside CI (`CI`
  * unset) a missing one reads as no pending release, said in one line; in CI it stays required.
  */
 export function readSiteData(repo: string, env: Record<string, string | undefined> = process.env): SiteData {
-  const noChangelog = !env['CI'] && !existsSync(join(repo, 'CHANGELOG.md'))
+  const noChangelog = readsNoChangelog(repo, env)
   for (const input of SITE_INPUTS) {
     if (input === 'CHANGELOG.md' && noChangelog) continue
     if (!existsSync(join(repo, input))) throw new Error(`site input ${input} is missing`)

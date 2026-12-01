@@ -1,6 +1,45 @@
 import { describe, expect, test } from 'bun:test'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { SITE_INPUTS } from '#build/site-data/site-data'
-import { SITEMAP_PAGES, sitemapXml } from './sitemap'
+import { SITEMAP_PAGES, sitemapPages, sitemapXml } from './sitemap'
+
+/** A git repository holding every page's inputs but CHANGELOG.md, in one commit on 2026-11-20. */
+function repoWithoutChangelog(): string {
+  const repo = mkdtempSync(join(tmpdir(), 'sitemap-'))
+  for (const input of new Set(SITEMAP_PAGES.flatMap(p => p.inputs))) {
+    if (input === 'CHANGELOG.md') continue
+    mkdirSync(dirname(join(repo, input)), { recursive: true })
+    writeFileSync(join(repo, input), input)
+  }
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+      cwd: repo,
+      env: { ...process.env, GIT_COMMITTER_DATE: '2026-11-20T09:00:00+06:00', GIT_AUTHOR_DATE: '2026-11-20T09:00:00+06:00' }
+    })
+  git('init', '-q')
+  git('add', '.')
+  git('commit', '-q', '-m', 'inputs')
+  return repo
+}
+
+// Review Focus 1: main has no CHANGELOG.md outside CI, and the build must still date the release notes.
+describe('sitemapPages with no changelog', () => {
+  const repo = repoWithoutChangelog()
+
+  test('outside CI, dates the release notes by their other inputs', () => {
+    expect(sitemapPages(repo, {}).map(p => [p.path, p.lastmod])).toEqual([
+      ['/', '2026-11-20T09:00:00+06:00'],
+      ['/releases/', '2026-11-20T09:00:00+06:00']
+    ])
+  })
+
+  test('in CI, still requires it', () => {
+    expect(() => sitemapPages(repo, { CI: 'true' })).toThrow('CHANGELOG.md is not in the repository')
+  })
+})
 
 describe('sitemapXml', () => {
   test('lists each page on the origin with its lastmod', () => {

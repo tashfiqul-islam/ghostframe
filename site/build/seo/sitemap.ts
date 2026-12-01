@@ -1,5 +1,5 @@
 // The sitemap (sitemaps.org): each page's URL on the origin and when its inputs last changed.
-import { SITE_INPUTS, lastChanged } from '#build/site-data/site-data'
+import { SITE_INPUTS, lastChanged, readsNoChangelog } from '#build/site-data/site-data'
 
 // Only the release notes read these; typed as site inputs, so a renamed input fails the type check here.
 const RELEASE_INPUTS: (typeof SITE_INPUTS)[number][] = ['CHANGELOG.md', 'release-please-config.json', 'docs/development/releases']
@@ -16,9 +16,19 @@ export const SITEMAP_PAGES = [
   { path: '/releases/', inputs: ['site/src', ...RELEASE_INPUTS, 'site/build/release-notes'] }
 ]
 
-/** Each page of SITEMAP_PAGES with its lastmod in the repository at `repo`. */
-export function sitemapPages(repo: string): { path: string; lastmod: string }[] {
-  return SITEMAP_PAGES.map(({ path, inputs }) => ({ path, lastmod: lastChanged(repo, inputs) }))
+/**
+ * Each page of SITEMAP_PAGES with its lastmod in the repository at `repo`. With no changelog outside CI (as
+ * readSiteData reads it) the release notes are dated by their other inputs; in CI a missing one still throws.
+ */
+export function sitemapPages(repo: string, env: Record<string, string | undefined> = process.env): { path: string; lastmod: string }[] {
+  const skip = readsNoChangelog(repo, env)
+  return SITEMAP_PAGES.map(({ path, inputs }) => ({
+    path,
+    lastmod: lastChanged(
+      repo,
+      inputs.filter(p => !(skip && p === 'CHANGELOG.md'))
+    )
+  }))
 }
 export function sitemapXml(pages: { path: string; lastmod: string }[], origin: string): string {
   const urls = pages.map(({ path, lastmod }) => `<url><loc>${origin}${path}</loc><lastmod>${lastmod}</lastmod></url>`)
