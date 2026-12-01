@@ -1,9 +1,11 @@
 ---
 // The boot curtain (GLOSSARY: Motion; HANDOFF 10.1; Boot.dc.html; handoff build/motion.css section 4, each percentage
 // there ms / 80): once per session, over the hero stage's art and under its copy, so the headline is the page's own
-// from the first paint (ADR 0025). A terminal log types, noise rows resolve to the real glyph field beneath, the
-// targeting lines cross, a copy of the frame docks on the lens's rest cell (432, 144) at 1300 ms, a gold slit opens into
-// the real eyes at 1500 ms, and the curtain cuts at 1650 ms. Only CSS keyframes, each run once; boot-curtain.ts removes
+// from the first paint (ADR 0025). A terminal log types and the page's own copy scrolls by in hex, the targeting lines
+// cross, a copy of the frame docks on the lens's rest cell (432, 144) at 1300 ms and closes over the eyes, a gold slit
+// reopens them at 1500 ms, and the curtain cuts at 1650 ms. The real hero shows through everywhere else: the board's
+// full-stage noise veil, its frame hold and its flash repainted most of the viewport for 1.8 s, which cost desktop Speed
+// Index its score of 1 (PR 3 task 6, ruling round). Only CSS keyframes, each run once; boot-curtain.ts removes
 // it. It shows only while <html data-boot> (motion/head.ts) and from --bp-narrow up: the Boot board is the 1440 stage.
 // Every text block is one line, so none is a larger paint than the headline (ruling 16: no LCP candidate).
 import field from '../mascot/field.json'
@@ -32,9 +34,6 @@ const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
 ---
 
 <div class="boot" data-boot-curtain aria-hidden="true">
-  <i class="rows"></i>
-  <i class="sweep"></i>
-  <i class="hold"></i>
   <i class="cross n"></i><i class="cross s"></i><i class="cross w"></i><i class="cross e"></i>
   <div class="dock"><i class="shut up"></i><i class="shut down"></i><i class="slit"></i></div>
   <div class="log">
@@ -52,7 +51,6 @@ const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
   <div class="hex">
     <div class="scroll">{dump.map(row => <div><span class="t">{row.offset}</span>  {row.hex}  <span class="dim">|{row.ascii}|</span></div>)}</div>
   </div>
-  <i class="flash"></i>
 </div>
 
 <style>
@@ -74,55 +72,8 @@ const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
     }
   }
   .boot > *,
-  .boot :is(.shut, .slit),
-  .rows::before,
-  .rows::after {
+  .boot :is(.shut, .slit) {
     position: absolute;
-  }
-  .rows,
-  .flash {
-    inset: 0;
-  }
-  /* The noise (ruling 17: repeating gradients, not the board's PNG tiles), two layers taking turns every 70 ms over
-     the field's columns from 260 ms; the rows then resolve top down, 14 steps from 500 ms, and a line sweeps with them. */
-  .rows,
-  .hold {
-    background:
-      radial-gradient(circle, var(--grid-dot-dim) 0.8px, transparent 1.3px) 0 0 / var(--cell-w) var(--cell-h),
-      var(--bg);
-  }
-  .rows {
-    animation: boot-rows 868ms steps(14, end) 500ms both;
-  }
-  .rows::before,
-  .rows::after {
-    content: '';
-    left: calc(20 * var(--cell-w));
-    width: 1120px;
-    height: 100%;
-    opacity: 0;
-    background: radial-gradient(var(--line-3) 35%, transparent 40%) 0 0 / var(--cell-w) var(--cell-h);
-    animation: boot-noise 140ms steps(1, end) 260ms 8;
-  }
-  .rows::after {
-    background: radial-gradient(var(--text-3) 25%, transparent 30%) var(--cell-w) var(--cell-h) / var(--cell-h) var(--space-5);
-    animation-delay: 330ms;
-  }
-  .sweep {
-    width: 1440px;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, var(--slip-line) 20%, var(--slip-line-mid) 50%, var(--slip-line) 80%, transparent);
-    box-shadow: var(--slip-line-glow);
-    opacity: 0;
-    animation: boot-sweep 868ms steps(14, end) 500ms;
-  }
-  /* The frame's cells stay noise until the frame docks. */
-  .hold {
-    left: calc(51 * var(--cell-w));
-    top: calc(5 * var(--cell-w));
-    width: 604px;
-    height: 480px;
-    animation: boot-gone 0s var(--boot-dock) forwards;
   }
   /* The targeting lines cross in 200 ms to the dock, on the lens's lines. */
   .cross {
@@ -178,23 +129,26 @@ const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
     mask: conic-gradient(at var(--corner-frame) var(--corner-frame), transparent 75%, var(--gold) 0) 0 0 / calc(100% - var(--corner-frame))
       calc(100% - var(--corner-frame));
   }
+  /* The shutters close only the eyes' band, 40 to 192 px down the frame: the slit opens there, and the rest of the
+     mascot is never repainted (Speed Index). */
   .shut {
     left: 0;
     width: 100%;
-    height: 50%;
+    height: 76px;
     background: var(--bg-deep);
     animation: boot-open 240ms var(--ease-weight) var(--boot-wake) forwards;
   }
   .down {
-    bottom: 0;
+    top: calc(14.5 * var(--cell-w));
     transform-origin: 0 100%;
   }
   .up {
+    top: calc(5 * var(--cell-w));
     transform-origin: 0 0;
   }
   .slit {
     left: 0;
-    top: 50%;
+    top: calc(14.5 * var(--cell-w));
     width: 100%;
     height: 1px;
     background: var(--gold);
@@ -318,11 +272,6 @@ const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
   .scroll {
     animation: boot-scroll 1140ms steps(16, end) 260ms both;
   }
-  .flash {
-    background: var(--text);
-    opacity: 0;
-    animation: boot-flash 300ms linear var(--boot-wake);
-  }
   @keyframes boot-cut {
     0% {
       opacity: 0;
@@ -355,31 +304,6 @@ const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
     from,
     to {
       visibility: visible;
-    }
-  }
-  @keyframes boot-rows {
-    from {
-      clip-path: inset(0);
-    }
-    to {
-      clip-path: inset(100% 0 0);
-    }
-  }
-  @keyframes boot-noise {
-    from {
-      opacity: 0.9;
-    }
-    50% {
-      opacity: 0;
-    }
-  }
-  @keyframes boot-sweep {
-    from {
-      opacity: 0.9;
-    }
-    to {
-      opacity: 0.9;
-      transform: translateY(704px);
     }
   }
   @keyframes boot-cross-x {
@@ -431,11 +355,6 @@ const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
   @keyframes boot-scroll {
     to {
       transform: translateY(-256px);
-    }
-  }
-  @keyframes boot-flash {
-    20% {
-      opacity: 0.14;
     }
   }
 </style>

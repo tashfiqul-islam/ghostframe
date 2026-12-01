@@ -11,7 +11,7 @@ export function wireBootCurtain(curtain: HTMLElement): void {
     for (const type of ENDS) removeEventListener(type, end, { capture: true })
   }
   for (const type of ENDS) addEventListener(type, end, { capture: true, passive: true })
-  // The curtain's own boot-gone, not a part's that bubbles up (the frame's hold uses it too).
+  // The curtain's own boot-gone, never a same-named animation bubbling up from a part.
   curtain.addEventListener('animationend', event => {
     if (event.target === curtain && event.animationName.endsWith('boot-gone')) end()
   })
