@@ -4,14 +4,14 @@
 // cached), in this repo and in the 40,000-file fixture repo. Process start alone (an empty program of the same form)
 // and git alone are timed beside them, so the remainder is the render.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { buildStatusline } from '../dist/build.ts'
 import { cacheEnv } from '../dist/runtimes.ts'
 import { waitForRefreshes } from './procs.ts'
 import { BUDGETS } from './budgets.ts'
+import { tempDir } from './temp.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..')
 const RUNS = 15
@@ -128,7 +128,7 @@ async function build(dir: string, plugin: string, only?: readonly string[]): Pro
  */
 export async function runsOnNode(plugin: string): Promise<boolean> {
   if (NODE === null) return false
-  const dir = mkdtempSync(join(tmpdir(), 'gf-statusline-node-'))
+  const dir = tempDir('gf-statusline-node-')
   const script = join(dir, 'statusline.js')
 
   await buildStatusline(plugin, script)
@@ -146,7 +146,7 @@ export async function runsOnNode(plugin: string): Promise<boolean> {
 }
 
 export async function measureStatusline(repos: readonly string[], plugin: string = REPO, only?: readonly string[]): Promise<FormTimes[]> {
-  const dir = mkdtempSync(join(tmpdir(), 'gf-statusline-'))
+  const dir = tempDir('gf-statusline-')
   const out: FormTimes[] = []
   const forms = await build(dir, plugin, only)
 

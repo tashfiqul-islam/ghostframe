@@ -10,10 +10,9 @@
 //   --plugin <dir>    measure the plugin (manifest, hooks, types, statusline) in another checkout with this harness
 //   --on-only         the harness's Cockpit-on configs alone, and the status line's installed script alone (Bun, Node)
 //   --bun-only        with --on-only, the status line on Bun alone (the check passes it when main's runs on Bun only)
-//   --report <file>   also write the report's JSON there
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+//   --report <file>   write the report's JSON there (default .scratch/bench-report.json, which git ignores)
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 
 import { BUDGETS, CI_HEADROOM, limitOf, shortName, type BudgetName, type NameParts } from './budgets.ts'
 import { buildRepo } from './fixtures.ts'
@@ -83,7 +82,7 @@ const harness =
         plugin,
         isOnOnly ? { 'tests/bench/only.ts': "export const ONLY: readonly string[] = ['on-280x70', 'on-120x40']\n" } : {}
       )
-    : { status: 0, output: readFileSync(harnessLog, 'utf8'), root: mkdtempSync(join(tmpdir(), 'ghostframe-bench-')) }
+    : { status: 0, output: readFileSync(harnessLog, 'utf8') }
 const phases = benchLines(harness.output) as Phase[]
 
 if (harness.status !== 0)
@@ -245,11 +244,10 @@ console.log('| | budget | measure | value | limit |')
 console.log('| --- | --- | --- | ---: | ---: |')
 for (const c of checks) console.log(`| ${c.ok ? 'ok' : 'OVER'} | ${c.budget} | ${c.measure} | ${fmt(c.value)} | ${fmt(c.limit)} ${BUDGETS[c.budget].unit} |`)
 
-const out = join(harness.root, 'bench-report.json')
-writeFileSync(out, JSON.stringify({ isCi, checks, phases, statusline, live, memory }, null, 2))
-const report = argOf('--report')
+const out = resolve(argOf('--report') ?? join(REPO, '.scratch', 'bench-report.json'))
 
-if (report !== undefined) writeFileSync(report, readFileSync(out))
+mkdirSync(dirname(out), { recursive: true })
+writeFileSync(out, JSON.stringify({ isCi, checks, phases, statusline, live, memory }, null, 2))
 console.log(`\n${checks.filter(c => !c.ok).length} of ${checks.length} over budget. Full numbers: ${out}`)
 if ((process.env['GITHUB_STEP_SUMMARY'] ?? '') !== '') {
   writeFileSync(

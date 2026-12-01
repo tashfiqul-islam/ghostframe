@@ -9,14 +9,15 @@
 //   bun tools/bench/live.ts --memory        also the ten-minute memory run
 //   bun tools/bench/live.ts --sizes 120x40  one size
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import { build } from '../dist/build.ts'
 import { buildRepo, SESSION_ID, writeSession } from './fixtures.ts'
 import { REPLY, startMockApi } from './mockapi.ts'
 import { Pty, sleep } from './pty.ts'
+import { tempDir } from './temp.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..')
 const CLAUDE = process.env['BENCH_CLAUDE'] ?? (process.platform === 'win32' ? 'claude.exe' : 'claude')
@@ -64,7 +65,7 @@ function usage(pid: number): { cpuMs: number; rssMb: number } {
  * @param dir the config folder
  */
 async function install(dir: string): Promise<void> {
-  const market = mkdtempSync(join(tmpdir(), 'gf-bench-market-'))
+  const market = tempDir('gf-bench-market-')
 
   mkdirSync(join(market, '.claude-plugin'), { recursive: true })
   await build(REPO, join(market, 'ghostframe'))
@@ -84,7 +85,7 @@ async function install(dir: string): Promise<void> {
 
 /** A throwaway config folder: onboarding done, the repos trusted, ghostframe installed or not. */
 async function configFor(mode: Mode, probe: boolean): Promise<string> {
-  const dir = mkdtempSync(join(tmpdir(), `gf-bench-${mode}-`))
+  const dir = tempDir(`gf-bench-${mode}-`)
   const trusted = Object.fromEntries([SMALL, BIG].flatMap(r => [r, r.replaceAll('\\', '/')]).map(r => [r, { hasTrustDialogAccepted: true }]))
   // The profiler is a mod of its own above ghostframe (prependPlugins), so a probe run loads both as folders.
   const dirs = probe ? [REPO, join(REPO, 'tools', 'perf', 'probe')] : []
@@ -413,7 +414,7 @@ if (import.meta.main) {
 
     return { cols: c ?? 280, rows: r ?? 70 }
   })
-  const out = join(mkdtempSync(join(tmpdir(), 'gf-live-')), 'live.json')
+  const out = join(REPO, '.scratch', 'live.json')
 
   mkdirSync(SMALL, { recursive: true })
   buildRepo(SMALL, { untracked: 0, binaries: 0 })
@@ -447,6 +448,7 @@ if (import.meta.main) {
       console.log(`BENCH ${JSON.stringify({ memory: r })}`)
     }
   }
+  mkdirSync(dirname(out), { recursive: true })
   writeFileSync(out, JSON.stringify(results, null, 2))
   console.log(`saved ${out}`)
   process.exit(0)

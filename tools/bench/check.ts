@@ -6,8 +6,7 @@
 //
 // Exits as compare.ts does: 1 when a measure is red and the pull request is not perf-accepted.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { isLeftover, processes } from './procs.ts'
@@ -20,7 +19,7 @@ const main = argOf('--main')
 
 if (main === undefined) throw new Error('usage: check.ts --main <checkout> [--runs n] [--out folder]')
 const runs = Number(argOf('--runs') ?? 3)
-const out = resolve(argOf('--out') ?? mkdtempSync(join(tmpdir(), 'gf-check-')))
+const out = resolve(argOf('--out') ?? join(REPO, '.scratch', 'perf'))
 const started = performance.now()
 
 mkdirSync(out, { recursive: true })
