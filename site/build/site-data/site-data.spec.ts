@@ -14,11 +14,20 @@ describe('readSiteData', () => {
     expect({ version: data.facts.version, latest: data.releases[0]?.version }).toEqual({ version: '1.0.0', latest: '1.0.0' })
   })
 
-  test('fails, naming the input, when the changelog is missing', () => {
+  test('in CI, fails, naming the input, when the changelog is missing', () => {
     const repo = mkdtempSync(join(tmpdir(), 'site-data-'))
     cpSync(fixture, repo, { recursive: true })
     rmSync(join(repo, 'CHANGELOG.md'))
-    expect(() => readSiteData(repo)).toThrow('site input CHANGELOG.md is missing')
+    expect(() => readSiteData(repo, { CI: 'true' })).toThrow('site input CHANGELOG.md is missing')
+  })
+
+  // Main has no CHANGELOG.md until release-please's first release; only CI fetches it (ci.yml).
+  test('outside CI, a missing changelog reads as no pending release', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'site-data-'))
+    cpSync(fixture, repo, { recursive: true })
+    rmSync(join(repo, 'CHANGELOG.md'))
+    const data = readSiteData(repo, {})
+    expect({ version: data.facts.version, releases: data.releases }).toEqual({ version: '1.0.0', releases: [] })
   })
 })
 

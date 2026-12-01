@@ -26,16 +26,25 @@ export interface SiteData {
   brand: Map<string, Buffer>
 }
 
-/** The site data of the repository at `repo`. Throws, naming the input, when one is missing or wrong. */
-export function readSiteData(repo: string): SiteData {
-  for (const input of SITE_INPUTS) if (!existsSync(join(repo, input))) throw new Error(`site input ${input} is missing`)
+/**
+ * The site data of the repository at `repo`. Throws, naming the input, when one is missing or wrong. Main has no
+ * CHANGELOG.md until release-please's first release; CI fetches it from the release branch (ci.yml). Outside CI (`CI`
+ * unset) a missing one reads as no pending release, said in one line; in CI it stays required.
+ */
+export function readSiteData(repo: string, env: Record<string, string | undefined> = process.env): SiteData {
+  const noChangelog = !env['CI'] && !existsSync(join(repo, 'CHANGELOG.md'))
+  for (const input of SITE_INPUTS) {
+    if (input === 'CHANGELOG.md' && noChangelog) continue
+    if (!existsSync(join(repo, input))) throw new Error(`site input ${input} is missing`)
+  }
+  if (noChangelog) console.info('site data: CHANGELOG.md is missing, read as no pending release (outside CI only)')
   const brand = new Map<string, Buffer>()
   for (const path of BRAND_FILES) {
     const file = join(repo, 'docs', 'design', 'brand', path)
     if (!existsSync(file)) throw new Error(`brand file docs/design/brand/${path} is missing`)
     brand.set(path, readFileSync(file))
   }
-  return { facts: readFacts(repo), releases: readReleases(readFileSync(join(repo, 'CHANGELOG.md'), 'utf8')), brand }
+  return { facts: readFacts(repo), releases: noChangelog ? [] : readReleases(readFileSync(join(repo, 'CHANGELOG.md'), 'utf8')), brand }
 }
 
 /**
