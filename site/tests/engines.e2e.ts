@@ -1,6 +1,7 @@
 // Firefox and Safari under the render path (ADR 0033), run on demand in Playwright's Firefox and WebKit
 // (`mise run e2e-engines`), never in CI. Chrome holds back the content after a body stylesheet until it loads; this
-// checks the other two engines never show a below-fold section before its stylesheet has applied.
+// checks the other two engines never show a below-fold section before its stylesheet has applied: on screen means laid
+// out in the viewport and painted, not hidden (visibility, content-visibility) and not transparent (opacity).
 import { expect, test } from '@playwright/test'
 import { join } from 'node:path'
 import { builtPages } from '#build/page-text/pages'
@@ -50,7 +51,7 @@ for (const path of builtPages(dist)) {
         if (window.loading) scrollTo(0, document.documentElement.scrollHeight)
         for (const link of document.body?.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]') ?? []) {
           const section = link.nextElementSibling
-          if (!section || first.has(section) || !section.checkVisibility()) continue
+          if (!section || first.has(section) || !section.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
           const box = section.getBoundingClientRect()
           if (box.bottom <= 0 || box.top >= innerHeight || box.height === 0) continue
           first.add(section)
@@ -74,8 +75,8 @@ for (const path of builtPages(dist)) {
     // loads, is hidden once its script has wired it).
     const sections = await page.evaluate(async () => {
       const after = [...document.body.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
-        .map(link => link.nextElementSibling!)
-        .filter(section => section.checkVisibility())
+        .flatMap(link => link.nextElementSibling ?? [])
+        .filter(section => section.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
       for (const section of after) {
         section.scrollIntoView()
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))

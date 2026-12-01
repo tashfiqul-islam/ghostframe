@@ -37,6 +37,8 @@ Measured on `/`:
   features, status line section and footer. Each is linked in `<body>` just before its section. `astro.config.ts`
   builds each group into its own chunk. `site/build/css/below-fold.ts` names the groups and moves their links out of
   `<head>`.
+- **The footer is hidden until its stylesheet shows it.** Firefox and Safari draw the content after a body stylesheet
+  before the file arrives (Consequences). In both, the footer was the one section shown before its stylesheet.
 - **A piece's own values merge into one inline `<style>` per page.** These are the custom properties a meter, stage,
   demo or footer sets on its `[data-*]` attribute, which the CSP will not allow as a style attribute. The merge is in
   `site/build/css/value-styles.ts`, and it gives one CSP hash per page.
@@ -55,10 +57,18 @@ Measured on `/`:
 - A new section's styles go in a new below-fold group, not in the first viewport's inline CSS.
 - The below-fold stylesheets are cached immutably and shared across pages ([0020](0020-website-on-workers-static-assets.md)).
 - In Chrome, content after a body stylesheet waits for that file, so a visitor sees it styled or not yet drawn, never
-  unstyled. Firefox and Safari, checked 2026-12-02 with `mise -C site run e2e-engines` (`site/tests/engines.e2e.ts`,
-  each stylesheet 300 ms late; Playwright 1.65.1's Firefox 159.0 and WebKit 27.2 on Windows): both draw every section
-  before the footer only once its stylesheet has loaded, but both draw the footer while its stylesheet is still in flight,
-  on all three pages. Playwright's WebKit also throws `transferControlToOffscreen is not a function` from the glyph field
-  (`site/src/mascot/glyph-field.ts`) on every page. Neither result has changed the render path yet.
+  unstyled. Firefox and Safari do not wait: they parse the whole page while the body stylesheets load. The footer is
+  therefore hidden until its own stylesheet shows it. Its inline style (`site/src/footer/Footer.astro`) sets
+  `[data-footer]{visibility:hidden}`, and `footer.*.css` sets `visibility: visible`. If that file never loads, the footer
+  stays hidden. Chrome is unchanged, because it never draws the footer before the file anyway.
+- Checked with `mise -C site run e2e-engines` (`site/tests/engines.e2e.ts`; Playwright 1.65.1's Firefox 159.0 and WebKit
+  27.2 on Windows; each stylesheet 300 ms late). A section counts as shown when it is laid out in the viewport and
+  painted, meaning not hidden and not transparent.
+  - On 2026-12-02, before the change, both engines showed the footer while its stylesheet was still loading, on all
+    three pages. Every other section waited for its stylesheet.
+  - After the change (also 2026-12-02), no section is shown before its stylesheet, in either engine, on any page. With
+    every stylesheet held, a screenshot of the page's end shows no part of the footer.
+  - The glyph field (`site/src/mascot/glyph-field.ts`) now stays unpainted, without an error, where a canvas cannot be
+    handed to a worker. Before, Playwright's WebKit threw `transferControlToOffscreen is not a function` on every page.
 - The page still grows with every section's markup. If it nears 40 KB, the next lever is the inline mascot SVG
   ([0018](0018-website-brand-art-as-exported.md)), and that is a new decision.
