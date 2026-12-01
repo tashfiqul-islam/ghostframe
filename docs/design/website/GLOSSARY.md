@@ -221,6 +221,10 @@ _Avoid_: changelog page, releases page
 **Release**:
 One version's entry: its state, title, summary, highlights, groups of changes, requirements and known limits.
 
+**Release doc**:
+`docs/development/releases/<version>.md`, the human summary above a release's notes. The release notes take its summary,
+highlights, "Also in", requirements and known limits ([ADR 0034](../../decisions/0034-website-release-doc-prose.md)).
+
 **Release state**:
 Whether a release is tagged: on main and not tagged yet, the latest, or a plain date.
 
