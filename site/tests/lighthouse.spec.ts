@@ -12,15 +12,13 @@ import { join } from 'node:path'
 import { builtFile, builtPages } from '#build/page-text/pages'
 import { chromeFlags } from './chrome-flags'
 import {
-  AGENTIC_COUNTED,
   agentic,
   categoryScores,
   failures,
-  JS_CEILING_BYTES,
-  LCP_BUDGET_MS,
   lcpElement,
   markdownTable,
   medianIndex,
+  misses,
   presetOf,
   reportSchema,
   networkScriptBytes,
@@ -92,7 +90,6 @@ function lighthouse(path: string, preset: Preset): Report {
   }
 }
 
-const ALL_ONE = { performance: 1, accessibility: 1, 'best-practices': 1, seo: 1 }
 /** A page's built HTML, whose inline scripts the script budget counts beside the network's. */
 const html = (path: string): string => readFileSync(builtFile(join(site, 'dist'), path), 'utf8')
 
@@ -153,8 +150,8 @@ describe(`Lighthouse, ${preset}`, () => {
     '%s scores exactly 1 in each of the four categories, with no scored audit below 1 or unscored',
     path => {
       const run = report(path, preset)
-      expect(categoryScores(run)).toEqual(ALL_ONE)
-      expect(shortfalls(run)).toEqual({ performance: [], accessibility: [], 'best-practices': [], seo: [] })
+      // The budget is misses() (lighthouse-median.ts), the same the report's FAIL rows read; the message shows why.
+      expect(misses(run, html(path), preset).categories, JSON.stringify({ scores: categoryScores(run), below: shortfalls(run) })).toEqual([])
     },
     TEST_TIMEOUT_MS
   )
@@ -163,9 +160,8 @@ describe(`Lighthouse, ${preset}`, () => {
     '%s passes every Agentic Browsing audit that counts, and exactly the planned ones count',
     path => {
       const run = report(path, preset)
-      expect(counted(run)).toEqual(Object.fromEntries(AGENTIC_COUNTED.map(id => [id, 'pass'])))
-      // The flag took: Chrome exposed WebMCP, so the registered-tools audit ran (it lists none) rather than going N/A.
-      expect(agentic(run)['webmcp-registered-tools']).toBe('informative')
+      // Among them, the flag taking: Chrome exposed WebMCP, so the registered-tools audit ran (it lists none), not N/A.
+      expect(misses(run, html(path), preset).agentic, JSON.stringify({ counted: counted(run), webmcp: agentic(run)['webmcp-registered-tools'] })).toEqual([])
     },
     TEST_TIMEOUT_MS
   )
@@ -174,11 +170,10 @@ describe(`Lighthouse, ${preset}`, () => {
     '%s brings under 120 KB of JavaScript, inline and loaded, gzipped, and never shifts',
     path => {
       const run = report(path, preset)
-      // The network's share above 0: every page loads the footer's script, so a 0 means the network count went blind.
-      // The inline share is never 0 (the head script), so the total alone could not show it.
-      expect(networkScriptBytes(run)).toBeGreaterThan(0)
-      expect(scriptBytes(run, html(path))).toBeLessThan(JS_CEILING_BYTES)
-      expect(run.audits['cumulative-layout-shift']?.numericValue).toBe(0)
+      // The network's share above 0 too: every page loads the footer's script, so a 0 means the network count went
+      // blind. The inline share is never 0 (the head script), so the total alone could not show it.
+      const seen = { network: networkScriptBytes(run), total: scriptBytes(run, html(path)), cls: run.audits['cumulative-layout-shift']?.numericValue }
+      expect(misses(run, html(path), preset).scripts, JSON.stringify(seen)).toEqual([])
     },
     TEST_TIMEOUT_MS
   )
@@ -190,7 +185,8 @@ if (preset === 'mobile') {
   test.each(pages)(
     '%s paints its largest content within 1.8 s on the throttled phone run',
     path => {
-      expect(report(path, 'mobile').audits['largest-contentful-paint']?.numericValue).toBeLessThan(LCP_BUDGET_MS)
+      const run = report(path, 'mobile')
+      expect(misses(run, html(path), 'mobile').lcp, String(run.audits['largest-contentful-paint']?.numericValue)).toEqual([])
     },
     TEST_TIMEOUT_MS
   )

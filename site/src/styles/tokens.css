@@ -450,44 +450,14 @@
   --side-glow-blur: blur(30px);
   /* The sections' side glow drawn as its blurred result, with no filter (as the hero's glows): the gradient through a
      Gaussian of 30 px, fitted as 11 even stops over its ellipse grown 34 x 30 px (worst error 0.1/255; fitted by sampling
-     the blurred curve on both centre lines). It is painted from the page's left edge, the 80 px margin left of the
-     column at 1440 (--side-glow-outset); src/page/side-glow.e2e.ts holds it to the filter's result within 2/255. */
+     the blurred curve on both centre lines; the one stop list is in src/pages/index.astro, each section giving its colour
+     and side). It is painted out to the page's edge, the column's margin (--side-glow-outset: 80 px at 1440, 320 px at
+     1920); src/page/side-glow.e2e.ts holds it to the filter's result within 2/255. shortcut: 100vw counts a classic
+     scrollbar, so under one the glow sits half a scrollbar outward (about 8 px), which no one sees in a 30 px blur;
+     upgrade when a page-width unit without the scrollbar ships. */
   --side-glow-pad-x: 34px;
   --side-glow-pad-y: 30px;
-  --side-glow-outset: 80px;
-  --side-glow-blurred: radial-gradient(
-    calc(var(--side-glow-w) / 2 + var(--side-glow-pad-x)) calc(var(--side-glow-h) / 2 + var(--side-glow-pad-y)) at
-      calc(var(--side-glow-x) + var(--side-glow-w) / 2) calc(var(--side-glow-y) + var(--side-glow-h) / 2),
-    color-mix(in srgb, var(--side-glow) 88%, transparent),
-    color-mix(in srgb, var(--side-glow) 84.2%, transparent) 10%,
-    color-mix(in srgb, var(--side-glow) 75.6%, transparent) 20%,
-    color-mix(in srgb, var(--side-glow) 65.4%, transparent) 30%,
-    color-mix(in srgb, var(--side-glow) 54.8%, transparent) 40%,
-    color-mix(in srgb, var(--side-glow) 44%, transparent) 50%,
-    color-mix(in srgb, var(--side-glow) 33.2%, transparent) 60%,
-    color-mix(in srgb, var(--side-glow) 22.4%, transparent) 70%,
-    color-mix(in srgb, var(--side-glow) 12%, transparent) 80%,
-    color-mix(in srgb, var(--side-glow) 4%, transparent) 90%,
-    transparent
-  );
-  /* The demo's dusk glow, the mirror at the page's right edge (Page-1440-a, data-sec 2: right -260 px): the same ellipse
-     and the same 11 stops. shortcut: the stops repeat the one above, since a custom property resolves its var()s where
-     it is declared, not where it is used; upgrade to one stop list when @function ships in every engine. */
-  --side-glow-blurred-right: radial-gradient(
-    calc(var(--side-glow-w) / 2 + var(--side-glow-pad-x)) calc(var(--side-glow-h) / 2 + var(--side-glow-pad-y)) at
-      calc(100% - (var(--side-glow-x) + var(--side-glow-w) / 2)) calc(var(--side-glow-y) + var(--side-glow-h) / 2),
-    color-mix(in srgb, var(--side-glow-dusk) 88%, transparent),
-    color-mix(in srgb, var(--side-glow-dusk) 84.2%, transparent) 10%,
-    color-mix(in srgb, var(--side-glow-dusk) 75.6%, transparent) 20%,
-    color-mix(in srgb, var(--side-glow-dusk) 65.4%, transparent) 30%,
-    color-mix(in srgb, var(--side-glow-dusk) 54.8%, transparent) 40%,
-    color-mix(in srgb, var(--side-glow-dusk) 44%, transparent) 50%,
-    color-mix(in srgb, var(--side-glow-dusk) 33.2%, transparent) 60%,
-    color-mix(in srgb, var(--side-glow-dusk) 22.4%, transparent) 70%,
-    color-mix(in srgb, var(--side-glow-dusk) 12%, transparent) 80%,
-    color-mix(in srgb, var(--side-glow-dusk) 4%, transparent) 90%,
-    transparent
-  );
+  --side-glow-outset: max(var(--space-6), (100vw - var(--content-w)) / 2);
   --light-mark-fill: radial-gradient(
     closest-side,
     var(--gold),

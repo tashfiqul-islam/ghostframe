@@ -38,6 +38,9 @@ export function landingMarkdown(facts: Facts): string {
     runtime: facts.statusLineNeeds,
     depth: facts.colour.depth,
     fallback: facts.colour.fallback,
+    // Fixed text, not a fact value: facts.colour.noColor (always true; readFacts throws on a README that drops the
+    // sentence) says the status line honours the standard's variable, which has this one name (no-color.org), as
+    // Install.astro words it.
     noColor: 'NO_COLOR'
   }
   const say = (w: Wording) => fill(long(w), slots)

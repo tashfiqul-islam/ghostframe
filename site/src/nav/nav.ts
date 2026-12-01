@@ -46,5 +46,8 @@ export function wireNav(nav: HTMLElement): void {
   })
   // data-rest has the frame on the current link until then; measuring the link before the first frame would run the
   // page's whole first layout inside this script (first-frame.e2e.ts).
-  afterFirstFrame(() => moveTo(current(), true))
+  // A pointer or focus that reached a link sooner already placed the frame there, and keeps it.
+  afterFirstFrame(() => {
+    if (!hot && !track.contains(document.activeElement)) moveTo(current(), true)
+  })
 }

@@ -7,6 +7,7 @@ import {
   lcpElement,
   markdownTable,
   medianIndex,
+  misses,
   presetOf,
   reportSchema,
   scriptBytes,
@@ -199,4 +200,24 @@ test('the LCP element is read from the breakdown insight as its tag, in lower ca
 
 test('a run whose breakdown names no element throws', () => {
   expect(() => lcpElement(withLcpNode(undefined))).toThrow('the run names no LCP element')
+})
+
+// Fix wave item 33: the budget lives in one place. The Lighthouse tests assert each group of misses empty, and the
+// report's FAIL rows list the same misses, so the two cannot drift apart.
+test('misses groups what a run misses by the test that asserts it, and failures lists them all', () => {
+  const run = perfect()
+  run.categories['seo']!.score = 0.98
+  run.audits['total-blocking-time']!.score = 0.99
+  run.audits['llms-txt']!.score = 0
+  run.audits['network-requests']!.details = { items: [{ resourceType: 'Script', transferSize: 130 * 1024 }] }
+  run.audits['cumulative-layout-shift']!.numericValue = 0.01
+  run.audits['largest-contentful-paint']!.numericValue = 1800
+  expect(misses(run, html, 'mobile')).toEqual({
+    categories: ['seo', 'total-blocking-time'],
+    agentic: ['llms-txt'],
+    scripts: ['scripts', 'cumulative-layout-shift'],
+    lcp: ['largest-contentful-paint']
+  })
+  expect(failures(run, html, 'mobile')).toEqual(['seo', 'total-blocking-time', 'llms-txt', 'scripts', 'cumulative-layout-shift', 'largest-contentful-paint'])
+  expect(misses(perfect(), html, 'mobile')).toEqual({ categories: [], agentic: [], scripts: [], lcp: [] })
 })

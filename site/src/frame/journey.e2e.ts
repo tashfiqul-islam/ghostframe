@@ -212,6 +212,23 @@ test.describe('the journey at 1440', () => {
     await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
   })
 
+  // Fix wave item 31 (task 15 minor 6): in a window taller than about 1,100 px the install section comes into view while
+  // the ghost section still pins; the frame waits for the pin's foot, so the mascot's crossfade ends before it docks.
+  test("in a 1300 px window the frame docks at the pin's foot, not when the install section shows", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1300 })
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
+    const top = await stillsTop(page)
+    await scrollPage(page, top - 40 + PIN - 60)
+    // Still pinned, and the install section already in the window.
+    expect(await page.locator('section#install').evaluate(el => el.getBoundingClientRect().top < innerHeight)).toBe(true)
+    await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
+    await scrollPage(page, top - 40 + PIN + 60)
+    await expect(page.locator('html')).toHaveAttribute('data-journey', 'docked')
+    await scrollPage(page, top - 40 + PIN - 60)
+    await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
+  })
+
   // Fix wave item 22: a window as tall as the page leaves the journey nowhere to go; it stands down (the static frames
   // show) instead of throwing, and comes back when the page scrolls again.
   test('a window as tall as the page stands the journey down, without an error, and back up', async ({ page }) => {

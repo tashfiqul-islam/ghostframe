@@ -75,6 +75,32 @@ test.describe('the nav at 1440', () => {
     await expect.poll(() => frameOn(nav, link)).toEqual(resting)
   })
 
+  // Fix wave item 32: the frame's first placement waits for the first frame; a hover or a focus that comes sooner keeps
+  // the frame where it took it, rather than snapping back to the current link (or, on the landing page, away).
+  for (const how of ['hover', 'focus'] as const) {
+    test(`a ${how} before the first frame keeps the frame on its link`, async ({ page }) => {
+      // Holds the head script's first-frame callback until the test lets it go.
+      await page.addInitScript(() => {
+        const raf = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = callback => {
+          window.requestAnimationFrame = raf
+          addEventListener('release-first-frame', () => raf(callback), { once: true })
+          return 0
+        }
+      })
+      await page.goto('/')
+      await expect(page.locator('html')).not.toHaveAttribute('data-painted')
+      const nav = topNav(page)
+      const link = linkOf(nav, nameOf(words.nav.links[1]!))
+      if (how === 'hover') await link.hover()
+      else await link.focus()
+      await expect.poll(() => frameOn(nav, link)).toEqual(resting)
+      await page.evaluate(() => dispatchEvent(new Event('release-first-frame')))
+      await expect(page.locator('html')).toHaveAttribute('data-painted', '')
+      expect(await frameOn(nav, link)).toEqual(resting)
+    })
+  }
+
   test('jumps the frame to a link focused from the keyboard, with no transition', async ({ page }) => {
     await page.goto('/')
     const nav = topNav(page)

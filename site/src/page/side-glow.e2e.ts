@@ -136,3 +136,33 @@ test('#ghost paints the same glow at the same place, pinned or not', async ({ pa
   expect(pinned.green).toBeGreaterThanOrEqual(8)
   expect(still.green).toBeGreaterThanOrEqual(8)
 })
+
+// Fix wave item 29: the image reaches out to the page's edge at every width from 1024, not a fixed 80 px: the column's
+// margin is 48 px at 1280 and 320 px at 1920. Measured in the margin on the glow's centre line, 70 px in from the page's
+// edge (past the vignette) or 10 px short of the column, the page is at least 4/255 stronger in the glow's channel than at
+// the mirrored point, where no glow is (with the old 80 px outset, at 1920 the image started 240 px in).
+for (const width of [1280, 1920]) {
+  for (const { id, side, channel } of [GLOWS[0], GLOWS[2]]) {
+    test(`at ${String(width)} #${id}'s glow reaches the page's ${side} edge`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      const section = page.locator(`section#${id}`)
+      const { margin, outset } = await section.evaluate((el, at) => {
+        const box = el.getBoundingClientRect()
+        const sides = getComputedStyle(el).borderImageOutset.split(' ')
+        return {
+          margin: at === 'left' ? box.left : document.documentElement.clientWidth - box.right,
+          outset: parseFloat(sides[at === 'left' ? 3 : 1] ?? sides[0]!)
+        }
+      }, side)
+      expect(outset).toBeCloseTo(margin, 0)
+      await page.evaluate(top => window.scrollTo(0, top), (await section.evaluate(el => el.getBoundingClientRect().top + scrollY)) - 100)
+      const y = await section.evaluate((el, cy) => Math.round(el.getBoundingClientRect().top + cy), BOARD.top + BOARD.height / 2)
+      const right = await page.evaluate(() => document.documentElement.clientWidth)
+      const x = Math.min(70, Math.floor(margin) - 10)
+      const [glow] = await pixels(page, { x: side === 'left' ? x : right - x, y, width: 1, height: 1 })
+      const [none] = await pixels(page, { x: side === 'left' ? right - x : x, y, width: 1, height: 1 })
+      expect(glow![channel]! - none![channel]!).toBeGreaterThanOrEqual(4)
+    })
+  }
+}

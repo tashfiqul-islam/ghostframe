@@ -103,19 +103,43 @@ import '../frame/journey.css'
      without widening the page (a border image outside the box is ink overflow), so it needs no element, no clip and no
      filter. */
   @media (width > 1023px) {
+    /* One stop list (tokens.css: the blur fitted as 11 stops), each section giving its glow's colour and side: Fog at
+       the left, its centre --glow-at from the image's left edge; dusk at the right, mirrored. */
     #anatomy,
     #cockpit,
     #ghost,
     #compatibility,
     #privacy {
-      border-image: var(--side-glow-blurred) 0 fill / 0 / 0 0 0 var(--side-glow-outset) stretch;
+      --glow: var(--side-glow);
+      --glow-at: calc(var(--side-glow-x) + var(--side-glow-w) / 2);
+      --glow-left: var(--side-glow-outset);
     }
     #demo,
     #status-line,
     #install,
     #how-it-works,
     #faq {
-      border-image: var(--side-glow-blurred-right) 0 fill / 0 / 0 var(--side-glow-outset) 0 0 stretch;
+      --glow: var(--side-glow-dusk);
+      --glow-at: calc(100% - (var(--side-glow-x) + var(--side-glow-w) / 2));
+      --glow-right: var(--side-glow-outset);
+    }
+    :is(#anatomy, #cockpit, #ghost, #compatibility, #privacy, #demo, #status-line, #install, #how-it-works, #faq) {
+      border-image: radial-gradient(
+          calc(var(--side-glow-w) / 2 + var(--side-glow-pad-x)) calc(var(--side-glow-h) / 2 + var(--side-glow-pad-y)) at
+            var(--glow-at) calc(var(--side-glow-y) + var(--side-glow-h) / 2),
+          color-mix(in srgb, var(--glow) 88%, transparent),
+          color-mix(in srgb, var(--glow) 84.2%, transparent) 10%,
+          color-mix(in srgb, var(--glow) 75.6%, transparent) 20%,
+          color-mix(in srgb, var(--glow) 65.4%, transparent) 30%,
+          color-mix(in srgb, var(--glow) 54.8%, transparent) 40%,
+          color-mix(in srgb, var(--glow) 44%, transparent) 50%,
+          color-mix(in srgb, var(--glow) 33.2%, transparent) 60%,
+          color-mix(in srgb, var(--glow) 22.4%, transparent) 70%,
+          color-mix(in srgb, var(--glow) 12%, transparent) 80%,
+          color-mix(in srgb, var(--glow) 4%, transparent) 90%,
+          transparent
+        )
+        0 fill / 0 / 0 var(--glow-right, 0) 0 var(--glow-left, 0) stretch;
     }
   }
   /* Section enters (Motion; design inventory, item 40): a section's content rises 8 px and fades in the first time it

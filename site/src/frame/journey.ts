@@ -61,6 +61,7 @@ export function wireJourney(frame: HTMLElement): void {
   const pin = need(stages, '[data-pin]')
   const cells = need(stages, '[data-still="ghost"] [data-art]')
   const dock = need(stages, '[data-dock]')
+  const foot = need(stages, '[data-pin-foot]')
   // The dock stands in the rail's line (GhostStages.astro), which places it.
   const line = need(stages, '.line-under')
   const railGhost = need(line, '[data-status-rail] .row [data-ghost]')
@@ -78,6 +79,7 @@ export function wireJourney(frame: HTMLElement): void {
   const timeline = new ScrollTimeline({ source: root, axis: 'block' })
   let running: Animation[] = []
   let past = false
+  let pinned = false
 
   const lensBox = (): Box => {
     // The lens at rest: its box less the pointer's translate (lens.ts), which the stage draws at k.
@@ -105,7 +107,8 @@ export function wireJourney(frame: HTMLElement): void {
     // pin itself, which a sticky offset may already have moved. Pinned, the slot holds still for --ghost-pin.
     const pinCss = getComputedStyle(pin)
     const pinTop = parseFloat(pinCss.getPropertyValue('--ghost-pin-top'))
-    const hold = pinCss.position === 'sticky' ? parseFloat(pinCss.getPropertyValue('--ghost-pin')) : 0
+    pinned = pinCss.position === 'sticky'
+    const hold = pinned ? parseFloat(pinCss.getPropertyValue('--ghost-pin')) : 0
     if (!(pinTop > 0) || Number.isNaN(hold)) throw new Error('the journey needs --ghost-pin-top and --ghost-pin from tokens.css')
     const pinAt = pageBox(stages).y + parseFloat(getComputedStyle(stages).paddingTop)
     const slot = cells.getBoundingClientRect()
@@ -167,6 +170,7 @@ export function wireJourney(frame: HTMLElement): void {
       '--dock-from-h': slot.height - ghost.height
     }
     for (const [name, value] of Object.entries(vars)) dock.style.setProperty(name, px(value))
+    past = isPast()
     show()
   }
   function standDown(): void {
@@ -184,12 +188,16 @@ export function wireJourney(frame: HTMLElement): void {
   const after = [...document.querySelectorAll('#ghost ~ section, footer')]
   if (after.length === 0) throw new Error('the journey docks once what follows the ghost section comes in, and nothing does')
   const seen = new Set<Element>()
+  // Pinned, it docks once the pin lets go, its foot past the window's top: in a window taller than the pinned block, what
+  // follows comes in while the stills still pin (task 15 minor 6). Read here, where the layout is already done.
+  const isPast = () => (pinned ? foot.getBoundingClientRect().top <= 0 : seen.size > 0)
   const docking = new IntersectionObserver(entries => {
     for (const entry of entries) {
+      if (entry.target === foot) continue
       if (entry.isIntersecting) seen.add(entry.target)
       else seen.delete(entry.target)
     }
-    past = seen.size > 0
+    past = isPast()
     if (running.length > 0) show()
   })
   const sync = () => {
@@ -198,7 +206,7 @@ export function wireJourney(frame: HTMLElement): void {
       // every stop.
       resized.observe(document.body)
       resized.observe(frame)
-      for (const el of after) docking.observe(el)
+      for (const el of [foot, ...after]) docking.observe(el)
       return
     }
     seen.clear()

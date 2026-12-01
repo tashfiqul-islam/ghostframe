@@ -114,29 +114,46 @@ export const AGENTIC_COUNTED = ['agent-accessibility-tree', 'cumulative-layout-s
 export const JS_CEILING_BYTES = 120 * 1024
 export const LCP_BUDGET_MS = 1800
 
-/**
- * Why one run misses the budget, as the ids of what failed it, in this order: a category below 1, a scored audit below
- * 1, a counted Agentic Browsing audit not passing (or one counted that should not be, or not counted that should), the
- * WebMCP flag not taking (`webmcp-registered-tools`), no network script (`network-scripts`), scripts over the ceiling
- * (`scripts`), any layout shift, and on the phone run an LCP over budget. Empty when the run passes.
- */
-export function failures(run: Report, html: string, preset: Preset): string[] {
-  const found = new Set<string>()
-  for (const [id, score] of Object.entries(categoryScores(run))) if (score !== 1) found.add(id)
-  for (const ids of Object.values(shortfalls(run))) for (const id of ids) found.add(id)
+/** What one run misses of the budget, as the ids of what failed it, grouped by the Lighthouse test that asserts each. */
+export interface Misses {
+  /** A category below 1, then a scored audit below 1. */
+  categories: string[]
+  /** A counted Agentic Browsing audit not passing (or one counted that should not be, or not counted that should), and
+   * the WebMCP flag not taking (webmcp-registered-tools). */
+  agentic: string[]
+  /** No network script (
+etwork-scripts), scripts over the ceiling (scripts), and any layout shift. */
+  scripts: string[]
+  /** On the phone run, an LCP over budget. */
+  lcp: string[]
+}
+
+/** The budget, in one place: what 
+un misses of it (tests/lighthouse.spec.ts asserts each group empty). */
+export function misses(run: Report, html: string, preset: Preset): Misses {
+  const categories = new Set<string>()
+  for (const [id, score] of Object.entries(categoryScores(run))) if (score !== 1) categories.add(id)
+  for (const ids of Object.values(shortfalls(run))) for (const id of ids) categories.add(id)
+  const agenticMisses = new Set<string>()
   const results = agentic(run)
   for (const [id, result] of Object.entries(results)) {
     const counts = result === 'pass' || result === 'fail'
-    if (counts ? result === 'fail' || !AGENTIC_COUNTED.includes(id) : AGENTIC_COUNTED.includes(id)) found.add(id)
+    if (counts ? result === 'fail' || !AGENTIC_COUNTED.includes(id) : AGENTIC_COUNTED.includes(id)) agenticMisses.add(id)
   }
-  for (const id of AGENTIC_COUNTED) if (!(id in results)) found.add(id)
-  if (results['webmcp-registered-tools'] !== 'informative') found.add('webmcp-registered-tools')
-  if (networkScriptBytes(run) === 0) found.add('network-scripts')
-  else if (scriptBytes(run, html) >= JS_CEILING_BYTES) found.add('scripts')
-  if (run.audits['cumulative-layout-shift']?.numericValue !== 0) found.add('cumulative-layout-shift')
+  for (const id of AGENTIC_COUNTED) if (!(id in results)) agenticMisses.add(id)
+  if (results['webmcp-registered-tools'] !== 'informative') agenticMisses.add('webmcp-registered-tools')
+  const scripts: string[] = []
+  if (networkScriptBytes(run) === 0) scripts.push('network-scripts')
+  else if (scriptBytes(run, html) >= JS_CEILING_BYTES) scripts.push('scripts')
+  if (run.audits['cumulative-layout-shift']?.numericValue !== 0) scripts.push('cumulative-layout-shift')
   const lcp = run.audits['largest-contentful-paint']?.numericValue
-  if (preset === 'mobile' && !(lcp !== undefined && lcp < LCP_BUDGET_MS)) found.add('largest-contentful-paint')
-  return [...found]
+  const slow = preset === 'mobile' && !(lcp !== undefined && lcp < LCP_BUDGET_MS)
+  return { categories: [...categories], agentic: [...agenticMisses], scripts, lcp: slow ? ['largest-contentful-paint'] : [] }
+}
+
+/** Every id misses names, once each, in its groups' order: what the report's FAIL row says. Empty when the run passes. */
+export function failures(run: Report, html: string, preset: Preset): string[] {
+  return [...new Set(Object.values(misses(run, html, preset)).flat())]
 }
 
 export interface Row {
