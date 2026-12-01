@@ -39,7 +39,7 @@ export function settingsFor(dir: string): string {
 
   writeFileSync(
     file,
-    JSON.stringify({ ...record, env: { ...env, CLAUDE_CODE_PLUGIN_DIRS: ROOT, GHOSTFRAME_COCKPIT: '' }, statusLine: entryOf(script) }, null, 2)
+    JSON.stringify({ ...record, env: { ...env, CLAUDE_CODE_PLUGIN_DIRS: ROOT, GHOSTFRAME_COCKPIT: '' }, statusLine: entryOf(script, 'bun') }, null, 2)
   )
 
   return file

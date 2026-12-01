@@ -393,7 +393,7 @@ const denial: Suite = {
     else {
       const row = timelineRows(after).find(r => r.glyph === '▍')
 
-      three.expect('10. the pane`s denied row is `▍ … denied`', row?.glyph === '▍' && row.result === 'denied', row?.text.trim() ?? '(no row)')
+      three.expect('10. the pane`s denied row is `▍ … denied`', row?.glyph === '▍' && / · denied/.test(row.text), row?.text.trim() ?? '(no row)')
     }
     const said = rowsMatching([...leftRows(after), ...paneRows(after)], /keep it/)
 
