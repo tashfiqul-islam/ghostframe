@@ -96,6 +96,7 @@ export function drawPane($: EngineInterface, e: RenderInput<'Pane'>, lines: read
       // The press's promise is returned: an agent's row calls `$.ui.view`, allowed only while it answers the press.
       // The row under the ring is the selected row (6.2), unless its view already drew it so (the Files tab's file),
       // drawn for the engine's inversion of the focused Button.
+      // oxlint-disable-next-line typescript/no-misused-promises -- Claude Code 2.1.329 types onPress as returning void, 2.1.333 allows a promise
       <Button key={l.id} plain onPress={async () => openRow($, l.id ?? '')}>
         {drawRow(ui, l.id === ring ? underRing(l.parts[0]?.t === GLYPH.pillStart ? l.parts : selected(l.parts)) : l.parts, `text:${i}`)}
       </Button>
@@ -114,6 +115,7 @@ export function drawPane($: EngineInterface, e: RenderInput<'Pane'>, lines: read
       {bound.length > 0 && (
         <Box key="keys" display="none">
           {bound.map(k => (
+            // oxlint-disable-next-line typescript/no-misused-promises -- as above: the press's promise, which 2.1.329's types call void
             <Button key={`key-${k}`} hotkey={k} plain onPress={async () => pressKey($, k)}>
               <Text>{''}</Text>
             </Button>

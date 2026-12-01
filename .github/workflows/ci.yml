@@ -137,6 +137,10 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check properties
 
+      - name: Run the live check tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun tools/ci/ci.ts step check live-specs
+
       - name: Check the CI map
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun tools/ci/ci.ts step check ci-map
