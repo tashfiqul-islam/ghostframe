@@ -217,8 +217,17 @@ export function selectedRow(cap: Capture): { y: number; bar: Cell; backgrounds: 
   return undefined
 }
 
-/** The pane's timeline rows: below the ruler, a glyph in column 2; the result is columns 51–70 (6.2), read by cell. */
-export function timelineRows(cap: Capture): { y: number; text: string; glyph: string; result: string; isLong: boolean }[] {
+// The status column (6.2): the last 9 cells of a row before one blank cell at the pane's end. Its first cell is the
+// state glyph; the rest is the time (a group) or the result, at most 7 cells (a step), right-aligned.
+const STATUS_CELLS = 9
+
+/**
+ * The pane's timeline rows: below the ruler, the state glyph at the head of the status column, and the time or result
+ * after it, read by cell.
+ * @param cap the capture
+ * @returns each row with its place, text, state glyph and the status column's text after the glyph
+ */
+export function timelineRows(cap: Capture): { y: number; text: string; glyph: string; result: string }[] {
   const pane = layoutOf(cap).pane
 
   if (pane === undefined) return []
@@ -226,16 +235,14 @@ export function timelineRows(cap: Capture): { y: number; text: string; glyph: st
   const ruler = rows.findIndex(r => /┬─+┬/.test(r))
 
   if (ruler < 0) return []
+  const statusAt = pane.x1 - 1 - STATUS_CELLS
 
   return rows.slice(ruler + 1).flatMap((text, i) => {
     const y = pane.y0 + ruler + 1 + i
-    const glyph = at(cap, y, pane.x0 + 2).ch
+    const glyph = at(cap, y, statusAt).ch
 
     if (!/[✓×!◇●↗⊘▸◼▍]/.test(glyph)) return []
-    const result = rowText(cap, y, pane.x0 + 51, pane.x0 + 71).trim()
-    // Right-aligned in 20 cells, a result of at most 14 leaves columns 51–56 blank.
-    const isLong = rowText(cap, y, pane.x0 + 51, pane.x0 + 57).trim() !== '' && at(cap, y, pane.x0 + 50).ch !== ' '
 
-    return [{ y, text, glyph, result, isLong }]
+    return [{ y, text, glyph, result: rowText(cap, y, statusAt + 1, pane.x1).trim() }]
   })
 }

@@ -150,7 +150,7 @@ const fixAndCommit: Suite = {
       receipt?.text ?? '(no receipt)'
     )
     const timeline = timelineRows(cap)
-    const long = timeline.filter(r => r.isLong || widthOf(r.result) > 14)
+    const long = timeline.filter(r => widthOf(r.result) > 8)
 
     if (layoutOf(cap).pane === undefined) {
       noPane(one, '5. a fixed failure keeps its × row; its rerun is a ✓ row', cols)
@@ -393,7 +393,7 @@ const denial: Suite = {
     else {
       const row = timelineRows(after).find(r => r.glyph === '▍')
 
-      three.expect('10. the pane`s denied row is `▍ … denied`', row?.glyph === '▍' && row.result === 'denied', row?.text.trim() ?? '(no row)')
+      three.expect('10. the pane`s denied row is `▍ … denied`', row?.glyph === '▍' && / · denied/.test(row.text), row?.text.trim() ?? '(no row)')
     }
     const said = rowsMatching([...leftRows(after), ...paneRows(after)], /keep it/)
 
