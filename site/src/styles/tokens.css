@@ -408,6 +408,8 @@
      (Page-1440-a, Page-390-a). */
   --section-top: 56px;
   --section-top-phone: 40px;
+  /* Page-1440-b's ledes beside their heading (compatibility, how it works): 560 px at most. */
+  --lede-w: 560px;
   /* The anatomy (Page-1440-a, Page-390-a): 28 px above the lede (above the drawing at 390), 36 px above the legend; a
      legend row's 12 px gap and padding (10 and 11 at 390), its name in 13 px mono (12) and its text in 15 px (14). */
   --type-key: 13px;

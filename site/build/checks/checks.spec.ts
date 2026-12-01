@@ -162,8 +162,8 @@ describe('checkSite', () => {
   })
 
   test('names a token file no below-fold group carries', () => {
-    const site = siteWith({ ...clean, 'src/styles/tokens/faq.css': ':root { --gap-faq: 40px; }' })
-    expect(checkSite({ site, repo })).toEqual(['src/styles/tokens/faq.css: no below-fold group named faq carries it (build/css/below-fold.ts)'])
+    const site = siteWith({ ...clean, 'src/styles/tokens/glossary.css': ':root { --gap-glossary: 40px; }' })
+    expect(checkSite({ site, repo })).toEqual(['src/styles/tokens/glossary.css: no below-fold group named glossary carries it (build/css/below-fold.ts)'])
   })
 
   test('names a raw design value in a stylesheet or an .astro style, and leaves tokens.css and markup alone', () => {

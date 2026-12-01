@@ -7,11 +7,11 @@ import Demo from '../demo/Demo.astro'
 import StatusSection from '../status-line/StatusSection.astro'
 import GhostStages from '../mascot/GhostStages.astro'
 import Install from '../install/Install.astro'
-import Words from '../content/Words.astro'
+import Compatibility from '../compatibility/Compatibility.astro'
+import HowItWorks from '../how-it-works/HowItWorks.astro'
+import Privacy from '../privacy/Privacy.astro'
+import Faq from '../faq/Faq.astro'
 import { words } from '../content/words'
-
-// Each section's heading and lede, in HANDOFF section 6's order and ids, until its own piece replaces it.
-const { compatibility, howItWorks, privacy, faq } = words
 ---
 
 <Page title={words.landing.title} description={words.landing.description}>
@@ -37,18 +37,16 @@ const { compatibility, howItWorks, privacy, faq } = words
     <Install />
   </section>
   <section id="compatibility">
-    <h2>{compatibility.heading.join(' ')}</h2>
-    <p data-lede><Words of={compatibility.lede} /></p>
+    <Compatibility />
   </section>
   <section id="how-it-works">
-    <h2>{howItWorks.heading.join(' ')}</h2>
-    <p data-lede>{howItWorks.lede}</p>
+    <HowItWorks />
   </section>
   <section id="privacy">
-    <h2>{privacy.heading.join(' ')}</h2>
+    <Privacy />
   </section>
   <section id="faq">
-    <h2>{faq.heading.join(' ')}</h2>
+    <Faq />
   </section>
 </Page>
 
@@ -84,16 +82,20 @@ const { compatibility, howItWorks, privacy, faq } = words
     }
   }
   /* The side glow (Page-1440-a, data-sec 1 and 3 at the left, the dusk glow of the demo and the status line, data-sec 2
-     and 4, at the right; 390 draws none): its blurred result as the section's border image, which paints behind the
-     content and reaches out to the page's edge without widening the page (a border image outside the box is ink
+     and 4, at the right; Page-1440-b the same pair on data-sec 7 and 9, and 8 and 10; 390 draws none): its blurred
+     result as the section's border image, which paints behind the content and reaches out to the page's edge without widening the page (a border image outside the box is ink
      overflow), so it needs no element, no clip and no filter. */
   @media (width > 1023px) {
     #anatomy,
-    #cockpit {
+    #cockpit,
+    #compatibility,
+    #privacy {
       border-image: var(--side-glow-blurred) 0 fill / 0 / 0 0 0 var(--side-glow-outset) stretch;
     }
     #demo,
-    #status-line {
+    #status-line,
+    #how-it-works,
+    #faq {
       border-image: var(--side-glow-blurred-right) 0 fill / 0 / 0 var(--side-glow-outset) 0 0 stretch;
     }
   }

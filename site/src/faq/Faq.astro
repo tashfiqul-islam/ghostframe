@@ -1,0 +1,193 @@
+---
+// The FAQ (GLOSSARY section FAQ; Page-1440-b data-sec 10, Page-390-b data-sec 110; HANDOFF 7.4): seven questions as
+// native disclosures, several open at once and the first two open (plan ruling 4), with the glyph ghost faint under
+// the heading at 1440 (the field painted when it nears view; plan ruling 14). An answer's facts fill its slots (faq.ts):
+// the commands and the icons option as code, the widths as numbers.
+import '../styles/tokens/faq.css'
+import { siteData } from '#build/site-data/site-data'
+import { faq } from '../content/faq'
+import { type Wording, words } from '../content/words'
+import TitleBlock from '../page/TitleBlock.astro'
+
+const { faq: said } = words
+const { undoCommand, iconsOption, paneWidths, paneDock } = siteData().facts
+const values: Record<string, { text: string; code?: true }> = {
+  undoCommand: { text: undoCommand, code: true },
+  iconsOption: { text: iconsOption, code: true },
+  full: { text: String(paneWidths.full) },
+  oneLine: { text: String(paneWidths.oneLine) },
+  fullLast: { text: String(paneWidths.full - 1) },
+  paneDock: { text: String(paneDock.full) }
+}
+/** A wording's forms (both widths, or 1440 and 390), each as runs with its slots filled from the facts. */
+const forms = (wording: Wording) =>
+  (typeof wording === 'string' ? [{ text: wording, only: undefined }] : [{ text: wording.text, only: 'wide' as const }, { text: wording.short, only: 'narrow' as const }]).map(form => ({
+    only: form.only,
+    runs: form.text.split(/\{(\w+)\}/).map((run, i) => {
+      if (i % 2 === 0) return { text: run }
+      const value = values[run]
+      if (!value) throw new Error(`faq.ts has a {${run}} no fact fills`)
+      return value
+    })
+  }))
+const text = (wording: Wording) => (typeof wording === 'string' ? wording : wording.text)
+---
+
+<TitleBlock file="10" name={said.name} count={said.count} />
+<div class="faq" data-faq>
+  <div class="aside">
+    <h2>{said.heading.join(' ')}</h2>
+    <div class="ghost" data-faq-ghost aria-hidden="true"><canvas data-field></canvas></div>
+  </div>
+  <div class="items">
+    {
+      faq.map((item, i) => (
+        <details open={i < 2}>
+          <summary>
+            <span>{text(item.q)}</span>
+            <span class="sign open" aria-hidden="true">
+              {said.open}
+            </span>
+            <span class="sign closed" aria-hidden="true">
+              {said.closed}
+            </span>
+          </summary>
+          <p class="answer" data-answer>
+            {forms(item.a).map(form => (
+              <span class={form.only}>{form.runs.map(run => ('code' in run ? <code>{run.text}</code> : run.text))}</span>
+            ))}
+          </p>
+        </details>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  import { paintFieldNear } from '../mascot/paint-near'
+  import { wireFaq } from './faq'
+  const faq = document.querySelector<HTMLElement>('[data-faq]')
+  const ghost = faq?.querySelector<HTMLElement>('[data-faq-ghost]')
+  const canvas = ghost?.querySelector<HTMLCanvasElement>('canvas[data-field]')
+  if (!faq || !ghost || !canvas) throw new Error('the FAQ has no [data-faq] with its ghost canvas[data-field]')
+  wireFaq(faq)
+  // Observing the ghost's box, which 390 does not draw, paints the field only where it shows; a failed paint rejects
+  // unhandled, so the page raises it.
+  void paintFieldNear(canvas, ghost)
+</script>
+
+<style>
+  /* Page-1440-b: the heading and the ghost over five columns, the questions over seven. */
+  .faq {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    padding-block: var(--section-top) var(--space-8);
+  }
+  .aside {
+    grid-column: span 5;
+  }
+  .items {
+    grid-column: span 7;
+    border-bottom: 1px solid var(--line-1);
+  }
+  /* The glyph ghost: a window onto the field, faint, fading out below 40%. A mask reads alpha only. */
+  .ghost {
+    position: relative;
+    height: var(--faq-ghost-h);
+    margin-top: var(--gap-faq-ghost);
+    overflow: hidden;
+    mask-image: linear-gradient(180deg, var(--bg) 40%, transparent);
+  }
+  canvas {
+    position: absolute;
+    left: var(--faq-ghost-shift);
+    top: var(--faq-ghost-shift);
+    width: var(--faq-ghost-w);
+    aspect-ratio: 1120 / 1392;
+    opacity: var(--faq-ghost-opacity);
+  }
+  details {
+    border-top: 1px solid var(--line-1);
+  }
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--gap-question);
+    padding-block: var(--pad-question);
+    font: var(--weight-strong) var(--type-question) var(--sans);
+    color: var(--text);
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .sign {
+    font: var(--weight-mono) var(--type-sign) var(--mono);
+    color: var(--text-2);
+  }
+  details:not([open]) .open,
+  details[open] .closed {
+    display: none;
+  }
+  .answer {
+    max-width: var(--answer-w);
+    margin: 0;
+    padding-bottom: var(--pad-answer);
+    font-size: var(--type-answer);
+    line-height: var(--leading-lead);
+    color: var(--text-2);
+  }
+  code {
+    font: var(--weight-mono) 0.9em var(--mono);
+    color: var(--text);
+  }
+  /* A pointer open (faq.ts): the answer fades in and rises 4 px over 240 ms; the row opens at once and its height never
+     animates (HANDOFF 7.4). Not under reduced motion, and never from the keyboard. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-rise] {
+      animation: answer-rise var(--move) var(--ease-out);
+    }
+  }
+  @keyframes answer-rise {
+    from {
+      opacity: 0;
+      transform: translateY(var(--answer-rise));
+    }
+  }
+  .narrow {
+    display: none;
+  }
+  /* --bp-narrow: the 390 layout (Page-390-b): the questions under the heading, no ghost. */
+  @media (max-width: 1023px) {
+    .faq {
+      display: block;
+      padding-block: var(--section-top-phone) var(--space-7);
+    }
+    .ghost {
+      display: none;
+    }
+    .items {
+      margin-top: var(--gap-faq-list-phone);
+    }
+    summary {
+      box-sizing: border-box;
+      min-height: var(--question-min-h-phone);
+      gap: var(--gap-question-phone);
+      padding-block: var(--pad-question-phone);
+      font-size: var(--type-question-phone);
+    }
+    .answer {
+      padding-bottom: var(--pad-answer-phone);
+      font-size: var(--type-answer-phone);
+    }
+    .wide {
+      display: none;
+    }
+    .narrow {
+      display: inline;
+    }
+  }
+</style>

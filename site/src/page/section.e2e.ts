@@ -86,9 +86,10 @@ test.describe('a section', () => {
   test('tabbing into a section that has not entered shows it at once, with no transition', async ({ page }) => {
     await page.goto('/')
     await lengthen(page)
-    // A link at the end of the FAQ, below the fold: the keyboard reaches it in one Tab from a link at the end of the
-    // section before it, with a spacer between them taller than the window, so focusing the first leaves the FAQ out of
-    // view. No count of the page's tab stops: one Tab, and focus lands on the FAQ's link.
+    // A link at the start of the FAQ, below the fold, before its questions (each a tab stop): the keyboard reaches it in
+    // one Tab from a link at the end of the section before it, with a spacer between them taller than the window, so
+    // focusing the first leaves the FAQ out of view. No count of the page's tab stops: one Tab, and focus lands on the
+    // FAQ's link.
     await page.locator('section#faq').evaluate(faq => {
       const before = document.createElement('a')
       before.href = '#faq'
@@ -96,12 +97,13 @@ test.describe('a section', () => {
       before.id = 'before-link'
       const spacer = document.createElement('div')
       spacer.style.height = '2000px'
-      faq.previousElementSibling!.append(before, spacer)
+      // The section before the FAQ, not its sibling: the FAQ's stylesheet link sits between them.
+      document.querySelector('section#privacy')!.append(before, spacer)
       const link = document.createElement('a')
       link.href = '#faq'
       link.textContent = 'inside'
       link.id = 'inside-link'
-      faq.append(link)
+      faq.prepend(link)
     })
     await page.locator('#before-link').focus()
     await expect(page.locator('section#faq')).not.toHaveAttribute('data-entered')
@@ -111,7 +113,8 @@ test.describe('a section', () => {
     await expect(faq).toHaveAttribute('data-entered', 'focus')
     const shown = await children(page, 'section#faq')
     expect(shown.map(c => [c.opacity, c.rise, c.duration])).toEqual(shown.map(() => ['1', 0, '0s']))
-    expect(await faq.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0)
+    // Only the title block's caret blinks, an ambient loop (TitleBlock.astro); nothing enters by animation.
+    expect(await faq.evaluate(el => el.getAnimations({ subtree: true }).map(a => (a instanceof CSSAnimation ? a.animationName : a.id)))).toEqual(['blink'])
   })
 })
 

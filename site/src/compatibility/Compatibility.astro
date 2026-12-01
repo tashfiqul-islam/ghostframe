@@ -1,0 +1,193 @@
+---
+// The compatibility section (GLOSSARY section Compatibility; Page-1440-b data-sec 7, Page-390-b data-sec 107): the
+// board's environments, each with its mark and note from docs/guide/compatibility.md (facts.compatibility, through
+// compatibilityRows); a note's backticks print as code. The board's Git Bash row has no surface in the guide and is
+// left out (words.compatibility.rows).
+import '../styles/tokens/compatibility.css'
+import { siteData } from '#build/site-data/site-data'
+import { compatibilityRows } from '../content/compatibility'
+import Words from '../content/Words.astro'
+import { type Wording, words } from '../content/words'
+import TitleBlock from '../page/TitleBlock.astro'
+
+const { compatibility } = words
+const { repository } = siteData().facts
+const rows = compatibilityRows(siteData().facts.compatibility)
+const counted = (text: string) => text.replace('{count}', String(rows.length))
+const { count } = compatibility
+/** A note's runs: plain text, and code where the guide wraps it in backticks. */
+const runs = (note: string) => note.split('`').map((text, i) => ({ text, code: i % 2 === 1 }))
+const forms = (note: Wording) => (typeof note === 'string' ? [{ text: note, only: undefined }] : [{ text: note.text, only: 'wide' }, { text: note.short, only: 'narrow' }])
+---
+
+<TitleBlock file="07" name={compatibility.name} count={typeof count === 'string' ? counted(count) : { text: counted(count.text), short: counted(count.short) }} />
+<div class="compatibility" data-compatibility>
+  <div class="head">
+    <h2>{compatibility.heading.join(' ')}</h2>
+    <p data-lede><Words of={compatibility.lede} /></p>
+  </div>
+  <ul class="rows">
+    {
+      rows.map(row => (
+        <li class="row" data-row>
+          <span class="label" data-label>
+            <Words of={row.label} />
+          </span>
+          <span class="mark" data-mark={row.mark}>
+            <i aria-hidden="true" />
+            {row.mark}
+          </span>
+          <span class="note" data-note>
+            {forms(row.note).map(form => (
+              <span class={form.only}>{runs(form.text).map(run => (run.code ? <code>{run.text}</code> : run.text))}</span>
+            ))}
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="source">
+    {compatibility.source} <a href={`${repository}/blob/main/docs/guide/compatibility.md`}>{compatibility.guide}</a>.
+  </p>
+</div>
+
+<style>
+  /* Page-1440-b: the heading over six columns, the lede over the other six; each row on the twelve columns, its label
+     over five, its mark over two and its note over five, baseline to baseline. */
+  .compatibility {
+    padding-block: var(--section-top) var(--space-8);
+  }
+  .head,
+  .row {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-4);
+  }
+  .head > * {
+    grid-column: span 6;
+  }
+  /* The ledes of Page-1440-b: 18 px Ash, under the heading's top. */
+  .head [data-lede] {
+    margin: var(--space-2) 0 0;
+    max-width: var(--lede-w);
+    font-size: var(--type-body);
+    line-height: var(--leading-lead);
+    color: var(--text-2);
+  }
+  .rows {
+    margin: var(--gap-compat-rows) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    align-items: baseline;
+    padding-block: var(--pad-compat-row);
+    border-top: 1px solid var(--line-1);
+  }
+  .label {
+    grid-column: span 5;
+    font-size: var(--type-compat-label);
+    font-weight: var(--weight-strong);
+  }
+  .mark {
+    grid-column: span 2;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-compat-mark);
+    font: var(--weight-mono) var(--type-compat-mark) var(--mono);
+    letter-spacing: var(--track-label);
+    white-space: nowrap;
+  }
+  /* The marks (Page-1440-b): tested, a filled square in the calm eye's green; in CI, half filled in Calm; untested, an
+     Ash outline; does not run, a Hot outline struck through. */
+  .mark i {
+    flex: none;
+    width: var(--compat-mark);
+    height: var(--compat-mark);
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  [data-mark='TESTED'] {
+    color: var(--calm-eye);
+  }
+  [data-mark='TESTED'] i {
+    background: currentColor;
+  }
+  [data-mark='CI ONLY'] {
+    color: var(--calm);
+  }
+  [data-mark='CI ONLY'] i {
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  }
+  [data-mark='UNTESTED'] {
+    color: var(--text-2);
+  }
+  [data-mark='DOES NOT RUN'] {
+    color: var(--hot);
+  }
+  [data-mark='DOES NOT RUN'] i {
+    background: linear-gradient(45deg, transparent 45%, currentColor 45% 55%, transparent 55%);
+  }
+  .note {
+    grid-column: span 5;
+    font-size: var(--type-compat-note);
+    color: var(--text-2);
+  }
+  code {
+    font: var(--weight-mono) 0.9em var(--mono);
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .source {
+    margin: 0;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--line-1);
+    font: var(--weight-mono) var(--type-compat-source) var(--mono);
+    color: var(--text-2);
+  }
+  .source a {
+    color: var(--text);
+  }
+  .narrow {
+    display: none;
+  }
+  /* --bp-narrow: the 390 layout (Page-390-b): one column; each row its label over its mark, the note after the mark. */
+  @media (max-width: 1023px) {
+    .compatibility {
+      padding-block: var(--section-top-phone) var(--space-7);
+    }
+    .head,
+    .row {
+      display: block;
+    }
+    .head [data-lede] {
+      margin-top: var(--space-3);
+      font-size: var(--type-body-phone);
+      line-height: var(--leading-lead-phone);
+    }
+    .rows {
+      margin-top: var(--gap-compat-rows-phone);
+    }
+    .row {
+      padding-block: var(--pad-compat-row-phone);
+    }
+    .label {
+      display: block;
+      font-size: var(--type-compat-label-phone);
+    }
+    .mark {
+      display: inline-flex;
+      margin-top: var(--gap-compat-mark-phone);
+      font-size: var(--type-compat-mark-phone);
+    }
+    .note {
+      margin-left: var(--space-1);
+      font-size: var(--type-compat-note-phone);
+    }
+    .wide {
+      display: none;
+    }
+    .narrow {
+      display: inline;
+    }
+  }
+</style>

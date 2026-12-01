@@ -33,6 +33,11 @@ export const BELOW_FOLD: readonly BelowFoldGroup[] = [
   carried('ghost', /[\\/]src[\\/]mascot[\\/]GhostStages\.astro/, '<section id="ghost"'),
   // The command block and copy button stay inline: the hero draws one. The tooltip's one element sits in this section.
   carried('install', /[\\/]src[\\/](?:install[\\/]Install\.astro|page[\\/]Tooltip\.astro)/, '<section id="install"'),
+  carried('compatibility', /[\\/]src[\\/]compatibility[\\/]/, '<section id="compatibility"'),
+  // The "checked against the code" badge lives here and the privacy section, after it, shows one too.
+  carried('how-it-works', /[\\/]src[\\/]how-it-works[\\/]/, '<section id="how-it-works"'),
+  carried('privacy', /[\\/]src[\\/]privacy[\\/]/, '<section id="privacy"'),
+  carried('faq', /[\\/]src[\\/]faq[\\/]/, '<section id="faq"'),
   carried('footer', /[\\/]src[\\/](?:footer|motion)[\\/]/, '<footer class="footer"')
 ]
 

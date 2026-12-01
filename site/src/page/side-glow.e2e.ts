@@ -16,7 +16,13 @@ const GLOWS = [
   { id: 'anatomy', side: 'left', colour: '--side-glow', channel: 1 },
   { id: 'cockpit', side: 'left', colour: '--side-glow', channel: 1 },
   { id: 'demo', side: 'right', colour: '--side-glow-dusk', channel: 2 },
-  { id: 'status-line', side: 'right', colour: '--side-glow-dusk', channel: 2 }
+  { id: 'status-line', side: 'right', colour: '--side-glow-dusk', channel: 2 },
+  // Page-1440-b draws the same pair on compatibility and privacy (data-sec 7 and 9, left) and how it works and the FAQ
+  // (data-sec 8 and 10, right).
+  { id: 'compatibility', side: 'left', colour: '--side-glow', channel: 1 },
+  { id: 'how-it-works', side: 'right', colour: '--side-glow-dusk', channel: 2 },
+  { id: 'privacy', side: 'left', colour: '--side-glow', channel: 1 },
+  { id: 'faq', side: 'right', colour: '--side-glow-dusk', channel: 2 }
 ] as const
 
 /** The section's glow: its gradient, where the section sits on the page, and the glow colour as rgba(). */

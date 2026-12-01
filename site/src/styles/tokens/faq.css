@@ -1,0 +1,28 @@
+/* The FAQ's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md, render
+   path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* Page-1440-b data-sec 10, Page-390-b data-sec 110: the glyph ghost 40 px under the heading, a 420 px window onto the
+     field drawn 460 px wide from 40 px up and left, at 55%, fading out below 40% (1440 only). A question 20 px (17)
+     padded 22 px (14, at least 56 px tall), 24 px (16) before its 18 px sign; its answer 17 px (15) on a 1.55 line, 640 px
+     at most, 24 px (18) above the next rule. On a pointer open the answer rises 4 px as it fades in. */
+  --gap-faq-ghost: 40px;
+  --faq-ghost-h: 420px;
+  --faq-ghost-w: 460px;
+  --faq-ghost-shift: -40px;
+  --faq-ghost-opacity: 0.55;
+  --gap-faq-list-phone: 24px;
+  --type-question: 20px;
+  --type-question-phone: 17px;
+  --pad-question: 22px;
+  --pad-question-phone: 14px;
+  --question-min-h-phone: 56px;
+  --gap-question: 24px;
+  --gap-question-phone: 16px;
+  --type-sign: 18px;
+  --type-answer: 17px;
+  --type-answer-phone: 15px;
+  --answer-w: 640px;
+  --pad-answer: 24px;
+  --pad-answer-phone: 18px;
+  --answer-rise: 4px;
+}
