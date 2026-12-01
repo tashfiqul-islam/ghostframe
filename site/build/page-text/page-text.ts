@@ -4,6 +4,10 @@
 // check: it is what was said then, not what ghostframe states now, so only its `data-fact` elements are read. The page
 // is read by Bun's HTML parser (HTMLRewriter), never by tag patterns.
 
+/** The lines around quoted history in a Markdown page (plan ruling 13); the checks read them as `<div data-quoted>`. */
+export const QUOTED = '<!-- quoted -->'
+export const UNQUOTED = '<!-- /quoted -->'
+
 /**
  * `html`'s visible text, tags removed, entities decoded, runs of white space collapsed to one space, quoted history
  * left out. The demo is left out unless `demo: 'keep'`: checks of what ghostframe states skip it, checks of every word

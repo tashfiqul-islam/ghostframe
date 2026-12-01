@@ -11,6 +11,13 @@ test('the CSP the build wrote allows nothing inline by name', () => {
   expect(written).not.toContain('unsafe-inline')
 })
 
+// RFC 7763: without its own Content-Type rule, an unknown extension would make a browser download the copy.
+test('/releases/index.md answers as Markdown', async ({ request }) => {
+  const response = await request.get('/releases/index.md')
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toBe('text/markdown; charset=utf-8')
+})
+
 for (const path of builtPages(dist)) {
   test(`${path} is served under the CSP the build wrote`, async ({ request }) => {
     const response = await request.get(path)

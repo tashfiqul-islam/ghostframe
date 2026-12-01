@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { checkFacts } from '../facts/facts'
-import { pageText } from '../page-text/page-text'
+import { QUOTED, UNQUOTED, pageText } from '../page-text/page-text'
 import { BRAND_FILES, readSiteData } from '../site-data/site-data'
 import { BELOW_FOLD } from '../css/below-fold'
 import { PAGE_TOKENS, bareHovers, rawValues, readSiteTokens, readTokens, tokenFiles, undeclaredBreakpoints, undeclaredTokens } from '../tokens/tokens'
@@ -34,7 +34,7 @@ export function checkSite({ site, repo }: Inputs): string[] {
   // Text files (llms.txt, the Markdown copy index.md) read as a page: the same facts and the same internal names apply.
   for (const page of files(join(site, 'dist')).filter(f => /\.(html|txt|md)$/.test(f))) {
     const text = readFileSync(page, 'utf8')
-    const html = page.endsWith('.html') ? text : textAsPage(text, facts.statusLineNeeds)
+    const html = page.endsWith('.html') ? text : textAsPage(text, facts.statusLineNeeds, relative(site, page).replaceAll('\\', '/'))
     for (const finding of checkFacts(html, facts, releaseVersions)) at(page, finding)
     for (const name of internalNames(html)) at(page, `internal name "${name}"`)
     if (page.endsWith('.html')) {
@@ -192,12 +192,25 @@ const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 /**
  * A text file as the page a check reads: its text escaped, each code span a <code> (so its commands are checked as a
  * page's are), and the README's words for what the status line needs marked as that fact, which plain text cannot mark.
- * A runtime named in any other words is still a finding.
+ * A runtime named in any other words is still a finding. A `<!-- quoted -->` line and the matching `<!-- /quoted -->`
+ * line (the release notes' Markdown copy, plan ruling 13) become a <div data-quoted> around quoted history; an
+ * unmatched marker throws, naming the file.
  */
-function textAsPage(text: string, statusLineNeeds: string): string {
-  return escape(text)
+function textAsPage(text: string, statusLineNeeds: string, file: string): string {
+  let open = false
+  const lines = escape(text)
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
     .replaceAll(escape(statusLineNeeds), `<span data-fact="status-line-needs">${escape(statusLineNeeds)}</span>`)
+    .split('\n')
+    .map(line => {
+      const marker = line.trim()
+      if (marker !== escape(QUOTED) && marker !== escape(UNQUOTED)) return line
+      if (open === (marker === escape(QUOTED))) throw new Error(`${file}: unmatched ${marker === escape(QUOTED) ? QUOTED : UNQUOTED} marker`)
+      open = !open
+      return open ? '<div data-quoted>' : '</div>'
+    })
+  if (open) throw new Error(`${file}: unmatched ${QUOTED} marker`)
+  return lines.join('\n')
 }
 
 /** The CSS of a stylesheet, or of an .astro file's <style> blocks (its markup and scripts are not styles). */

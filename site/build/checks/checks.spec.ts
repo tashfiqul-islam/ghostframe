@@ -96,6 +96,21 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual(['dist/index.md: command "/plugin install other" is not in the README'])
   })
 
+  // Plan ruling 13: the release notes' Markdown copy marks quoted history with two comment lines.
+  test('a quoted block in a Markdown page is quoted history', () => {
+    const quoted = siteWith({ ...clean, 'dist/releases/index.md': '# Notes\n\n<!-- quoted -->\n\n- **deps:** bump fontkit to 3.0.0\n\n<!-- /quoted -->\n' })
+    expect(checkSite({ site: quoted, repo })).toEqual([])
+    const outside = siteWith({ ...clean, 'dist/releases/index.md': '# Notes\n\n- **deps:** bump fontkit to 3.0.0\n' })
+    expect(checkSite({ site: outside, repo })).toEqual(['dist/releases/index.md: version 3.0.0 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)'])
+  })
+
+  test('an unmatched quoted marker in a Markdown page fails, naming the file', () => {
+    for (const body of ['<!-- quoted -->\nbump fontkit\n', 'bump fontkit\n<!-- /quoted -->\n', '<!-- quoted -->\n<!-- quoted -->\n<!-- /quoted -->\n']) {
+      const site = siteWith({ ...clean, 'dist/releases/index.md': body })
+      expect(() => checkSite({ site, repo })).toThrow(/releases[\\/]index\.md: unmatched <!-- \/?quoted --> marker/)
+    }
+  })
+
   test('`@v2` in an action ref is not an internal name', () => {
     const site = siteWith({ ...clean, 'dist/index.html': '<section data-demo><pre>uses: oven-sh/setup-bun@v2</pre></section><p>Cockpit v8</p>' })
     expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])

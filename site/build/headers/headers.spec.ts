@@ -95,8 +95,9 @@ describe('siteHeaders', () => {
   })
 
   // RFC 7763: Markdown is text/markdown; the default for an unknown extension would make a browser download it.
-  test("names the Markdown copy's content type", () => {
+  test("names the Markdown copies' content type", () => {
     expect(headers).toContain('/index.md\n  Content-Type: text/markdown; charset=utf-8')
+    expect(headers).toContain('/releases/index.md\n  Content-Type: text/markdown; charset=utf-8')
   })
 
   test('fails when the CSP outgrows one _headers line (2,000 characters)', () => {

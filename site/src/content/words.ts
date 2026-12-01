@@ -342,6 +342,8 @@ export const words = {
     title: 'Release notes · ghostframe',
     feed: 'ghostframe release notes',
     description: 'Every ghostframe release, newest first.',
+    // The Markdown copy's link title (rel="alternate"); the copy's H1 is the feed's title.
+    markdown: 'Release notes, as Markdown',
     // The header, the filter bar and the road chart (Releases-1440, Releases-390). The version, counts, dates and
     // compare range are facts from site data, never words.
     heading: ['Every change,', 'on the record.'],

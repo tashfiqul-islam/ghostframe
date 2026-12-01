@@ -11,5 +11,6 @@ const { feed } = releaseNotesPage(releases)
 
 <Page title={words.releaseNotes.title} description={words.releaseNotes.description} current="releases">
   <link slot="head" rel="alternate" type="application/atom+xml" title={words.releaseNotes.feed} href={feed} />
+  <link slot="head" rel="alternate" type="text/markdown" href="/releases/index.md" title={words.releaseNotes.markdown} />
   <ReleaseNotes releases={releases} start={start} />
 </Page>

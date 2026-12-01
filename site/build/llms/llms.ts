@@ -27,6 +27,7 @@ export function llmsTxt({ facts }: SiteData, { origin, summary }: LlmsOptions): 
     `- [ghostframe](${origin}/): what it does, the demo, install and compatibility`,
     `- [ghostframe, as Markdown](${origin}/index.md): the same page as text`,
     `- [Release notes](${origin}/releases/): every release, newest first`,
+    `- [Release notes, as Markdown](${origin}/releases/index.md): the same notes as text`,
     `- [Release notes feed](${origin}/releases/feed.xml): the same, as Atom`,
     ''
   ].join('\n')
