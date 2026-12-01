@@ -528,6 +528,8 @@
   --enter: 320ms;
   --enter-stagger: 40ms;
   --enter-rise: 8px;
+  /* If the page's module never arms the enters (blocked, failed, thrown), the sections show anyway after this long. */
+  --enter-fail-safe: 3s;
   /* How long the copy button says COPIED before it is idle again (HANDOFF, the install section: COPIED for 1.2 s; Motion moment 14). */
   --copied-hold: 1200ms;
   /* The meters boot (Motion: after a copy in Install): each meter's segments draw in left to right, 30 ms per segment. */

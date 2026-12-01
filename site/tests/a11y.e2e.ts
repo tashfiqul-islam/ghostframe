@@ -6,7 +6,30 @@ import { words } from '../src/content/words'
 
 const pages = builtPages(join(import.meta.dirname, '..', 'dist'))
 
+/**
+ * Brings every section in, as a visitor scrolling the page does, and waits for what that starts to end: until a
+ * landing section enters (every one but the hero), its content waits at opacity 0, where axe cannot judge its
+ * contrast at all (fix wave item 8). Animations without an end (ambient loops, scroll timelines) are left running.
+ */
+async function bringIn(page: Page): Promise<void> {
+  // Only the landing page's sections enter (section.ts numbers their children's stagger, --i); the others always show.
+  const entering = (await page.locator('main section > [style*="--i"]').count()) > 0
+  for (const section of await page.locator('main section:not(#top)').all()) {
+    await section.scrollIntoViewIfNeeded()
+    if (entering) await expect(section).toHaveAttribute('data-entered', /./)
+  }
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(a => a.timeline === document.timeline && Number.isFinite(a.effect?.getComputedTiming().endTime))
+        .map(a => a.finished)
+    )
+  )
+}
+
 async function axeViolations(page: Page): Promise<string[]> {
+  await bringIn(page)
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   return violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)
 }

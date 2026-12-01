@@ -22,6 +22,14 @@ export function wireSections(root: ParentNode): void {
       if (!section.hasAttribute('data-entered')) section.dataset['entered'] = 'focus'
     })
   }
+  // Armed: index.astro's fail-safe stands down. If it already showed the sections (the module came that late, after
+  // the first paint), they stay shown rather than hide again.
+  const html = document.documentElement
+  const late =
+    html.hasAttribute('data-painted') &&
+    document.getAnimations().some(a => a instanceof CSSAnimation && a.animationName === 'sections-fail-safe' && a.playState === 'finished')
+  if (late) for (const section of sections) section.dataset['entered'] ??= 'focus'
+  html.dataset['sections'] = 'armed'
   const observer = new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
       if (!(target instanceof HTMLElement)) throw new Error('a section observer watched a non-element')

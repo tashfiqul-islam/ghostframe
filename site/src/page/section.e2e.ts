@@ -153,6 +153,43 @@ test.describe('on a window 2800 px tall', () => {
   })
 })
 
+// Fix wave item 9: the waiting state comes from the inline head script, so a page whose module never runs (blocked,
+// failed to load, thrown) must still show its sections. A CSS fail-safe shows them after --enter-fail-safe unless the
+// module has armed the enters first.
+test.describe('when the page module never runs', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('every section shows anyway', async ({ page }) => {
+    await page.route('**/_astro/*.js', route => route.abort())
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-js', '')
+    await expect
+      .poll(async () => (await children(page, 'main section:not(#top)')).filter(c => c.opacity !== '1' || c.rise !== 0).length, { timeout: 10_000 })
+      .toBe(0)
+  })
+
+  test('a module that arrives after the fail-safe leaves the sections shown', async ({ page }) => {
+    await page.route('**/_astro/index.astro_astro_type_script_*.js', async route => {
+      await new Promise(resolve => setTimeout(resolve, 4000))
+      await route.continue()
+    })
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-sections', 'armed', { timeout: 10_000 })
+    expect((await children(page, 'section#demo')).map(c => c.opacity)).toEqual((await children(page, 'section#demo')).map(() => '1'))
+    await expect(page.locator('section#demo')).toHaveAttribute('data-entered', 'focus')
+  })
+
+  test('armed in time, the fail-safe never fires: a section below the fold still waits for its enter', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-sections', 'armed')
+    const failSafes = await page.evaluate(
+      () => document.getAnimations().filter(a => a instanceof CSSAnimation && a.animationName === 'sections-fail-safe').length
+    )
+    expect(failSafes).toBe(0)
+    expect((await children(page, 'section#demo')).map(c => c.opacity)).toEqual((await children(page, 'section#demo')).map(() => '0'))
+  })
+})
+
 test.describe('with a coarse pointer', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
