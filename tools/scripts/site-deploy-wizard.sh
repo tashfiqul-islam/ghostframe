@@ -90,8 +90,8 @@ confirm() {
   [[ "$reply" =~ ^[Yy] ]]
 }
 
-# _existing KEY: current value of KEY in ENV_FILE, if any, with write_env's single
-# quotes or a plain dotenv double-quoted value undone.
+# _existing KEY: current value of KEY in ENV_FILE, if any, with a single-quoted
+# or a plain dotenv double-quoted value undone.
 _existing() {
   [[ -f "$ENV_FILE" ]] || return 1
   local line value sq="'\\''"; line=$(grep -E "^${1}=" "$ENV_FILE" | tail -n1) || return 1
@@ -119,66 +119,6 @@ ask() {
   printf -v "$key" '%s' "$input"
 }
 
-# ask_secret KEY "Prompt" is like ask, but input is hidden.
-ask_secret() {
-  local key="$1" prompt="$2" current input rc=0
-  current=$(_existing "$key" || true)
-  if [[ -n "$current" ]]; then
-    printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
-  else
-    printf '  %s%s%s ' "$BOLD" "$prompt" "$RESET"
-  fi
-  read -rs input || rc=1
-  printf '\n'
-  if (( rc )) && [[ -z "$input" ]]; then return 1; fi
-  [[ -z "$input" && -n "$current" ]] && input="$current"
-  printf -v "$key" '%s' "$input"
-}
-
-# write_env KEY VALUE upserts KEY='VALUE' into ENV_FILE (replaces any existing
-# line) and sets $KEY. Idempotent. Creates ENV_FILE at mode 0600; writes through
-# a symlink and keeps an existing file's mode.
-write_env() {
-  local key="$1" value="$2" tmp sq="'\\''"
-  [[ -e "$ENV_FILE" ]] || (umask 077 && : > "$ENV_FILE")
-  tmp=$(mktemp)
-  grep -vE "^${key}=" "$ENV_FILE" > "$tmp" || true
-  printf "%s='%s'\n" "$key" "${value//\'/$sq}" >> "$tmp"
-  cat "$tmp" > "$ENV_FILE"
-  rm -f "$tmp"
-  printf -v "$key" '%s' "$value"
-  WRITTEN_ENV+=("$key")
-  printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
-}
-
-# set_secret NAME VALUE sets a GitHub Actions repo secret via gh. Falls back
-# to a warning (and records it) if gh is unavailable or unauthenticated.
-set_secret() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
-      WRITTEN_SECRET+=("$name")
-      printf '  %s✓ set%s GitHub secret %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub secret $name (set it manually: gh secret set $name)")
-  warn "skipped GitHub secret $name: gh not ready; set it later"
-}
-
-# set_var NAME VALUE sets a GitHub Actions repo variable (non-secret).
-set_var() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
-      printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub variable $name")
-  warn "skipped GitHub variable $name, gh not ready; set it later"
-}
-
 # finish clears, then shows a closing summary of everything configured.
 finish() {
   _clear
@@ -203,12 +143,14 @@ finish() {
 # The website deploy's wizard: the owner's Cloudflare and GitHub setup for the Website deploy job in
 # .github/workflows/ci.yml (ADR 0035). It walks docs/design/website/plans/pr-4.md, "What the owner adds", in order.
 # Run from the repository root: bash tools/scripts/site-deploy-wizard.sh
+# Needs bash 4 or later (${var,,}): Git Bash and Linux have it; macOS ships bash 3.2, so install a newer one (brew).
 # Dashboard names were read from Cloudflare's docs on 2026-12-02; a screen that differs is the dashboard's newer name.
 
 REPO="tashfiqul-islam/ghostframe"
 ENVIRONMENT="site"
 
-# env_secret NAME reads stdin into an Actions secret of the site environment. Recorded like set_secret.
+# env_secret NAME reads stdin into an Actions secret of the site environment, and records it for the summary. Feed it
+# with a redirect, never a pipe: a pipe runs it in a subshell, which loses WRITTEN_SECRET and SKIPPED.
 env_secret() {
   local name="$1"
   if gh secret set "$name" --repo "$REPO" --env "$ENVIRONMENT" >/dev/null; then
@@ -283,17 +225,33 @@ elif grep -q '\.ns\.cloudflare\.com\.\?$' <<<"$ns"; then
 else
   warn "$SITE_ZONE's nameservers are not Cloudflare's yet. The zone must be active on Cloudflare (Custom Domains need it)."
 fi
-if ! cname=$(dns "$SITE_HOST" CNAME); then
+# wrangler deploy run without a terminal (CI) passes override_existing_dns_record and override_existing_origin
+# (wrangler 4.168.0, publishCustomDomains): it replaces any record on the host, or another Worker's Custom Domain there,
+# with no prompt.
+warn "The first deploy takes $SITE_HOST over without asking: CI's wrangler replaces any A, AAAA or CNAME record on it,"
+warn "and any other Worker's Custom Domain there. Use a host that serves nothing you want to keep."
+found=""
+unreached=""
+for type in A AAAA CNAME; do
+  if ! records=$(dns "$SITE_HOST" "$type"); then
+    unreached=1
+  elif [[ -n "$records" ]]; then
+    found+=" $type"
+  fi
+done
+if [[ -n "$unreached" ]]; then
   warn "could not reach cloudflare-dns.com; check $SITE_HOST's DNS records in the dashboard instead."
-elif [[ -n "$cname" ]]; then
-  warn "$SITE_HOST has a CNAME record. Delete it in the zone's DNS: a Custom Domain cannot be created on a CNAME."
-else
-  note "  $SITE_HOST has no CNAME record."
+fi
+if [[ -n "$found" ]]; then
+  warn "$SITE_HOST already resolves (records:$found). The deploy will replace them: delete them first, or pick another host."
+elif [[ -z "$unreached" ]]; then
+  note "  $SITE_HOST has no A, AAAA or CNAME record."
 fi
 open_url "https://dash.cloudflare.com/"
 step "Check that $SITE_ZONE shows as Active in your account's domain list."
+step "Workers & Pages: check no other Worker has a Custom Domain on $SITE_HOST."
 step "Keep the zone and the Worker in this one account: the token below is scoped to one account and this zone."
-pause "Zone active and no CNAME on $SITE_HOST? Press Enter."
+pause "Zone active, and nothing on $SITE_HOST to keep? Press Enter."
 
 stage "Create the API token"
 open_url "https://dash.cloudflare.com/profile/api-tokens"
@@ -307,7 +265,7 @@ note "  Add Zone · Zone · Read only if the first deploy fails with a zone perm
 step "Account Resources: Include → your account only. Zone Resources: Include → Specific zone → $SITE_ZONE."
 step "Client IP Address Filtering: none (GitHub's runners have no fixed address). TTL: your policy."
 step "Continue to summary → Create Token. Copy the token: Cloudflare shows it once. The next stages paste it."
-warn "Rotate the token before its TTL ends, and whenever it may have leaked: rerun stages 4 and 5."
+warn "Rotate the token before its TTL ends, and whenever it may have leaked: create a new one as in stage 3, then store it as in stage 5."
 pause "Token copied? Press Enter."
 
 stage "Create the site environment"
@@ -331,7 +289,7 @@ pause
 stage "Store the two secrets"
 say "Both go into the $ENVIRONMENT environment. Input is hidden and never written to disk or the screen."
 if read_hidden TOKEN_VALUE "Paste the API token (hidden):"; then
-  printf '%s' "$TOKEN_VALUE" | env_secret CLOUDFLARE_API_TOKEN
+  env_secret CLOUDFLARE_API_TOKEN < <(printf '%s' "$TOKEN_VALUE")
 else
   SKIPPED+=("secret CLOUDFLARE_API_TOKEN: gh secret set CLOUDFLARE_API_TOKEN --repo $REPO --env $ENVIRONMENT")
   warn "no token entered; set it later with the command in the summary"
@@ -340,7 +298,7 @@ unset TOKEN_VALUE
 open_url "https://dash.cloudflare.com/?to=/:account/workers-and-pages"
 step "Workers & Pages → Account Details → copy the Account ID (32 hexadecimal characters)."
 if read_hidden ACCOUNT_VALUE "Paste the account ID (hidden):" && [[ "$ACCOUNT_VALUE" =~ ^[0-9a-f]{32}$ ]]; then
-  printf '%s' "$ACCOUNT_VALUE" | env_secret CLOUDFLARE_ACCOUNT_ID
+  env_secret CLOUDFLARE_ACCOUNT_ID < <(printf '%s' "$ACCOUNT_VALUE")
 else
   SKIPPED+=("secret CLOUDFLARE_ACCOUNT_ID: gh secret set CLOUDFLARE_ACCOUNT_ID --repo $REPO --env $ENVIRONMENT")
   warn "that is not a 32-character hexadecimal account ID; set it later with the command in the summary"
@@ -377,6 +335,8 @@ step "  Search, Agent and Training: Allow (do not block). Enable Bot Preference 
 note "  ADR 0026: the site welcomes every crawler, AI training included."
 step "Speed → Settings → Protocol Optimization: HTTP/3 (with QUIC) on."
 step "SSL/TLS → Edge Certificates: Always Use HTTPS on."
+note "  Always Use HTTPS and HSTS cover every proxied hostname in $SITE_ZONE, not only $SITE_HOST: turn them on only"
+note "  if every proxied host in the zone serves HTTPS (HSTS: U, Cloudflare names no per-host switch on the zone)."
 step "SSL/TLS → Edge Certificates → HTTP Strict Transport Security (HSTS) → Enable HSTS:"
 step "  Max Age Header 12 months; Apply HSTS policy to subdomains off; Preload off; No-Sniff Header off."
 note "  The deployed check asserts max-age=31536000 exactly; _headers already sends nosniff."
@@ -384,15 +344,22 @@ say "Nothing that injects a script: the CSP blocks it and Lighthouse's Best Prac
 step "Web Analytics → Manage site for $SITE_HOST, if listed: automatic setup Disable (ADR 0024)."
 step "Security → Settings, filter Client-side abuse: Email Address Obfuscation off."
 step "Speed → Settings → Content Optimization: Rocket Loader off."
+step "Security → Settings, filter Bot traffic: Bot fight mode off (its JavaScript detections inject a script under"
+step "  /cdn-cgi/challenge-platform/ into every HTML page, and cannot be turned off on their own)."
 note "The deployed check scans / for any script the build did not write, so a missed setting fails the first deploy."
 pause "All set? Press Enter."
 
 stage "Turn the deploy on"
 say "SITE_DEPLOY=on turns on the Website deploy job: from then on, every push to main that passes the"
 say "website's gates deploys. Set it only once every stage above is done. Setting it to anything else turns it off."
-printf '  %sType deploy to turn it on, anything else to stop here:%s ' "$BOLD" "$RESET"
 reply=""
-read -r reply || true
+if (( ${#SKIPPED[@]} )); then
+  # The first push to main would deploy without a secret or the origin, and fail.
+  warn "Not now: an earlier stage was skipped or failed (see the summary). Finish it, then run the wizard again."
+else
+  printf '  %sType deploy to turn it on, anything else to stop here:%s ' "$BOLD" "$RESET"
+  read -r reply || true
+fi
 if [[ "$reply" == deploy ]]; then
   if gh variable set SITE_DEPLOY --repo "$REPO" --body on >/dev/null; then
     printf '  %s✓ set%s repository variable SITE_DEPLOY=on\n' "$GREEN" "$RESET"
