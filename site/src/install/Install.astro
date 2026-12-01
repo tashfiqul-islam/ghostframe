@@ -174,12 +174,14 @@ const [first, ...rest] = install.heading
 
 <script>
   import { wireTabs } from '../page/tabs'
+  import { afterFirstFrame } from '../page/first-frame'
   import { wireMetersBoot } from './meters-boot'
   const section = document.querySelector<HTMLElement>('[data-install]')
   const tabs = section?.querySelector<HTMLElement>('[data-terminal-tabs]')
   if (!section || !tabs) throw new Error('the install section has no [data-install] with its [data-terminal-tabs]')
   wireTabs(tabs, { param: 'terminal' })
-  wireMetersBoot(section)
+  // It reads tokens, which forces style and layout: after the first frame, that layout is not the first paint's.
+  afterFirstFrame(() => wireMetersBoot(section))
 </script>
 
 <style>
