@@ -68,6 +68,21 @@ test.describe('the copy button', () => {
     await hero(page).getByRole('button', { name: copy.label }).click()
     expect((await error).message).toContain('data-copied')
   })
+
+  test('copies a click that comes before the first-frame task, which never runs here', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    // The head script marks the first frame from a frame callback (motion/head.ts); with none, the page stays as it is
+    // between its first paint and that task, for as long as the test needs.
+    await page.addInitScript(() => {
+      window.requestAnimationFrame = () => 0
+    })
+    await page.goto('/')
+    await expect(page.locator('html')).not.toHaveAttribute('data-painted')
+    const button = hero(page).getByRole('button', { name: copy.label })
+    await button.click()
+    await expect(button).toHaveText(copy.copied)
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command)
+  })
 })
 
 test.describe('the copy button at load', () => {

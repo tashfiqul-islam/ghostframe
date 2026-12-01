@@ -6,10 +6,14 @@ const backToIdle = new WeakMap<HTMLButtonElement, number>()
 
 export function wireCopyButtons(root: Document): void {
   // How long a confirmation stays: the --copied-hold token, in ms (ADR 0015: TypeScript reads tokens, never copies them).
-  const hold = milliseconds(getComputedStyle(root.documentElement).getPropertyValue('--copied-hold'), '--copied-hold')
+  // Read at the first press, not at load: a computed style read while the module runs would force the page's first
+  // layout inside script work (ADR 0033), and the listener is there from the start, so no press is lost.
+  let hold: number | undefined
   root.addEventListener('click', event => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-copy]') : null
-    if (button) void copy(button, hold)
+    if (!button) return
+    hold ??= milliseconds(getComputedStyle(root.documentElement).getPropertyValue('--copied-hold'), '--copied-hold')
+    void copy(button, hold)
   })
 }
 

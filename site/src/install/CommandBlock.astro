@@ -78,8 +78,6 @@ const { command, caret = false, words: whole = false } = Astro.props
 </style>
 
 <script>
-  import { afterFirstFrame } from '../page/first-frame'
   import { wireCopyButtons } from './copy-button'
-  // It reads a token, which forces style and layout: after the first frame, that layout is not the first paint's.
-  afterFirstFrame(() => wireCopyButtons(document))
+  wireCopyButtons(document)
 </script>

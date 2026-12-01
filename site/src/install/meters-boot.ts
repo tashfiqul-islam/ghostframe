@@ -8,15 +8,16 @@ import { milliseconds } from './copy-button'
 export function wireMetersBoot(section: HTMLElement): void {
   const meters = [...section.querySelectorAll<HTMLElement>('[data-meters-boot] [role="meter"]')]
   if (meters.length === 0) throw new Error('the install section has no meters in its [data-meters-boot]')
-  const tokens = getComputedStyle(document.documentElement)
-  const segment = milliseconds(tokens.getPropertyValue('--meters-boot'), '--meters-boot')
-  const cell = parseFloat(tokens.getPropertyValue('--cell-w'))
-  if (!(cell > 0)) throw new Error('tokens.css declares no --cell-w')
+  // The tokens are read at the first copy, not at load: a computed style read while the module runs would force the
+  // page's first layout inside script work (ADR 0033).
+  let timing: { segment: number; cell: number } | undefined
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   const running = new Map<HTMLElement, Animation>()
   // copy-button.ts says `copied` on a command block once the clipboard holds its command; a refused copy says nothing.
   section.addEventListener('copied', () => {
     if (still.matches) return
+    timing ??= readTiming()
+    const { segment, cell } = timing
     for (const meter of meters) {
       running.get(meter)?.cancel()
       // Hidden (the 390 layout draws no meters' line), a meter has no lit run to draw.
@@ -29,4 +30,12 @@ export function wireMetersBoot(section: HTMLElement): void {
       )
     }
   })
+}
+
+/** A segment's time (--meters-boot, in ms) and width (--cell-w, in px). */
+function readTiming(): { segment: number; cell: number } {
+  const tokens = getComputedStyle(document.documentElement)
+  const cell = parseFloat(tokens.getPropertyValue('--cell-w'))
+  if (!(cell > 0)) throw new Error('tokens.css declares no --cell-w')
+  return { segment: milliseconds(tokens.getPropertyValue('--meters-boot'), '--meters-boot'), cell }
 }

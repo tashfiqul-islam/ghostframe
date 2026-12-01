@@ -95,6 +95,18 @@ test.describe('the meters boot', () => {
     expect(shift.x).toBe(-(Math.ceil(shift.lit / 8) - 2) * 8)
   })
 
+  test('a copy before the first-frame task, which never runs here, still boots the meters', async ({ page }) => {
+    // The head script marks the first frame from a frame callback (motion/head.ts); with none, the page stays as it is
+    // between its first paint and that task.
+    await page.addInitScript(() => {
+      window.requestAnimationFrame = () => 0
+    })
+    await open(page)
+    await expect(page.locator('html')).not.toHaveAttribute('data-painted')
+    await copyWith(page.locator('section#install [data-undo]').getByRole('button', { name: words.copy.label }))
+    expect((await boots(page)).map(b => b.count)).toEqual([1, 1, 1])
+  })
+
   test('a copy outside the section draws nothing', async ({ page }) => {
     await open(page)
     await copyWith(page.locator('section#top').getByRole('button', { name: words.copy.label }))
