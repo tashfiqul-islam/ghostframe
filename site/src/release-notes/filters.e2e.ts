@@ -149,6 +149,17 @@ test.describe('the release filters at 1440', () => {
     await expect(keyControl(page)).toHaveAttribute('aria-pressed', 'true')
   })
 
+  // The state is said once: aria-pressed carries it, so the name stays "f key" while the on/off word only shows.
+  test('the off control keeps one name, "f key", and says its state through aria-pressed alone', async ({ page }) => {
+    await page.goto('/releases/')
+    await expect(keyControl(page)).toHaveAccessibleName(said.filterKey.label)
+    await expect(keyControl(page)).toContainText(said.filterKey.on)
+    await keyControl(page).click()
+    await expect(keyControl(page)).toHaveAttribute('aria-pressed', 'false')
+    await expect(keyControl(page)).toHaveAccessibleName(said.filterKey.label)
+    await expect(page.getByRole('button', { name: said.filterKey.label, exact: true, pressed: false })).toBeVisible()
+  })
+
   test('with localStorage throwing, the off control works for the visit and nothing is logged', async ({ page }) => {
     const errors: string[] = []
     page.on('console', message => {

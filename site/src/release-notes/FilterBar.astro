@@ -25,9 +25,10 @@ const said = words.releaseNotes
   <span class="aside">
     <span class="order">{said.order}</span>
     <span class="hint">{said.hint.before} <kbd>{said.hint.key}</kbd> {said.hint.after}</span>
-    {/* Both states share one grid cell, so the control keeps its width when the stored choice turns it off. */}
+    {/* Both states share one grid cell, so the control keeps its width when the stored choice turns it off. Its name is
+        the label alone; aria-pressed says the state, so the shown word is aria-hidden and the state is said once. */}
     <button type="button" class="key" data-filter-key aria-pressed="true">
-      {said.filterKey.label} · <span class="state"><b class="on">{said.filterKey.on}</b><b class="off">{said.filterKey.off}</b></span>
+      {said.filterKey.label}<span aria-hidden="true"> · </span><span class="state" aria-hidden="true"><b class="on">{said.filterKey.on}</b><b class="off">{said.filterKey.off}</b></span>
     </button>
   </span>
 </div>
