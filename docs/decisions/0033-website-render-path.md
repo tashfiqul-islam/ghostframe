@@ -59,8 +59,10 @@ Measured on `/`:
 - In Chrome, content after a body stylesheet waits for that file, so a visitor sees it styled or not yet drawn, never
   unstyled. Firefox and Safari do not wait: they parse the whole page while the body stylesheets load. The footer is
   therefore hidden until its own stylesheet shows it. Its inline style (`site/src/footer/Footer.astro`) sets
-  `[data-footer]{visibility:hidden}`, and `footer.*.css` sets `visibility: visible`. If that file never loads, the footer
-  stays hidden. Chrome is unchanged, because it never draws the footer before the file anyway.
+  `[data-footer]{visibility:hidden}`, and `footer.*.css` sets `visibility: visible`. If that file never loads, a CSS
+  fail-safe in the same inline style shows the footer after `--enter-fail-safe`, as the sections' fail-safe does
+  (`site/src/pages/index.astro`). `footer.*.css` cancels it (`animation: none`), and `site/src/footer/footer.e2e.ts`
+  aborts the file to check it. Chrome is unchanged, because it never draws the footer before the file anyway.
 - Checked with `mise -C site run e2e-engines` (`site/tests/engines.e2e.ts`; Playwright 1.65.1's Firefox 159.0 and WebKit
   27.2 on Windows; each stylesheet 300 ms late). A section counts as shown when it is laid out in the viewport and
   painted, meaning not hidden and not transparent.

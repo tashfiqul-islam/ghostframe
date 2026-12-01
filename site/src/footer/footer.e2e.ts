@@ -232,3 +232,25 @@ test.describe('the footer at 1440', () => {
     })
   })
 })
+
+// ADR 0033: the footer's inline style hides it until footer.css shows it (Firefox and Safari draw the content after a
+// body stylesheet before it loads). If footer.css never arrives, a CSS fail-safe shows it after --enter-fail-safe, so
+// its links are never hidden for good, from screen readers either.
+test.describe('when footer.css never loads', () => {
+  test('the footer shows after the fail-safe, links and all', async ({ page }) => {
+    await page.route('**/_astro/footer.*.css', route => route.abort())
+    await page.goto('/404.html')
+    // By its attribute: hidden, it is out of the accessibility tree, so its role finds nothing yet.
+    const element = page.locator('[data-footer]')
+    await expect(element).toBeAttached()
+    expect(await element.evaluate(el => getComputedStyle(el).visibility)).toBe('hidden')
+    await expect.poll(() => element.evaluate(el => getComputedStyle(el).visibility), { timeout: 10_000 }).toBe('visible')
+    await expect(footer(page).getByRole('link', { name: words.nav.docs })).toBeVisible()
+  })
+})
+
+test('with footer.css loaded, the footer shows at once and its fail-safe is gone', async ({ page }) => {
+  await page.goto('/404.html', { waitUntil: 'load' })
+  expect(await footer(page).evaluate(el => getComputedStyle(el).visibility)).toBe('visible')
+  expect(await footer(page).evaluate(el => el.getAnimations().length)).toBe(0)
+})
