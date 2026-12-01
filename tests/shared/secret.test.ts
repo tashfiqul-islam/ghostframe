@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { looksSecret } from '../../../hooks/transcript/rows/secret'
+import { looksSecret, redactDeep, redactSecrets } from '../../hooks/shared/secret'
 
 // A paste that looks like it holds a secret keeps the plain label instead of a preview (7.2). The detector errs towards
 // catching: a missed secret shows on screen, a false catch only hides a preview. Every value below is fake.
@@ -59,3 +59,71 @@ for (const [what, text] of PLAIN) {
     expect(looksSecret(text)).toBe(false)
   })
 }
+
+// Before anything is kept in the store, every secret found is replaced (the store's file is on disk): the key alone,
+// or the value alone of a secret-sounding assignment, so the line still says what it was.
+const REDACTED: [string, string, string][] = [
+  ['a GitHub fine-grained token', fake('push with ', 'github', '_pat_', '11FAKE', '0'.repeat(16), '_abcdefghijklmnopqrstuvwxyz'), 'push with [redacted]'],
+  ...['ghp', 'gho', 'ghu', 'ghs', 'ghr'].map((p): [string, string, string] => [
+    `a GitHub ${p}_ token`,
+    fake(p, '_', 'FAKEabcdefghijklmnopqrstuvwxyz0123'),
+    '[redacted]'
+  ]),
+  ['an Anthropic key', fake('key ', 'sk-', 'ant-', 'api03-', 'FAKE', '0'.repeat(28), ' set'), 'key [redacted] set'],
+  ['an OpenAI key', fake('sk-', 'FAKEabcdefghijklmnopqrstuvwx0123'), '[redacted]'],
+  ['an AWS access key', fake('id ', 'AKIA', 'FAKE0000EXAMPLE1'), 'id [redacted]'],
+  ['an AWS session key', fake('ASIA', 'FAKE0000EXAMPLE2'), '[redacted]'],
+  ['a Slack token', fake('xox', 'p-', '0'.repeat(10), '-', 'FAKE'.repeat(4)), '[redacted]'],
+  [
+    'a private key block, whole',
+    fake('before\n-----BEGIN RSA ', 'PRIVATE KEY', '-----\nMIIEFAKEFAKE\nFAKEFAKE==\n-----END RSA ', 'PRIVATE KEY', '-----\nafter'),
+    'before\n[redacted]\n[redacted]\n[redacted]\n[redacted]\nafter'
+  ],
+  ['a private key block cut short', fake('-----BEGIN ', 'PRIVATE KEY', '-----\nMIIEFAKE'), '[redacted]\n[redacted]'],
+  [
+    'an environment dump',
+    'GITHUB_TOKEN=abc123def456\nDB_PASSWORD="hunter2hunter2"\nAPI_KEY=plainvalue\nBASIC_AUTH=user:pass1234\nCLIENT_SECRET=s3cr3tvalue\nPATH=/usr/bin\nGIT_AUTHOR_NAME=someone',
+    'GITHUB_TOKEN=[redacted]\nDB_PASSWORD="[redacted]"\nAPI_KEY=[redacted]\nBASIC_AUTH=[redacted]\nCLIENT_SECRET=[redacted]\nPATH=/usr/bin\nGIT_AUTHOR_NAME=someone'
+  ],
+  ['a quoted secret in JSON', '{ "api_key": "abcd1234efgh5678" }', '{ "api_key": "[redacted]" }']
+]
+
+for (const [what, text, want] of REDACTED) {
+  test(`redacted: ${what}`, () => {
+    expect(redactSecrets(text)).toBe(want)
+    expect(redactSecrets(want)).toBe(want)
+  })
+}
+
+test('text with no secret is the same string, and a value with none keeps its identity', () => {
+  for (const [, text] of PLAIN) expect(redactSecrets(text)).toBe(text)
+  const record = { steps: [{ subject: 'ls' }], excerpt: ['a', 'b'], n: 3 }
+  expect(redactDeep(record)).toBe(record)
+  const rows = ['ok', fake('-----BEGIN ', 'PRIVATE KEY', '-----'), 'MIIEFAKE', fake('-----END ', 'PRIVATE KEY', '-----'), 'done']
+  expect(redactDeep({ excerpt: rows })).toEqual({ excerpt: ['ok', '[redacted]', '[redacted]', '[redacted]', 'done'] })
+})
+
+test('redaction reads a long output in linear time, whatever its shape', () => {
+  const n = 100_000
+  const inputs = [
+    `"${'a'.repeat(n)}`,
+    `${'token'.repeat(n / 5)} =`,
+    'KEY'.repeat(n / 3),
+    `${'A_'.repeat(n / 2)}=`,
+    `a: "${'x'.repeat(n)}`,
+    '-'.repeat(n),
+    fake('-----BEGIN ', 'PRIVATE KEY', '-----').repeat(n / 30),
+    'eyJ-'.repeat(n / 4),
+    'sk-'.repeat(n / 3)
+  ]
+  const slow = inputs.flatMap((text, i) => {
+    const start = performance.now()
+
+    redactSecrets(text)
+    looksSecret(text)
+
+    return performance.now() - start >= 200 ? [i] : []
+  })
+
+  expect(slow).toEqual([])
+})

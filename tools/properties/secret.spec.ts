@@ -1,10 +1,10 @@
-// Properties of the secret detector (hooks/transcript/rows/secret.ts): a paste that holds a key never shows as a
+// Properties of the secret detector (hooks/shared/secret.ts): a paste that holds a key never shows as a
 // preview, and an ordinary log line is never hidden. Property-based with fast-check, which OpenSSF Scorecard's Fuzzing
 // check counts for TypeScript (docs/development/testing.md, "Property tests").
 import { describe, expect, test } from 'bun:test'
 import * as fc from 'fast-check'
 
-import { looksSecret } from '../../hooks/transcript/rows/secret'
+import { looksSecret } from '../../hooks/shared/secret'
 
 // Words a log line is made of: lower-case words, numbers, levels and punctuation, none of them secret-sounding and
 // none long enough to read as a random token.

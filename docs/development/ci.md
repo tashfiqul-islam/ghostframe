@@ -130,7 +130,7 @@ change touches stay CI's own (`map.ts`) and the PR comment already says what cha
 - security-sensitive code: the path guards (`hooks/shared/url.ts`; `hooks/cockpit/guard.ts`, which decides which files
   Cockpit may read and runs git with a path after `--`; `statusline/io.ts`), the status line's escape stripping
   (`statusline/ansi.ts`), the shell quoting of its settings entry (`hooks/statusline/settings.ts`) and the secret
-  detector (`hooks/transcript/rows/secret.ts`);
+  detector (`hooks/shared/secret.ts`);
 
 or one whose body's Merge Danger says `**Door:** one-way`. A visual change alone does not get it: the pull request
 already has to carry its screenshots. The paths are in the file, under `maintainer`.

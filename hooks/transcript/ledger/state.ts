@@ -21,6 +21,7 @@ import { capTurns, changeHeld, type Held, heldValue, loadHeld, nextTick } from '
 import { chunksOf, chunkWrites, joinChunks, nothingWritten, type Written } from '../../shared/chunks'
 import { noteRead } from '../../shared/trace'
 import type { Part } from '../../shared/parts'
+import { redactSecrets } from '../../shared/secret'
 import { NO_CAPS, NO_TALLY, capsLine } from '../live'
 
 // Session state (survives a reload). Change a shape tag when its fields change.
@@ -90,11 +91,13 @@ const isStamps = (v: unknown): v is PromptStamp[] => Array.isArray(v) && v.every
 const STAMP_TEXT_MAX = 200
 
 /**
- * The text a stamp keeps of a prompt: trimmed, its first 200 characters.
+ * The text a stamp keeps of a prompt: trimmed, every secret in it redacted (it is kept in the store), its first 200
+ * characters. Redacted before it is cut to 200, so the cut never leaves part of a key unrecognised; only its first
+ * 1,000 are read, so a pasted log costs no more than a short prompt (a key that starts in the first 200 ends by then).
  * @param text the prompt as typed
  * @returns the stamp's text
  */
-export const stampText = (text: string): string => text.trim().slice(0, STAMP_TEXT_MAX)
+export const stampText = (text: string): string => redactSecrets(text.trim().slice(0, 1_000)).slice(0, STAMP_TEXT_MAX)
 
 /**
  * Whether a stamp's text is a prompt's, as stamps keep them (`stampText`): a stamp kept whole before is the same.
@@ -110,7 +113,11 @@ export const isSameText = (a: string, b: string): boolean => stampText(a) === st
  * @param list the stamps, oldest first
  */
 export async function keepPrompts($: EngineInterface, list: readonly PromptStamp[]): Promise<void> {
-  await $.store.set(`${PROMPTS_KEY}${await $.session.id()}`, [...list])
+  // Each text is a stamp's (`stampText`), redacted already; a stamp made some other way is redacted here.
+  await $.store.set(
+    `${PROMPTS_KEY}${await $.session.id()}`,
+    list.map(p => ({ ...p, text: redactSecrets(p.text) }))
+  )
 }
 
 /**
