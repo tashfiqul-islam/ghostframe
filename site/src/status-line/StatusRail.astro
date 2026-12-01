@@ -73,12 +73,12 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
           </div>
           <i class="rule" />
           {reading.pr ? (
-            <div class="what">
+            <div class="what before-tiles">
               <b class="lines">{reading.pr.name}</b>
               <span class="removed">{reading.pr.state}</span>
             </div>
           ) : (
-            <div class="what">
+            <div class="what before-tiles">
               <span class="lines">
                 <span class="added">{reading.lines.added}</span> <span class="removed">{reading.lines.removed}</span>
               </span>
@@ -198,7 +198,9 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
   [data-reading] .tiles {
     flex: 1 1 var(--rail-tiles-min);
   }
-  [data-reading] .row > :has(+ .tiles) {
+  /* Marked in the markup, not found by :has(+ .tiles): a first paint that comes before the parser reaches the tiles
+     would lay the row out without the margin and shift it when they arrive (CLS). */
+  [data-reading] .before-tiles {
     margin-right: var(--space-4);
   }
   .rule {

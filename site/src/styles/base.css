@@ -3,6 +3,9 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--sans);
+    /* The scrollbar's room is kept from the first paint: a slow first paint can come before the parser has the content
+       that makes the page scroll, and a classic scrollbar arriving then narrows the page and shifts it (CLS; Linux CI). */
+    scrollbar-gutter: stable;
   }
   /* The rulers and edge lines are placed against the body, the whole page; flow-root keeps a first child's margin
      inside it, so the body starts at the page's row 0. It is no query container: with one, Chrome styles the page with

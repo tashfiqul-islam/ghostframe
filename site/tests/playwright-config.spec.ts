@@ -38,7 +38,8 @@ test("the timing project holds every INP test, the long-frame test of the glyph 
   const timed = (line: string) =>
     line.includes('paints the field without a main-thread task over 50 ms') ||
     line.includes('starts no transition at load, its stylesheet late') ||
-    line.includes('the state changes at eyeThresholds.busy and .hot')
+    line.includes('the state changes at eyeThresholds.busy and .hot') ||
+    line.includes('loading on a slow machine with scrollbars shown shifts nothing')
   expect(timing.filter(inp).length).toBeGreaterThanOrEqual(4)
   expect(timing.filter(line => !inp(line)).toSorted()).toEqual([
     expect.stringMatching(/copy-button\.e2e\.ts.*stylesheet late, under no-preference$/),
@@ -46,7 +47,9 @@ test("the timing project holds every INP test, the long-frame test of the glyph 
     expect.stringMatching(/glyph-field\.e2e\.ts.*main-thread task over 50 ms/),
     expect.stringMatching(/nav\.e2e\.ts.*stylesheet late$/),
     // It reads the 240 ms colour crossing while it runs, which a loaded run's CPU let end first (fix wave item 14).
-    expect.stringMatching(/usage-slider\.e2e\.ts.*the state changes at eyeThresholds\.busy and \.hot/)
+    expect.stringMatching(/usage-slider\.e2e\.ts.*the state changes at eyeThresholds\.busy and \.hot/),
+    // It slows the CPU 8x over three loads (base.e2e.ts; Linux CI's desktop CLS).
+    expect.stringMatching(/base\.e2e\.ts.*loading on a slow machine with scrollbars shown shifts nothing/)
   ])
   expect(desktop.filter(line => inp(line) || timed(line))).toEqual([])
   // The glyph field's other tests stay on desktop.
