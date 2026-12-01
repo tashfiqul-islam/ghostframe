@@ -17,13 +17,13 @@ export interface Answer {
 }
 export type Responses = ReadonlyMap<string, Answer>
 
-/** What `curl -sSI` (or `-D -`) prints, read: the last header block, since a followed redirect prints one each. */
+/** What `curl -sSI` (or `-D -`) prints, read: the first final block. An interim 1xx (100 Continue) is skipped, and the
+ * check follows no redirect, so were one followed, the 3xx is the answer judged. */
 export function parseHead(text: string): { status: number; headers: Headers } {
-  const blocks = text
+  const block = text
     .replace(/\r\n/g, '\n')
     .split(/\n\n+/)
-    .filter(b => /^HTTP\/\S+ \d{3}/.test(b))
-  const block = blocks.at(-1)
+    .find(b => /^HTTP\/\S+ (?!1\d\d)\d{3}/.test(b))
   if (block === undefined) throw new Error(`no HTTP status line in curl's output: ${JSON.stringify(text.slice(0, 200))}`)
   const [first, ...lines] = block.split('\n')
   const headers = new Headers()
@@ -37,6 +37,9 @@ export function parseHead(text: string): { status: number; headers: Headers } {
 const HTML = 'text/html'
 const MARKDOWN = 'text/markdown; charset=utf-8'
 const TEXT = 'text/plain; charset=utf-8'
+const CSS = 'text/css'
+/** The content types compared by media type alone: wrangler adds `; charset=utf-8` to every text/* asset. */
+const MEDIA_ONLY = new Set([HTML, CSS])
 
 /** Each URL's expected status and exact headers; HTML's content-type compares its media type alone. */
 const RULES: Record<string, { status: number; headers?: Record<string, string> }> = {
@@ -48,12 +51,16 @@ const RULES: Record<string, { status: number; headers?: Record<string, string> }
   '/sitemap.xml': { status: 200, headers: { 'content-type': 'application/xml' } },
   '/releases/feed.xml': { status: 200, headers: { 'content-type': 'application/atom+xml; charset=utf-8' } },
   '/does-not-exist/': { status: 404, headers: { 'content-type': HTML } },
-  '/404.html': { status: 200 },
+  '/404': { status: 200, headers: { 'content-type': HTML } },
   '/.well-known/ard.json': { status: 404 }
 }
 
+/** Each path that must redirect, and the end of its Location: html_handling auto-trailing-slash adds the slash to a
+ * folder and drops .html from a file (Cloudflare's html-handling docs, read 2026-12-02). */
+const REDIRECTS: Record<string, string> = { '/releases': '/releases/', '/404.html': '/404' }
+
 /** Every path the check asks for, besides one /_astro/*.css the caller picks from dist/. */
-export const PATHS = ['/', '/releases', ...Object.keys(RULES)]
+export const PATHS = ['/', ...Object.keys(REDIRECTS), ...Object.keys(RULES)]
 
 const INJECTED = ['cloudflareinsights', 'email-decode', 'rocket-loader']
 const scriptTags = (html: string): string[] => html.match(/<script\b[^>]*>/gi) ?? []
@@ -66,7 +73,7 @@ export function checkDeployed(responses: Responses, built: { csp: string; dist: 
   const findings: string[] = []
   const header = (path: string, r: Answer, name: string, want: string) => {
     const got = r.headers.get(name)
-    const value = got !== null && want === HTML ? got.split(';')[0]!.trim() : got
+    const value = got !== null && MEDIA_ONLY.has(want) ? got.split(';')[0]!.trim() : got
     if (value !== want) findings.push(`${path}: ${name} is ${got === null ? 'missing' : JSON.stringify(got)}, not "${want}"`)
   }
   const status = (path: string, r: Answer, want: number) => {
@@ -98,17 +105,18 @@ export function checkDeployed(responses: Responses, built: { csp: string; dist: 
         if (at === -1) findings.push(`/: ${tag} is not in the built index.html`)
         else allowed.splice(at, 1)
       }
-      for (const name of INJECTED) if (root.body.includes(name)) findings.push(`/: the HTML holds "${name}"`)
+      const lower = root.body.toLowerCase()
+      for (const name of INJECTED) if (lower.includes(name)) findings.push(`/: the HTML holds "${name}"`)
     }
   }
 
-  const releases = get('/releases')
-  if (releases) {
-    if (releases.status < 300 || releases.status > 399) findings.push(`/releases: status is ${releases.status}, not a 3xx redirect`)
+  for (const [path, to] of Object.entries(REDIRECTS)) {
+    const r = get(path)
+    if (!r) continue
+    if (r.status < 300 || r.status > 399) findings.push(`${path}: status is ${r.status}, not a 3xx redirect`)
     else {
-      const location = releases.headers.get('location')
-      if (!location?.endsWith('/releases/'))
-        findings.push(`/releases: location is ${location === null ? 'missing' : JSON.stringify(location)}, not one ending "/releases/"`)
+      const location = r.headers.get('location')
+      if (!location?.endsWith(to)) findings.push(`${path}: location is ${location === null ? 'missing' : JSON.stringify(location)}, not one ending "${to}"`)
     }
   }
 
@@ -123,6 +131,8 @@ export function checkDeployed(responses: Responses, built: { csp: string; dist: 
   if (css === undefined) findings.push('/_astro/*.css: no response')
   else {
     const r = responses.get(css)!
+    status(css, r, 200)
+    header(css, r, 'content-type', CSS)
     header(css, r, 'cache-control', 'public, max-age=31536000, immutable')
     const encoding = r.headers.get('content-encoding')
     if (encoding !== 'zstd' && encoding !== 'br')
@@ -131,9 +141,10 @@ export function checkDeployed(responses: Responses, built: { csp: string; dist: 
   return findings
 }
 
-/** Runs curl (by name: curl.exe on Windows, curl on Linux) and fails on any transport error. */
+/** Runs curl (by name: curl.exe on Windows, curl on Linux) and fails on any transport error. Each request ends within
+ * 30 seconds, so a stalled edge fails the job, not hangs it; a proxy's CONNECT reply is left out of the header blocks. */
 function curl(args: string[]): string {
-  const run = Bun.spawnSync(['curl', ...args], { stdout: 'pipe', stderr: 'pipe' })
+  const run = Bun.spawnSync(['curl', '--max-time', '30', '--suppress-connect-headers', ...args], { stdout: 'pipe', stderr: 'pipe' })
   if (run.exitCode !== 0) throw new Error(`curl ${args.join(' ')} failed (${run.exitCode}): ${run.stderr.toString().trim()}`)
   return run.stdout.toString()
 }

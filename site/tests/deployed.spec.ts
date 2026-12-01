@@ -35,11 +35,18 @@ describe('parseHead', () => {
     expect(headers.get('cache-control')).toBe('no-store')
   })
 
-  test('reads the last block when curl prints several (a redirect followed, a 100 Continue)', () => {
-    const { status, headers } = parseHead('HTTP/1.1 301 Moved Permanently\r\nLocation: /a/\r\n\r\nHTTP/1.1 200 OK\r\ncontent-type: text/html\r\n\r\n')
+  test('skips an interim 1xx block and reads the final one', () => {
+    const { status, headers } = parseHead('HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\ncontent-type: text/html\r\n\r\n')
     expect(status).toBe(200)
-    expect(headers.get('location')).toBeNull()
     expect(headers.get('content-type')).toBe('text/html')
+  })
+
+  // The check never follows a redirect: were one followed, the first final answer (the 3xx) is the one judged.
+  test('reads the first final block when curl prints several (a redirect followed)', () => {
+    const { status, headers } = parseHead('HTTP/1.1 301 Moved Permanently\r\nLocation: /a/\r\n\r\nHTTP/1.1 200 OK\r\ncontent-type: text/html\r\n\r\n')
+    expect(status).toBe(301)
+    expect(headers.get('location')).toBe('/a/')
+    expect(headers.get('content-type')).toBeNull()
   })
 
   test('fails on output with no status line', () => {
@@ -147,6 +154,14 @@ describe('checkDeployed', () => {
       ).toEqual([])
     })
 
+    test('a followed redirect (3xx, then 200) is judged on the 3xx', () => {
+      const responses = passing()
+      responses.set('/releases', parseHead('HTTP/2 307\nlocation: /releases/\n\nHTTP/2 200\ncontent-type: text/html; charset=utf-8\n\n'))
+      expect(checkDeployed(responses, built)).toEqual([])
+      responses.set('/releases', parseHead('HTTP/2 307\nlocation: /\n\nHTTP/2 200\nlocation: /releases/\n\n'))
+      expect(checkDeployed(responses, built)).toEqual(['/releases: location is "/", not one ending "/releases/"'])
+    })
+
     test('/releases/ answers 200', () => {
       expect(
         checkDeployed(
@@ -211,13 +226,41 @@ describe('checkDeployed', () => {
     })
   })
 
-  test('/404.html answers 200', () => {
+  // html_handling auto-trailing-slash serves a file without its .html: /404.html redirects to /404 (Cloudflare's
+  // html-handling docs, read 2026-12-02).
+  describe('/404.html', () => {
+    test('a 3xx', () => {
+      expect(
+        checkDeployed(
+          broken('/404.html', r => (r.status = 200)),
+          built
+        )
+      ).toEqual(['/404.html: status is 200, not a 3xx redirect'])
+    })
+
+    test('whose Location ends /404', () => {
+      expect(
+        checkDeployed(
+          broken('/404.html', r => r.headers.set('location', '/404.html')),
+          built
+        )
+      ).toEqual(['/404.html: location is "/404.html", not one ending "/404"'])
+    })
+  })
+
+  test('/404 answers 200 as HTML', () => {
     expect(
       checkDeployed(
-        broken('/404.html', r => (r.status = 404)),
+        broken('/404', r => (r.status = 404)),
         built
       )
-    ).toEqual(['/404.html: status is 404, not 200'])
+    ).toEqual(['/404: status is 404, not 200'])
+    expect(
+      checkDeployed(
+        broken('/404', r => r.headers.delete('content-type')),
+        built
+      )
+    ).toEqual(['/404: content-type is missing, not "text/html"'])
   })
 
   test('/.well-known/ard.json answers 404', () => {
@@ -230,6 +273,22 @@ describe('checkDeployed', () => {
   })
 
   describe('/_astro/*.css', () => {
+    // _headers rules apply to the 404 page too, so a missing stylesheet could still carry the year-long cache-control.
+    test('200, as text/css', () => {
+      expect(
+        checkDeployed(
+          broken(CSS, r => (r.status = 404)),
+          built
+        )
+      ).toEqual([`${CSS}: status is 404, not 200`])
+      expect(
+        checkDeployed(
+          broken(CSS, r => r.headers.set('content-type', 'text/html; charset=utf-8')),
+          built
+        )
+      ).toEqual([`${CSS}: content-type is "text/html; charset=utf-8", not "text/css"`])
+    })
+
     test('a year, immutable', () => {
       expect(
         checkDeployed(
@@ -291,6 +350,15 @@ describe('checkDeployed', () => {
           built
         )
       ).toEqual([`/: the HTML holds "${name}"`])
+    })
+
+    test('names an injected script in any case', () => {
+      expect(
+        checkDeployed(
+          broken('/', r => (r.body = BUILT_HTML.replace('</body>', '<!-- Rocket-Loader --></body>'))),
+          built
+        )
+      ).toEqual(['/: the HTML holds "rocket-loader"'])
     })
 
     test('no body to scan', () => {
