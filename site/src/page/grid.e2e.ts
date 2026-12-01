@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { builtPages } from '#build/page-text/pages'
-import { readTokens } from '#build/tokens/tokens'
+import { readSiteTokens } from '#build/tokens/tokens'
 import { words } from '../content/words'
 
 const pages = builtPages(join(import.meta.dirname, '..', '..', 'dist'))
-const bg = readTokens(readFileSync(join(import.meta.dirname, '..', 'styles', 'tokens.css'), 'utf8')).get('--bg')
+const bg = readSiteTokens(join(import.meta.dirname, '..', '..')).get('--bg')
 if (!bg) throw new Error('tokens.css has no --bg')
 
 /** The content box of `main`: its border box less its inline padding. */

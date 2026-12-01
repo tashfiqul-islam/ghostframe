@@ -95,4 +95,35 @@ test.describe('the install section at 390', () => {
     // The meters' line is a 1440 piece: the 390 board draws none.
     await expect(section(page).locator('[data-meters-boot]')).toBeHidden()
   })
+
+  test("the plugin row is one line, the board's 48 px, its command whole, and COPIED ✓ does not reflow it", async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto('/')
+    const well = section(page).locator('[data-step="1"] [data-command-block]').nth(1)
+    const measure = () =>
+      well.evaluate(el => {
+        const code = el.querySelector('[data-command]')!
+        return { height: el.getBoundingClientRect().height, whole: code.scrollWidth <= code.clientWidth }
+      })
+    expect(await measure()).toEqual({ height: 48, whole: true })
+    await well.getByRole('button', { name: words.copy.label }).click()
+    await expect(well.getByRole('button', { name: words.copy.label })).toHaveText(words.copy.copied)
+    expect((await measure()).height).toBe(48)
+  })
+})
+
+test.describe('the install section at 1024', () => {
+  test.use({ viewport: { width: 1024, height: 900 } })
+
+  test("step 2's chips stay in the steps column, clear of what it needs", async ({ page }) => {
+    await page.goto('/')
+    // Each chip's right edge, against the steps column's and the needs rows' left edge.
+    const right = await section(page)
+      .locator('[data-step="2"] .chain span')
+      .evaluateAll(chips => Math.max(...chips.map(chip => chip.getBoundingClientRect().right)))
+    const steps = (await section(page).locator('.steps').boundingBox())!
+    const need = (await section(page).locator('[data-needs] .need').first().boundingBox())!
+    expect(right).toBeLessThanOrEqual(steps.x + steps.width)
+    expect(right).toBeLessThan(need.x)
+  })
 })

@@ -92,6 +92,17 @@ test.describe('the meters boot', () => {
     expect((await boots(page)).map(b => b.count)).toEqual([0, 0, 0])
   })
 
+  test('a copy the clipboard refuses draws nothing: the boot follows a copy, not a press', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) } })
+    })
+    await open(page)
+    const copy = page.locator('section#install [data-undo]').getByRole('button', { name: words.copy.label })
+    await copy.click()
+    await expect(copy).toHaveText(words.copy.blocked)
+    expect((await boots(page)).map(b => b.count)).toEqual([0, 0, 0])
+  })
+
   test('reduced motion fills them at once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page)

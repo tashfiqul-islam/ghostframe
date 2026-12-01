@@ -1,0 +1,33 @@
+/* The anatomy section's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md,
+   render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* The anatomy schematic's cell dots (Page-1440-a), cited in tokens.spec.ts. */
+  --schematic-dot: #1b1b22;
+
+  /* The anatomy (Page-1440-a, Page-390-a): 28 px above the lede (above the drawing at 390), 36 px above the legend; a
+     legend row's 12 px gap and padding (10 and 11 at 390), its name in 13 px mono (12) and its text in 15 px (14). */
+  --gap-anatomy: 28px;
+  --gap-legend: 36px;
+  --gap-legend-row: 12px;
+  --gap-legend-row-phone: 10px;
+  --pad-legend: 12px;
+  --pad-legend-phone: 11px;
+
+  /* The anatomy schematic, drawn to scale (Page-1440-a: 1 col = 5 px, 1 row = 9 px; at 390 it fills the column): 12 px
+     between its dimension lines (10 at 390), the A to C callouts 150 px down (60), D 180 px in (150), the status line's
+     ticks 4 px apart at 390. */
+  --gap-schematic: 12px;
+  --gap-schematic-phone: 10px;
+  --schematic-key-y: 150px;
+  --schematic-key-y-phone: 60px;
+  --schematic-d-x: 180px;
+  --schematic-d-x-phone: 150px;
+  --schematic-corner: 10px;
+  --schematic-corner-phone: 8px;
+
+  /* Its fills (broken-colours.md:41-42: ticks and hatch in --line-2): the timeline's hatch, 6 px apart, the pane's the
+     other way, 8 px apart, and the status line's ticks; the cell dots at 1440. */
+  --schematic-hatch-timeline: repeating-linear-gradient(45deg, var(--line-2) 0 1px, transparent 1px 6px);
+  --schematic-hatch-pane: repeating-linear-gradient(-45deg, var(--line-2) 0 1px, transparent 1px 8px);
+  --schematic-dots: radial-gradient(circle, var(--schematic-dot) 0.8px, transparent 1.2px);
+}

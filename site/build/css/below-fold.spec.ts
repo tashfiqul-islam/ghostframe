@@ -32,6 +32,9 @@ describe('BELOW_FOLD', () => {
     expect(of('/x/site/src/status-line/StatusSection.astro?astro&type=style&index=0&lang.css')).toBe('status')
     expect(of('/x/site/src/install/Install.astro?astro&type=style&index=0&lang.css')).toBe('install')
     expect(of('/x/site/src/page/Tooltip.astro?astro&type=style&index=0&lang.css')).toBe('install')
+    // Each group's own token file rides in its stylesheet; tokens.css stays inline.
+    for (const name of BELOW_FOLD.map(g => g.name)) expect(of(`D:\\x\\site\\src\\styles\\tokens\\${name}.css`)).toBe(name)
+    expect(of('/x/site/src/styles/tokens.css')).toBeUndefined()
     expect(of('/x/site/src/motion/MotionSwitch.astro?astro&type=style&index=0&lang.css')).toBe('footer')
     const inline = [
       'frame/Hero.astro',

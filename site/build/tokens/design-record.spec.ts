@@ -1,12 +1,12 @@
 // DESIGN.md holds what tokens cannot say (intent, composition, behaviour, what is never allowed) and points to
-// src/styles/tokens.css for every value. It never restates one, so it cannot drift from the file the browser reads.
+// the token files (src/styles/tokens.css and src/styles/tokens/) for every value. It never restates one, so it cannot drift from the file the browser reads.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { readTokens } from './tokens'
+import { readSiteTokens } from './tokens'
 
 const site = join(import.meta.dir, '..', '..')
-const tokens = readTokens(readFileSync(join(site, 'src/styles/tokens.css'), 'utf8'))
+const tokens = readSiteTokens(site)
 const designMd = readFileSync(join(site, 'DESIGN.md'), 'utf8')
 const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(designMd)?.[1]
 const prose = designMd.replace(/^---[\s\S]*?\r?\n---/, '')

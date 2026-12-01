@@ -1,5 +1,7 @@
-/* The only source of design tokens: the Components artboard (docs/design/website/Components.dc.html), files 11 to 13.
-   build/tokens/tokens.spec.ts holds this file to the artboard. */
+/* The design tokens: the Components artboard (docs/design/website/Components.dc.html), files 11 to 13.
+   build/tokens/tokens.spec.ts holds them to the artboard. This file, inline on every page, holds the first viewport's
+   tokens and those two or more sections share; a token only one below-fold section uses is in
+   src/styles/tokens/<group>.css, in that section's stylesheet (stack.md, render path). */
 :root {
   color-scheme: dark;
 
@@ -34,17 +36,8 @@
      cited in tokens.spec.ts), the lattice of Obsidian over the body
      (90%), over the wordmark (62%; 60% at 390) and the wordmark's scanlines (18%), the small hero copy's outline (Bone
      at 18%) and the teal glow at the footer's left (Fog at 6%) */
-  --light-soft: rgba(236, 234, 242, 0.13);
-  --light-soft-edge: rgba(236, 234, 242, 0.04);
   --light-mark-mid: rgba(236, 234, 242, 0.42);
   --light-mark-edge: rgba(236, 234, 242, 0.12);
-  --wordmark-top: #56525f;
-  --wordmark-bottom: #2b2932;
-  --lattice-body: rgba(11, 11, 14, 0.9);
-  --lattice-mark: rgba(11, 11, 14, 0.62);
-  --lattice-mark-phone: rgba(11, 11, 14, 0.6);
-  --mark-scanline: rgba(11, 11, 14, 0.18);
-  --hero-copy-edge: rgba(236, 234, 242, 0.18);
   --side-glow: rgba(126, 200, 190, 0.06);
   /* the demo's side glow at the right (Page-1440-a, data-sec 2; a colour outside the palette, cited in tokens.spec.ts) */
   --side-glow-dusk: rgba(76, 73, 86, 0.26);
@@ -78,16 +71,6 @@
   --term-agent: #b4a0de;
   --term-spine: #34343f;
   --term-card: #14141b;
-  --term-err-card: #1a1216;
-  /* The demo terminal (Page-1440-a, data-sec 2): the diff card's head, its context, removed and added lines, a done
-     step's bar and the pane's DONE badge. Cited in tokens.spec.ts. */
-  --term-diff-head: #16161d;
-  --term-diff: #0f0f14;
-  --term-diff-del: #1d1317;
-  --term-diff-add: #111b15;
-  --term-ok-bar: #3f6e68;
-  --term-ok-card: #132019;
-  --schematic-dot: #1b1b22;
   /* The hero (D-hero, Page-1440-a; broken-colours.md:46-48): the frame's tick marks, minor and major, of Bone at 30% and
      42%; Fog at 7% (the fog), 8.5% (the cold glow low left), 28% fading to 5% (the three traces), 5.5% to 12% (the scan
      band) and 40% (the crosshair); the dusk glow low right; Obsidian at 60% (the stage's vignette); the eyes' gold glow,
@@ -221,19 +204,16 @@
   --weight-display: 800;
   --weight-title: 700;
   --weight-lead: 400;
-  --weight-body: 400;
   --weight-mono: 400;
   --weight-mono-medium: 500;
   --weight-label: 400;
   --leading-display: 0.98;
   --leading-title: 1.15;
   --leading-lead: 1.55;
-  --leading-body: 1.55;
   --leading-mono: 1.6;
   --track-display: -0.04em;
   /* The hero's headline at 1440 (Page-1440-a; handoff-vs-export row 22). */
   --track-hero: -0.035em;
-  --track-title: -0.015em;
   --track-label: 0.13em;
   /* the nav (Nav artboard): its mono size (links, chip, the sheet's buttons), the link numbers, the menu sheet's title
      and hint, its rows and its Install button; the numbers' and the readout's tracking, and the rows' */
@@ -245,8 +225,6 @@
   --track-nav-number: 0.06em;
   --track-readout: 0.08em;
   --track-sheet-row: -0.03em;
-  /* the ambient motion switch at 390 (Page-390-b) */
-  --type-switch-phone: 10.5px;
   /* the glyph field's glyphs (handoff build/field-render.ts: '500 13.333px "JetBrains Mono"') */
   --type-field: 13.333px;
   /* The hero field's bloom copy (D-hero), in the field's own 1120 px: blurred 7 px, 1.9x as bright, 1.5x as saturated. */
@@ -259,11 +237,6 @@
   --leading-ruler: 13px;
   --type-rail: 13px;
   --type-body-phone: 16px;
-  /* The footer (Footer artboard, Page-390-b): the links and small print, the version, and their 390 sizes. */
-  --type-footer: 16px;
-  --type-footer-version: 13px;
-  --type-footer-phone: 14.5px;
-  --type-footer-version-phone: 12px;
   /* The 404's exits (NotFound artboard): 17 px at weight 600. */
   --type-exit: 17px;
   /* The strong weight of the outlined Install button, the skip link and the 404's exits (Nav, Page-1440-a,
@@ -387,15 +360,7 @@
      the mascot 195 px up in it; 2 px between links; the small print's 12 px gaps (10 at 390); the caption's 20 px
      above and 14 px inside (14 and 12 at 390); at 390 the 20 px above a moved row and a heading's 6 px. The hero
      copy's field is 300 px tall (Footer artboard). */
-  --field-copy-h: 300px;
   --side-glow-x: -260px;
-  --footer-soft-x: 60px;
-  --footer-soft-y: 502px;
-  --footer-soft-y-phone: 460px;
-  --hero-copy-field-y: -130px;
-  --hero-copy-frame-x: 102px;
-  --hero-copy-frame-y: 65px;
-  --hero-copy-mascot-y: -195px;
   /* The hero mascot (HANDOFF 6.1 and 6.2), in the 1120 px drawing's own pixels: the pupils' top-left corners at (445,
      627) and (665, 627), each slit tilted 14 degrees toward the nose; the eye slip swells about (560, 652). */
   --pupil-left-x: 445px;
@@ -436,32 +401,15 @@
   --type-command-phone: 12px;
   /* The hero's buttons (Page-1440-a, Page-390-a): 15 px. */
   --type-button: 15px;
-  --gap-footer-links: 2px;
-  --gap-print: 12px;
-  --gap-print-phone: 10px;
-  --gap-caption: 20px;
-  --pad-caption: 14px;
-  --gap-caption-phone: 14px;
-  --pad-caption-phone: 12px;
-  --gap-footer-phone: 20px;
-  --gap-heading-phone: 6px;
   /* A section's heading and lede at 390 (Page-390-a): the heading's leading, the lede's 1.5; a feature's title, 22 px. */
   --leading-display-phone: 1;
   --leading-lead-phone: 1.5;
-  --type-title-phone: 22px;
   /* A section's padding above its content, 56 px under the title block (40 at 390), and the cockpit's 36 px below at 390
      (Page-1440-a, Page-390-a). */
   --section-top: 56px;
   --section-top-phone: 40px;
-  --section-bottom-cockpit-phone: 36px;
   /* The anatomy (Page-1440-a, Page-390-a): 28 px above the lede (above the drawing at 390), 36 px above the legend; a
      legend row's 12 px gap and padding (10 and 11 at 390), its name in 13 px mono (12) and its text in 15 px (14). */
-  --gap-anatomy: 28px;
-  --gap-legend: 36px;
-  --gap-legend-row: 12px;
-  --gap-legend-row-phone: 10px;
-  --pad-legend: 12px;
-  --pad-legend-phone: 11px;
   --type-key: 13px;
   --type-key-phone: 12px;
   --type-legend: 15px;
@@ -471,198 +419,22 @@
      ticks 4 px apart at 390. */
   --schematic-col: 5px;
   --schematic-row: 9px;
-  --gap-schematic: 12px;
-  --gap-schematic-phone: 10px;
-  --schematic-key-y: 150px;
-  --schematic-key-y-phone: 60px;
-  --schematic-d-x: 180px;
-  --schematic-d-x-phone: 150px;
   --schematic-tick-phone: 4px;
   --schematic-tick: var(--schematic-col);
-  --schematic-corner: 10px;
-  --schematic-corner-phone: 8px;
-  /* Its fills (broken-colours.md:41-42: ticks and hatch in --line-2): the timeline's hatch, 6 px apart, the pane's the
-     other way, 8 px apart, and the status line's ticks; the cell dots at 1440. */
-  --schematic-hatch-timeline: repeating-linear-gradient(45deg, var(--line-2) 0 1px, transparent 1px 6px);
-  --schematic-hatch-pane: repeating-linear-gradient(-45deg, var(--line-2) 0 1px, transparent 1px 8px);
-  --schematic-dots: radial-gradient(circle, var(--schematic-dot) 0.8px, transparent 1.2px);
   /* The Cockpit features (Page-1440-a, Page-390-a): 56 px above the rows; a row's 28 px padding at 390; 20 px between
      the diagram and the title (16 at 390), the diagram 3 px down; 18 px above the keys (14), a key's 7 px padding. A
      crop: 12.5 px mono (11), padded 20 x 24 (14 x 12, none on the right), 6 px corners; at 390 shifted 54 px left and
      clipped 62 px in, past the time gutter. */
-  --gap-features: 56px;
-  --pad-feature-phone: 28px;
-  --gap-feature-head: 20px;
-  --feature-icon-drop: 3px;
-  --gap-keys: 18px;
-  --gap-keys-phone: 14px;
-  --pad-key: 7px;
   --type-crop: 12.5px;
   --type-crop-phone: 11px;
-  --pad-crop-y: 20px;
-  --pad-crop-x: 24px;
   --pad-crop-y-phone: 14px;
   --pad-crop-x-phone: 12px;
   --radius-crop: 6px;
   --crop-shift-phone: 54px;
   --crop-clip-phone: 62px;
-  /* The demo (Page-1440-a, Page-390-a; handoff-vs-export row 1): the section 64 px down to its heading (40 at 390), 56
-     px to the terminal (20 at 390, after the 24 px down view switch); the grid label 28 px over the terminal, the
-     controls 16 px under it (12 at 390). The terminal's text padded 22 x 24 at 1440 and its foot 12 x 24, the prompt
-     12 px over the rail; at 390 the foot padded 16 x 12. A control's 12 px mono, padded 7 x 12 (14 at the side at 390);
-     the pager's 16 x 3 bars, 6 px apart. */
-  --gap-demo: 56px;
-  --gap-demo-phone: 20px;
-  --pad-term-y: 22px;
-  --pad-term-x: var(--space-4);
-  --pad-term-foot: 12px;
-  --pad-term-foot-phone: 16px 12px 0;
-  --type-control: 12px;
-  --pad-control: 7px 12px;
-  --pad-control-phone: 0 14px;
-  --gap-pager: 6px;
-  /* The pane's tab row: three cells between labels (terminal.ts), so a tab laid over the text keeps to its label. */
-  --gap-pane-tabs: 3ch;
-  --gap-controls-phone: 12px;
-  /* The status line section (Page-1440-a, Page-390-a, data-sec 4): the usage numeral, 128 px bold mono (104 at 390)
-     on a 0.9 line, tracked -0.06em, its % 40 px, 6 px after it; 40 px above the numeral (28 at 390), 14 px to the
-     caption, 10 to the range, 6 to its scale; 28 px above the three states (and above the tiles at 390), 10 px between
-     them, 14 px inside a row, whose text is 16 px; the tile note 12 px. The tiles are the rail's drawn twice as big
-     (1.3 times at 390), their frame 8 px out (6 at 390) with 12 px corners (10). The eye states 72 px down with 20 px
-     inside a cell (32 and 16 at 390, padded 14 px, their text 2 px under the range), the ghost there 6 x 8 px cells at
-     390; the line under pressure padded 20 x 24, its label 12 px over it. */
-  --type-usage: 128px;
-  --type-usage-phone: 104px;
-  --type-usage-unit: 40px;
-  --leading-usage: 0.9;
-  --track-usage: -0.06em;
-  --gap-usage-unit: 6px;
-  --gap-usage: 40px;
-  --gap-usage-phone: 28px;
-  --gap-usage-caption: 14px;
-  --gap-usage-range: 10px;
-  --gap-usage-scale: 6px;
-  --gap-states: 28px;
-  --gap-state-rows: 10px;
-  --gap-state-row: 14px;
-  --type-state: 16px;
-  --type-tile-note: 12px;
-  --tile-zoom: 2;
-  --tile-zoom-phone: 1.3;
-  --pad-tile-frame: 8px;
-  --pad-tile-frame-phone: 6px;
-  --corner-tile: 12px;
-  --corner-tile-phone: 10px;
-  --gap-eyes: 72px;
-  --gap-eyes-phone: 32px;
-  --gap-eye: 20px;
-  --pad-eye-phone: 14px;
-  --gap-eye-text-phone: 2px;
-  --ghost-cell-w-small: 6px;
-  --ghost-cell-h-small: 8px;
-  --pad-pressure: 20px 24px;
-  --gap-pressure: 12px;
   /* The usage range's handle (handoff-vs-export row 23): 28 px with 5 px corners, 44 px (--touch-target) with 6 px on
      touch, a 2 px gold edge; its track 2 px tall. Plan ruling (task 11): an eye state the range leaves dims to 40%. */
-  --handle: 28px;
-  --radius-handle: 5px;
-  --radius-handle-touch: 6px;
-  --handle-edge: 2px;
-  --usage-track: 2px;
   --state-off: 0.4;
-  /* The ghost section (Page-1440-b data-sec 5, Page-390-b): the stills' row 64 px under the heading (36 at 390), 32 px
-     apart (8), over a 28 px band (20); a still's art 400 px tall (136), 20 px over its caption (12), the size line 4 px
-     under the name (3) in 12 px mono; an arrow 230 px up from the row's foot, its label 10 px under its line, its head
-     7 px; the glyph still 1.7x as bright with a 14 px Fog glow (1.9x at 390); the ghost's cells 24 px (11), its box
-     padded 28 x 30 (14 x 16) with 12 px corners (8), standing 108 px over the row's foot (34); the line 40 px under the
-     row (24). Motion (mascot to ghost): with scroll timelines the section pins for 900 px of scroll, 96 px down, clear of
-     the docked bar. */
-  --gap-stages-phone: 36px;
-  --pad-stages: 28px;
-  --pad-stages-phone: 20px;
-  --stage-art-h: 400px;
-  --stage-art-h-phone: 136px;
-  --gap-stage: 20px;
-  --gap-stage-phone: 12px;
-  --gap-stage-size-phone: 3px;
-  --type-stage-size: 12px;
-  --stage-arrow-y: 230px;
-  --gap-stage-arrow: 10px;
-  --stage-chevron: 7px;
-  --stage-glyph-glow: rgba(126, 200, 190, 0.35);
-  --stage-glyph-filter: brightness(1.7) drop-shadow(0 0 14px var(--stage-glyph-glow));
-  --stage-glyph-filter-phone: brightness(1.9);
-  --ghost-cell-stage: 24px;
-  --ghost-cell-stage-phone: 11px;
-  --pad-stage-ghost: 28px 30px;
-  --pad-stage-ghost-phone: 14px 16px;
-  --corner-stage: 12px;
-  --corner-stage-phone: 8px;
-  --stage-ghost-y: 108px;
-  --stage-ghost-y-phone: 34px;
-  --gap-stage-rail: 40px;
-  --ghost-pin: 900px;
-  --ghost-pin-top: var(--space-8);
-  /* The shortest window the pin runs in: the sticky line, 96 px, plus the pinned block, 762 px at 1440 (its tallest),
-     plus 12 px to spare, so the status line is never frozen past the fold. A media query cannot read it: the pin's
-     query repeats it, as the --bp-* tokens record the widths. */
-  --ghost-pin-min-h: 870px;
-  /* The install section (Page-1440-b data-sec 6, Page-390-b data-sec 106): the steps 40 px under the heading (28 at
-     390), each step 28 px above and below (22) with its number 20 px wide and 20 px before its body (12), its 20 px
-     title (19) on a 28 px line, 14 px down to its commands, chips or tabs (12). The chips' links are 20 px; the tabs sit
-     10 px down (6), padded 10 x 16 px (14 px sides, 44 px tall at 390) over a 2 px mark, their panel on a 1.7 line. The
-     needs column stands 40 px in, its title 124 px down (20 under the steps at 390); each row 14 px above and below
-     (12) with a 16 px gap (12), its key 128 px wide (92) and its value 15.5 px on 24 px (14.5 on 22). The widths'
-     block, 16 px above and 4 below (14 and 0), draws 10 px bars ticked every 4 px; its third bar's share is the board's
-     70. The undo title stands 36 px down (32) and its note 12; the meters' line 56 px under the columns, 24 px below its
-     rule, its caption 12 px over the line. At 390 a well ends 6 px after its copy button, and a wrapped command's well
-     is 14 px above and below its two lines (64 px tall). */
-  --gap-steps: 40px;
-  --gap-steps-phone: 28px;
-  --pad-step: 28px;
-  --pad-step-phone: 22px;
-  --step-number-w: 20px;
-  --gap-step: 20px;
-  --gap-step-phone: 12px;
-  --type-step: 20px;
-  --type-step-phone: 19px;
-  --leading-step: 28px;
-  --gap-step-body: 14px;
-  --gap-step-body-phone: 12px;
-  --chain-link: 20px;
-  --pad-step-chip: 6px 10px;
-  --type-chip: 12px;
-  --gap-tabs: 10px;
-  --gap-tabs-phone: 6px;
-  --pad-tab: 10px 16px;
-  --pad-tab-phone: 0 14px;
-  --tab-mark: 2px;
-  --leading-panel: 1.7;
-  --pad-needs: 40px;
-  --gap-needs: 124px;
-  --gap-needs-phone: 20px;
-  --pad-need: 14px;
-  --pad-need-phone: 12px;
-  --need-key-w: 128px;
-  --need-key-w-phone: 92px;
-  --type-need: 15.5px;
-  --type-need-phone: 14.5px;
-  --leading-need: 24px;
-  --leading-need-phone: 22px;
-  --pad-code-chip: 2px 6px;
-  --pad-widths: 16px 0 4px;
-  --pad-widths-phone: 14px 0 0;
-  --width-bar-h: 10px;
-  --width-tick: 4px;
-  --width-full-share: 70;
-  --gap-width-text: 2px;
-  --gap-undo: 36px;
-  --gap-undo-phone: 32px;
-  --gap-undo-note: 12px;
-  --gap-after: 56px;
-  --gap-after-caption: 12px;
-  --pad-command-end-phone: 6px;
-  --pad-command-wrap-phone: 14px;
   /* The wordmark light's 720 px at 1440 and its six stops, and the side glow, 820 x 520 and blurred 30 px, 260 px left
      of the page and 120 px down (the footer, Footer artboard; the anatomy and the Cockpit features, Page-1440-a). The
      warm-up (src/page/warm-up.ts) draws these same values, so they live here once. */
@@ -737,7 +509,6 @@
   --ease-weight: cubic-bezier(0.16, 1, 0.3, 1);
   --press: 140ms;
   --move: 240ms;
-  --light: 320ms;
   --stagger: 30ms;
   --slide: 380ms;
   --pupil: 520ms;
@@ -757,19 +528,8 @@
   --copied-hold: 1200ms;
   /* The meters boot (Motion: after a copy in Install): each meter's segments draw in left to right, 30 ms per segment. */
   --meters-boot: 30ms;
-  /* The tooltip stands 6 px over its button (Components: "version chip · tooltip", gap 6 px). */
-  --gap-tooltip: 6px;
-  --pad-tooltip: 6px 10px;
-  /* The demo's turn plays (Motion: session plays; HANDOFF 7.1): rows land 40 ms apart, each fading in over 180 ms. The
-     prompt types one cell per 300 / 22 ms, as the boot types its 22-cell command in 300 ms (motion.css .b1). */
-  --land-gap: 40ms;
-  --land: 180ms;
-  --type-cell: calc(300ms / 22);
   /* The eye state changes colour over 240 ms with `ease` (Motion: eye state; handoff-vs-export row 9). */
-  --eye-state: 240ms;
   --ease-eye-state: ease;
-  /* Under reduced motion the ghost section's stills crossfade in on enter, opacity only, 240 ms (plan ruling 6). */
-  --crossfade: 240ms;
 }
 /* --bp-narrow: the 390 layout. */
 @media (max-width: 1023px) {

@@ -1,0 +1,53 @@
+/* The status section's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md,
+   render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* The status line section (Page-1440-a, Page-390-a, data-sec 4): the usage numeral, 128 px bold mono (104 at 390)
+     on a 0.9 line, tracked -0.06em, its % 40 px, 6 px after it; 40 px above the numeral (28 at 390), 14 px to the
+     caption, 10 to the range, 6 to its scale; 28 px above the three states (and above the tiles at 390), 10 px between
+     them, 14 px inside a row, whose text is 16 px; the tile note 12 px. The tiles are the rail's drawn twice as big
+     (1.3 times at 390), their frame 8 px out (6 at 390) with 12 px corners (10). The eye states 72 px down with 20 px
+     inside a cell (32 and 16 at 390, padded 14 px, their text 2 px under the range), the ghost there 6 x 8 px cells at
+     390; the line under pressure padded 20 x 24, its label 12 px over it. */
+  --type-usage: 128px;
+  --type-usage-phone: 104px;
+  --type-usage-unit: 40px;
+  --leading-usage: 0.9;
+  --track-usage: -0.06em;
+  --gap-usage-unit: 6px;
+  --gap-usage: 40px;
+  --gap-usage-phone: 28px;
+  --gap-usage-caption: 14px;
+  --gap-usage-range: 10px;
+  --gap-usage-scale: 6px;
+  --gap-states: 28px;
+  --gap-state-rows: 10px;
+  --gap-state-row: 14px;
+  --type-state: 16px;
+  --type-tile-note: 12px;
+  --tile-zoom: 2;
+  --tile-zoom-phone: 1.3;
+  --pad-tile-frame: 8px;
+  --pad-tile-frame-phone: 6px;
+  --corner-tile: 12px;
+  --corner-tile-phone: 10px;
+  --gap-eyes: 72px;
+  --gap-eyes-phone: 32px;
+  --gap-eye: 20px;
+  --pad-eye-phone: 14px;
+  --gap-eye-text-phone: 2px;
+  --ghost-cell-w-small: 6px;
+  --ghost-cell-h-small: 8px;
+  --pad-pressure: 20px 24px;
+  --gap-pressure: 12px;
+
+  /* The usage range's handle (handoff-vs-export row 23): 28 px with 5 px corners, 44 px (--touch-target) with 6 px on
+     touch, a 2 px gold edge; its track 2 px tall. */
+  --handle: 28px;
+  --radius-handle: 5px;
+  --radius-handle-touch: 6px;
+  --handle-edge: 2px;
+  --usage-track: 2px;
+
+  /* The eye state changes colour over 240 ms with `ease` (Motion: eye state; handoff-vs-export row 9). */
+  --eye-state: 240ms;
+}

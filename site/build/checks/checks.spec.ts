@@ -142,6 +142,30 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual(['src/page/b.astro: undeclared token --golden'])
   })
 
+  test("reads a group's own token file, and names a module outside that group that uses one of its tokens", () => {
+    const site = siteWith({
+      ...clean,
+      // A raw value in a token file is where it belongs.
+      'src/styles/tokens/install.css': ':root { --gap-steps: 40px; }',
+      'src/install/Install.astro': '<style>.i { margin-top: var(--gap-steps); }</style>',
+      // The first viewport's inline CSS, and another section's stylesheet, cannot see the install stylesheet's tokens.
+      'src/page/Hero.astro': '<style>.h { margin-top: var(--gap-steps); }</style>',
+      'src/styles/tokens.css': ':root { --gold: #ffc83d; --gap-hero: var(--gap-steps); }',
+      'src/footer/Footer.astro': '<style>.f { margin-top: var(--gap-steps); }</style>'
+    })
+    const where = 'is declared only in src/styles/tokens/install.css, which only the install stylesheet carries; move it to tokens.css'
+    expect(checkSite({ site, repo })).toEqual([
+      `src/footer/Footer.astro: --gap-steps ${where}`,
+      `src/page/Hero.astro: --gap-steps ${where}`,
+      `src/styles/tokens.css: --gap-steps ${where}`
+    ])
+  })
+
+  test('names a token file no below-fold group carries', () => {
+    const site = siteWith({ ...clean, 'src/styles/tokens/faq.css': ':root { --gap-faq: 40px; }' })
+    expect(checkSite({ site, repo })).toEqual(['src/styles/tokens/faq.css: no below-fold group named faq carries it (build/css/below-fold.ts)'])
+  })
+
   test('names a raw design value in a stylesheet or an .astro style, and leaves tokens.css and markup alone', () => {
     const site = siteWith({
       ...clean,

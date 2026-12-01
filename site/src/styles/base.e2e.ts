@@ -1,15 +1,14 @@
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-import { readTokens } from '#build/tokens/tokens'
+import { readSiteTokens } from '#build/tokens/tokens'
 
-const tokens = readTokens(readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8'))
+const tokens = readSiteTokens(join(import.meta.dirname, '..', '..'))
 
 /** A token's #rrggbb value as the browser computes it, `rgb(r, g, b)`. */
 function rgb(name: string): string {
   const hex = tokens.get(name)
-  if (!hex || !/^#[0-9a-f]{6}$/.test(hex)) throw new Error(`tokens.css has no #rrggbb ${name}`)
+  if (!hex || !/^#[0-9a-f]{6}$/.test(hex)) throw new Error(`the token files have no #rrggbb ${name}`)
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
   return `rgb(${String(r)}, ${String(g)}, ${String(b)})`
 }

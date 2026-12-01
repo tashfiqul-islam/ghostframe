@@ -1,5 +1,25 @@
-// The design tokens live in one file, src/styles/tokens.css. These read it, so tests and build checks see the same
-// values the browser does, and nothing else holds a copy.
+// The design tokens live in src/styles/tokens.css, the first viewport's and those two or more sections share, inline
+// in every page; and in src/styles/tokens/<group>.css, the tokens only one below-fold section uses, carried in that
+// group's stylesheet (build/css/below-fold.ts). These read them, so tests and build checks see the same values the
+// browser does, and nothing else holds a copy.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** The token files of the site/ folder `site`, as paths inside it: tokens.css first, then each group's file. */
+export function tokenFiles(site: string): string[] {
+  const groups = join(site, 'src', 'styles', 'tokens')
+  const own = existsSync(groups)
+    ? readdirSync(groups)
+        .filter(f => f.endsWith('.css'))
+        .toSorted()
+    : []
+  return ['src/styles/tokens.css', ...own.map(f => `src/styles/tokens/${f}`)]
+}
+
+/** Every token the site declares, across its token files. */
+export function readSiteTokens(site: string): Map<string, string> {
+  return new Map(tokenFiles(site).flatMap(path => [...readTokens(readFileSync(join(site, path), 'utf8'))]))
+}
 
 const declaration = /(--[\w-]+)\s*:\s*([^;}]+)/g
 const use = /var\(\s*(--[\w-]+)/g

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { rawValues, readTokens, undeclaredBreakpoints, undeclaredTokens } from './tokens'
+import { rawValues, readSiteTokens, readTokens, undeclaredBreakpoints, undeclaredTokens } from './tokens'
 
 const site = join(import.meta.dir, '..', '..')
-const tokensCss = readFileSync(join(site, 'src/styles/tokens.css'), 'utf8')
+// tokens.css and each below-fold group's own token file.
+const siteTokens = readSiteTokens(site)
 
 // The colour tokens exactly as the Components artboard lists them (docs/design/website/Components.dc.html, file 11).
 const artboardColours = {
@@ -73,17 +73,17 @@ const citedColours = {
 
 describe('tokens.css', () => {
   test('holds every colour token of the Components artboard, with its value', () => {
-    const tokens = readTokens(tokensCss)
+    const tokens = siteTokens
     for (const [name, value] of Object.entries(artboardColours)) expect([name, tokens.get(name)]).toEqual([name, value])
   })
 
   test('holds each cited colour outside the palette, with its value', () => {
-    const tokens = readTokens(tokensCss)
+    const tokens = siteTokens
     for (const [name, value] of Object.entries(citedColours)) expect([name, tokens.get(name)]).toEqual([name, value])
   })
 
   test('declares no solid colour beyond the artboard palette and the cited list', () => {
-    const colours = [...readTokens(tokensCss)].filter(([, v]) => v.startsWith('#') || v.startsWith('rgb(')).map(([n]) => n)
+    const colours = [...siteTokens].filter(([, v]) => v.startsWith('#') || v.startsWith('rgb(')).map(([n]) => n)
     expect(colours.toSorted()).toEqual([...Object.keys(artboardColours), ...Object.keys(citedColours)].toSorted())
   })
 })
@@ -345,10 +345,10 @@ const artboardValues = {
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {
-  const tokens = readTokens(tokensCss)
+  const tokens = siteTokens
   for (const [name, value] of Object.entries(artboardValues)) expect([name, tokens.get(name)]).toEqual([name, value])
 })
 
 test('tokens.css no longer declares --bp-phone', () => {
-  expect(readTokens(tokensCss).has('--bp-phone')).toBe(false)
+  expect(siteTokens.has('--bp-phone')).toBe(false)
 })

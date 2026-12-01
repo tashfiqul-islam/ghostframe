@@ -5,7 +5,8 @@ import { join, relative } from 'node:path'
 import { checkFacts } from '../facts/facts'
 import { pageText } from '../page-text/page-text'
 import { BRAND_FILES, readSiteData } from '../site-data/site-data'
-import { rawValues, readTokens, undeclaredBreakpoints, undeclaredTokens } from '../tokens/tokens'
+import { BELOW_FOLD } from '../css/below-fold'
+import { rawValues, readSiteTokens, readTokens, tokenFiles, undeclaredBreakpoints, undeclaredTokens } from '../tokens/tokens'
 
 export interface Inputs {
   /** The site/ folder, holding dist/ after a build. */
@@ -18,9 +19,9 @@ export interface Inputs {
 // (phase 5), and spec section numbers, in brackets (7.14), after a section sign (§9, § 4.2) or the word (section 4.2).
 // An action ref's tag (oven-sh/setup-bun@v2) is not a spec version.
 const INTERNAL_NAMES = [/(?<![@\w/])v\d+(?![.\d])/g, /\bphase \d+\b/gi, /\(\d+\.\d+\)/g, /§\s?\d+(?:\.\d+)*/g, /\bsection \d+(?:\.\d+)*/gi]
-// Where raw values may stand: the token file, and fonts.css, which subset.ts writes (its @font-face descriptors are
-// the font files' own ranges, not styles).
-const VALUE_SOURCES = new Set(['src/styles/tokens.css', 'src/styles/fonts.css'])
+// Where raw values may stand: the token files (tokens.css and each group's src/styles/tokens/<group>.css), and
+// fonts.css, which subset.ts writes (its @font-face descriptors are the font files' own ranges, not styles).
+const VALUE_SOURCES = /^src\/styles\/(?:tokens\.css|tokens\/[\w-]+\.css|fonts\.css)$/
 const SKIP = new Set(['dist', 'node_modules', '.astro', 'test-results', 'playwright-report', '.lighthouseci'])
 
 export function checkSite({ site, repo }: Inputs): string[] {
@@ -59,12 +60,45 @@ export function checkSite({ site, repo }: Inputs): string[] {
     if (!listed.includes(relative(shippedBrand, file).replaceAll('\\', '/'))) at(file, 'not in BRAND_FILES (build/site-data)')
   }
 
-  const tokens = readTokens(readFileSync(join(site, 'src/styles/tokens.css'), 'utf8'))
+  const tokens = readSiteTokens(site)
+  findings.push(...groupTokenLeaks(site, source))
   for (const file of source.filter(f => /\.(css|astro)$/.test(f))) {
     const css = readFileSync(file, 'utf8')
     for (const name of undeclaredTokens(css, tokens)) at(file, `undeclared token ${name}`)
     for (const width of undeclaredBreakpoints(css, tokens)) at(file, `breakpoint ${width} is not a --bp-* token in tokens.css`)
-    if (!VALUE_SOURCES.has(relative(site, file).replaceAll('\\', '/'))) for (const finding of rawValues(styleOf(file, css))) at(file, finding)
+    if (!VALUE_SOURCES.test(relative(site, file).replaceAll('\\', '/'))) for (const finding of rawValues(styleOf(file, css))) at(file, finding)
+  }
+  return findings
+}
+
+// A token named in a style (var(--x)) or a script ('--x').
+const TOKEN_USE = /var\(\s*(--[\w-]+)|['"`](--[\w-]+)['"`]/g
+
+/**
+ * The tokens a module uses that its page may not have: a group's token file rides only in that group's stylesheet
+ * (build/css/below-fold.ts), so a token declared only there is missing to the first viewport's inline CSS, to
+ * tokens.css and to any other group. Also a token file no group carries.
+ */
+function groupTokenLeaks(site: string, source: string[]): string[] {
+  const findings: string[] = []
+  const shared = readTokens(readFileSync(join(site, 'src/styles/tokens.css'), 'utf8'))
+  const only = new Map<string, { path: string; group: string }>()
+  for (const path of tokenFiles(site).slice(1)) {
+    const group = /([\w-]+)\.css$/.exec(path)![1]!
+    if (!BELOW_FOLD.some(g => g.name === group)) findings.push(`${path}: no below-fold group named ${group} carries it (build/css/below-fold.ts)`)
+    for (const name of readTokens(readFileSync(join(site, path), 'utf8')).keys()) if (!shared.has(name)) only.set(name, { path, group })
+  }
+  const inSrc = (file: string) => relative(site, file).replaceAll('\\', '/').startsWith('src/')
+  for (const file of source.filter(f => inSrc(f) && /\.(css|astro|ts)$/.test(f) && !/\.(e2e|spec)\.ts$/.test(f))) {
+    const group = BELOW_FOLD.find(g => g.modules.test(file))?.name
+    const text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const name of new Set([...text.matchAll(TOKEN_USE)].map(m => (m[1] ?? m[2])!))) {
+      const declared = only.get(name)
+      if (declared && declared.group !== group)
+        findings.push(
+          `${relative(site, file).replaceAll('\\', '/')}: ${name} is declared only in ${declared.path}, which only the ${declared.group} stylesheet carries; move it to tokens.css`
+        )
+    }
   }
   return findings
 }

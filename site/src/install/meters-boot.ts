@@ -14,8 +14,9 @@ export function wireMetersBoot(section: HTMLElement): void {
   if (!(cell > 0)) throw new Error('tokens.css declares no --cell-w')
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   const running = new Map<HTMLElement, Animation>()
-  section.addEventListener('click', event => {
-    if (still.matches || !(event.target instanceof Element) || !event.target.closest('[data-copy]')) return
+  // copy-button.ts says `copied` on a command block once the clipboard holds its command; a refused copy says nothing.
+  section.addEventListener('copied', () => {
+    if (still.matches) return
     for (const meter of meters) {
       running.get(meter)?.cancel()
       // Hidden (the 390 layout draws no meters' line), a meter has no lit run to draw.

@@ -1,0 +1,64 @@
+/* The install section's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md,
+   render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* The install section (Page-1440-b data-sec 6, Page-390-b data-sec 106): the steps 40 px under the heading (28 at
+     390), each step 28 px above and below (22) with its number 20 px wide and 20 px before its body (12), its 20 px
+     title (19) on a 28 px line, 14 px down to its commands, chips or tabs (12). The chips' links are 20 px; the tabs sit
+     10 px down (6), padded 10 x 16 px (14 px sides, 44 px tall at 390) over a 2 px mark, their panel on a 1.7 line. The
+     needs column stands 40 px in, its title 124 px down (20 under the steps at 390); each row 14 px above and below
+     (12) with a 16 px gap (12), its key 128 px wide (92) and its value 15.5 px on 24 px (14.5 on 22). The widths'
+     block, 16 px above and 4 below (14 and 0), draws 10 px bars ticked every 4 px; its third bar's share is the board's
+     70. The undo title stands 36 px down (32) and its note 12; the meters' line 56 px under the columns, 24 px below its
+     rule, its caption 12 px over the line. At 390 a well ends 6 px after its copy button, and a wrapped command's well
+     is 13 px above and below its two lines (64 px tall with its edge). */
+  --gap-steps: 40px;
+  --gap-steps-phone: 28px;
+  --pad-step: 28px;
+  --pad-step-phone: 22px;
+  --step-number-w: 20px;
+  --gap-step: 20px;
+  --gap-step-phone: 12px;
+  --type-step: 20px;
+  --type-step-phone: 19px;
+  --leading-step: 28px;
+  --gap-step-body: 14px;
+  --gap-step-body-phone: 12px;
+  --chain-link: 20px;
+  --pad-step-chip: 6px 10px;
+  --type-chip: 12px;
+  --gap-tabs: 10px;
+  --gap-tabs-phone: 6px;
+  --pad-tab: 10px 16px;
+  --pad-tab-phone: 0 14px;
+  --tab-mark: 2px;
+  --leading-panel: 1.7;
+  --pad-needs: 40px;
+  --gap-needs: 124px;
+  --gap-needs-phone: 20px;
+  --pad-need: 14px;
+  --pad-need-phone: 12px;
+  --need-key-w: 128px;
+  --need-key-w-phone: 92px;
+  --type-need: 15.5px;
+  --type-need-phone: 14.5px;
+  --leading-need: 24px;
+  --leading-need-phone: 22px;
+  --pad-code-chip: 2px 6px;
+  --pad-widths: 16px 0 4px;
+  --pad-widths-phone: 14px 0 0;
+  --width-bar-h: 10px;
+  --width-tick: 4px;
+  --width-full-share: 70;
+  --gap-width-text: 2px;
+  --gap-undo: 36px;
+  --gap-undo-phone: 32px;
+  --gap-undo-note: 12px;
+  --gap-after: 56px;
+  --gap-after-caption: 12px;
+  --pad-command-end-phone: 6px;
+  --pad-command-wrap-phone: 13px;
+
+  /* The tooltip stands 6 px over its button (Components: "version chip · tooltip", gap 6 px). */
+  --gap-tooltip: 6px;
+  --pad-tooltip: 6px 10px;
+}

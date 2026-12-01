@@ -41,6 +41,8 @@ async function copy(button: HTMLButtonElement, hold: number): Promise<void> {
     state = 'blocked'
   }
   block.dataset['state'] = state
+  // The meters boot (meters-boot.ts) follows a copy, not a press.
+  if (state === 'copied') block.dispatchEvent(new Event('copied', { bubbles: true }))
   button.textContent = word(button, state)
   status.textContent = word(status, state)
   clearTimeout(backToIdle.get(button))

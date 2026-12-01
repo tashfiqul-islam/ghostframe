@@ -5,6 +5,7 @@
 // status line whose meters draw in again after any copy here (meters boot). Every command, the Claude Code range, the
 // runtime, the icons option, the colour depth and the widths are facts (siteData().facts), never words.
 // Without JavaScript the tabs are hidden and every terminal's lines show, each under its name.
+import '../styles/tokens/install.css'
 import { siteData } from '#build/site-data/site-data'
 import { samples } from '../content/session'
 import StatusLineNeeds from '../content/StatusLineNeeds.astro'
@@ -94,14 +95,15 @@ const [first, ...rest] = install.heading
         <span class="n" aria-hidden="true">1</span>
         <div class="body">
           <h3>{install.steps[0]}</h3>
-          <div class="commands">{plugin.map(command => <CommandBlock command={command} words />)}</div>
+          {/* Only the marketplace row breaks at 390, as Page-390-b draws it; the others end in an ellipsis if too long. */}
+          <div class="commands">{plugin.map((command, i) => <CommandBlock command={command} words={i === 0} />)}</div>
         </div>
       </li>
       <li data-step="2">
         <span class="n" aria-hidden="true">2</span>
         <div class="body">
           <h3>{install.steps[1]}</h3>
-          <div class="commands"><CommandBlock command={statusLineCommand} words /></div>
+          <div class="commands"><CommandBlock command={statusLineCommand} /></div>
           <ol class="chain">{install.chain.map(link => <li><span>{link}</span></li>)}</ol>
         </div>
       </li>
@@ -238,6 +240,8 @@ const [first, ...rest] = install.heading
   /* The command wells (Page-1440-b): Carbon, padded 16 px before the prompt and 12 after the copy button, which is 10 px
      and Ash while idle, as the hero's. */
   .install :global([data-command-block]) {
+    /* 48 px tall with its edge, as the board's box (Page-1440-b, Page-390-b), as the hero's well. */
+    box-sizing: border-box;
     padding: 0 var(--gap-command) 0 var(--space-3);
     background: var(--surface-1);
   }
@@ -248,8 +252,10 @@ const [first, ...rest] = install.heading
     color: var(--text-2);
   }
   /* What the installer does, in sequence (Components: "chips, in sequence"): chips joined by 20 px links. */
+  /* It wraps where the column is too narrow for it (1024 to about 1250); a wrapped line starts with its link. */
   .chain {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     margin-top: var(--gap-step-body);
@@ -465,16 +471,18 @@ const [first, ...rest] = install.heading
     .panel {
       margin-top: var(--gap-step-body-phone);
     }
-    .chain {
-      flex-wrap: wrap;
-    }
     .chain li + li::before {
       display: none;
     }
-    /* The wells at 390 (Page-390-b): 12 px, padded 12 px before the prompt and 6 after a borderless 44 px copy button. */
+    /* The wells at 390 (Page-390-b): 12 px, padded 12 px before the prompt and 6 after a borderless 44 px copy button,
+       with no gap before it: the button's own 44 px box is the space, so a 37-cell command fits on one line. */
     .install :global([data-command-block]) {
+      column-gap: 0;
       padding: 0 var(--pad-command-end-phone) 0 var(--gap-command);
       font-size: var(--type-command-phone);
+    }
+    .install :global([data-command-block] .prompt) {
+      margin-right: var(--gap-command);
     }
     .install :global([data-copy]) {
       border: 0;
@@ -482,13 +490,13 @@ const [first, ...rest] = install.heading
       height: var(--touch-target);
       padding: 0;
     }
-    /* A step's long command wraps whole in its well, 64 px tall on two lines, rather than ending in an ellipsis
-       (Page-390-b, step 1); the undo's keeps the ellipsis, as the board draws it. */
-    .commands :global([data-command-block]) {
+    /* The marketplace command wraps whole in its well, 64 px tall on two lines, as the board breaks it (Page-390-b,
+       step 1); every other well keeps one line and its ellipsis, as the board draws them. */
+    .commands :global([data-command-block]:has(.word)) {
       height: auto;
       min-height: var(--space-6);
     }
-    .commands :global([data-command]) {
+    .commands :global([data-command-block]:has(.word) [data-command]) {
       padding-block: var(--pad-command-wrap-phone);
       white-space: normal;
       line-height: var(--leading-lead-phone);

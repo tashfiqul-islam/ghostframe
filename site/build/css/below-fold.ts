@@ -14,18 +14,26 @@ export interface BelowFoldGroup {
   before: string
 }
 
+// Each group also holds its own tokens, src/styles/tokens/<name>.css, which its component imports: the tokens only that
+// section uses ride in its stylesheet, out of the first viewport's inline CSS (build/checks holds each use to its group).
+const carried = (name: string, modules: RegExp, before: string): BelowFoldGroup => ({
+  name,
+  modules: new RegExp(`${modules.source}|[\\\\/]src[\\\\/]styles[\\\\/]tokens[\\\\/]${name}\\.css`),
+  before
+})
+
 export const BELOW_FOLD: readonly BelowFoldGroup[] = [
   // callout.css is shared with the Cockpit features, which come after the anatomy.
-  { name: 'anatomy', modules: /[\\/]src[\\/](?:anatomy[\\/]|page[\\/]callout\.css)/, before: '<section id="anatomy"' },
-  { name: 'demo', modules: /[\\/]src[\\/]demo[\\/]/, before: '<section id="demo"' },
-  { name: 'cockpit', modules: /[\\/]src[\\/]features[\\/]/, before: '<section id="cockpit"' },
+  carried('anatomy', /[\\/]src[\\/](?:anatomy[\\/]|page[\\/]callout\.css)/, '<section id="anatomy"'),
+  carried('demo', /[\\/]src[\\/]demo[\\/]/, '<section id="demo"'),
+  carried('cockpit', /[\\/]src[\\/]features[\\/]/, '<section id="cockpit"'),
   // The status rail, its tiles and meters stay inline: the hero and the 404 show them in the first viewport.
-  { name: 'status', modules: /[\\/]src[\\/]status-line[\\/]StatusSection\.astro/, before: '<section id="status-line"' },
+  carried('status', /[\\/]src[\\/]status-line[\\/]StatusSection\.astro/, '<section id="status-line"'),
   // The ghost's cells, the title block and the status rail stay inline: the first viewport draws them too.
-  { name: 'ghost', modules: /[\\/]src[\\/]mascot[\\/]GhostStages\.astro/, before: '<section id="ghost"' },
+  carried('ghost', /[\\/]src[\\/]mascot[\\/]GhostStages\.astro/, '<section id="ghost"'),
   // The command block and copy button stay inline: the hero draws one. The tooltip's one element sits in this section.
-  { name: 'install', modules: /[\\/]src[\\/](?:install[\\/]Install\.astro|page[\\/]Tooltip\.astro)/, before: '<section id="install"' },
-  { name: 'footer', modules: /[\\/]src[\\/](?:footer|motion)[\\/]/, before: '<footer class="footer"' }
+  carried('install', /[\\/]src[\\/](?:install[\\/]Install\.astro|page[\\/]Tooltip\.astro)/, '<section id="install"'),
+  carried('footer', /[\\/]src[\\/](?:footer|motion)[\\/]/, '<footer class="footer"')
 ]
 
 /** The below-fold group a built stylesheet belongs to, by its file name: `<group>.<hash>.css`. */
