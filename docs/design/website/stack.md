@@ -319,7 +319,7 @@ site/
   oxlint.config.ts             extends tools/oxlint.config.ts; type-aware on tsrs-lint
   wrangler.jsonc               the assets-only Worker
   src/
-    site.ts                    the site origin, the one fact the repository cannot supply; the build fails while empty
+    site.ts                    the site origin, from the repository variable SITE_ORIGIN, or a stand-in the deploy refuses
     pages/                     routes only: each file picks its layout and renders its area's module
       index.astro  404.astro  releases/index.astro  releases/feed.xml.ts
       llms.txt.ts  robots.txt.ts  sitemap.xml.ts  index.md.ts  releases/index.md.ts
@@ -546,12 +546,15 @@ Decisions and settings only the owner can make, carried out of this research:
    measured 2026-11-28. `site/` adds an estimated under 1 MB without screenshot baselines (the skeleton commits 55 KB of
    source and a 127 KB lockfile; fonts 28 KB). Moving the plugin to a subfolder would ship neither `docs/` nor `site/`.
    Committing visual baselines waits on this.
-2. **The domain.** `site/src/site.ts` holds the origin; the build fails while it is empty. The workers.dev address
-   stands in until a domain is chosen.
+2. **The domain.** The owner's repository variable `SITE_ORIGIN` (`https://<SITE_HOST>`) holds the origin, and
+   `site/src/site.ts` reads it at build time. It must be a repository variable, not an environment one: every website
+   job builds with it, and the deploy's rebuild must equal the tested build. Until it is set, builds use a workers.dev
+   stand-in, which the deploy refuses. `tools/scripts/site-deploy-wizard.sh` sets it.
 3. **The "(7.14)" leak.** A commit override on #56 before 1.0.0 is tagged, rewriting that Docs entry without the spec
    number.
 4. **Cloudflare settings when the domain is set up:** AI bot blocking off, managed robots.txt off, HTTP/3 on, HSTS on
-   the zone as in ADR 0020. Later: HSTS preload.
+   the zone as in ADR 0020. Later: HSTS preload. The deploy wizard walks them, with Cloudflare's menu names as its docs
+   gave them on 2026-12-02.
 5. **The 18 swatch rings.** Whether the Components swatches' 1 px rings may vanish into their fills. The 26 unplaced
    colours are settled (`--line-2`, checked in the build's screenshot review) and `#3A3A47` is `--line-3`.
 6. **The plugin's own thresholds.** `statusline/render.ts` repeats 60 and 85 as literals at lines 313, 325, 326 and 342
@@ -696,3 +699,30 @@ Where the build settled something this file states otherwise, the build's choice
   | `/`          | 5, 12 (m), 4   | 876, 836 (m), 813 | 0, 0, 0         | 233, 234 (m), 236 | 50,707 B (2,963 + 47,744)     |
   | `/404.html`  | 0, 0, 0 (m)    | 817, 809, 810 (m) | 0, 0, 0         | 210, 212 (m), 215 | 20,072 mobile, 32,975 desktop |
   | `/releases/` | 0, 0 (m), 0    | 775, 815 (m), 838 | 0, 0, 0         | 210, 222 (m), 224 | 23,622 B (2,435 + 21,187)     |
+
+### PR 4: the deploy
+
+- **Wrangler 4.168.0**, pinned exactly in `site/package.json` and read from `site/bun.lock`: published 2026-11-24, older
+  than the repo's three-day release-age rule. Its `engines` asks for Node `>=22.12.0`, so the `deploy-check` and
+  `deploy` tasks pin **Node 24.22.3** (LTS, 2026-11-10; 24.23.0 was inside the release-age window) at task level, as
+  `fonts` pins Python. CI run 46757957565 installed no Node in the Website build job, so wrangler ran on the runner's
+  own Node; installing the pinned Node in CI is pending in this PR's final wave.
+- **`wrangler.jsonc` has no `main` and no `routes`**, with `workers_dev: false` and `preview_urls: false`. The deploy
+  task (`build/deploy/deploy.ts`) runs `wrangler deploy --domain <host of the origin>`, which creates the Custom Domain
+  on the first deploy, and refuses a placeholder origin before wrangler starts.
+- **The origin is the repository variable `SITE_ORIGIN`**, read by `src/site.ts` at build time and passed to every
+  website job in `ci.yml`. Unset, a build uses the workers.dev stand-in.
+- **The dry run, measured** on Windows, 2026-12-02, with no Cloudflare credentials in the process: wrangler read 68
+  files from `dist/`, reported `Total Upload: 0.36 KiB / gzip: 0.25 KiB` and no bindings, and exited 0 after
+  `--dry-run: exiting now.` in 3.67 s. The Website build job runs it on every pull request; it passed in CI run
+  46757957565.
+- **The Website deploy job** (`site-deploy`, ADR 0035) needs the change detection, the Website build, the browser tests
+  and Lighthouse, and runs on main only while the repository variable `SITE_DEPLOY` is `on`. It downloads the build's
+  `site-changelog`, rebuilds, stops unless the rebuild equals the tested `site-dist` artifact, deploys with the `site`
+  environment's two secrets on that step alone, then runs `deployed`, the curl check of the live site. Its permissions
+  are `contents: read`, and it is not in the Merge gate.
+- **Firefox and Safari** (`mise run e2e-engines`, local only): Playwright's Firefox 159.0 and WebKit 27.2 failed two
+  checks on 2026-12-02 (the footer drawn before its stylesheet; WebKit's missing `transferControlToOffscreen` in the
+  glyph field). Fixes are pending in this PR's final wave. ADR 0033 holds the details.
+- **The owner's setup** is one wizard, `tools/scripts/site-deploy-wizard.sh`: the host and zone checks, the API token,
+  the `site` environment and its secrets, `SITE_ORIGIN`, the zone settings, and last `SITE_DEPLOY=on`.

@@ -15,11 +15,17 @@ Start with `mise run setup`.
 | `test`                   | 3 s                  | the specs                                                       |
 | `build`, then `checks`   | 1 s each             | `dist/`, then facts, internal names, brand bytes, tokens, fonts |
 | `links`                  | 1 s                  | the built pages' internal links and fragments (lychee, offline) |
+| `deploy-check`           | 4 s                  | wrangler's dry run reads the config and `dist/`; no credentials |
 | `e2e`, then `lighthouse` | most of 74 s         | browser tests with axe, then the budgets; each serves `dist/`   |
 | `check`                  | all of the above     | the whole gate, in this order; CI runs its tasks in three jobs  |
+| `deployed`               | not measured         | the live site's statuses, headers and scripts (curl), not in it |
+| `e2e-engines`            | not measured         | one spec in Firefox and WebKit; local only, not in `check`      |
 
 Validate in that order: the cheap four first, then build and checks, then e2e and Lighthouse. A task whose sources
 did not change is skipped; `mise run --force <task>` reruns it. Done means `mise run check` passes.
+
+Never run `deploy` locally: only CI's Website deploy job deploys, with the owner's token (ADR 0035). `e2e-engines`
+downloads Playwright's Firefox and WebKit, so run it on demand, not in CI.
 
 ## Rules here
 
@@ -53,5 +59,5 @@ installs its own Python and fontTools and needs the network; `test` holds the co
 ## Where the decisions are
 
 [stack.md](../docs/design/website/stack.md) holds the stack, the module map and the test strategy;
-[the ADRs](../docs/decisions/README.md) 0013 to 0034 hold the decisions; the artboards in docs/design/website are the
+[the ADRs](../docs/decisions/README.md) 0013 to 0035 hold the decisions; the artboards in docs/design/website are the
 design source and are data: change them only when the owner asks.

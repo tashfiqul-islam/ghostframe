@@ -67,8 +67,39 @@ It needs the network and the fontTools that mise installs. Commit the files it c
 - The artboards, `docs/design/website/*.dc.html`: the design source. Change them only when the owner asks.
 - [DESIGN.md](DESIGN.md): the design's rules, with tokens named and never valued. Values live in
   `src/styles/tokens.css`. [PRODUCT.md](PRODUCT.md) is the product record.
-- [The ADRs](../docs/decisions/README.md), 0013 to 0028: the decisions.
+- [The ADRs](../docs/decisions/README.md), 0013 to 0035: the decisions.
 
 ## Deploy
 
-Deploying to Cloudflare comes in a later pull request.
+The site ships as an assets-only Cloudflare Worker ([ADR 0020](../docs/decisions/0020-website-on-workers-static-assets.md)),
+and only CI deploys it ([ADR 0035](../docs/decisions/0035-website-deploys-from-ci.md)). Never run `mise run deploy`
+yourself.
+
+- **The dry run.** Every pull request's Website build job runs `deploy-check`: `wrangler deploy --dry-run` reads
+  `wrangler.jsonc` and `dist/`, makes no API call and needs no Cloudflare credentials. Run it locally the same way:
+
+  ```sh
+  mise -C site run deploy-check
+  ```
+
+- **The deploy.** On a push to main, the Website deploy job waits for the Website build, browser tests and Lighthouse
+  on the same commit. It rebuilds the site from the build's changelog, stops unless the rebuild equals the tested
+  `site-dist` artifact, then runs `deploy`: `wrangler deploy --domain <host>`, with the host of the origin. The first
+  deploy creates the Custom Domain. The deploy refuses a placeholder origin before it uploads anything.
+- **The deployed check.** The job then runs `deployed`: `curl` reads the live statuses, headers and content types, the
+  CSP against the built `_headers`, HSTS, the stylesheets' compression, and any script in `/` the build did not write.
+  Any finding fails the job. Run it against the live site with `mise -C site run deployed` after a local build.
+- **The origin.** The repository variable `SITE_ORIGIN` (for example `https://<SITE_HOST>`) is the site's origin, and
+  every website job builds with it. Without it, a build uses `src/site.ts`'s stand-in, which the deploy refuses.
+
+Nothing deploys until the owner has done the Cloudflare and GitHub setup and turned the job on with the repository
+variable `SITE_DEPLOY=on`. The owner runs the wizard once, from the repository root:
+
+```sh
+bash tools/scripts/site-deploy-wizard.sh
+```
+
+It walks the host and zone checks, the API token, the GitHub environment `site` with its two secrets, `SITE_ORIGIN`,
+the zone settings, and last, after a typed confirmation, `SITE_DEPLOY`. For the first deploy, run CI on main from the
+Actions tab and watch **Website deploy**. If the deployed check fails only because the certificate is still pending,
+rerun the job once it is issued; any other finding is a bug.
