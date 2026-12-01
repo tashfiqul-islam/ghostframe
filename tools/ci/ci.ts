@@ -513,6 +513,91 @@ function calledProblems(): string[] {
   return problems
 }
 
+/** A parsed TOML table, or a throw naming it. */
+const table = (v: unknown, what: string): Record<string, unknown> => {
+  if (!isRecord(v)) throw new Error(`${what} is not a table`)
+
+  return v
+}
+
+/** A repo TOML file, parsed. */
+const toml = (path: string): unknown => Bun.TOML.parse(readFileSync(join(ROOT, path), 'utf8'))
+
+/** mise's tasks, by config: the repo root's (`mise run x`) and the site's (`mise -C site run x`). */
+type MiseTasks = Readonly<Record<'root' | 'site', Record<string, unknown>>>
+
+/**
+ * The commands a command line runs, with each `mise run` and `mise -C site run` task it names opened up: the task's
+ * run lines, the tasks it runs and the tasks it depends on, to the end.
+ * @param command a run: line or a map.ts step's command
+ * @param tasks the tasks of each mise config
+ * @returns the command and every command its tasks run
+ */
+export function commandsOf(command: string, tasks: MiseTasks): string[] {
+  const out = [command]
+  const open = (config: 'root' | 'site', name: string, seen: Set<string>): void => {
+    if (seen.has(`${config}:${name}`)) return
+    seen.add(`${config}:${name}`)
+    const task = tasks[config][name]
+
+    if (task === undefined) throw new Error(`mise task ${name} is not in ${config === 'root' ? 'mise.toml' : 'site/mise.toml'}`)
+    for (const d of list(field(task, 'depends'))) open(config, text(d), seen)
+    const run = field(task, 'run')
+
+    for (const r of Array.isArray(run) ? run : [run]) {
+      if (typeof r === 'string') out.push(...commandsOf(r, tasks))
+      for (const t of [field(r, 'task'), ...list(field(r, 'tasks'))]) if (typeof t === 'string') open(config, t, seen)
+    }
+  }
+
+  for (const m of command.matchAll(/\bmise (?:-C (site) )?run ([\w:-]+(?: ::: [\w:-]+)*)/g))
+    for (const name of m[2]!.split(' ::: ')) open(m[1] === 'site' ? 'site' : 'root', name, new Set())
+
+  return out
+}
+
+/**
+ * The pinned tools a job's commands call but its setup does not install. CI never installs a tool after setup
+ * (MISE_AUTO_INSTALL=false in .github/actions/setup), so such a step would fail on the missing command.
+ * @param listed the tools the job's setup step installs
+ * @param commands every command the job runs, tasks opened up
+ * @param pinned the tools mise.toml pins
+ * @returns the tools missing from `listed`
+ */
+export const toolsMissing = (listed: readonly string[], commands: readonly string[], pinned: readonly string[]): string[] =>
+  pinned.filter(t => !listed.includes(t) && commands.some(c => new RegExp(`(?<![\\w./-])${t}(?![\\w-])`).test(c)))
+
+/**
+ * Every job that sets up the toolchain lists in its `tools` input each pinned tool its steps call, through mise
+ * tasks too: the setup action installs them with the job's token and cache, and nothing installs one later.
+ * @returns the problems
+ */
+function toolProblems(): string[] {
+  const root = toml('mise.toml')
+  const tasks: MiseTasks = {
+    root: table(field(root, 'tasks'), 'mise.toml [tasks]'),
+    site: table(field(toml('site/mise.toml'), 'tasks'), 'site/mise.toml [tasks]')
+  }
+  const pinned = Object.keys(table(field(root, 'tools'), 'mise.toml [tools]'))
+  const problems: string[] = []
+
+  for (const file of readdirSync(WORKFLOWS).filter(f => f.endsWith('.yml'))) {
+    for (const [id, job] of entries(field(Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), 'utf8')), 'jobs'))) {
+      const steps = list(field(job, 'steps'))
+      const setup = steps.find(s => text(field(s, 'uses')).endsWith('.github/actions/setup'))
+
+      if (setup === undefined) continue
+      const listed = (text(field(field(setup, 'with'), 'tools')) || 'bun').split(/\s+/)
+      const mapped = JOBS.find(j => j.workflow === file && j.job === id)?.steps ?? []
+      const commands = [...steps.map(s => text(field(s, 'run'))), ...mapped.map(s => s.run)].flatMap(c => commandsOf(c, tasks))
+
+      for (const t of toolsMissing(listed, commands, pinned)) problems.push(`${file}: job ${id} calls ${t}, but its setup step's tools do not list it`)
+    }
+  }
+
+  return problems
+}
+
 /** The checks: every workflow job is in the map and every job and step the map names exists, and every tracked file has a rule. */
 function check(): string[] {
   const problems: string[] = []
@@ -553,7 +638,7 @@ function check(): string[] {
   const outputs = field(Bun.YAML.parse(readFileSync(join(ROOT, '.github', 'actions', 'changes', 'action.yml'), 'utf8')), 'outputs')
 
   for (const d of DECISION_IDS) if (field(outputs, d) === undefined) problems.push(`.github/actions/changes: no output ${d}`)
-  problems.push(...sparseProblems(), ...nameProblems(), ...calledProblems())
+  problems.push(...sparseProblems(), ...nameProblems(), ...calledProblems(), ...toolProblems())
   for (const f of lines(git('ls-files')))
     if (ruleOf(f).id === 'unclassified') problems.push(`${f} matches no rule in tools/ci/map.ts (so every pull request that touches it runs everything)`)
 
@@ -760,6 +845,18 @@ function selfTest(): void {
     spawnError = e instanceof Error ? e.message : String(e)
   }
   eq(spawnError.includes('ENOENT'), true, `runProgram: a spawn error is named (${spawnError})`)
+
+  // Tools: a job's commands, mise tasks opened up, call only the pinned tools its setup lists.
+  const tasks: MiseTasks = {
+    root: { 'lint-docs': { run: 'rumdl check . && lychee --offline x.md' }, 'lint-js': { run: 'git ls-files' } },
+    site: { build: { run: ['astro build'] }, links: { depends: ['build'], run: 'lychee --offline dist' }, check: { run: [{ tasks: ['links'] }] } }
+  }
+  const pinned = ['bun', 'hk', 'lychee', 'rumdl', 'zizmor']
+  eq(toolsMissing(['bun'], commandsOf('mise run lint-js', tasks), pinned), [], 'tools: a task that calls no pinned tool needs none')
+  eq(toolsMissing(['bun', 'lychee'], commandsOf('mise run lint-docs', tasks), pinned), ['rumdl'], 'tools: a task calling a tool the job lacks')
+  eq(toolsMissing(['bun'], commandsOf('mise -C site run check', tasks), pinned), ['lychee'], 'tools: through a site task and its depends')
+  eq(toolsMissing(['bun'], ['bun tools/x.ts --hk-off', 'zizmor-like'], pinned), [], 'tools: a name inside another word is no call')
+  eq(toolsMissing(['bun'], ['zizmor --offline .github'], pinned), ['zizmor'], 'tools: a direct call')
   console.log('ci.ts self-test: ok')
 }
 
