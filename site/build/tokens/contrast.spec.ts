@@ -20,6 +20,8 @@ const TERMINAL = [...PAGE, '--term-card', '--term-err-card', '--term-ok-card', '
 const GROUNDS: Record<string, string[]> = {
   'src/demo/Terminal.astro': TERMINAL,
   'src/features/Features.astro': TERMINAL,
+  // The release notes' highlights show the same crops.
+  'src/release-notes/Highlight.astro': TERMINAL,
   // The demo's buttons and the 390 view switch: Carbon, and --line-2 while pressed (both set --text).
   'src/demo/Demo.astro': [...PAGE, '--surface-2'],
   'src/install/CommandBlock.astro': [...PAGE, '--surface-2'],
@@ -31,7 +33,10 @@ const GROUNDS: Record<string, string[]> = {
 /** Text that draws a picture, not words (WCAG 1.4.3's "incidental"): the terminals' box-drawing rules and bars. */
 const DECORATIVE: Record<string, string[]> = {
   'src/demo/Terminal.astro': ['pre :global(.rule)', 'pre :global(.spine)', 'pre :global(.ok-bar)'],
-  'src/features/Features.astro': ['pre :global(.rule)', 'pre :global(.spine)']
+  'src/features/Features.astro': ['pre :global(.rule)', 'pre :global(.spine)'],
+  'src/release-notes/Highlight.astro': ['pre :global(.rule)', 'pre :global(.spine)'],
+  // A change row's dot where it has no pull request (aria-hidden): a mark in an empty column, not a word.
+  'src/release-notes/ChangeRow.astro': ['.none']
 }
 
 /** Surfaces that only ever hold one text colour, set by another rule: the pressed demo button holds --text. */

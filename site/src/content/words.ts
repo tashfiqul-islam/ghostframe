@@ -369,7 +369,25 @@ export const words = {
     },
     filters: 'Filter changes',
     order: 'newest first',
-    hint: { before: 'press', key: 'f', after: 'to filter' }
+    hint: { before: 'press', key: 'f', after: 'to filter' },
+    // One release's entry (Releases-1440, Releases-390; HANDOFF 16, step 4): the rail's name and its parts, in the
+    // entry's order. Group names come from the changelog, the rest of the text from the release doc.
+    entry: {
+      title: 'ghostframe',
+      compare: 'compare',
+      rail: 'Parts of',
+      picker: 'Jump to a part of',
+      highlights: 'Highlights',
+      also: 'Also in',
+      requirements: 'Requirements',
+      limits: 'Known limits',
+      install: 'Install',
+      start: 'start of history',
+      changes: 'changes',
+      show: '+ show',
+      hide: '- hide',
+      noPullRequest: 'no pull request'
+    }
   },
   // From the handoff's content.ts `notFound`; the label over the frame and the readout from the NotFound artboard. The
   // exits reuse the nav's words; Source links to the repository fact.

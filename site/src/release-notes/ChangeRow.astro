@@ -1,0 +1,109 @@
+---
+// A change row (GLOSSARY: release notes; Releases-1440, Releases-390; HANDOFF 16, step 4): one line of release-please's
+// CHANGELOG.md as four columns, the scope in its colour, the sentence, the pull request and the short commit, both
+// numbers linked to the repository. At 390 it stacks, the scope and numbers on one line and the sentence under them.
+// It sits in its group's list, inside quoted history.
+import type { Change } from '#build/release-notes/releases'
+import { inlineHtml } from '#build/release-notes/release-doc'
+
+interface Props {
+  change: Change
+  repository: string
+}
+const { change, repository } = Astro.props
+---
+
+<li class="change" data-change>
+  <span class:list={['scope', change.scope]} data-scope>{change.scope}</span>
+  <span class="text" data-text set:html={inlineHtml(change.text)} />
+  {
+    change.pullRequest === null ? (
+      <span class="pr none" aria-hidden="true">
+        ·
+      </span>
+    ) : (
+      <a class="pr" data-pr href={`${repository}/pull/${change.pullRequest}`}>
+        #{change.pullRequest}
+      </a>
+    )
+  }
+  <a class="commit" data-commit href={`${repository}/commit/${change.commit}`}>{change.commit}</a>
+</li>
+
+<style>
+  .change {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr) 48px 72px;
+    grid-template-areas: 'scope text pr commit';
+    column-gap: var(--space-3);
+    align-items: baseline;
+    min-height: 32px;
+    box-sizing: border-box;
+    padding-block: var(--pad-change);
+    border-top: 1px solid var(--line-1);
+    font: var(--weight-mono) var(--type-change) / 1.4 var(--mono);
+  }
+  .scope {
+    grid-area: scope;
+    color: var(--scope-other);
+  }
+  .hooks {
+    color: var(--scope-hooks);
+  }
+  .cockpit {
+    color: var(--scope-cockpit);
+  }
+  .statusline {
+    color: var(--scope-statusline);
+  }
+  .text {
+    grid-area: text;
+    font: var(--weight-lead) var(--type-release-text) / 1.4 var(--sans);
+    color: var(--text);
+  }
+  .text :global(code) {
+    font: inherit;
+    font-family: var(--mono);
+    font-size: 0.9em;
+  }
+  .pr {
+    grid-area: pr;
+    justify-self: end;
+    color: var(--text-2);
+  }
+  .none {
+    color: var(--line-3);
+  }
+  .commit {
+    grid-area: commit;
+    justify-self: end;
+    color: var(--text-3);
+  }
+  a {
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--gold);
+  }
+  /* --bp-narrow: Releases-390 stacks the row, the scope and the numbers over the sentence. */
+  @media (max-width: 1023px) {
+    .change {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas: 'scope pr commit' 'text text text';
+      column-gap: var(--gap-change-phone);
+      row-gap: var(--gap-change-phone);
+      padding-block: var(--pad-change-phone);
+      font-size: var(--type-change-phone);
+    }
+    .text {
+      font-size: var(--type-release-text-phone);
+    }
+    .none {
+      display: none;
+    }
+    .pr {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+</style>

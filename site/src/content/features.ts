@@ -35,6 +35,15 @@ export interface Crop {
   gutter: boolean
 }
 
+const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+/**
+ * A crop's text as the HTML of one <pre>: each run a span of its tone's classes. Built in script rather than in a
+ * template, where a formatter's line breaks would land inside the <pre> (Features.astro, Highlight.astro).
+ */
+export const cropHtml = (crop: Crop): string =>
+  crop.lines.map(line => line.map(run => (typeof run === 'string' ? escape(run) : `<span class="${run[0]}">${escape(run[1])}</span>`)).join('')).join('\n')
+
 const blank = '         '
 
 export const crops: readonly Crop[] = [

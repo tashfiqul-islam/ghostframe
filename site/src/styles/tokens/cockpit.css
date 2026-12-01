@@ -1,10 +1,6 @@
 /* The cockpit section's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md,
    render path; tokens.css keeps the first viewport's and the shared ones). */
 :root {
-  /* Cockpit's terminal palette (the feature crops; the handoff's --term-* tokens): the failure card, cited in
-     tokens.spec.ts. The colours the demo shares are in tokens.css. */
-  --term-err-card: #1a1216;
-
   /* A feature's title tracking (Page-1440-a). */
   --track-title: -0.015em;
 

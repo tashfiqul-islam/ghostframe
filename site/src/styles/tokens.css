@@ -72,6 +72,8 @@
   --term-agent: #b4a0de;
   --term-spine: #34343f;
   --term-card: #14141b;
+  /* Shared by the Cockpit features' crops and the release notes' highlights, which show the same crops. */
+  --term-err-card: #1a1216;
   /* The hero (D-hero, Page-1440-a; broken-colours.md:46-48): the frame's tick marks, minor and major, of Bone at 30% and
      42%; Fog at 7% (the fog), 8.5% (the cold glow low left), 28% fading to 5% (the three traces), 5.5% to 12% (the scan
      band) and 40% (the crosshair); the dusk glow low right; Obsidian at 60% (the stage's vignette); the eyes' gold glow,

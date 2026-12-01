@@ -6,7 +6,7 @@
 import '../styles/tokens/cockpit.css'
 import Words from '../content/Words.astro'
 import TitleBlock from '../page/TitleBlock.astro'
-import { crops, type Crop } from '../content/features'
+import { cropHtml, crops } from '../content/features'
 import { words } from '../content/words'
 import '../page/callout.css'
 
@@ -24,11 +24,7 @@ const rows = features.items.map((item, i) => {
 })
 const [first, ...rest] = features.heading
 const letter = (k: number) => String.fromCharCode(65 + k)
-// A crop's text, built here rather than in the template, where a formatter's line breaks would land inside the <pre>.
-// Its runs carry no scope, so the styles reach them through pre :global().
-const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-const html = (crop: Crop) =>
-  crop.lines.map(line => line.map(run => (typeof run === 'string' ? escape(run) : `<span class="${run[0]}">${escape(run[1])}</span>`)).join('')).join('\n')
+// A crop's runs carry no scope, so the styles reach them through pre :global().
 ---
 
 <TitleBlock file="03" name={features.name} count={features.count} />
@@ -52,7 +48,7 @@ const html = (crop: Crop) =>
             </ol>
           </div>
           <div class:list={['crop', { gutter: crop.gutter }]} data-demo>
-            <pre translate="no" set:html={html(crop)} />
+            <pre translate="no" set:html={cropHtml(crop)} />
             {crop.callouts.map((line, k) => (
               <span class={`callout line-${String(line)}`} data-callout aria-hidden="true">
                 {letter(k)}
