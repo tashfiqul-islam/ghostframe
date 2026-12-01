@@ -56,8 +56,9 @@ PR 1's and PR 2's constraints stand ([pr-1.md](pr-1.md), [pr-2.md](pr-2.md), Glo
   - The release header and filter bar are inline; the entry is the below-fold group `release`.
   - A token only the entry uses lives in `site/src/styles/tokens/release.css`. A token the first viewport uses lives
     in `tokens.css`.
-- **Type.** The releases h1 is 48 px at 1440 and 34 px with line height 1.02 at 390 (handoff-vs-export row 22). The
-  version in its frame is 96 px mono. Each is a new token.
+- **Type.** The releases h1 takes the display type, 64 px at 1440 and 40 px with line height 1 at 390. The 48 px and
+  34 px with line height 1.02 of handoff-vs-export row 22 are each release's title, the h2 (row 57). The version in its
+  frame is 96 px mono. Each new size is a new token.
 - **Boot timeline in ms** (HANDOFF §10.1): 0 attach, 420 read, 630 resolve, 1300 dock, 1500 wake, 1650 cut. The node
   is removed at 2400. The field and frame layers are `visibility: hidden` until 440 and 1200. Each value is a token in
   `tokens.css`. The boot may animate `clip-path` (stepped reveals) and `visibility` besides `transform` and `opacity`
@@ -273,7 +274,7 @@ Each is `what · why · evidence · cost if wrong`. Each task carries its own.
   - `releases.spec.ts`: `roadLabel` on a three-day fixture history, asserted literally. `releaseNotesPage([])` gives
     `{ chips: [], feed: '/releases/feed.xml' }`.
   - `release-header.e2e.ts`:
-    - At 1440 the h1 is `words.releaseNotes.heading`, 48 px. At 390 it is 34 px with line height 1.02.
+    - At 1440 the h1 is `words.releaseNotes.heading`, 64 px. At 390 it is 40 px with line height 1 (row 57).
     - The version frame shows the newest version from site data, its state chip (amber `on main · not tagged yet`
       today), the commit count and change count from the page model, and the compare range from `history.from` and
       `.to`.

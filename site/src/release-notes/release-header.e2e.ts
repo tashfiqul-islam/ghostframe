@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { releaseNotesPage, roadLabel } from '#build/release-notes/releases'
+import { formatDay, releaseNotesPage, roadLabel } from '#build/release-notes/releases'
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
@@ -8,8 +8,10 @@ const model = releaseNotesPage(releases)
 const newest = releases[0]!
 const oldest = releases.at(-1)!
 const said = words.releaseNotes
-// Releases-1440 and Releases-390: amber (--busy-eye) for a release on main, gold for the release week, Fog before it.
+// Releases-1440 and Releases-390: amber (--busy-eye) for a release on main, green (--calm-eye) for the latest tagged one
+// (HANDOFF 16), gold for the release week, Fog before it.
 const AMBER = 'rgb(250, 179, 135)'
+const GREEN = 'rgb(91, 235, 166)'
 const GOLD = 'rgb(255, 200, 61)'
 const FOG = 'rgb(126, 200, 190)'
 
@@ -28,11 +30,19 @@ test.describe('the release header at 1440', () => {
     const frame = page.locator('[data-version-frame]')
     await expect(frame.locator('[data-version]')).toHaveText(`v${newest.version}`)
     await expect(frame.locator('[data-version]')).toHaveCSS('font-size', '96px')
-    // Today's newest release is on main and not tagged yet; a tagged one reads latest and its date.
-    expect(newest.state.kind).toBe('untagged')
+    // The newest release is on main and not tagged yet (amber, no date), or tagged: latest (green) beside its date.
     const state = frame.locator('[data-state]')
-    await expect(state).toHaveText(said.states.untagged)
-    await expect(state).toHaveCSS('color', AMBER)
+    const date = frame.locator('[data-state-date]')
+    if (newest.state.kind === 'untagged') {
+      await expect(state).toHaveText(said.states.untagged)
+      await expect(state).toHaveCSS('color', AMBER)
+      await expect(date).toHaveCount(0)
+    } else {
+      expect(newest.state.kind).toBe('latest')
+      await expect(state).toHaveText(said.states.latest)
+      await expect(state).toHaveCSS('color', GREEN)
+      await expect(date).toHaveText(formatDay(newest.state.date))
+    }
     await expect(frame.locator('[data-commits]')).toHaveText(String(newest.history.commits))
     await expect(frame.locator('[data-notes]')).toHaveText(String(model.notes[0]))
     await expect(frame.locator('[data-compare]')).toHaveText(`${newest.history.from} → ${newest.history.to}`)

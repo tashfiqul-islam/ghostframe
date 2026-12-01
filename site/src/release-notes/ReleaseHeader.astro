@@ -49,7 +49,7 @@ const oldest = releases.at(-1)
                 {said.states.latest}
               </span>
             )}
-            {newest.state.kind !== 'untagged' && <span class="date">{formatDay(newest.state.date)}</span>}
+            {newest.state.kind !== 'untagged' && <span class="date" data-state-date>{formatDay(newest.state.date)}</span>}
           </span>
         </div>
         <p class="version" data-version><span class="v">v</span>{newest.version}</p>
