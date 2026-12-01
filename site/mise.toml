@@ -95,6 +95,23 @@ depends = ["build"]
 run = 'lychee --offline --include-fragments --no-progress --root-dir "{{config_root}}/dist" --index-files index.html "dist/**/*.html"'
 sources = ["dist/**/*.html"]
 
+# Wrangler needs Node >=22.12.0 (its engines), and the runner's Node is not pinned: task-level tools, as the fonts task
+# pins Python. Both tasks run build/deploy/deploy.ts, which adds the origin's host as the Custom Domain. Wrangler's
+# telemetry is off: neither CI nor a dry run on a dev machine should report usage to Cloudflare.
+[tasks.deploy-check]
+description = "Dry-run the deploy: wrangler reads wrangler.jsonc and dist/ and uploads nothing (no Cloudflare credentials needed)"
+depends = ["build"]
+tools = { node = "24.22.3" }
+env = { WRANGLER_SEND_METRICS = "false" }
+run = "bun build/deploy/deploy.ts --dry-run"
+
+# Never run locally: CI's deploy job builds first and supplies the owner's Cloudflare token.
+[tasks.deploy]
+description = "Deploy dist/ to Cloudflare on the origin's host (CI only: needs the owner's Cloudflare token)"
+tools = { node = "24.22.3" }
+env = { WRANGLER_SEND_METRICS = "false" }
+run = "bun build/deploy/deploy.ts"
+
 [tasks.dev]
 description = "Serve the site with Astro's dev server"
 run = ["bun build/brand/copy.ts", "astro dev"]
@@ -169,6 +186,18 @@ sources = [
 outputs = ["public/fonts/**/*", "src/styles/fonts.css"]
 
 [tasks.check]
-description = "The whole site gate, in order: the fast checks together, then the site checks, browser tests, Lighthouse"
+description = "The whole site gate, in order: the fast checks together, then the site checks, the deploy's dry run, browser tests, Lighthouse"
 # One step at a time: the browser tests and Lighthouse each serve dist/ on a fixed port.
-run = [{ tasks = ["typecheck", "lint", "fmt-check", "test"] }, { task = "checks" }, { task = "links" }, { task = "e2e" }, { task = "lighthouse" }]
+run = [
+  { tasks = [
+    "typecheck",
+    "lint",
+    "fmt-check",
+    "test"
+  ] },
+  { task = "checks" },
+  { task = "links" },
+  { task = "deploy-check" },
+  { task = "e2e" },
+  { task = "lighthouse" }
+]

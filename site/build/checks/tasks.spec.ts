@@ -62,6 +62,11 @@ test("CI's website steps run every task `check` runs", () => {
   expect(ci).toEqual(expect.arrayContaining(local))
 })
 
+test("CI's website build runs the deploy's dry run, as `check` does", () => {
+  expect(local).toContain('deploy-check')
+  expect(ci).toContain('deploy-check')
+})
+
 test("CI's website steps run no task `check` does not, but what those depend on", () => {
   const depends = new Set(reached('check').flatMap(t => every[t]?.depends ?? []))
   expect(ci.filter(t => !local.includes(t) && !depends.has(t))).toEqual([])
