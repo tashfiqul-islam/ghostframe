@@ -69,7 +69,9 @@ PR 1's and PR 2's constraints stand ([pr-1.md](pr-1.md), [pr-2.md](pr-2.md), Glo
   `tokens.css`. The boot may animate `clip-path` (stepped reveals) and `visibility` besides `transform` and `opacity`
   (HANDOFF §10, rule 2); nothing else.
 - **JavaScript.** About 0.74 KB gzipped for the release notes behaviour and 0.5 KB for the curtain (inventory). The
-  ceiling stays 120 KB per page.
+  ceiling stays 120 KB per page. Measured after Task 4: the release notes behaviour is about 1.64 KB gzipped (the
+  filters 865 B inline, the rail and picker 774 B), over the estimate because each module fails fast with a message,
+  the picker tells a keyboard from a pointer, and the f key has its off control.
 - **Budgets.** Lighthouse 100 × 4 and Agentic Browsing 3 of 3 on every page, mobile and desktop; CLS 0; mobile LCP
   under 1.8 s; axe clean at WCAG 2.2 AA; no running animation under reduced motion. The landing page's LCP element
   stays the h1.
