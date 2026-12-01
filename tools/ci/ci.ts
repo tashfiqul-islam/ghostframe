@@ -723,6 +723,7 @@ function selfTest(): void {
     [['hooks/cockpit/NOTES.md'], [...GATE_TESTS, 'perf', 'site', 'nightly']],
     [['.claude-plugin/marketplace.json'], [...GATE_TESTS, 'perf', 'nightly']],
     [['docs/guide/compatibility.md'], ['docs', 'site']],
+    [['docs/development/releases/1.1.0.md'], ['docs', 'site']],
     [['types/claude-code.d.ts'], GATE_TESTS],
     [['statusline/io.ts'], ['gate', 'tests', 'perf', 'site', 'nightly']],
     [['tests/cockpit/work.test.tsx'], GATE_TESTS],

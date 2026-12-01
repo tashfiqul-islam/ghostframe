@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { atomFeed, readReleases, releaseNotesPage } from './releases'
+import { type Release, type ReleaseEntry, atomFeed, readReleases, releaseNotesPage } from './releases'
 
 // The pending 1.0.0 notes as release-please wrote them on the release branch, 2026-11-28.
 const pending = readFileSync(join(import.meta.dir, 'fixtures/pending-1.0.0.md'), 'utf8')
+// The page model reads only the changelog's part of an entry; the state, doc and history are site data's.
+const entries = (releases: Release[]): ReleaseEntry[] =>
+  releases.map(r => ({ ...r, state: { kind: 'untagged' }, doc: null, history: { from: '128622c', to: 'HEAD', commits: 0, perDay: [] } }))
 
 describe('readReleases', () => {
   test('reads the first release in the heading form release-please writes without a compare link', () => {
@@ -49,6 +52,14 @@ describe('readReleases', () => {
     expect(releases.map(r => r.version)).toEqual(['1.1.0', '1.0.0'])
   })
 
+  test('reads a second release in the link form above the pending 1.0.0, newest first', () => {
+    const releases = readReleases(readFileSync(join(import.meta.dir, 'fixtures/two-releases.md'), 'utf8'))
+    expect(releases.map(r => [r.version, r.date, r.groups.length])).toEqual([
+      ['1.1.0', '2026-12-05', 1],
+      ['1.0.0', '2026-11-28', 5]
+    ])
+  })
+
   test('fails on a changelog with no release, rather than building an empty page', () => {
     expect(() => readReleases('# Changelog\n')).toThrow('CHANGELOG.md has no release')
   })
@@ -79,7 +90,7 @@ describe('atomFeed', () => {
 
 describe('releaseNotesPage', () => {
   test('gives one filter chip for all changes, then one per group in changelog order, each counted', () => {
-    expect(releaseNotesPage(readReleases(pending)).chips).toEqual([
+    expect(releaseNotesPage(entries(readReleases(pending))).chips).toEqual([
       { group: null, label: 'ALL', count: 25 },
       { group: 'Features', label: 'FEATURES', count: 3 },
       { group: 'Fixes', label: 'FIXES', count: 13 },
@@ -91,10 +102,15 @@ describe('releaseNotesPage', () => {
 
   test('counts a group across every release', () => {
     const two = readReleases('## 1.1.0 (2026-12-05)\n\n### Fixes\n\n* **hooks:** a ([abc1234](x))\n\n' + pending.replace('# Changelog\n', ''))
-    expect(releaseNotesPage(two).chips.find(c => c.group === 'Fixes')?.count).toBe(14)
+    expect(releaseNotesPage(entries(two)).chips.find(c => c.group === 'Fixes')?.count).toBe(14)
+  })
+
+  test("counts each release's change rows, the notes its header prints", () => {
+    const two = readReleases(readFileSync(join(import.meta.dir, 'fixtures/two-releases.md'), 'utf8'))
+    expect(releaseNotesPage(entries(two)).notes).toEqual([1, 25])
   })
 
   test('names the feed the page links', () => {
-    expect(releaseNotesPage(readReleases(pending)).feed).toBe('/releases/feed.xml')
+    expect(releaseNotesPage(entries(readReleases(pending))).feed).toBe('/releases/feed.xml')
   })
 })

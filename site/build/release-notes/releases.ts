@@ -1,5 +1,6 @@
-// The release notes, read from release-please's CHANGELOG.md text (ADR 0019). Git supplies counts elsewhere; every
-// sentence on the release notes page comes from here.
+// The release notes, read from release-please's CHANGELOG.md text (ADR 0019). Git supplies counts (build/site-data) and
+// the release doc the prose (release-doc.ts, ADR 0034); every change row on the release notes page comes from here.
+import type { ReleaseDoc } from './release-doc'
 
 export interface Change {
   scope: string
@@ -15,6 +16,27 @@ export interface Release {
   version: string
   date: string
   groups: Group[]
+}
+
+/** Whether a release is tagged `v<version>`: the newest tagged one is the latest, an older one shows its date alone. */
+export type ReleaseState = { kind: 'untagged' } | { kind: 'latest'; date: string } | { kind: 'dated'; date: string }
+
+/** A release's range in git: its first-parent commits, and their count on every day of the range, zero days included. */
+export interface History {
+  /** The previous release's tag, or the bootstrap commit's short hash for the first. */
+  from: string
+  /** The release's tag, or HEAD while it is not tagged. */
+  to: string
+  commits: number
+  /** `release` marks the 7 days ending on the range's last day. */
+  perDay: readonly { date: string; count: number; release: boolean }[]
+}
+
+/** A release as the page shows it: the changelog's text, its state, its release doc if it has one, and its history. */
+export interface ReleaseEntry extends Release {
+  state: ReleaseState
+  doc: ReleaseDoc | null
+  history: History
 }
 
 // `## 1.0.0 (2026-11-28)` or `## [1.1.0](compare link) (2026-12-05)`
@@ -92,11 +114,15 @@ export interface FilterChip {
   count: number
 }
 
-/** What the release notes page shows beyond the releases themselves: the filter chips, counted, and its feed. */
-export function releaseNotesPage(releases: Release[]): { chips: FilterChip[]; feed: string } {
+/**
+ * What the release notes page shows beyond the releases themselves: the filter chips, counted, its feed, and each
+ * release's change rows counted (the notes, in the order of `releases`).
+ */
+export function releaseNotesPage(releases: ReleaseEntry[]): { chips: FilterChip[]; feed: string; notes: number[] } {
   const groups = releases.flatMap(r => r.groups)
   const names = [...new Set(groups.map(g => g.name))]
   const count = (name: string | null) => groups.filter(g => name === null || g.name === name).reduce((n, g) => n + g.changes.length, 0)
   const chips = [{ group: null, label: 'ALL', count: count(null) }, ...names.map(name => ({ group: name, label: name.toUpperCase(), count: count(name) }))]
-  return { chips, feed: '/releases/feed.xml' }
+  const notes = releases.map(r => r.groups.reduce((n, g) => n + g.changes.length, 0))
+  return { chips, feed: '/releases/feed.xml', notes }
 }

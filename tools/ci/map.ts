@@ -100,7 +100,7 @@ export const RULES: readonly Rule[] = [
     id: 'release-config',
     paths: ['release-please-config.json', '.release-please-manifest.json'],
     areas: ['all'],
-    why: 'release config: only the release workflow reads it, and only on main, so a pull request runs everything rather than nothing'
+    why: 'release config: the release workflow reads it on main and the site reads its bootstrap-sha, so a pull request runs everything rather than nothing'
   },
   {
     id: 'manifest',
@@ -204,6 +204,12 @@ export const RULES: readonly Rule[] = [
     paths: ['docs/assets/**'],
     areas: ['docs', 'readme'],
     why: "the art README shows: the docs checks and README's own"
+  },
+  {
+    id: 'site-release-docs',
+    paths: ['docs/development/releases/**'],
+    areas: ['docs', 'site-input'],
+    why: "the release docs: the Markdown checks, and the site's release notes read their prose (site/build/site-data)"
   },
   {
     id: 'words',

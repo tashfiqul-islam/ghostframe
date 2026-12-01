@@ -26,9 +26,10 @@ describe('SITEMAP_PAGES', () => {
     expect(SITEMAP_PAGES.map(p => p.path)).toEqual(['/', '/releases/'])
   })
 
-  test('dates the landing page by site/src and every site input but the changelog, which only the release notes show', () => {
+  test('dates the landing page by site/src and every site input but the release inputs, which only the release notes show', () => {
     const [landing, releases] = SITEMAP_PAGES
-    expect(landing?.inputs).toEqual(['site/src', ...SITE_INPUTS.filter(input => input !== 'CHANGELOG.md')])
-    expect(releases?.inputs).toEqual(['site/src', 'CHANGELOG.md', 'site/build/release-notes'])
+    const release = ['CHANGELOG.md', 'release-please-config.json', 'docs/development/releases']
+    expect(landing?.inputs).toEqual(['site/src', ...SITE_INPUTS.filter(input => !release.includes(input))])
+    expect(releases?.inputs).toEqual(['site/src', ...release, 'site/build/release-notes'])
   })
 })

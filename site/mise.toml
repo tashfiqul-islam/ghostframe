@@ -71,6 +71,8 @@ sources = [
   "../.claude-plugin/plugin.json",
   "../README.md",
   "../CHANGELOG.md",
+  "../release-please-config.json",
+  "../docs/development/releases/**/*",
   "../docs/design/brand/**/*",
   "../docs/guide/compatibility.md",
   "../hooks/**/*",
