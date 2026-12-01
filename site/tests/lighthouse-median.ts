@@ -119,17 +119,15 @@ export interface Misses {
   /** A category below 1, then a scored audit below 1. */
   categories: string[]
   /** A counted Agentic Browsing audit not passing (or one counted that should not be, or not counted that should), and
-   * the WebMCP flag not taking (webmcp-registered-tools). */
+   * the WebMCP flag not taking (`webmcp-registered-tools`). */
   agentic: string[]
-  /** No network script (
-etwork-scripts), scripts over the ceiling (scripts), and any layout shift. */
+  /** No network script (`network-scripts`), scripts over the ceiling (`scripts`), and any layout shift. */
   scripts: string[]
   /** On the phone run, an LCP over budget. */
   lcp: string[]
 }
 
-/** The budget, in one place: what 
-un misses of it (tests/lighthouse.spec.ts asserts each group empty). */
+/** The budget, in one place: what `run` misses of it (tests/lighthouse.spec.ts asserts each group empty). */
 export function misses(run: Report, html: string, preset: Preset): Misses {
   const categories = new Set<string>()
   for (const [id, score] of Object.entries(categoryScores(run))) if (score !== 1) categories.add(id)

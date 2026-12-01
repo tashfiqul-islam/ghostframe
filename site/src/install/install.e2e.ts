@@ -33,7 +33,8 @@ test.describe('the install section', () => {
     await page.goto('/')
     const needs = section(page).locator('[data-needs]')
     await expect(needs.locator('[data-fact="status-line-needs"]')).toHaveText(statusLineNeeds)
-    await expect(needs).toContainText(`${claudeCode.from} up to ${claudeCode.below}`)
+    // The upper bound is exclusive, so the words say "below", as the JSON-LD and llms.txt do (residual round 3).
+    await expect(needs).toContainText(`${claudeCode.from} to below ${claudeCode.below}`)
     await expect(needs).toContainText(iconsOption)
   })
 
@@ -60,6 +61,15 @@ test.describe('the install section', () => {
       .click()
     expect(new URL(page.url()).searchParams.get('terminal')).toBe(other.id)
     await expect(section(page).locator(`[data-panel="${other.id}"]`)).toBeVisible()
+  })
+
+  // Residual round N1: every well, the wrapping plugin rows included, is the board's 48 px on one line (Page-1440-b).
+  test('every command well is 48 px tall', async ({ page }) => {
+    await page.goto('/')
+    const heights = await section(page)
+      .locator('[data-command-block]')
+      .evaluateAll(list => list.map(el => el.getBoundingClientRect().height))
+    expect(heights).toEqual([48, 48, 48, 48])
   })
 
   test('has no axe violations', async ({ page }) => {
@@ -112,16 +122,26 @@ test.describe('the install section at 390', () => {
   })
 })
 
-// Below 1280 the install commands wrap at whole words, as the marketplace row does at 390, and never end in an
-// ellipsis: the board shows each command whole (fix wave item 4).
-for (const width of [1024, 1200, 1280]) {
+// From 600 to 1279 the install commands wrap at whole words, as the marketplace row does at 390, and never end in an
+// ellipsis: the board shows each command whole (fix wave item 4; residual round, 600 to 1023).
+for (const width of [600, 768, 1023, 1024, 1200, 1280]) {
   test.describe(`the install section at ${String(width)}`, () => {
     test.use({ viewport: { width, height: 900 } })
 
-    test('every command shows whole', async ({ page }) => {
+    test('every command shows whole, the plugin rows also while they say COPIED ✓', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
       await page.goto('/')
-      const cut = await page.locator('[data-command]').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent))
-      expect(cut).toEqual([])
+      const cut = () => page.locator('[data-command]').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent))
+      expect(await cut()).toEqual([])
+      // COPIED ✓ widens the copy button; the command makes room by wrapping, not by an ellipsis.
+      const wells = await section(page).locator('[data-step="1"] [data-command-block]').all()
+      await Promise.all(
+        wells.map(async well => {
+          await well.getByRole('button', { name: words.copy.label }).click()
+          await expect(well.getByRole('button', { name: words.copy.label })).toHaveText(words.copy.copied)
+        })
+      )
+      expect(await cut()).toEqual([])
     })
   })
 }

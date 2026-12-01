@@ -249,9 +249,10 @@ const [first, ...rest] = install.heading
     font-size: var(--type-caption);
   }
   /* The plugin rows wrap whole in their wells, at their spaces, the well growing to fit: the marketplace row 64 px tall
-     on two lines at 390, as the board breaks it (Page-390-b, step 1), and both rows below 1280, where the column is
-     too narrow for them on one line (fix wave item 4). Where they fit, each is one line in the board's 48 px well.
-     Every other well keeps one line and its ellipsis, as the board draws them. */
+     on two lines at 390, as the board breaks it (Page-390-b, step 1; 13 px over and under its 18 px lines), and both
+     rows where the column is too narrow for them on one line (fix wave item 4). One line fits the board's 48 px well:
+     from 1024, 12 px over and under a 21 px line, inside the 1 px edge. Every other well keeps one line and its
+     ellipsis, as the board draws them. */
   .commands :global([data-command-block]:has(.word)) {
     height: auto;
     min-height: var(--space-6);
@@ -508,14 +509,8 @@ const [first, ...rest] = install.heading
       height: var(--touch-target);
       padding: 0;
     }
-    /* The install row keeps the board's one line at 390 (Page-390-b): COPIED ✓ widens its button over the command's
-       end, which the ellipsis takes, rather than wrapping the row. */
-    .commands :global([data-command-block] + [data-command-block]) {
-      height: var(--space-6);
-    }
-    .commands :global([data-command-block] + [data-command-block] [data-command]) {
-      padding-block: 0;
-      white-space: nowrap;
+    .commands :global([data-command-block]:has(.word) [data-command]) {
+      padding-block: var(--pad-command-wrap-phone);
     }
     .tabs {
       margin-top: var(--gap-tabs-phone);
@@ -559,6 +554,18 @@ const [first, ...rest] = install.heading
     .undo-note,
     .after {
       display: none;
+    }
+  }
+  /* --bp-fluid: below 600 the install row keeps the board's one line (Page-390-b): COPIED ✓ widens its button over the
+     command's end, which the ellipsis takes, rather than wrapping the row. From 600 it wraps at its spaces as the
+     marketplace row does (residual round). */
+  @media (max-width: 599px) {
+    .commands :global([data-command-block] + [data-command-block]) {
+      height: var(--space-6);
+    }
+    .commands :global([data-command-block] + [data-command-block] [data-command]) {
+      padding-block: 0;
+      white-space: nowrap;
     }
   }
 </style>

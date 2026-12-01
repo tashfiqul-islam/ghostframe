@@ -243,7 +243,7 @@ export const words = {
       { id: 'other', label: 'Other', lines: ["Set the terminal's line height, or cell height, to 1.5.", 'Drawn and checked in GeistMono Nerd Font 11.5.'] }
     ],
     needs: 'What it needs',
-    claudeCode: { key: 'Claude Code', value: { text: '{from} up to {below} · dormant outside it', short: '{from} up to {below}' } },
+    claudeCode: { key: 'Claude Code', value: { text: '{from} to below {below} · dormant outside it', short: '{from} to below {below}' } },
     runtime: 'on your PATH · status line only',
     font: { key: 'Font', value: { text: 'a Nerd Font for icons · or {iconsOption} off', short: 'a Nerd Font · or {iconsOption} off' } },
     colour: { key: 'Colour', value: { text: '{depth} · falls back to {fallback} · honours {noColor}', short: '{depth} · falls back to {fallback}' } },

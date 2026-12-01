@@ -133,13 +133,17 @@ test.describe('on a touch screen', () => {
   test.use({ hasTouch: true })
 
   for (const width of [390, 1440]) {
-    test(`at ${String(width)} the copy buttons and pane tabs have 44 px hit areas`, async ({ page }) => {
+    test(`at ${String(width)} the copy buttons and pane tabs have 44 px hit areas, their drawn boxes unchanged`, async ({ page, browser }) => {
+      const targets = '[data-copy], [data-pane] [role="tab"]'
       await page.setViewportSize({ width, height: 900 })
       await page.goto('/')
-      const areas = await page.locator('[data-copy], [data-pane] [role="tab"]').evaluateAll(list =>
+      // The pane's tabs show once the player arms them, after the first frame.
+      await expect(page.locator('[data-pane] [role="tablist"]')).toHaveJSProperty('hidden', false)
+      const areas = await page.locator(targets).evaluateAll(list =>
         list.map(el => {
           const hit = getComputedStyle(el, '::after')
-          return { width: parseFloat(hit.width), height: parseFloat(hit.height), drawn: el.getBoundingClientRect().height }
+          const box = el.getBoundingClientRect()
+          return { width: parseFloat(hit.width), height: parseFloat(hit.height), drawn: [box.width, box.height] }
         })
       )
       expect(areas.length).toBeGreaterThan(5)
@@ -147,6 +151,14 @@ test.describe('on a touch screen', () => {
         expect(area.width).toBeGreaterThanOrEqual(44)
         expect(area.height).toBeGreaterThanOrEqual(44)
       }
+      // What is drawn: each box as a fine pointer sees it.
+      const fine = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: false })
+      const other = await fine.newPage()
+      await other.goto('/')
+      await expect(other.locator('[data-pane] [role="tablist"]')).toHaveJSProperty('hidden', false)
+      const drawn = await other.locator(targets).evaluateAll(list => list.map(el => [el.getBoundingClientRect().width, el.getBoundingClientRect().height]))
+      await fine.close()
+      expect(areas.map(area => area.drawn)).toEqual(drawn)
     })
   }
 })

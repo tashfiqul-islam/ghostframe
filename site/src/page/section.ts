@@ -27,7 +27,7 @@ export function wireSections(root: ParentNode): void {
   const html = document.documentElement
   const late =
     html.hasAttribute('data-painted') &&
-    document.getAnimations().some(a => a instanceof CSSAnimation && a.animationName === 'sections-fail-safe' && a.playState === 'finished')
+    document.getAnimations().some(a => a instanceof CSSAnimation && a.animationName.endsWith('fail-safe') && a.playState === 'finished')
   if (late) for (const section of sections) section.dataset['entered'] ??= 'focus'
   html.dataset['sections'] = 'armed'
   const observer = new IntersectionObserver(entries => {

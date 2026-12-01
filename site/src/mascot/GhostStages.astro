@@ -250,6 +250,15 @@ const [first, ...rest] = ghost.heading
     :global(section[data-entered='view']) [data-art] {
       transition: opacity var(--crossfade) var(--ease-eye-state);
     }
+    /* The fail-safe (index.astro): if the page's module never arms the enters, the stills show after --enter-fail-safe. */
+    :global(html[data-js]:not([data-sections])) [data-art] {
+      animation: still-fail-safe 0s var(--enter-fail-safe) forwards;
+    }
+  }
+  @keyframes still-fail-safe {
+    to {
+      opacity: 1;
+    }
   }
   /* The pin (plan ruling 17): only where the browser scrubs by scroll, with JavaScript to paint the glyphs, under
      no-preference, from 1024 up and in a window tall enough to hold the whole block (--ghost-pin-min-h, 870 px). The

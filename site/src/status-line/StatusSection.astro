@@ -413,11 +413,28 @@ const [first, ...rest] = statusLine.heading
     :global(html[data-js]) :global(section:not([data-entered])) .corners {
       opacity: 0;
     }
+    /* The fail-safe (index.astro): if the page's module never arms the enters, the frame shows after --enter-fail-safe. */
+    :global(html[data-js]:not([data-sections])) .frame {
+      animation: tile-frame-fail-safe 0s var(--enter-fail-safe) forwards;
+    }
+    :global(html[data-js]:not([data-sections])) .corners {
+      animation: tile-corners-fail-safe 0s var(--enter-fail-safe) forwards;
+    }
     :global(section[data-entered='view']) .frame {
       transition: outline-color var(--crossfade) var(--ease-eye-state);
     }
     :global(section[data-entered='view']) .corners {
       transition: opacity var(--crossfade) var(--ease-eye-state);
+    }
+  }
+  @keyframes tile-frame-fail-safe {
+    to {
+      outline-color: var(--frame-edge);
+    }
+  }
+  @keyframes tile-corners-fail-safe {
+    to {
+      opacity: 1;
     }
   }
   /* --bp-narrow: the 390 layout (Page-390-a): one column; no states in words, no tile note, no line under pressure. */

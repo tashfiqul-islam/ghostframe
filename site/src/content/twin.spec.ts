@@ -36,6 +36,12 @@ describe("the landing page's Markdown copy", () => {
     expect(text).toContain(`\`${facts.undoCommand}\``)
   })
 
+  // Residual round 3: the upper bound is exclusive, so the twin says "below", as the page, the JSON-LD and llms.txt do.
+  test('gives the Claude Code range with its exclusive bound as below', () => {
+    const { from, below } = facts.claudeCode
+    expect(text).toContain(`- Claude Code: ${from} to below ${below} · dormant outside it`)
+  })
+
   test('states the privacy statement and every FAQ answer, with every slot filled', () => {
     expect(text).toContain(facts.privacy.statement)
     for (const { q } of faq) expect(text).toContain(`### ${long(q)}`)

@@ -168,6 +168,28 @@ test.describe('when the page module never runs', () => {
       .toBe(0)
   })
 
+  // Residual round: the frames and stills that wait for a section's enter show too, under either motion setting.
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    test(`every frame and still shows too, under ${motion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion })
+      await page.route('**/_astro/*.js', route => route.abort())
+      await page.goto('/')
+      const drawn = () =>
+        page.evaluate(m => {
+          const terminal = document.querySelector('[data-terminal]')!
+          const frame = document.querySelector('#status-line .frame')!
+          return {
+            terminal: getComputedStyle(terminal).outlineColor !== 'rgba(0, 0, 0, 0)' && getComputedStyle(terminal, '::after').opacity === '1',
+            tile:
+              getComputedStyle(frame).outlineColor !== 'rgba(0, 0, 0, 0)' && getComputedStyle(document.querySelector('#status-line .corners')!).opacity === '1',
+            // Pinned under no-preference, the later stills wait for the scroll that brings them; under reduce all three show.
+            stills: [...document.querySelectorAll('#ghost [data-art]')].map(el => getComputedStyle(el).opacity).slice(0, m === 'reduce' ? 3 : 1)
+          }
+        }, motion)
+      await expect.poll(drawn, { timeout: 10_000 }).toEqual({ terminal: true, tile: true, stills: motion === 'reduce' ? ['1', '1', '1'] : ['1'] })
+    })
+  }
+
   test('a module that arrives after the fail-safe leaves the sections shown', async ({ page }) => {
     await page.route('**/_astro/index.astro_astro_type_script_*.js', async route => {
       await new Promise(resolve => setTimeout(resolve, 4000))
@@ -179,12 +201,21 @@ test.describe('when the page module never runs', () => {
     await expect(page.locator('section#demo')).toHaveAttribute('data-entered', 'focus')
   })
 
+  test('under reduce, a module that arrives after the fail-safe leaves the stills and frames shown', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.route('**/_astro/index.astro_astro_type_script_*.js', async route => {
+      await new Promise(resolve => setTimeout(resolve, 4000))
+      await route.continue()
+    })
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-sections', 'armed', { timeout: 10_000 })
+    await expect(page.locator('section#ghost')).toHaveAttribute('data-entered', 'focus')
+    expect(await page.locator('#ghost [data-art]').evaluateAll(list => list.map(el => getComputedStyle(el).opacity))).toEqual(['1', '1', '1'])
+  })
   test('armed in time, the fail-safe never fires: a section below the fold still waits for its enter', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('html')).toHaveAttribute('data-sections', 'armed')
-    const failSafes = await page.evaluate(
-      () => document.getAnimations().filter(a => a instanceof CSSAnimation && a.animationName === 'sections-fail-safe').length
-    )
+    const failSafes = await page.evaluate(() => document.getAnimations().filter(a => a instanceof CSSAnimation && a.animationName.endsWith('fail-safe')).length)
     expect(failSafes).toBe(0)
     expect((await children(page, 'section#demo')).map(c => c.opacity)).toEqual((await children(page, 'section#demo')).map(() => '0'))
   })

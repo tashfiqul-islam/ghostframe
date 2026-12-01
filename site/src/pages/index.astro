@@ -161,7 +161,8 @@ import '../frame/journey.css'
     }
     /* The fail-safe (fix wave item 9): the waiting state needs only the head script, the enters need the module. Until
        the module arms them (section.ts sets data-sections), each section's content is set to show after
-       --enter-fail-safe, so a module that never runs leaves no blank page; armed in time, this never fires. */
+       --enter-fail-safe, so a module that never runs leaves no blank page; armed in time, this never fires. The frames and
+       stills that wait for an enter under reduced motion carry their own (Terminal, StatusSection, GhostStages). */
     :global(html[data-js]:not([data-sections])) section:not(#top) > :global(*) {
       animation: sections-fail-safe 0s var(--enter-fail-safe) forwards;
     }

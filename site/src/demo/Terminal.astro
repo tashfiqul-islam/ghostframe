@@ -224,8 +224,9 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
       height: max(100%, var(--touch-target));
       translate: -50% -50%;
     }
-  }  /* The playback (session-player.ts; Motion: session plays). Ready waits at the turn's start: the prompt card cut away,
-     the rows still to land unseen, the tab row unlit in the rule's tone. On types the prompt, one cell a --type-cell,
+  }
+  /* The playback (session-player.ts; Motion: session plays). Ready waits at the turn's start: the prompt card cut away,
+     the rows still to land unseen, the tab row unlit (in --text-3, below). On types the prompt, one cell a --type-cell,
      then lands each row on its beat (--at), --land-gap apart, each fading in over --land, as the tab row lights. */
   .terminal {
     --typed: calc(var(--chars) * var(--type-cell));
@@ -276,6 +277,16 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
   .terminal[data-paused] .conversation :global(.card) {
     animation-play-state: paused;
   }
+  @keyframes terminal-fail-safe {
+    to {
+      outline-color: var(--frame-edge);
+    }
+  }
+  @keyframes corners-fail-safe {
+    to {
+      opacity: 1;
+    }
+  }
   @keyframes demo-type {
     from {
       clip-path: inset(0 100% 0 0);
@@ -309,6 +320,13 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
     }
     :global(html[data-js]) :global(section:not([data-entered])) .terminal::after {
       opacity: 0;
+    }
+    /* The fail-safe (index.astro): if the page's module never arms the enters, the frame shows after --enter-fail-safe. */
+    :global(html[data-js]:not([data-sections])) .terminal {
+      animation: terminal-fail-safe 0s var(--enter-fail-safe) forwards;
+    }
+    :global(html[data-js]:not([data-sections])) .terminal::after {
+      animation: corners-fail-safe 0s var(--enter-fail-safe) forwards;
     }
     :global(section[data-entered='view']) .terminal {
       transition: outline-color var(--crossfade) var(--ease-eye-state);
