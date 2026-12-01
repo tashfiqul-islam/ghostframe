@@ -607,13 +607,22 @@ Where the build settled something this file states otherwise, the build's choice
   768px, `--bp-wide` 1439px. `--bp-phone` is gone.
 - **Lighthouse runs three times per page and preset** and asserts on Lighthouse's `computeMedianRun`. A crashed run fails
   with no rerun. Every run is recorded in the job summary.
-- **The mobile TBT on `/` was the page's first layout inside the hero's script** (CI run 46615956230, 92 and 66 ms on two
-  of three runs). The footer is a size container, so a style read waits on layout, and the hero's script read
-  `--bp-narrow` and the glyph field's tokens with `getComputedStyle` before the first frame: 35 ms of layout inside a
-  script task, which Lighthouse's simulation counts after first paint, 4x on the phone preset. Both now start in
-  `afterFirstFrame`, as the 404's search frame does, and `first-frame.e2e.ts` counts a style read (`getPropertyValue`)
-  among the reads a script may not make before the first frame. The Lighthouse table's last column names each run's long
-  tasks, so a TBT miss says whose it is.
+- **The mobile TBT on `/` has three causes, two fixed** (CI run 46615956230, 92 and 66 ms in two of three runs; the
+  Lighthouse table's last column now names each run's long tasks, which is how these were read).
+  1. _The hero's script ran the page's first layout._ The footer is a size container, so a style read waits on layout,
+     and the hero's script read `--bp-narrow` and the glyph field's tokens with `getComputedStyle` before the first
+     frame: 35 ms of layout inside a script task, which Lighthouse's simulation counts after first paint, doubled on the
+     phone preset. Both now start in `afterFirstFrame`, as the 404's search frame does, and `first-frame.e2e.ts`
+     counts a style read (`getPropertyValue`) among the reads a script may not make before the first frame.
+  2. _The first run is cold._ In six reruns of one job, run 1 of `/` read TBT 57 to 442 (observed tasks of 130 to 150 ms)
+     and runs 2 and 3 read 0 to 77 (tasks of 20 to 30 ms): the first Chrome to start on a fresh runner reads its binary
+     from a cold disk. The spec now audits `/404.html` once before the counted runs and discards the report. It is a
+     warm-up, not a retry: every page still takes the median of its own three runs.
+  3. _Left: the first layout itself._ It is one task of about 27 ms on a runner, 54 ms as Lighthouse simulates it, so
+     it sits on the 50 ms line, and TBT reads 5 to 77 across warm runs; the budget (every audit exactly 1) fails near 60.
+     With `content-visibility: auto` on the sections below the hero the layout and style cost fell by a third in a Chrome
+     trace, but nine browser tests failed (the side glow's pixels, the title block's row ranges, the usage slider's
+     animation settling, axe, and the no-JavaScript fallback), so it is not adopted. See the issue that tracks it.
 - **The earlier TBT flake was Chrome's first compositor frame** (`ProxyMain::RequestNewLayerTreeFrameSink`, 23 to 30 ms
   real, also on a blank page), which the median absorbs. **NO_NAVSTART** came from Chrome's spare renderer racing the
   trace; the fix is `--disable-features=<chrome-launcher defaults>,SpareRendererForSitePerProcess`, since Chrome honours

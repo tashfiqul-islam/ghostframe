@@ -49,7 +49,12 @@ let server: ReturnType<typeof Bun.spawn>
 beforeAll(async () => {
   server = Bun.spawn(['bun', join(site, 'tests/serve.ts'), join(site, 'dist'), String(port)], { stdout: 'ignore' })
   await serverUp(100)
-})
+  // A warm-up, not a retry: one audit of the smallest page, its report thrown away whatever it says. The first run of
+  // the first page is slow on a fresh runner (run 1 of `/` read TBT 57 to 442 in each of six reruns of CI run
+  // 46703141343, with observed main-thread tasks of 130 to 150 ms where the later runs had 20 to 30), so one noisy run
+  // among the other two failed the median of three. The three runs of every page are still the ones that count.
+  lighthouse('/404.html', preset)
+}, TEST_TIMEOUT_MS)
 
 /** Waits for the server's health route rather than a fixed sleep: one try every 100 ms, `left` tries in all. */
 async function serverUp(left: number): Promise<void> {
