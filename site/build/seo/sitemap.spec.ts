@@ -1,14 +1,16 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { SITE_INPUTS } from '#build/site-data/site-data'
 import { SITEMAP_PAGES, sitemapPages, sitemapXml } from './sitemap'
+import { removeTemp, tempDir } from '../../tests/temp-dir'
+
+afterAll(removeTemp)
 
 /** A git repository holding every page's inputs but CHANGELOG.md, in one commit on 2026-11-20. */
 function repoWithoutChangelog(): string {
-  const repo = mkdtempSync(join(tmpdir(), 'sitemap-'))
+  const repo = tempDir('sitemap-')
   for (const input of new Set(SITEMAP_PAGES.flatMap(p => p.inputs))) {
     if (input === 'CHANGELOG.md') continue
     mkdirSync(dirname(join(repo, input)), { recursive: true })

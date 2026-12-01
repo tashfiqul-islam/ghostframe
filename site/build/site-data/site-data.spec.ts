@@ -1,7 +1,6 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { cpSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { JOBS, planOf, runsIn } from '../../../tools/ci/map'
 import {
@@ -16,6 +15,9 @@ import {
   readSiteData,
   releaseHistory
 } from './site-data'
+import { removeTemp, tempDir } from '../../tests/temp-dir'
+
+afterAll(removeTemp)
 
 const fixture = join(import.meta.dir, 'fixtures', 'repo')
 
@@ -26,7 +28,7 @@ describe('readSiteData', () => {
   })
 
   test('in CI, fails, naming the input, when the changelog is missing', () => {
-    const repo = mkdtempSync(join(tmpdir(), 'site-data-'))
+    const repo = tempDir('site-data-')
     cpSync(fixture, repo, { recursive: true })
     rmSync(join(repo, 'CHANGELOG.md'))
     expect(() => readSiteData(repo, { CI: 'true' })).toThrow('site input CHANGELOG.md is missing')
@@ -79,7 +81,7 @@ describe('readSiteData, brand files', () => {
   })
 
   test('fails, naming the file, when a listed brand file is missing', () => {
-    const repo = mkdtempSync(join(tmpdir(), 'site-data-'))
+    const repo = tempDir('site-data-')
     cpSync(fixture, repo, { recursive: true })
     rmSync(join(repo, 'docs/design/brand/icons/apple-touch-icon.png'))
     expect(() => readSiteData(repo)).toThrow('brand file docs/design/brand/icons/apple-touch-icon.png is missing')
@@ -100,7 +102,7 @@ describe('readGlyphInputs', () => {
   })
 
   test('fails, naming the file, when one is missing', () => {
-    const repo = mkdtempSync(join(tmpdir(), 'site-data-'))
+    const repo = tempDir('site-data-')
     cpSync(fixture, repo, { recursive: true })
     rmSync(join(repo, GLYPH_INPUTS[1]))
     expect(() => readGlyphInputs(repo)).toThrow(`glyph input ${GLYPH_INPUTS[1]} is missing`)
@@ -113,7 +115,7 @@ describe('readBunPin', () => {
   })
 
   test('fails when mise.toml pins no Bun', () => {
-    const repo = mkdtempSync(join(tmpdir(), 'site-data-'))
+    const repo = tempDir('site-data-')
     cpSync(fixture, repo, { recursive: true })
     writeFileSync(join(repo, 'mise.toml'), '[tools]\n')
     expect(() => readBunPin(repo)).toThrow()
@@ -136,7 +138,7 @@ const commitOn = (repo: string, date: string): string => {
 /** A copy of the fixture repository as a git repository: its files in a root commit on 2026-11-01, which
  * release-please-config.json names as the bootstrap commit. Returns the folder and the root commit. */
 const fixtureRepo = (): { repo: string; root: string } => {
-  const repo = mkdtempSync(join(tmpdir(), 'site-data-'))
+  const repo = tempDir('site-data-')
   cpSync(fixture, repo, { recursive: true })
   git(repo, 'init', '-q')
   git(repo, 'add', '-A')
@@ -153,7 +155,7 @@ const commit = (repo: string, file: string, date: string) => {
   gitAt(repo, date, 'commit', '-q', '-m', file)
 }
 const repoWithHistory = () => {
-  const repo = mkdtempSync(join(tmpdir(), 'last-changed-'))
+  const repo = tempDir('last-changed-')
   git(repo, 'init', '-q')
   commit(repo, 'a.txt', '2026-01-01T10:00:00Z')
   commit(repo, 'b.txt', '2026-02-02T11:30:00+00:00')
@@ -178,7 +180,7 @@ describe('lastChanged', () => {
   })
 
   test('fails loudly in a shallow clone', () => {
-    const clone = join(mkdtempSync(join(tmpdir(), 'last-changed-')), 'clone')
+    const clone = join(tempDir('last-changed-'), 'clone')
     execFileSync('git', ['clone', '-q', '--depth', '1', `file://${repoWithHistory().replaceAll('\\', '/')}`, clone])
     expect(() => lastChanged(clone, ['a.txt'])).toThrow('shallow')
   })
@@ -186,7 +188,7 @@ describe('lastChanged', () => {
 
 // main: root 11-01, two on 11-02, 11-05, then a merge on 11-05 of a side commit on 11-03, then 11-12, tagged v1.0.0.
 const history = () => {
-  const repo = mkdtempSync(join(tmpdir(), 'release-history-'))
+  const repo = tempDir('release-history-')
   git(repo, 'init', '-q', '-b', 'main')
   const root = commitOn(repo, '2026-11-01')
   commitOn(repo, '2026-11-02')
@@ -231,7 +233,7 @@ describe('release history from git', () => {
   })
 
   test('takes the range from the earliest to the latest date, even when a committer date runs backwards', () => {
-    const repo = mkdtempSync(join(tmpdir(), 'release-history-'))
+    const repo = tempDir('release-history-')
     git(repo, 'init', '-q')
     const root = commitOn(repo, '2026-11-01')
     commitOn(repo, '2026-11-10')
@@ -263,7 +265,7 @@ describe('release history from git', () => {
   })
 
   test('each git read fails loudly in a shallow clone', () => {
-    const clone = join(mkdtempSync(join(tmpdir(), 'release-history-')), 'clone')
+    const clone = join(tempDir('release-history-'), 'clone')
     execFileSync('git', ['clone', '-q', '--depth', '1', `file://${history().repo.replaceAll('\\', '/')}`, clone])
     const shallow = 'the repository is a shallow clone: fetch its full history (fetch-depth: 0)'
     expect(() => releaseHistory(clone, 'HEAD~1', 'HEAD')).toThrow(shallow)

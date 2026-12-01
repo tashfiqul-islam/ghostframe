@@ -1,16 +1,18 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { BRAND_FILES } from '../site-data/site-data'
 import { checkSite } from './checks'
+import { removeTemp, tempDir } from '../../tests/temp-dir'
+
+afterAll(removeTemp)
 
 const repo = join(import.meta.dir, '..', 'site-data', 'fixtures', 'repo')
 
 /** A throwaway site/ folder: `files` maps a path inside it to its content. */
 function siteWith(files: Record<string, string | Buffer>): string {
-  const root = mkdtempSync(join(tmpdir(), 'site-'))
+  const root = tempDir('site-')
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), content)

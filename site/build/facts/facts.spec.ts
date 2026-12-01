@@ -1,15 +1,17 @@
-import { describe, expect, test } from 'bun:test'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { afterAll, describe, expect, test } from 'bun:test'
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { checkFacts, readFacts } from './facts'
+import { removeTemp, tempDir } from '../../tests/temp-dir'
+
+afterAll(removeTemp)
 
 const fixture = join(import.meta.dir, '..', 'site-data', 'fixtures', 'repo')
 const readme = (): string => readFileSync(join(fixture, 'README.md'), 'utf8')
 const compatibility = (): string => readFileSync(join(fixture, 'docs/guide/compatibility.md'), 'utf8')
 
 function repoWith(change: (root: string) => void): string {
-  const root = mkdtempSync(join(tmpdir(), 'facts-'))
+  const root = tempDir('facts-')
   cpSync(fixture, root, { recursive: true })
   change(root)
   return root
