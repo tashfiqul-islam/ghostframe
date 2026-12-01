@@ -67,6 +67,17 @@ test.describe('the rail marker at 1440', () => {
     await expect.poll(() => marker(page).evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m42)).toBe(index * 36)
   })
 
+  // The marker's step is the row's own height, one token (--rail-row) the build hands the script as data-row: the
+  // board's 36 px, and a changed row moves both.
+  test("steps the marker by the rendered row: data-row is the links' height, 36 px", async ({ page }) => {
+    await page.goto('/releases/')
+    const heights = await rail(page)
+      .locator('a[data-part]')
+      .evaluateAll(els => els.map(el => el.getBoundingClientRect().height))
+    await expect(rail(page)).toHaveAttribute('data-row', '36')
+    expect(new Set(heights)).toEqual(new Set([36]))
+  })
+
   // Releases-1440 draws the version's frame 16 px out from the rail, with a gold corner at each of its four corners;
   // the entry's clipping wrapper must not cut the left two away.
   test("the version's frame shows all four gold corners", async ({ page }) => {

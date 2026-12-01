@@ -49,7 +49,9 @@
   --scope-statusline: var(--busy-eye);
   --scope-other: var(--text-2);
   /* The rail: its version in 20 px mono (16 px in the 390 bar), the links 20 px in from the line with 8 px above, the
-     5 px dot on the line 15 px down each link, and the 9 px gold marker 13 px down the first. */
+     5 px dot on the line 15 px down each link, and the 9 px gold marker 13 px down the first. A link is one 36 px row,
+     which is also the marker's step (ReleaseRail.astro hands it to release-rail.ts as data-row). */
+  --rail-row: 36px;
   --type-rail-version: 20px;
   --type-rail-version-phone: 16px;
   --pad-rail-link: 8px 0 0 20px;
