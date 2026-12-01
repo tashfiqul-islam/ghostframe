@@ -1,0 +1,353 @@
+---
+// The release notes header (GLOSSARY: release notes; Releases-1440, Releases-390; HANDOFF 16, step 2): the heading,
+// the lede and two links at the left; at the right the version frame with the newest version, its release state, its
+// commits, its change rows and its compare range; under them the road to the first release. With no release (no
+// changelog outside CI) it says so instead of the frame and the chart. Every value here is a fact the site states now,
+// outside quoted history.
+import { type ReleaseEntry, formatDay } from '#build/release-notes/releases'
+import { siteData } from '#build/site-data/site-data'
+import Words from '../content/Words.astro'
+import { words } from '../content/words'
+import RoadChart from './RoadChart.astro'
+
+interface Props {
+  releases: ReleaseEntry[]
+  /** The newest release's change rows (releaseNotesPage's `notes[0]`). */
+  notes: number | undefined
+  feed: string
+}
+const { releases, notes, feed } = Astro.props
+const said = words.releaseNotes
+const { repository } = siteData().facts
+const newest = releases[0]
+const oldest = releases.at(-1)
+---
+
+<div class="header" data-release-header>
+  <div class="intro">
+    <h1>{said.heading[0]} <br />{said.heading[1]}</h1>
+    <p class="lede"><Words of={said.lede} /></p>
+  </div>
+  {
+    newest ? (
+      <div class="frame" data-version-frame>
+        <i class="layers" aria-hidden="true">
+          <i class="scan" data-ambient />
+        </i>
+        <div class="top">
+          <span class="label">{said.frame}</span>
+          <span class="state">
+            {newest.state.kind === 'untagged' && (
+              <span class="chip untagged" data-state>
+                <i aria-hidden="true" />
+                {said.states.untagged}
+              </span>
+            )}
+            {newest.state.kind === 'latest' && (
+              <span class="chip latest" data-state>
+                <i aria-hidden="true" />
+                {said.states.latest}
+              </span>
+            )}
+            {newest.state.kind !== 'untagged' && <span class="date">{formatDay(newest.state.date)}</span>}
+          </span>
+        </div>
+        <p class="version" data-version><span class="v">v</span>{newest.version}</p>
+        <p class="counts">
+          <span>
+            <span class="n" data-commits>
+              {newest.history.commits}
+            </span>{' '}
+            {said.commits}
+            <span class="notes">
+              {' · '}
+              <span class="n" data-notes>
+                {notes}
+              </span>{' '}
+              {said.notes}
+            </span>
+          </span>
+          <span data-compare>
+            {newest.history.from} <span class="arrow">→</span> {newest.history.to}
+          </span>
+        </p>
+      </div>
+    ) : (
+      <p class="empty">{said.empty}</p>
+    )
+  }
+  <div class="links">
+    <a class="press link" href={feed}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" /><rect x="4.25" y="16.75" width="3" height="3" /></svg>
+      {said.feedLink}
+    </a>
+    <a class="press link" href={`${repository}/releases`}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"
+        ><circle cx="6" cy="5" r="2.25" /><circle cx="6" cy="19" r="2.25" /><circle cx="18" cy="8" r="2.25" /><path d="M6 7.25v9.5M18 10.25c0 4-4.5 4.75-8.5 5.25" /></svg
+      >
+      <Words of={said.github} />
+    </a>
+  </div>
+</div>
+{oldest && <RoadChart history={oldest.history} version={oldest.version} />}
+
+<style>
+  /* Releases-1440: the heading, lede and links in up to 600 px at the left, the frame at the right, 48 px between. */
+  .header {
+    display: grid;
+    grid-template-columns: minmax(0, 600px) auto;
+    grid-template-areas: 'intro frame' 'links frame';
+    justify-content: space-between;
+    align-items: start;
+    column-gap: var(--space-6);
+  }
+  .intro {
+    grid-area: intro;
+  }
+  h1 {
+    margin: 0;
+    font: var(--weight-display) var(--type-display) / var(--leading-display) var(--sans);
+    letter-spacing: var(--track-display);
+  }
+  .lede {
+    max-width: 520px;
+    margin: var(--space-4) 0 0;
+    font: var(--weight-lead) var(--type-release-lede) / var(--leading-lead) var(--sans);
+    color: var(--text-2);
+  }
+  .links {
+    grid-area: links;
+    display: flex;
+    gap: var(--gap-command);
+    margin-top: var(--space-5);
+  }
+  /* Square, an icon and a mono label in a 1 px ring (the ring's colour: stack.md, the broken colours, --line-2). */
+  .link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-icon);
+    height: 40px;
+    padding: 0 var(--pad-release-link);
+    font: var(--weight-mono) var(--type-nav) var(--mono);
+    color: var(--text);
+    text-decoration: none;
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  .link:hover {
+    color: var(--gold);
+  }
+  svg {
+    flex: none;
+    fill: none;
+    stroke: var(--text-2);
+    stroke-width: 1.5;
+    stroke-linecap: square;
+  }
+  .empty {
+    grid-area: frame;
+    margin: 0;
+    font: var(--weight-mono) var(--type-mono) var(--mono);
+    color: var(--text-2);
+  }
+
+  /* The version frame (Releases-1440: 520 x 224): Abyss inside the frame's 18% outline and gold corners, a dot grid, a
+     cold glow, the scan band (ambient, the page's only one: HANDOFF 16) and scanlines. */
+  .frame {
+    grid-area: frame;
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    box-sizing: border-box;
+    width: 520px;
+    height: 224px;
+    padding: var(--pad-version-frame);
+    background: var(--bg-deep);
+    outline: 1px solid var(--frame-edge);
+    outline-offset: -1px;
+  }
+  .frame::after {
+    --c: var(--corner-frame);
+    --w: var(--corner-weight);
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--corner-weight));
+    pointer-events: none;
+    background:
+      linear-gradient(var(--gold) 0 0) left top / var(--c) var(--w) no-repeat,
+      linear-gradient(var(--gold) 0 0) left top / var(--w) var(--c) no-repeat,
+      linear-gradient(var(--gold) 0 0) right top / var(--c) var(--w) no-repeat,
+      linear-gradient(var(--gold) 0 0) right top / var(--w) var(--c) no-repeat,
+      linear-gradient(var(--gold) 0 0) left bottom / var(--c) var(--w) no-repeat,
+      linear-gradient(var(--gold) 0 0) left bottom / var(--w) var(--c) no-repeat,
+      linear-gradient(var(--gold) 0 0) right bottom / var(--c) var(--w) no-repeat,
+      linear-gradient(var(--gold) 0 0) right bottom / var(--w) var(--c) no-repeat;
+  }
+  .layers {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 30% 60%, var(--version-glow), transparent 65%),
+      radial-gradient(circle, var(--grid-dot-dim) 0.8px, transparent 1.3px) 0 0 / var(--cell-w) var(--cell-h);
+  }
+  .layers::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, var(--frame-scanline) 0 1px, transparent 1px 4px);
+  }
+  .scan {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 56px;
+    background: linear-gradient(180deg, transparent, var(--version-scan-mid) 60%, var(--version-scan-edge) 96%, transparent);
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .scan {
+      animation: version-scan var(--scan) linear infinite;
+    }
+  }
+  /* Releases-1440's scanb: down 704 px in 9 s, fading in and out, so it crosses the 224 px frame in the first third. */
+  @keyframes version-scan {
+    0% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+    10%,
+    90% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(704px);
+      opacity: 0;
+    }
+  }
+  .top,
+  .version,
+  .counts {
+    position: relative;
+    margin: 0;
+  }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .label {
+    font: var(--weight-label) var(--type-caption) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .state {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 28px;
+    padding: 0 var(--pad-chip);
+    font: var(--weight-label) var(--type-label) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  .chip i {
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+  }
+  .untagged {
+    color: var(--state-untagged);
+  }
+  .latest {
+    color: var(--state-latest);
+  }
+  .date {
+    font: var(--weight-mono) var(--type-label) var(--mono);
+    color: var(--text);
+  }
+  .version {
+    margin-top: var(--space-3);
+    font: var(--weight-mono-medium) var(--type-version) / 1 var(--mono);
+    letter-spacing: var(--track-display);
+    white-space: nowrap;
+  }
+  .v {
+    font-size: var(--type-version-v);
+    vertical-align: var(--version-v-lift);
+    letter-spacing: 0;
+    color: var(--gold);
+  }
+  .counts {
+    display: flex;
+    justify-content: space-between;
+    align-self: end;
+    font: var(--weight-mono) var(--type-label) var(--mono);
+    color: var(--text-2);
+  }
+  .n {
+    color: var(--text);
+  }
+  .arrow {
+    color: var(--gold);
+  }
+
+  /* --bp-narrow: Releases-390, one column: the heading and lede, the frame across the column, the links under it. */
+  @media (max-width: 1023px) {
+    .header {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'intro' 'frame' 'links';
+    }
+    h1 {
+      font-size: var(--type-display-phone);
+      line-height: var(--leading-display-phone);
+    }
+    .lede {
+      margin-top: var(--space-3);
+      font-size: var(--type-body-phone);
+      line-height: var(--leading-lead-phone);
+    }
+    .frame,
+    .empty {
+      margin-top: var(--space-5);
+    }
+    .frame {
+      width: 100%;
+      height: 176px;
+      padding: var(--pad-version-frame-phone);
+    }
+    .frame::after {
+      --c: var(--corner-frame-phone);
+    }
+    .label,
+    .notes {
+      display: none;
+    }
+    .version {
+      margin-top: var(--gap-version-phone);
+      font-size: var(--type-version-phone);
+    }
+    .v {
+      font-size: var(--type-version-v-phone);
+      vertical-align: var(--version-v-lift-phone);
+    }
+    .counts {
+      font-size: var(--type-caption);
+    }
+    .links {
+      gap: var(--space-2);
+      margin-top: var(--gap-command);
+    }
+    .link {
+      flex: 1;
+      height: var(--touch-target);
+    }
+  }
+</style>

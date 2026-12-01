@@ -474,6 +474,35 @@
   /* A stage (src/page/Stage.astro) stacks over the row ruler, which paints after main; the page overlay takes the same
      level and, later in the page, still paints over it. */
   --z-stage: 1;
+  /* The release notes header (Releases-1440, Releases-390): its padding at 390 (36 px above, under the title block); the
+     lede's 20 px; the links' 14 px side padding; the version frame's padding (20 24 18; 14 16 12 at 390), the version in
+     96 px mono (68 at 390) and its gold v in 40 px raised 28 px (28 and 20), 16 px under the frame's top row (14 at 390);
+     Fog at 10% (the frame's glow) and 7% to 16% (its scan band); the release state's colours, amber on main and green
+     once tagged; the road chart's 13 px title (12 at 390), its 15.5 px note 6 px under it, and the total in 40 px mono
+     tracked -0.03em. */
+  --release-top-phone: 36px;
+  --type-release-lede: 20px;
+  --pad-release-link: 14px;
+  --pad-version-frame: 20px 24px 18px;
+  --pad-version-frame-phone: 14px 16px 12px;
+  --type-version: 96px;
+  --type-version-phone: 68px;
+  --type-version-v: 40px;
+  --type-version-v-phone: 28px;
+  --version-v-lift: 28px;
+  --version-v-lift-phone: 20px;
+  --gap-version-phone: 14px;
+  --version-glow: rgba(126, 200, 190, 0.1);
+  --version-scan-mid: rgba(126, 200, 190, 0.07);
+  --version-scan-edge: rgba(126, 200, 190, 0.16);
+  --state-untagged: var(--busy-eye);
+  --state-latest: var(--calm-eye);
+  --type-road-title: 13px;
+  --type-road-title-phone: 12px;
+  --type-road-note: 15.5px;
+  --gap-road-note: 6px;
+  --type-road-total: 40px;
+  --track-road-total: -0.03em;
   --radius-frame: 0;
   --radius-chip: 4px;
   --radius-button: 6px;

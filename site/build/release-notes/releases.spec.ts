@@ -1,13 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Release, type ReleaseEntry, atomFeed, readReleases, releaseNotesPage } from './releases'
+import { type History, type Release, type ReleaseEntry, atomFeed, formatDay, readReleases, releaseNotesPage, roadLabel } from './releases'
 
 // The pending 1.0.0 notes as release-please wrote them on the release branch, 2026-11-28.
 const pending = readFileSync(join(import.meta.dir, 'fixtures/pending-1.0.0.md'), 'utf8')
 // The page model reads only the changelog's part of an entry; the state, doc and history are site data's.
 const entries = (releases: Release[]): ReleaseEntry[] =>
   releases.map(r => ({ ...r, state: { kind: 'untagged' }, doc: null, history: { from: '128622c', to: 'HEAD', commits: 0, perDay: [] } }))
+
+// A history of the given days, the range's commits their sum (as site data counts them).
+const history = (perDay: History['perDay']): History => ({ from: '128622c', to: 'HEAD', commits: perDay.reduce((n, d) => n + d.count, 0), perDay })
 
 describe('readReleases', () => {
   test('reads the first release in the heading form release-please writes without a compare link', () => {
@@ -112,5 +115,49 @@ describe('releaseNotesPage', () => {
 
   test('names the feed the page links', () => {
     expect(releaseNotesPage(entries(readReleases(pending))).feed).toBe('/releases/feed.xml')
+  })
+
+  test('gives no chip at all for no release (no changelog outside CI)', () => {
+    expect(releaseNotesPage([])).toEqual({ chips: [], feed: '/releases/feed.xml', notes: [] })
+  })
+})
+
+describe('formatDay', () => {
+  test('writes a date as the page prints it, in UTC', () => {
+    expect(formatDay('2026-11-18')).toBe('18 Nov 2026')
+    expect(formatDay('2026-12-01')).toBe('1 Dec 2026')
+  })
+})
+
+describe('roadLabel', () => {
+  test('names the range and each day with its count, zero days included', () => {
+    const label = roadLabel(
+      history([
+        { date: '2026-11-18', count: 5, release: false },
+        { date: '2026-11-19', count: 0, release: false },
+        { date: '2026-11-20', count: 3, release: true }
+      ])
+    )
+    expect(label).toBe('Commits per day on main, 18 to 20 November 2026: 18 Nov 5, 19 Nov 0, 20 Nov 3.')
+  })
+
+  test('names both months of a range across a month end', () => {
+    const label = roadLabel(
+      history([
+        { date: '2026-11-30', count: 1, release: true },
+        { date: '2026-12-01', count: 2, release: true }
+      ])
+    )
+    expect(label).toBe('Commits per day on main, 30 November to 1 December 2026: 30 Nov 1, 1 Dec 2.')
+  })
+
+  test('names both years of a range across a year end', () => {
+    const label = roadLabel(
+      history([
+        { date: '2026-12-31', count: 4, release: true },
+        { date: '2027-01-01', count: 1, release: true }
+      ])
+    )
+    expect(label).toBe('Commits per day on main, 31 December 2026 to 1 January 2027: 31 Dec 4, 1 Jan 1.')
   })
 })

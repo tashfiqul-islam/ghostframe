@@ -1,22 +1,28 @@
 ---
-import { releaseNotesPage } from '#build/release-notes/releases'
-import { siteData } from '#build/site-data/site-data'
+// The release notes page's content (GLOSSARY: release notes): the header band and header, the filter bar, then one
+// entry per release, newest first. The page passes site data in; with no release it shows the empty header alone.
+import { type ReleaseEntry, releaseNotesPage } from '#build/release-notes/releases'
+import TitleBlock from '../page/TitleBlock.astro'
 import { words } from '../content/words'
+import ReleaseHeader from './ReleaseHeader.astro'
+import FilterBar from './FilterBar.astro'
 
-const { releases } = siteData()
-const { chips } = releaseNotesPage(releases)
+interface Props {
+  releases: ReleaseEntry[]
+  /** The root commit, where the oldest release's start of history begins. */
+  start: { date: string; commit: string }
+}
+const { releases } = Astro.props
+const said = words.releaseNotes
+const { chips, feed, notes } = releaseNotesPage(releases)
+const count = `${releases.length} ${releases.length === 1 ? said.version : said.versions}`
 ---
 
-<h1>{words.releaseNotes.heading}</h1>
-<div role="group" aria-label={words.releaseNotes.filters} class="filters">
-  {
-    chips.map(c => (
-      <button type="button" aria-pressed={c.group === null ? 'true' : 'false'}>
-        {c.label} {c.count}
-      </button>
-    ))
-  }
-</div>
+<section class="release-head">
+  <TitleBlock file="releases" label={`${said.band} · ${count}`} />
+  <ReleaseHeader releases={releases} notes={notes[0]} feed={feed} />
+</section>
+{chips.length > 0 && <FilterBar chips={chips} />}
 {
   releases.map(r => (
     <article id={`v${r.version}`}>
@@ -38,12 +44,22 @@ const { chips } = releaseNotesPage(releases)
 }
 
 <style>
-  .filters button {
-    min-height: 44px;
-    padding-inline: var(--pad-filter);
-    font: var(--weight-label) var(--type-label) / 1 var(--mono);
-    letter-spacing: 0.13em;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-chip);
+  /* Releases-1440: 56 px under the band, 64 px above the filter bar (36 and 40 at 390). */
+  .release-head > :global([data-release-header]) {
+    padding-top: var(--section-top);
+  }
+  /* Under the column ruler's band, as the landing page's hero. */
+  .release-head {
+    margin-top: var(--cell-h);
+    padding-bottom: var(--space-7);
+  }
+  @media (max-width: 1023px) {
+    .release-head > :global([data-release-header]) {
+      padding-top: var(--release-top-phone);
+    }
+    .release-head {
+      margin-top: 0;
+      padding-bottom: calc(5 * var(--cell-w));
+    }
   }
 </style>

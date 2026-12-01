@@ -1,6 +1,7 @@
 // The release notes, read from release-please's CHANGELOG.md text (ADR 0019). Git supplies counts (build/site-data) and
 // the release doc the prose (release-doc.ts, ADR 0034); every change row on the release notes page comes from here.
 import type { ReleaseDoc } from './release-doc'
+import { words } from '../../src/content/words'
 
 export interface Change {
   scope: string
@@ -119,10 +120,39 @@ export interface FilterChip {
  * release's change rows counted (the notes, in the order of `releases`).
  */
 export function releaseNotesPage(releases: ReleaseEntry[]): { chips: FilterChip[]; feed: string; notes: number[] } {
+  // No release (no changelog outside CI): nothing to filter, so not even ALL.
+  if (releases.length === 0) return { chips: [], feed: '/releases/feed.xml', notes: [] }
   const groups = releases.flatMap(r => r.groups)
   const names = [...new Set(groups.map(g => g.name))]
   const count = (name: string | null) => groups.filter(g => name === null || g.name === name).reduce((n, g) => n + g.changes.length, 0)
   const chips = [{ group: null, label: 'ALL', count: count(null) }, ...names.map(name => ({ group: name, label: name.toUpperCase(), count: count(name) }))]
   const notes = releases.map(r => r.groups.reduce((n, g) => n + g.changes.length, 0))
   return { chips, feed: '/releases/feed.xml', notes }
+}
+
+// Every date here is a day in git's committer dates (`%cs`), read and written in UTC so no time zone moves it.
+const dayOf = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', ...options })
+
+/** A day as the release notes print it: `18 Nov 2026`. */
+export function formatDay(date: string): string {
+  return dayOf(date, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** A history's days as a span of the calendar: `18 to 28 November 2026`, `30 November to 1 December 2026`. */
+export function roadRange(history: History): string {
+  const first = history.perDay[0]
+  const last = history.perDay.at(-1)
+  if (!first || !last) throw new Error(`the history ${history.from}..${history.to} has no day`)
+  const full = (date: string) => dayOf(date, { day: 'numeric', month: 'long', year: 'numeric' })
+  if (first.date === last.date) return full(first.date)
+  const [y1, m1] = first.date.split('-')
+  const [y2, m2] = last.date.split('-')
+  const start = y1 !== y2 ? full(first.date) : m1 !== m2 ? dayOf(first.date, { day: 'numeric', month: 'long' }) : dayOf(first.date, { day: 'numeric' })
+  return `${start} ${words.releaseNotes.road.to} ${full(last.date)}`
+}
+
+/** The road chart's accessible name: the range, then every day with its count (Releases-1440's `aria-label`). */
+export function roadLabel(history: History): string {
+  const days = history.perDay.map(d => `${dayOf(d.date, { day: 'numeric', month: 'short' })} ${d.count}`)
+  return `${words.releaseNotes.road.perDay}, ${roadRange(history)}: ${days.join(', ')}.`
 }

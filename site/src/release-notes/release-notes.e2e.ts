@@ -9,7 +9,7 @@ const latest = releases[0]!.version
 
 test('the release notes show each release with one filter chip per group, counted', async ({ page }) => {
   await page.goto('/releases/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(words.releaseNotes.heading)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(words.releaseNotes.heading.join(' '))
   await expect(page.locator(`[id="v${latest}"]`).getByRole('heading', { level: 2 })).toHaveText(latest)
   const shown = page.getByRole('group', { name: words.releaseNotes.filters }).getByRole('button')
   await expect(shown).toHaveText(model.chips.map(c => `${c.label} ${c.count}`))

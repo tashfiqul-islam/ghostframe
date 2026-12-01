@@ -342,8 +342,34 @@ export const words = {
     title: 'Release notes · ghostframe',
     feed: 'ghostframe release notes',
     description: 'Every ghostframe release, newest first.',
-    heading: 'Release notes',
-    filters: 'Show changes'
+    // The header, the filter bar and the road chart (Releases-1440, Releases-390). The version, counts, dates and
+    // compare range are facts from site data, never words.
+    heading: ['Every change,', 'on the record.'],
+    lede: {
+      text: 'What shipped in each version of ghostframe, newest first. The notes are written from the commits on main.',
+      short: 'What shipped in each version of ghostframe, newest first. Written from the commits on main.'
+    },
+    // With no changelog (outside CI) the page has no release to show.
+    empty: 'No release yet.',
+    band: 'releases',
+    version: 'version',
+    versions: 'versions',
+    frame: 'latest version',
+    states: { untagged: 'on main · not tagged yet', latest: 'latest' },
+    commits: 'commits',
+    notes: 'in the notes',
+    feedLink: 'Atom feed',
+    github: { text: 'Releases on GitHub', short: 'Releases' },
+    road: {
+      title: 'The road to',
+      perDay: 'Commits per day on main',
+      to: 'to',
+      gold: 'Gold is the release week.',
+      days: 'days'
+    },
+    filters: 'Filter changes',
+    order: 'newest first',
+    hint: { before: 'press', key: 'f', after: 'to filter' }
   },
   // From the handoff's content.ts `notFound`; the label over the frame and the readout from the NotFound artboard. The
   // exits reuse the nav's words; Source links to the repository fact.

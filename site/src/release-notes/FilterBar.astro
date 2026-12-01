@@ -1,0 +1,117 @@
+---
+// The filter bar (GLOSSARY: filter chip; Releases-1440, Releases-390; design inventory rows 43 and 44): one toggle per
+// group, counted, ALL pressed, then "newest first" and the f hint. The chips only work with JavaScript, so without it
+// the bar is hidden and every group shows. A press animates nothing (inventory row 43), so the chips carry no .press.
+import type { FilterChip } from '#build/release-notes/releases'
+import { words } from '../content/words'
+
+interface Props {
+  chips: FilterChip[]
+}
+const { chips } = Astro.props
+const said = words.releaseNotes
+---
+
+<div class="filter-bar" data-filter-bar>
+  <div role="group" aria-label={said.filters} class="chips">
+    {
+      chips.map(c => (
+        <button type="button" class="chip" data-filter={(c.group ?? c.label).toLowerCase()} aria-pressed={c.group === null ? 'true' : 'false'}>
+          {c.label} <span>{c.count}</span>
+        </button>
+      ))
+    }
+  </div>
+  <span class="aside">
+    <span class="order">{said.order}</span>
+    <span class="hint">{said.hint.before} <kbd>{said.hint.key}</kbd> {said.hint.after}</span>
+  </span>
+</div>
+
+<style>
+  /* Releases-1440: a 56 px band from edge line to edge line, the chips joined into one row of 32 px toggles. The
+     chips' and the keycap's ring: stack.md, the broken colours, --line-2. */
+  .filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 56px;
+    margin-inline: calc(-1 * var(--outset));
+    padding-inline: var(--outset);
+    border-block: 1px solid var(--line-1);
+    background: var(--bg);
+  }
+  :global(html:not([data-js])) .filter-bar {
+    display: none;
+  }
+  .chips {
+    display: flex;
+    padding-left: 1px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 32px;
+    padding: 0 var(--pad-filter);
+    font: var(--weight-label) var(--type-label) var(--mono);
+    letter-spacing: var(--track-label);
+    color: var(--text-2);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  .chip + .chip {
+    margin-left: -1px;
+  }
+  .chip span {
+    letter-spacing: 0;
+    color: var(--text-3);
+  }
+  .chip[aria-pressed='true'] {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+  .chip[aria-pressed='true'] span {
+    color: var(--gold);
+  }
+  .aside {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font: var(--weight-mono) var(--type-label) var(--mono);
+    color: var(--text-2);
+  }
+  .order {
+    font-size: var(--type-caption);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+  }
+  kbd {
+    padding: var(--pad-readout);
+    font: inherit;
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+
+  /* --bp-narrow: Releases-390: the chips wrap, 44 px tall and apart; no hint (a phone has no f key). */
+  @media (max-width: 1023px) {
+    .filter-bar {
+      height: auto;
+      padding-block: var(--gap-command);
+      border-bottom: 0;
+    }
+    .chips {
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      padding-left: 0;
+    }
+    .chip {
+      height: var(--touch-target);
+    }
+    .chip + .chip {
+      margin-left: 0;
+    }
+    .aside {
+      display: none;
+    }
+  }
+</style>

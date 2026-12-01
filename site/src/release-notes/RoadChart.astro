@@ -1,0 +1,186 @@
+---
+// The road to the first release (GLOSSARY: road to 1.0.0; Releases-1440, Releases-390; design inventory row 48):
+// commits per day on main as segmented bars, built here from git's counts (site data), the release week gold. It is one
+// image to a screen reader, its label every day's number (roadLabel).
+import { type History, roadLabel, roadRange } from '#build/release-notes/releases'
+import { words } from '../content/words'
+
+interface Props {
+  history: History
+  version: string
+}
+const { history, version } = Astro.props
+const said = words.releaseNotes
+// Bars in 8 px segments, the busiest day the tallest: 9 segments at 1440 and 7 at 390, as the boards draw their 9.
+// A day with a commit keeps one segment however quiet; a day without draws a hairline.
+const most = Math.max(...history.perDay.map(d => d.count))
+const segments = (count: number) => (count === 0 ? 0 : Math.max(1, Math.round((count / most) * 9)))
+---
+
+<div class="road" data-road>
+  <div class="intro">
+    <p class="title">{said.road.title} {version}</p>
+    <p class="note">{said.road.perDay}, {roadRange(history)}. {said.road.gold}</p>
+  </div>
+  <div class="chart" role="img" aria-label={roadLabel(history)}>
+    {
+      history.perDay.map(d => (
+        <div class="day" data-day data-release={d.release ? '' : undefined}>
+          <span class:list={['count', { zero: d.count === 0 }]}>{d.count === 0 ? '·' : d.count}</span>
+          <i class="bar" data-bar data-n={segments(d.count)} />
+          <span class="date">{Number(d.date.slice(8))}</span>
+        </div>
+      ))
+    }
+  </div>
+  <p class="total">
+    <span class="n" data-road-total>{history.commits}</span>{' '}
+    <span class="caption">{said.commits} · {history.perDay.length} {said.road.days}</span>
+  </p>
+</div>
+
+<style>
+  /* Releases-1440: under the header's links, a line across, then the title and note, the bars and the total. */
+  .road {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--space-6);
+    margin-top: calc(9 * var(--cell-w));
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--line-1);
+  }
+  p {
+    margin: 0;
+  }
+  .title {
+    font: var(--weight-mono) var(--type-road-title) var(--mono);
+  }
+  .note {
+    max-width: 360px;
+    margin-top: var(--gap-road-note);
+    font: var(--weight-lead) var(--type-road-note) var(--sans);
+    color: var(--text-2);
+  }
+  .chart {
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+  .day {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    width: 24px;
+    align-items: center;
+    gap: var(--gap-road-note);
+    min-width: 0;
+    font: var(--weight-mono) var(--type-caption) var(--mono);
+  }
+  .zero {
+    color: var(--text-3);
+  }
+  .date {
+    color: var(--text-2);
+  }
+  /* A bar: 5 px segments on the 8 px cell (the meters' --meter-seg), Fog, the release week gold. */
+  .bar {
+    --colour: var(--calm);
+    width: 100%;
+    height: calc(var(--n) * var(--cell-w));
+    background: repeating-linear-gradient(0deg, var(--colour) 0 var(--meter-seg), transparent var(--meter-seg) var(--cell-w));
+  }
+  [data-release] .bar {
+    --colour: var(--gold);
+  }
+  .bar[data-n='0'] {
+    height: 1px;
+    background: var(--line-3);
+  }
+  .bar[data-n='1'] {
+    --n: 1;
+  }
+  .bar[data-n='2'] {
+    --n: 2;
+  }
+  .bar[data-n='3'] {
+    --n: 3;
+  }
+  .bar[data-n='4'] {
+    --n: 4;
+  }
+  .bar[data-n='5'] {
+    --n: 5;
+  }
+  .bar[data-n='6'] {
+    --n: 6;
+  }
+  .bar[data-n='7'] {
+    --n: 7;
+  }
+  .bar[data-n='8'] {
+    --n: 8;
+  }
+  .bar[data-n='9'] {
+    --n: 9;
+  }
+  .total {
+    text-align: right;
+  }
+  .total .n {
+    display: block;
+    font: var(--weight-mono-medium) var(--type-road-total) / 1 var(--mono);
+    color: var(--text);
+    letter-spacing: var(--track-road-total);
+  }
+  .caption,
+  .total {
+    font: var(--weight-label) var(--type-caption) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .caption {
+    display: block;
+    margin-top: var(--space-2);
+  }
+
+  /* --bp-narrow: Releases-390: the title and the total on one line, the bars centred under them, 7 segments at most. */
+  @media (max-width: 1023px) {
+    .road {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: baseline;
+      gap: var(--space-2) 0;
+      margin-top: calc(5 * var(--cell-w));
+      padding-top: var(--margin-phone);
+    }
+    .title {
+      font-size: var(--type-road-title-phone);
+    }
+    .note {
+      display: none;
+    }
+    .total {
+      grid-area: 1 / 2;
+    }
+    .chart {
+      grid-area: 2 / 1 / 3 / 3;
+      justify-self: center;
+      max-width: 100%;
+      gap: var(--space-1);
+    }
+    .bar {
+      height: calc(round(var(--n) * 7 / 9) * var(--cell-w));
+    }
+    .total .n,
+    .caption {
+      display: inline;
+      margin: 0;
+      font: inherit;
+      letter-spacing: inherit;
+      color: inherit;
+    }
+  }
+</style>

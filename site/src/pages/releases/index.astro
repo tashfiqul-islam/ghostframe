@@ -5,10 +5,11 @@ import { releaseNotesPage } from '#build/release-notes/releases'
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../../content/words'
 
-const { feed } = releaseNotesPage(siteData().releases)
+const { releases, start } = siteData()
+const { feed } = releaseNotesPage(releases)
 ---
 
 <Page title={words.releaseNotes.title} description={words.releaseNotes.description} current="releases">
   <link slot="head" rel="alternate" type="application/atom+xml" title={words.releaseNotes.feed} href={feed} />
-  <ReleaseNotes />
+  <ReleaseNotes releases={releases} start={start} />
 </Page>
