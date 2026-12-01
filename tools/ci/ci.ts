@@ -307,6 +307,21 @@ async function runStep(job: string, step: Step): Promise<number> {
   return code
 }
 
+/**
+ * One step of any job map.ts gives steps, as CI runs it: the main-only ones too (the deploy), unlike `ci:run`, which
+ * runs pull request jobs only.
+ * @param jobId the job's id
+ * @param stepId the step's id
+ * @returns the step
+ */
+export function stepOf(jobId: string, stepId: string): Step {
+  const step = JOBS.find(j => j.job === jobId && j.steps !== undefined)?.steps?.find(s => s.id === stepId)
+
+  if (step === undefined) throw new Error(`no step ${stepId} in job ${jobId}`)
+
+  return step
+}
+
 /** This branch's changed files against main: committed, staged, unstaged and untracked. */
 function localFiles(base: string): string[] {
   const from = lines(git('merge-base', base, 'HEAD'))[0] ?? base
@@ -537,9 +552,10 @@ type MiseTasks = Readonly<Record<'root' | 'site', Record<string, unknown>>>
  * run lines, the tasks it runs and the tasks it depends on, to the end.
  * @param command a run: line or a map.ts step's command
  * @param tasks the tasks of each mise config
+ * @param tools when given, gets each opened task's own pinned tools, as name@version
  * @returns the command and every command its tasks run
  */
-export function commandsOf(command: string, tasks: MiseTasks): string[] {
+export function commandsOf(command: string, tasks: MiseTasks, tools?: Set<string>): string[] {
   const out = [command]
   const open = (config: 'root' | 'site', name: string, seen: Set<string>): void => {
     if (seen.has(`${config}:${name}`)) return
@@ -547,11 +563,12 @@ export function commandsOf(command: string, tasks: MiseTasks): string[] {
     const task = tasks[config][name]
 
     if (task === undefined) throw new Error(`mise task ${name} is not in ${config === 'root' ? 'mise.toml' : 'site/mise.toml'}`)
+    for (const [tool, version] of entries(field(task, 'tools'))) tools?.add(`${tool}@${text(version)}`)
     for (const d of list(field(task, 'depends'))) open(config, text(d), seen)
     const run = field(task, 'run')
 
     for (const r of Array.isArray(run) ? run : [run]) {
-      if (typeof r === 'string') out.push(...commandsOf(r, tasks))
+      if (typeof r === 'string') out.push(...commandsOf(r, tasks, tools))
       for (const t of [field(r, 'task'), ...list(field(r, 'tasks'))]) if (typeof t === 'string') open(config, t, seen)
     }
   }
@@ -575,7 +592,8 @@ export const toolsMissing = (listed: readonly string[], commands: readonly strin
 
 /**
  * Every job that sets up the toolchain lists in its `tools` input each pinned tool its steps call, through mise
- * tasks too: the setup action installs them with the job's token and cache, and nothing installs one later.
+ * tasks too, and each tool a task it runs pins for itself, as name@version: the setup action installs them with the
+ * job's token and cache, and nothing installs one later (a task's own tool would silently fall back to the runner's).
  * @returns the problems
  */
 function toolProblems(): string[] {
@@ -595,13 +613,31 @@ function toolProblems(): string[] {
       if (setup === undefined) continue
       const listed = (text(field(field(setup, 'with'), 'tools')) || 'bun').split(/\s+/)
       const mapped = JOBS.find(j => j.workflow === file && j.job === id)?.steps ?? []
-      const commands = [...steps.map(s => text(field(s, 'run'))), ...mapped.map(s => s.run)].flatMap(c => commandsOf(c, tasks))
+      const taskTools = new Set<string>()
+      const commands = [...steps.map(s => text(field(s, 'run'))), ...mapped.map(s => s.run)].flatMap(c => commandsOf(c, tasks, taskTools))
 
       for (const t of toolsMissing(listed, commands, pinned)) problems.push(`${file}: job ${id} calls ${t}, but its setup step's tools do not list it`)
+      for (const t of taskTools)
+        if (!listed.includes(t)) problems.push(`${file}: job ${id} runs a mise task that pins ${t}, but its setup step's tools do not list it`)
     }
   }
 
   return problems
+}
+
+/**
+ * Every website job (ci.yml's site*) reads the site's origin from the owner's repository variable, so the build, the
+ * browser tests, Lighthouse and the deploy's rebuild agree (ADR 0035).
+ * @param jobs ci.yml's jobs, by id
+ * @returns the problems
+ */
+export function siteOriginProblems(jobs: readonly (readonly [string, unknown])[]): string[] {
+  const want = '${{ vars.SITE_ORIGIN }}'
+  return jobs.flatMap(([id, job]) => {
+    if (!id.startsWith('site')) return []
+    const got = text(field(field(job, 'env'), 'SITE_ORIGIN'))
+    return got === want ? [] : [`ci.yml: job ${id} sets SITE_ORIGIN to ${got || '(unset)'}, not ${want}`]
+  })
 }
 
 /** The checks: every workflow job is in the map and every job and step the map names exists, and every tracked file has a rule. */
@@ -644,7 +680,7 @@ function check(): string[] {
   const outputs = field(Bun.YAML.parse(readFileSync(join(ROOT, '.github', 'actions', 'changes', 'action.yml'), 'utf8')), 'outputs')
 
   for (const d of DECISION_IDS) if (field(outputs, d) === undefined) problems.push(`.github/actions/changes: no output ${d}`)
-  problems.push(...sparseProblems(), ...nameProblems(), ...calledProblems(), ...toolProblems())
+  problems.push(...sparseProblems(), ...nameProblems(), ...calledProblems(), ...toolProblems(), ...siteOriginProblems(jobsOf('ci.yml')))
   for (const f of lines(git('ls-files')))
     if (ruleOf(f).id === 'unclassified') problems.push(`${f} matches no rule in tools/ci/map.ts (so every pull request that touches it runs everything)`)
 
@@ -885,6 +921,29 @@ function selfTest(): void {
   eq(toolsMissing(['bun'], commandsOf('mise -C site run check', tasks), pinned), ['lychee'], 'tools: through a site task and its depends')
   eq(toolsMissing(['bun'], ['bun tools/x.ts --hk-off', 'zizmor-like'], pinned), [], 'tools: a name inside another word is no call')
   eq(toolsMissing(['bun'], ['zizmor --offline .github'], pinned), ['zizmor'], 'tools: a direct call')
+  // A task's own `tools` (site/mise.toml's deploy tasks pin Node) are tools too: the job's setup lists each as name@version.
+  const pinning: MiseTasks = {
+    root: {},
+    site: { build: { run: 'astro build' }, 'deploy-check': { depends: ['build'], tools: { node: '24.22.3' }, run: 'bun build/deploy/deploy.ts --dry-run' } }
+  }
+  const taskTools = new Set<string>()
+  commandsOf('mise -C site run deploy-check', pinning, taskTools)
+  eq([...taskTools], ['node@24.22.3'], 'tools: a task-level tool, as name@version')
+
+  // Every website job reads the owner's origin from the one repository variable (ADR 0035).
+  eq(
+    siteOriginProblems([
+      ['site', { env: { SITE_ORIGIN: '${{ vars.SITE_ORIGIN }}' } }],
+      ['site-e2e', { env: {} }],
+      ['site-deploy', { env: { SITE_ORIGIN: 'https://a.example.org' } }],
+      ['tests', {}]
+    ]),
+    [
+      'ci.yml: job site-e2e sets SITE_ORIGIN to (unset), not ${{ vars.SITE_ORIGIN }}',
+      'ci.yml: job site-deploy sets SITE_ORIGIN to https://a.example.org, not ${{ vars.SITE_ORIGIN }}'
+    ],
+    'site origin: each website job, from the repository variable'
+  )
 
   // The deploy job runs only on main, after the site gates, behind the owner's SITE_DEPLOY switch (ADR 0035): its
   // condition read literally from ci.yml, so a weakened one fails here, and never on a pull request.
@@ -900,6 +959,30 @@ function selfTest(): void {
   eq(field(deploy, 'permissions'), { contents: 'read' }, 'deploy: reads the repo, nothing more')
   eq(field(deploy, 'concurrency'), { group: 'site-deploy', 'cancel-in-progress': false }, 'deploy: one at a time, the newer last')
   eq(JOBS.find(j => j.job === 'site-deploy')?.runs, 'never', 'deploy: never runs on a pull request')
+  // The token reaches one step: no other step, no job env and no other job in the workflow reads a secret.
+  const deploySteps = list(field(deploy, 'steps'))
+  const deployStep = deploySteps.find(s => text(field(s, 'name')) === 'Deploy the site')
+  eq(
+    field(deployStep, 'env'),
+    { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' },
+    'deploy: the deploy step holds the two Cloudflare secrets'
+  )
+  eq(
+    JSON.stringify(field(Bun.YAML.parse(readFileSync(join(WORKFLOWS, 'ci.yml'), 'utf8')), 'jobs')).match(/secrets\./g)?.length,
+    JSON.stringify(field(deployStep, 'env')).match(/secrets\./g)?.length,
+    'deploy: secrets. appears in ci.yml only in the deploy step’s env'
+  )
+  // `ci.ts step` runs any mapped job's step, the main-only deploy's too; `ci:run` still runs pull request jobs only.
+  eq(stepOf('site-deploy', 'compare').id, 'compare', 'step: a main-only job’s step is found')
+  eq(stepOf('site', 'build').run, 'mise -C site run build', 'step: a pull request job’s step is found')
+  // A rerun of an older main run never deploys over a newer commit: the head check runs after the compare, before the upload.
+  const ids = JOBS.find(j => j.job === 'site-deploy')?.steps?.map(s => s.id) ?? []
+  eq(ids.slice(ids.indexOf('compare')), ['compare', 'head', 'deploy', 'deployed'], 'deploy: main’s head is checked before the upload')
+  eq(
+    JOBS.find(j => j.job === 'site-deploy')?.steps?.find(s => s.id === 'compare')?.run,
+    'diff -rq site/dist site/dist-tested',
+    'deploy: the compare names the files'
+  )
   console.log('ci.ts self-test: ok')
 }
 
@@ -947,11 +1030,9 @@ if (import.meta.main) {
     if (problems.length > 0) process.exit(1)
     console.log('repo settings: every file parses and is formatted')
   } else if (cmd === 'step') {
-    const [jobId, stepId] = rest
-    const step = jobOf(jobId ?? '').steps?.find(s => s.id === stepId)
+    const [jobId = '', stepId = ''] = rest
 
-    if (step === undefined) throw new Error(`no step ${stepId} in job ${jobId}`)
-    process.exit(await runStep(jobId ?? '', step))
+    process.exit(await runStep(jobId, stepOf(jobId, stepId)))
   } else if (cmd === 'github') {
     const plan = githubPlan()
     const out = process.env['GITHUB_OUTPUT']

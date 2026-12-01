@@ -432,7 +432,13 @@ export const JOBS: readonly Job[] = [
     steps: [
       SITE_INSTALL,
       { id: 'build', name: 'Build the site', run: 'mise -C site run build' },
-      { id: 'compare', name: 'Compare with the tested build', run: 'diff -r site/dist site/dist-tested' },
+      { id: 'compare', name: 'Compare with the tested build', run: 'diff -rq site/dist site/dist-tested' },
+      // A rerun of an older main run would deploy an older site over a newer one: only main's head deploys.
+      {
+        id: 'head',
+        name: 'Check main has not moved',
+        run: 'git fetch --no-tags --quiet origin main && head=$(git rev-parse FETCH_HEAD) && if [ "$head" != "$GITHUB_SHA" ]; then echo "error: this run deploys $GITHUB_SHA, but main is now at $head: rerun only the latest main run" >&2; exit 1; fi'
+      },
       { id: 'deploy', name: 'Deploy the site', run: 'mise -C site run deploy' },
       { id: 'deployed', name: 'Check the deployed site', run: 'mise -C site run deployed' }
     ]

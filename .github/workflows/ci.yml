@@ -349,12 +349,13 @@ jobs:
           git show FETCH_HEAD:CHANGELOG.md > CHANGELOG.md
 
       # tools/ too: the site's lint extends the repo's rules (site/oxlint.config.ts imports tools/oxlint.config.ts).
-      # lychee: the site's links task checks the built pages' internal links.
+      # lychee: the site's links task checks the built pages' internal links. Node: the deploy-check task pins its own
+      # (site/mise.toml), for wrangler; ci.ts --check holds this list to every tool a task the job runs pins.
       - name: Install the toolchain
         id: setup
         uses: $/.github/actions/setup
         with:
-          tools: bun lychee
+          tools: bun lychee node@24.22.3
 
       - name: Install site packages
         id: install
@@ -384,7 +385,7 @@ jobs:
         with:
           name: site-dist
           path: site/dist/
-          retention-days: 1
+          retention-days: 7 # the deploy job reruns from it after a pending certificate or a late approval (ADR 0035)
           if-no-files-found: error
 
       # The changelog this build read: the browser tests check the built pages against it, and release-please can move
@@ -395,7 +396,7 @@ jobs:
         with:
           name: site-changelog
           path: CHANGELOG.md
-          retention-days: 1
+          retention-days: 7 # as site-dist: the deploy job's rerun downloads both
           if-no-files-found: error
 
   # The browser tests (site/playwright.config.ts) on the build job's site: the desktop project split in thirds, two
@@ -567,8 +568,11 @@ jobs:
           name: site-changelog
           path: .
 
+      # Node: the deploy task pins its own (site/mise.toml), for wrangler.
       - name: Install the toolchain
         uses: $/.github/actions/setup
+        with:
+          tools: bun node@24.22.3
 
       - name: Install site packages
         run: bun tools/ci/ci.ts step site-deploy install
@@ -585,6 +589,10 @@ jobs:
       # What deploys is what the gates tested: any difference stops the job here, before anything is uploaded.
       - name: Compare with the tested build
         run: bun tools/ci/ci.ts step site-deploy compare
+
+      # Only main's head deploys: a rerun of an older run fails here rather than replace a newer site with its own.
+      - name: Check main has not moved
+        run: bun tools/ci/ci.ts step site-deploy head
 
       # The deploy task (site/build/deploy/deploy.ts) checks the origin before it starts wrangler, so any origin guard
       # runs before an upload. The Cloudflare secrets reach this step only.
