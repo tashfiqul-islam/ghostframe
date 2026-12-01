@@ -2,10 +2,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { words } from '../content/words'
 
 // The journey (GLOSSARY: frame; D-journey; HANDOFF 6.3; plan rulings 9 and 10): from 1024 up, with scroll timelines,
-// JavaScript and no-preference, one fixed frame travels down the page by transform alone. It is the lens at the top
-// (scroll 0%), the terminal's border as the terminal stands in the middle of the window (25%), the context tile's frame
-// as the tile does (60%), and the ghost's slot while the ghost section pins (85%); then it docks in the slot of the
-// status rail under the ghost, 320 ms ease-out. Its corners take the eye state at the tile. Below 1024, without scroll
+// JavaScript and no-preference, one fixed frame travels down the page by transform alone. It is the lens at the top,
+// the terminal's border as the terminal stands in the middle of the window, the context tile's frame as the tile does,
+// and the ghost's slot while the ghost section pins: D-journey's 0 / 25 / 60 / 85% of the journey, scroll 0 to the dock
+// (0 / 27.6 / 62.4 / 85.1% at 1440 x 900). Then it docks in the slot of the status rail under the ghost, 320 ms
+// ease-out. Its corners take the eye state at the tile. Below 1024, without scroll
 // timelines and without JavaScript each section keeps its own static frame; under reduced motion those frames crossfade
 // in as their sections enter, and nothing runs at load.
 
@@ -154,7 +155,7 @@ const staticFrames = (page: Page) =>
 test.describe('the journey at 1440', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test("at 1440 the frame passes stops 0/25/60/85% and docks in the status rail's slot", async ({ page }) => {
+  test("at 1440 the frame passes stops 0/25/60/85% of the journey (scroll 0 to the dock) and docks in the status rail's slot", async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
     // 0%: the lens, the hero's own frame at rest.
@@ -209,6 +210,23 @@ test.describe('the journey at 1440', () => {
     await expect(page.locator('html')).toHaveAttribute('data-journey', 'docked')
     await page.evaluate(() => window.scrollTo(0, 0))
     await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
+  })
+
+  test('a window that only grows taller re-centres the stops: the frame meets the tile again', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
+    await centre(page, tileFrame(page))
+    expectSameBox(await frameBox(page), await boxOf(tileFrame(page)), 'the context tile, 900 px tall')
+    // The page's width, and so its layout and body box, stay the same: only the window's height changes.
+    await page.setViewportSize({ width: 1440, height: 1050 })
+    await tileFrame(page).evaluate(el => el.scrollIntoView({ block: 'center' }))
+    await expect
+      .poll(async () => {
+        await twoFrames(page)
+        const [frame, tile] = [await frameBox(page), await boxOf(tileFrame(page))]
+        return Math.max(...(['x', 'y', 'width', 'height'] as const).map(key => Math.abs(frame[key] - tile[key])))
+      })
+      .toBeLessThanOrEqual(1)
   })
 
   test('its corners take the eye state', async ({ page }) => {

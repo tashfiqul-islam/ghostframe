@@ -1,11 +1,12 @@
 // The journey (GLOSSARY: frame; D-journey; HANDOFF 6.3; plan rulings 9 and 10): one fixed frame that travels down the
-// landing page on the page's scroll timeline, by transform alone. It is the lens at the top (scroll 0%), the terminal's
-// border as the terminal stands in the middle of the window (25%), the context tile's frame as the tile does (60%), and
-// the ghost's slot from where the ghost section pins (85%), holding it while the mascot lands there as the pixel ghost
-// and riding with it after; between two stops it moves in a straight line with the scroll. Then, once the section after
-// the ghost's comes into the window (an IntersectionObserver), it docks in the slot of the status rail under the ghost,
-// 320 ms ease-out (journey.css), and stays there; back above, it undocks.
-// Where the stops stand is read when the page's size changes (a ResizeObserver), never while it scrolls: the scroll
+// landing page on the page's scroll timeline, by transform alone. It is the lens at the top, the terminal's border as the
+// terminal stands in the middle of the window, the context tile's frame as the tile does, and the ghost's slot from where
+// the ghost section pins, holding it while the mascot lands there as the pixel ghost and riding with it after; between
+// two stops it moves in a straight line with the scroll. Then, once the section after the ghost's comes into the window
+// (an IntersectionObserver), it docks in the slot of the status rail under the ghost (#ghost .line-under), 320 ms
+// ease-out (journey.css), and stays there; back above, it undocks. As shares of the journey, scroll 0 to the dock, the
+// stops stand at D-journey's 0 / 25 / 60 / 85% (measured at 1440 x 900: 0 / 27.6 / 62.4 / 85.1%).
+// Where the stops stand is read when the page's or the window's size changes (a ResizeObserver), never while it scrolls: the scroll
 // timeline runs the keyframes, so there is no scroll handler. It runs from 1024 up, with scroll timelines and under
 // no-preference; anywhere else each section keeps its own static frame. Its corners take the eye state at the tile.
 //
@@ -186,7 +187,10 @@ export function wireJourney(frame: HTMLElement): void {
   const sync = () => {
     if (wanted.matches) {
       show()
+      // The body's box changes with the layout; the frame's (fixed, inset 0) with the window, whose height alone moves
+      // every stop.
       resized.observe(document.body)
+      resized.observe(frame)
       for (const el of after) docking.observe(el)
       return
     }
