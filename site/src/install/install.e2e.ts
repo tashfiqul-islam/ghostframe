@@ -1,0 +1,98 @@
+// The install section (Page-1440-b, Page-390-b, data-sec 6; HANDOFF 7.3): three steps, what it needs, the widths and the
+// undo. Every command, the Claude Code range, the runtime and the widths are facts, read here as the page must show them.
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+import { siteData } from '#build/site-data/site-data'
+import { words } from '../content/words'
+
+const { commands, statusLineCommand, undoCommand, claudeCode, statusLineNeeds, paneWidths, iconsOption } = siteData().facts
+const { install } = words
+const section = (page: Page) => page.locator('section#install')
+const shown = (page: Page, selector: string) => section(page).locator(selector).locator('[data-command]').allTextContents()
+const tablist = (page: Page) => section(page).getByRole('tablist', { name: install.terminal, exact: true })
+const label = (wording: (typeof install.tabs)[number]['label']) => (typeof wording === 'string' ? wording : wording.text)
+
+test.describe('the install section', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test("step 1 shows facts.commands' two rows", async ({ page }) => {
+    await page.goto('/')
+    expect(await shown(page, '[data-step="1"]')).toEqual(commands.slice(0, 2))
+  })
+
+  test('step 2 shows facts.statusLineCommand, the undo shows facts.undoCommand', async ({ page }) => {
+    await page.goto('/')
+    expect(await shown(page, '[data-step="2"]')).toEqual([statusLineCommand])
+    expect(await shown(page, '[data-undo]')).toEqual([undoCommand])
+    // Each command row has its own copy button.
+    await expect(section(page).getByRole('button', { name: words.copy.label })).toHaveCount(4)
+  })
+
+  test('the needs row is StatusLineNeeds, the Claude Code range is facts.claudeCode', async ({ page }) => {
+    await page.goto('/')
+    const needs = section(page).locator('[data-needs]')
+    await expect(needs.locator('[data-fact="status-line-needs"]')).toHaveText(statusLineNeeds)
+    await expect(needs).toContainText(`${claudeCode.from} up to ${claudeCode.below}`)
+    await expect(needs).toContainText(iconsOption)
+  })
+
+  test('the width rows are facts.paneWidths', async ({ page }) => {
+    await page.goto('/')
+    expect(await section(page).locator('[data-widths] [data-range]').allInnerTexts()).toEqual([
+      `under ${paneWidths.oneLine}`,
+      `${paneWidths.oneLine} to ${paneWidths.full - 1}`,
+      `${paneWidths.full} and up`
+    ])
+  })
+
+  test('terminal tabs mirror ?terminal=vs-code', async ({ page }) => {
+    await page.goto('/?terminal=vs-code')
+    const tabs = tablist(page).getByRole('tab')
+    await expect(tabs).toHaveCount(install.tabs.length)
+    const vsCode = tablist(page).getByRole('tab', { name: 'VS Code', exact: true })
+    await expect(vsCode).toHaveAttribute('aria-selected', 'true')
+    await expect(section(page).locator('[data-panel="vs-code"]')).toBeVisible()
+    await expect(section(page).locator('[data-panel="windows-terminal"]')).toBeHidden()
+    const other = install.tabs.at(-1)!
+    await tablist(page)
+      .getByRole('tab', { name: label(other.label), exact: true })
+      .click()
+    expect(new URL(page.url()).searchParams.get('terminal')).toBe(other.id)
+    await expect(section(page).locator(`[data-panel="${other.id}"]`)).toBeVisible()
+  })
+
+  test('has no axe violations', async ({ page }) => {
+    await page.goto('/')
+    const results = await new AxeBuilder({ page }).include('section#install').analyze()
+    expect(results.violations).toEqual([])
+  })
+})
+
+test.describe('the install section without JavaScript', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false })
+
+  test('shows every terminal, each under its name, and no tabs', async ({ page }) => {
+    await page.goto('/')
+    await expect(section(page).getByRole('tablist')).toBeHidden()
+    await Promise.all(
+      install.tabs.flatMap(tab => {
+        const panel = section(page).locator(`[data-panel="${tab.id}"]`)
+        return [expect(panel).toBeVisible(), expect(panel).toContainText(label(tab.label))]
+      })
+    )
+  })
+})
+
+test.describe('the install section at 390', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('the page never scrolls sideways, and the long command wraps whole', async ({ page }) => {
+    await page.goto('/')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    const code = section(page).locator('[data-step="1"] [data-command]').first()
+    expect(await code.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    // The meters' line is a 1440 piece: the 390 board draws none.
+    await expect(section(page).locator('[data-meters-boot]')).toBeHidden()
+  })
+})

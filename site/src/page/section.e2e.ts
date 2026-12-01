@@ -86,24 +86,27 @@ test.describe('a section', () => {
   test('tabbing into a section that has not entered shows it at once, with no transition', async ({ page }) => {
     await page.goto('/')
     await lengthen(page)
-    // A link at the end of the FAQ, below the fold: the keyboard reaches it from a link at the end of the demo, after its
-    // crop (a tab stop) and far enough above that focusing it leaves the FAQ out of view, through the one tab stop
-    // between them, the status line's usage slider, which leaves it out of view too.
+    // A link at the end of the FAQ, below the fold: the keyboard reaches it in one Tab from a link at the end of the
+    // section before it, with a spacer between them taller than the window, so focusing the first leaves the FAQ out of
+    // view. No count of the page's tab stops: one Tab, and focus lands on the FAQ's link.
     await page.locator('section#faq').evaluate(faq => {
       const before = document.createElement('a')
       before.href = '#faq'
       before.textContent = 'before'
       before.id = 'before-link'
-      document.querySelector('section#demo')!.append(before)
+      const spacer = document.createElement('div')
+      spacer.style.height = '2000px'
+      faq.previousElementSibling!.append(before, spacer)
       const link = document.createElement('a')
       link.href = '#faq'
       link.textContent = 'inside'
+      link.id = 'inside-link'
       faq.append(link)
     })
     await page.locator('#before-link').focus()
+    await expect(page.locator('section#faq')).not.toHaveAttribute('data-entered')
     await page.keyboard.press('Tab')
-    await expect(page.locator('section#status-line input[type="range"]')).toBeFocused()
-    await page.keyboard.press('Tab')
+    await expect(page.locator('#inside-link')).toBeFocused()
     const faq = page.locator('section#faq')
     await expect(faq).toHaveAttribute('data-entered', 'focus')
     const shown = await children(page, 'section#faq')

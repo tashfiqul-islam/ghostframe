@@ -1,25 +1,26 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
-// The landing page's one command block is the hero's (ruling 1): the status line's command.
+// The hero's command block (ruling 1): the status line's command. The install section's blocks share the one listener.
 const command = siteData().facts.statusLineCommand
+const hero = (page: Page) => page.locator('section#top')
 const { copy } = words
 
 test.describe('the copy button', () => {
   test('is idle until pressed', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('button', { name: copy.label })).toHaveText(copy.idle)
+    await expect(hero(page).getByRole('button', { name: copy.label })).toHaveText(copy.idle)
   })
 
   test('copies the command, says so, and returns to idle after 1.2 s', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.goto('/')
-    const button = page.getByRole('button', { name: copy.label })
+    const button = hero(page).getByRole('button', { name: copy.label })
     await button.click()
     await expect(button).toHaveText(copy.copied)
-    await expect(page.getByRole('status')).toHaveText(copy.saidCopied)
+    await expect(hero(page).getByRole('status')).toHaveText(copy.saidCopied)
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command)
     await expect(button).toHaveText(copy.idle, { timeout: 2000 })
   })
@@ -28,7 +29,7 @@ test.describe('the copy button', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.clock.install()
     await page.goto('/')
-    const button = page.getByRole('button', { name: copy.label })
+    const button = hero(page).getByRole('button', { name: copy.label })
     await button.click()
     await expect(button).toHaveText(copy.copied)
     await page.clock.runFor(1000)
@@ -46,9 +47,9 @@ test.describe('the copy button', () => {
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) } })
     })
     await page.goto('/')
-    await page.getByRole('button', { name: copy.label }).click()
-    await expect(page.getByRole('button', { name: copy.label })).toHaveText(copy.blocked)
-    await expect(page.getByRole('status')).toHaveText(copy.saidBlocked)
+    await hero(page).getByRole('button', { name: copy.label }).click()
+    await expect(hero(page).getByRole('button', { name: copy.label })).toHaveText(copy.blocked)
+    await expect(hero(page).getByRole('status')).toHaveText(copy.saidBlocked)
     expect(await page.evaluate(() => getSelection()?.toString())).toBe(command)
   })
 
@@ -64,7 +65,7 @@ test.describe('the copy button', () => {
     )
     await page.goto('/')
     const error = page.waitForEvent('pageerror')
-    await page.getByRole('button', { name: copy.label }).click()
+    await hero(page).getByRole('button', { name: copy.label }).click()
     expect((await error).message).toContain('data-copied')
   })
 })

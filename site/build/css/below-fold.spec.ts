@@ -30,8 +30,18 @@ describe('BELOW_FOLD', () => {
     expect(of('/x/site/src/demo/Terminal.astro?astro&type=style&index=0&lang.css')).toBe('demo')
     expect(of('/x/site/src/features/Features.astro?astro&type=style&index=0&lang.css')).toBe('cockpit')
     expect(of('/x/site/src/status-line/StatusSection.astro?astro&type=style&index=0&lang.css')).toBe('status')
+    expect(of('/x/site/src/install/Install.astro?astro&type=style&index=0&lang.css')).toBe('install')
+    expect(of('/x/site/src/page/Tooltip.astro?astro&type=style&index=0&lang.css')).toBe('install')
     expect(of('/x/site/src/motion/MotionSwitch.astro?astro&type=style&index=0&lang.css')).toBe('footer')
-    for (const first of ['frame/Hero.astro', 'nav/Nav.astro', 'status-line/StatusRail.astro', 'status-line/Meter.astro', 'page/TitleBlock.astro']) {
+    const inline = [
+      'frame/Hero.astro',
+      'nav/Nav.astro',
+      'status-line/StatusRail.astro',
+      'status-line/Meter.astro',
+      'page/TitleBlock.astro',
+      'install/CommandBlock.astro'
+    ]
+    for (const first of inline) {
       expect(of(`/x/site/src/${first}?astro&type=style&index=0&lang.css`)).toBeUndefined()
     }
   })

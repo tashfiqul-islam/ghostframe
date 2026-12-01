@@ -193,6 +193,9 @@ A copyable command in a well, with its copy button.
 The button in a command block, in one of three copy states: idle, copied, or blocked (the clipboard refused, so the
 command is selected for the visitor to copy).
 
+**Tooltip**:
+The short note over a copy button while a fine pointer hovers it. Touch never shows it.
+
 **Terminal tabs**:
 The tabs over the install commands, one per terminal.
 

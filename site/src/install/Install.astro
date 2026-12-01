@@ -1,0 +1,540 @@
+---
+// The install section (GLOSSARY section Install; Page-1440-b data-sec 6, Page-390-b data-sec 106; HANDOFF 7.3): left, the
+// heading and three steps (the plugin's two commands, the status line's with what its installer does, and the line
+// height under the terminal tabs); right, what it needs, the widths in columns and the undo. Under both at 1440, the
+// status line whose meters draw in again after any copy here (meters boot). Every command, the Claude Code range, the
+// runtime, the icons option, the colour depth and the widths are facts (siteData().facts), never words.
+// Without JavaScript the tabs are hidden and every terminal's lines show, each under its name.
+import { siteData } from '#build/site-data/site-data'
+import { samples } from '../content/session'
+import StatusLineNeeds from '../content/StatusLineNeeds.astro'
+import type { Wording } from '../content/words'
+import { words } from '../content/words'
+import TitleBlock from '../page/TitleBlock.astro'
+import Tooltip from '../page/Tooltip.astro'
+import StatusRail from '../status-line/StatusRail.astro'
+import CommandBlock from './CommandBlock.astro'
+
+const { install } = words
+const { commands, statusLineCommand, undoCommand, claudeCode, iconsOption, colour, paneWidths } = siteData().facts
+// Step 1 is the README's commands before the status line's: the marketplace and the plugin (HANDOFF 7.3: two rows).
+const plugin = commands.slice(0, commands.indexOf(statusLineCommand))
+if (plugin.length === 0) throw new Error('fact "commands": README.md gives no plugin command before the status line command')
+const { oneLine, full } = paneWidths
+const values: Record<string, string> = {
+  from: claudeCode.from,
+  below: claudeCode.below,
+  iconsOption,
+  depth: colour.depth,
+  fallback: String(colour.fallback),
+  // facts.colour.noColor (always true: readFacts throws on a README that drops the sentence) says the status line honours
+  // the standard's variable, which has this one name (no-color.org).
+  noColor: 'NO_COLOR',
+  oneLine: String(oneLine),
+  fullLast: String(full - 1),
+  full: String(full)
+}
+// The values the board sets in a code chip (Page-1440-b: GF_ICONS=0, NO_COLOR).
+const CODE = new Set(['iconsOption', 'noColor'])
+
+/** A run of text: plain, a code chip, or picked out in --text; with `only`, shown at 1440 or at 390 alone. */
+interface Part {
+  text: string
+  as?: 'code' | 'em'
+  only?: 'wide' | 'narrow'
+}
+/** A wording's placeholders filled from the facts, its chips marked. */
+const filled = (text: string): Part[] =>
+  text.split(/\{(\w+)\}/).map((part, i) => {
+    if (i % 2 === 0) return { text: part }
+    const value = values[part]
+    if (value === undefined) throw new Error(`words.install has a {${part}} no fact fills`)
+    return CODE.has(part) ? { text: value, as: 'code' } : { text: value }
+  })
+/** A terminal's line, its tail after `mark`'s last place picked out in --text; without `mark`, nothing picked out. */
+const picked =
+  (mark: string) =>
+  (text: string): Part[] => {
+    const at = text.lastIndexOf(mark)
+    return at < 0 ? [{ text }] : [{ text: text.slice(0, at + mark.length) }, { text: text.slice(at + mark.length), as: 'em' }]
+  }
+/** A wording as parts, each form shown where it belongs. */
+const said = (wording: Wording, parts: (text: string) => Part[] = filled): Part[] =>
+  typeof wording === 'string'
+    ? parts(wording)
+    : [...parts(wording.text).map(p => ({ ...p, only: 'wide' as const })), ...parts(wording.short).map(p => ({ ...p, only: 'narrow' as const }))]
+const text = (wording: Wording) => (typeof wording === 'string' ? wording : wording.text)
+
+const needs = [
+  { key: install.claudeCode.key, value: said(install.claudeCode.value) },
+  { key: undefined, value: said(install.runtime) },
+  { key: install.font.key, value: said(install.font.value) },
+  { key: install.colour.key, value: said(install.colour.value) }
+]
+const widths = install.widths.map((width, i) => ({ range: said(width.range), text: said(width.text), on: i > 0 }))
+const tabs = install.tabs.map(tab => {
+  const [first, second] = tab.lines
+  if (!first || !second) throw new Error(`words.install.tabs: ${tab.id} needs two lines`)
+  // A settings path picks out its last step, and the line after it its last word; plain prose picks out nothing.
+  const path = text(first).includes(' › ')
+  return { ...tab, first: said(first, picked(' › ')), second: said(second, path ? picked(' ') : t => [{ text: t }]) }
+})
+// The widths' shares (Page-1440-b: flex 90, 50, 70): the first two are the facts, the third the board's.
+const shares = `[data-widths='${oneLine}-${full}']{--share-one:${oneLine};--share-narrow:${full - oneLine}}`
+const [first, ...rest] = install.heading
+---
+
+<TitleBlock file="06" name={install.name} count={install.count} />
+<div class="install" data-install>
+  <style is:inline set:html={shares}></style>
+  <div class="steps">
+    <h2>{first}{rest.map(line => <><br /> {line}</>)}</h2>
+    <ol>
+      <li data-step="1">
+        <span class="n" aria-hidden="true">1</span>
+        <div class="body">
+          <h3>{install.steps[0]}</h3>
+          <div class="commands">{plugin.map(command => <CommandBlock command={command} words />)}</div>
+        </div>
+      </li>
+      <li data-step="2">
+        <span class="n" aria-hidden="true">2</span>
+        <div class="body">
+          <h3>{install.steps[1]}</h3>
+          <div class="commands"><CommandBlock command={statusLineCommand} words /></div>
+          <ol class="chain">{install.chain.map(link => <li><span>{link}</span></li>)}</ol>
+        </div>
+      </li>
+      <li data-step="3">
+        <span class="n" aria-hidden="true">3</span>
+        <div class="body">
+          <h3>{install.steps[2]}</h3>
+          <div class="tabs" role="tablist" aria-label={install.terminal} data-terminal-tabs>
+            {
+              tabs.map((tab, i) => (
+                <button type="button" role="tab" id={`terminal-tab-${tab.id}`} data-tab={tab.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} aria-controls={`terminal-${tab.id}`}>
+                  {said(tab.label, t => [{ text: t }]).map(p => (p.only ? <span class={p.only}>{p.text}</span> : p.text))}
+                </button>
+              ))
+            }
+          </div>
+          {
+            tabs.map((tab, i) => (
+              <div class="panel" role="tabpanel" id={`terminal-${tab.id}`} data-panel={tab.id} aria-labelledby={`terminal-tab-${tab.id}`} hidden={i > 0}>
+                <p class="term">{text(tab.label)}</p>
+                <p class="lines">
+                  {tab.first.map(p => (p.as || p.only ? <span class:list={[p.as, p.only]}>{p.text}</span> : p.text))}
+                  <br />
+                  {tab.second.map(p => (p.as || p.only ? <span class:list={[p.as, p.only]}>{p.text}</span> : p.text))}
+                </p>
+              </div>
+            ))
+          }
+        </div>
+      </li>
+    </ol>
+  </div>
+  <div class="needs" data-needs>
+    <h3>{install.needs}</h3>
+    <dl>
+      {
+        needs.map(need => (
+          <div class="need">
+            <dt>{need.key ?? <StatusLineNeeds />}</dt>
+            <dd>{need.value.map(p => (p.as === 'code' ? <code class:list={[p.only]}>{p.text}</code> : p.only ? <span class={p.only}>{p.text}</span> : p.text))}</dd>
+          </div>
+        ))
+      }
+    </dl>
+    <div class="widths" data-widths={`${oneLine}-${full}`}>
+      <p class="caption">{install.width}</p>
+      <ol>
+        {
+          widths.map(width => (
+            <li class:list={[{ on: width.on }]}>
+              <span data-range>{width.range.map(p => (p.only ? <span class={p.only}>{p.text}</span> : p.text))}</span>
+              <span class="said">{width.text.map(p => (p.only ? <span class={p.only}>{p.text}</span> : p.text))}</span>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+    <h3 class="undo-title">{install.undo}</h3>
+    <div data-undo><CommandBlock command={undoCommand} /></div>
+    <p class="undo-note">{install.undoNote}</p>
+  </div>
+  <div class="after" data-meters-boot>
+    <p class="caption">{install.after}</p>
+    <StatusRail reading={samples.rail} />
+  </div>
+  <Tooltip text={words.copy.tooltip} for="[data-copy]" />
+</div>
+
+<script>
+  import { wireTabs } from '../page/tabs'
+  import { wireMetersBoot } from './meters-boot'
+  const section = document.querySelector<HTMLElement>('[data-install]')
+  const tabs = section?.querySelector<HTMLElement>('[data-terminal-tabs]')
+  if (!section || !tabs) throw new Error('the install section has no [data-install] with its [data-terminal-tabs]')
+  wireTabs(tabs, { param: 'terminal' })
+  wireMetersBoot(section)
+</script>
+
+<style>
+  /* Page-1440-b: twelve columns, the steps over six and the needs over six; the meters' line under both. */
+  .install {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    padding-block: var(--section-top) var(--space-8);
+  }
+  .steps,
+  .needs {
+    grid-column: span 6;
+  }
+  .after {
+    grid-column: 1 / -1;
+  }
+  h2 {
+    max-width: 640px;
+  }
+  h3 {
+    margin: 0;
+    font: var(--weight-title) var(--type-step) / var(--leading-step) var(--sans);
+  }
+  ol,
+  dl,
+  dd,
+  p {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .steps > ol {
+    margin-top: var(--gap-steps);
+  }
+  .steps > ol > li {
+    display: flex;
+    gap: var(--gap-step);
+    padding-block: var(--pad-step);
+    border-top: 1px solid var(--line-1);
+  }
+  .n {
+    flex: none;
+    width: var(--step-number-w);
+    font: var(--weight-mono) var(--type-key) / var(--leading-step) var(--mono);
+    color: var(--text-2);
+  }
+  .body {
+    flex: 1;
+    min-width: 0;
+  }
+  .commands {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--gap-step-body);
+  }
+  /* The command wells (Page-1440-b): Carbon, padded 16 px before the prompt and 12 after the copy button, which is 10 px
+     and Ash while idle, as the hero's. */
+  .install :global([data-command-block]) {
+    padding: 0 var(--gap-command) 0 var(--space-3);
+    background: var(--surface-1);
+  }
+  .install :global([data-copy]) {
+    font-size: var(--type-caption);
+  }
+  .install :global([data-state='idle'] [data-copy]) {
+    color: var(--text-2);
+  }
+  /* What the installer does, in sequence (Components: "chips, in sequence"): chips joined by 20 px links. */
+  .chain {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--gap-step-body);
+  }
+  .chain li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .chain li + li::before {
+    content: '';
+    width: var(--chain-link);
+    height: 1px;
+    background: var(--line-3);
+  }
+  .chain span {
+    padding: var(--pad-step-chip);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+    font: var(--weight-mono) var(--type-chip) var(--mono);
+    white-space: nowrap;
+  }
+  /* The terminal tabs: a row over a rule, the selected tab's 2 px gold mark (Page-1440-b). */
+  .tabs {
+    display: flex;
+    margin-top: var(--gap-tabs);
+    border-bottom: 1px solid var(--line-1);
+  }
+  [role='tab'] {
+    padding: var(--pad-tab);
+    border: 0;
+    border-bottom: var(--tab-mark) solid transparent;
+    background: none;
+    font: var(--weight-mono) var(--type-chip) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  [role='tab'][aria-selected='true'] {
+    border-bottom-color: var(--gold);
+    color: var(--text);
+  }
+  .panel {
+    margin-top: var(--gap-step-body);
+    font: var(--weight-mono) var(--type-key) / var(--leading-panel) var(--mono);
+    color: var(--text-2);
+  }
+  .em {
+    color: var(--text);
+  }
+  /* Without JavaScript: no tabs, every terminal's lines under its name. */
+  :global(html:not([data-js])) .tabs {
+    display: none;
+  }
+  :global(html:not([data-js])) .panel[hidden] {
+    display: block;
+  }
+  .term {
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: var(--track-label);
+  }
+  :global(html[data-js]) .term {
+    display: none;
+  }
+  /* What it needs: a key and its value per row, each row over a rule. */
+  .needs {
+    padding-left: var(--pad-needs);
+  }
+  .needs > h3 {
+    margin: var(--gap-needs) 0 var(--gap-step-body);
+  }
+  .need {
+    display: flex;
+    gap: var(--space-3);
+    padding-block: var(--pad-need);
+    border-top: 1px solid var(--line-1);
+  }
+  dt {
+    flex: none;
+    width: var(--need-key-w);
+    font: var(--weight-mono) var(--type-key) / var(--leading-need) var(--mono);
+    color: var(--text);
+  }
+  dd {
+    font-size: var(--type-need);
+    line-height: var(--leading-need);
+    color: var(--text-2);
+  }
+  code {
+    padding: var(--pad-code-chip);
+    border-radius: var(--radius-chip);
+    background: var(--surface-2);
+    font: var(--weight-mono) 0.9em var(--mono);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  /* The widths, in columns: three bars in the shares of the status line's layouts, ticked every 4 px, from a 1 px
+     edge; the one-line layout's ticks dim, the two-row layouts' calm. */
+  .widths {
+    padding: var(--pad-widths);
+    border-top: 1px solid var(--line-1);
+  }
+  .widths .caption {
+    margin-bottom: var(--gap-step-body);
+    font: var(--weight-mono) var(--type-key) var(--mono);
+    color: var(--text);
+  }
+  .widths ol {
+    display: flex;
+  }
+  .widths li {
+    --tick: var(--line-3);
+    flex: var(--share-one);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .widths li:nth-child(2) {
+    flex: var(--share-narrow);
+  }
+  .widths li:nth-child(3) {
+    flex: var(--width-full-share);
+  }
+  .widths li.on {
+    --tick: var(--calm);
+  }
+  .widths li::before {
+    content: '';
+    height: var(--width-bar-h);
+    border-left: 1px solid var(--text-2);
+    background: repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 1px var(--width-tick));
+  }
+  [data-range] {
+    margin-top: var(--space-2);
+    font: var(--weight-mono) var(--type-chip) var(--mono);
+    color: var(--text);
+  }
+  .said {
+    margin-top: var(--gap-width-text);
+    font-size: var(--type-key);
+    color: var(--text-2);
+  }
+  .needs > .undo-title {
+    margin: var(--gap-undo) 0 var(--gap-step-body);
+  }
+  .undo-note {
+    margin-top: var(--gap-undo-note);
+    font: var(--weight-mono) var(--type-chip) var(--mono);
+    color: var(--text-2);
+  }
+  /* The meters' line (Page-1440-b): its caption over the status line, bare, on the section's ground. */
+  .after {
+    margin-top: var(--gap-after);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--line-1);
+  }
+  .after .caption {
+    margin-bottom: var(--gap-after-caption);
+    font: var(--weight-label) var(--type-label) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  /* The boot draws each meter's lit run in from its left edge (meters-boot.ts); the meter clips it. */
+  .after :global([role='meter']) {
+    overflow: clip;
+  }
+  .narrow {
+    display: none;
+  }
+  /* --bp-narrow: the 390 layout (Page-390-b): one column; the step's number before its title; the chips wrap, unlinked;
+     44 px tabs; no undo note and no meters' line. */
+  @media (max-width: 1023px) {
+    .install {
+      display: block;
+      padding-block: var(--section-top-phone) var(--space-7);
+    }
+    .wide {
+      display: none;
+    }
+    .narrow {
+      display: inline;
+    }
+    h3 {
+      font-size: var(--type-step-phone);
+      line-height: normal;
+    }
+    .steps > ol {
+      margin-top: var(--gap-steps-phone);
+    }
+    .steps > ol > li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: baseline;
+      gap: 0 var(--gap-step-phone);
+      padding-block: var(--pad-step-phone);
+    }
+    .body {
+      display: contents;
+    }
+    .body > :not(h3) {
+      grid-column: 1 / -1;
+    }
+    .n {
+      width: auto;
+      font-size: var(--type-chip);
+      line-height: normal;
+    }
+    .commands,
+    .chain,
+    .panel {
+      margin-top: var(--gap-step-body-phone);
+    }
+    .chain {
+      flex-wrap: wrap;
+    }
+    .chain li + li::before {
+      display: none;
+    }
+    /* The wells at 390 (Page-390-b): 12 px, padded 12 px before the prompt and 6 after a borderless 44 px copy button. */
+    .install :global([data-command-block]) {
+      padding: 0 var(--pad-command-end-phone) 0 var(--gap-command);
+      font-size: var(--type-command-phone);
+    }
+    .install :global([data-copy]) {
+      border: 0;
+      min-width: var(--touch-target);
+      height: var(--touch-target);
+      padding: 0;
+    }
+    /* A step's long command wraps whole in its well, 64 px tall on two lines, rather than ending in an ellipsis
+       (Page-390-b, step 1); the undo's keeps the ellipsis, as the board draws it. */
+    .commands :global([data-command-block]) {
+      height: auto;
+      min-height: var(--space-6);
+    }
+    .commands :global([data-command]) {
+      padding-block: var(--pad-command-wrap-phone);
+      white-space: normal;
+      line-height: var(--leading-lead-phone);
+    }
+    .tabs {
+      margin-top: var(--gap-tabs-phone);
+    }
+    [role='tab'] {
+      height: var(--touch-target);
+      padding: var(--pad-tab-phone);
+    }
+    .panel {
+      font-size: var(--type-chip);
+    }
+    .needs {
+      padding-left: 0;
+    }
+    .needs > h3 {
+      margin: var(--gap-needs-phone) 0 var(--gap-step-body-phone);
+    }
+    .need {
+      gap: var(--gap-step-phone);
+      padding-block: var(--pad-need-phone);
+    }
+    dt {
+      width: var(--need-key-w-phone);
+      font-size: var(--type-chip);
+      line-height: var(--leading-need-phone);
+    }
+    dd {
+      font-size: var(--type-need-phone);
+      line-height: var(--leading-need-phone);
+    }
+    .widths {
+      padding: var(--pad-widths-phone);
+    }
+    .widths .caption {
+      margin-bottom: var(--gap-step-body-phone);
+      font-size: var(--type-chip);
+    }
+    .needs > .undo-title {
+      margin: var(--gap-undo-phone) 0 var(--gap-step-body-phone);
+    }
+    .undo-note,
+    .after {
+      display: none;
+    }
+  }
+</style>

@@ -5,13 +5,15 @@ interface Props {
   command: string
   /** The blinking block caret after the command, as the hero's command row draws it (Page-1440-a); ambient. */
   caret?: boolean
+  /** Each word kept whole, so a well that wraps the command (the install steps at 390) breaks it only at its spaces. */
+  words?: boolean
 }
-const { command, caret = false } = Astro.props
+const { command, caret = false, words: whole = false } = Astro.props
 ---
 
 <div class="command-block" data-command-block data-state="idle">
   <span class="prompt" aria-hidden="true">❯</span>
-  <code data-command translate="no">{command}</code>
+  <code data-command translate="no">{whole ? command.split(' ').map((word, i) => [i > 0 && ' ', <span class="word">{word}</span>]) : command}</code>
   {caret && <i class="caret" data-ambient aria-hidden="true" />}
   <button type="button" data-copy aria-label={words.copy.label} data-idle={words.copy.idle} data-copied={words.copy.copied} data-blocked={words.copy.blocked}>{words.copy.idle}</button>
   <span class="sr-only" role="status" data-copy-status data-copied={words.copy.saidCopied} data-blocked={words.copy.saidBlocked}></span>
@@ -40,6 +42,9 @@ const { command, caret = false } = Astro.props
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .word {
     white-space: nowrap;
   }
   .caret {

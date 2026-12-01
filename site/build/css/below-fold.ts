@@ -23,6 +23,8 @@ export const BELOW_FOLD: readonly BelowFoldGroup[] = [
   { name: 'status', modules: /[\\/]src[\\/]status-line[\\/]StatusSection\.astro/, before: '<section id="status-line"' },
   // The ghost's cells, the title block and the status rail stay inline: the first viewport draws them too.
   { name: 'ghost', modules: /[\\/]src[\\/]mascot[\\/]GhostStages\.astro/, before: '<section id="ghost"' },
+  // The command block and copy button stay inline: the hero draws one. The tooltip's one element sits in this section.
+  { name: 'install', modules: /[\\/]src[\\/](?:install[\\/]Install\.astro|page[\\/]Tooltip\.astro)/, before: '<section id="install"' },
   { name: 'footer', modules: /[\\/]src[\\/](?:footer|motion)[\\/]/, before: '<footer class="footer"' }
 ]
 

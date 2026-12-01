@@ -148,7 +148,7 @@ test.describe('the page grid', () => {
   test('a control under the scanlines takes the click', async ({ page }) => {
     await page.goto('/')
     // trial: Playwright's actionability check fails when another element would receive the click.
-    await page.getByRole('button', { name: words.copy.label }).click({ trial: true, timeout: 2000 })
+    await page.locator('section#top').getByRole('button', { name: words.copy.label }).click({ trial: true, timeout: 2000 })
   })
 
   test('the side vignette is drawn at 1440 and absent at 390', async ({ page }) => {

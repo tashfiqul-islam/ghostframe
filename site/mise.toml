@@ -87,9 +87,7 @@ run = "bun build/checks/run.ts"
 [tasks.links]
 description = "Check the built pages' internal links and fragments with lychee, offline (the repository's pinned lychee)"
 depends = ["build"]
-# shortcut: the nav links to /#status-line and /#install before the landing page has those sections; drop the
-# exclude when the pull request that builds them lands.
-run = 'lychee --offline --include-fragments --no-progress --root-dir "{{config_root}}/dist" --index-files index.html --exclude "#(status-line|install)$" "dist/**/*.html"'
+run = 'lychee --offline --include-fragments --no-progress --root-dir "{{config_root}}/dist" --index-files index.html "dist/**/*.html"'
 sources = ["dist/**/*.html"]
 
 [tasks.dev]

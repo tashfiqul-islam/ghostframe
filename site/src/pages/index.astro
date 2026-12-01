@@ -6,6 +6,7 @@ import Features from '../features/Features.astro'
 import Demo from '../demo/Demo.astro'
 import StatusSection from '../status-line/StatusSection.astro'
 import GhostStages from '../mascot/GhostStages.astro'
+import Install from '../install/Install.astro'
 import Words from '../content/Words.astro'
 import { words } from '../content/words'
 
@@ -33,7 +34,7 @@ const { compatibility, howItWorks, privacy, faq } = words
     <GhostStages />
   </section>
   <section id="install">
-    <h2>{words.install.heading.join(' ')}</h2>
+    <Install />
   </section>
   <section id="compatibility">
     <h2>{compatibility.heading.join(' ')}</h2>

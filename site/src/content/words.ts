@@ -209,6 +209,8 @@ export const words = {
     heading: ['Install.'],
     steps: ['Add the plugin', 'Install the status line', 'Set the line height to 1.5'],
     chain: ['shows the diff', 'asks first', 'backs up', 'writes one key'],
+    // The terminal tabs' name (Page-1440-b: `role="tablist" aria-label="Terminal"`).
+    terminal: 'Terminal',
     tabs: [
       {
         id: 'windows-terminal',
@@ -306,6 +308,8 @@ export const words = {
   // The command block's copy button (HANDOFF, the install section): its name, its three labels, and what it says.
   copy: {
     label: 'Copy the command',
+    // The tooltip over the button on a fine pointer's hover (Components: "version chip · tooltip").
+    tooltip: 'Copies the command',
     idle: 'COPY',
     copied: 'COPIED ✓',
     blocked: 'SELECTED',
