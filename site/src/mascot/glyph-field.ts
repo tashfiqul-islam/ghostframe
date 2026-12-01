@@ -1,7 +1,7 @@
 // The glyph field: the mascot set in JetBrains Mono on the 8 x 16 cell grid, drawn to <canvas>.
 // A canvas is not an LCP candidate, so the field never competes with the hero mascot or the headline.
 // Data: field.json, copied from the handoff (docs/design/website/handoff/build/field.json); field.spec.ts holds its
-// shape. The footer's script imports both when the footer nears view and calls drawField() once.
+// shape. The footer's script imports both when the footer nears view and calls drawField() with its canvas.
 // The painting is the handoff's (docs/design/website/handoff/build/field-render.ts), moved into a worker
 // (glyph-field-worker.ts): at 4x CPU it is a 100 ms task, which must not hold the main thread. This module reads the
 // cell, the face and the fonts from the page (ADR 0015) and hands the canvases to the worker.
@@ -32,6 +32,8 @@ export interface Face {
 
 /** What the worker needs to paint: everything the page computed, and the canvases it now owns. */
 export interface Job {
+  /** The call's number, which the worker's reply carries back. */
+  id: number
   field: Field
   cellW: number
   cellH: number
@@ -42,10 +44,15 @@ export interface Job {
   load: string
   faces: Face[]
   canvases: OffscreenCanvas[]
+  /**
+   * Each canvas's filter, in the field's 1120 px pixels (its --field-filter, as the hero's bloom sets it), or 'none'.
+   * At least one is 'none': the worker paints that one and copies it, filtered, into the others.
+   */
+  filters: string[]
 }
 
-/** The worker's one reply: done, or the error that stopped it, as `name: message`. */
-export type Reply = { painted: true } | { error: string }
+/** The worker's one reply to a job: done, or the error that stopped it, as `name: message`. */
+export type Reply = { id: number } & ({ painted: true } | { error: string })
 
 /** A token's value from tokens.css, as the page computed it; a missing token is an error. */
 function token(name: string): string {
@@ -96,44 +103,69 @@ export function monoFaces(): Face[] {
   return faces
 }
 
-/**
- * Hands every `canvas[data-field]` to a worker that waits for the field's face and paints the field into them. Sets
- * `data-field-ready="1"` on <html> once the worker is done; a worker error is raised on the page.
- * @param field the data from field.json
- */
-export function drawField(field: Field): void {
-  const targets = [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-field]')]
-  if (targets.length === 0) throw new Error('the page has no canvas[data-field] to paint the glyph field into')
+/** The calls the worker has not answered yet, by job id. */
+const waiting = new Map<number, { resolve: () => void; reject: (error: Error) => void }>()
+let jobs = 0
+let worker: Worker | undefined
+/** Why the worker could not run, once it could not: every later call fails with it at once. */
+let broken: Error | undefined
 
+/**
+ * The page's one painter, made on first use and shared by every drawField call (the hero's at load, the footer's
+ * later), so a page starts one worker and loads its fonts there once.
+ */
+function painter(): Worker {
+  if (worker) return worker
+  worker = new Worker(new URL('./glyph-field-worker.ts', import.meta.url), { type: 'module' })
+  // The worker is left idle once done, never terminated: traced at 4x CPU, terminate() held the main thread for 230 to
+  // 290 ms while Chrome tore down the worker and its canvases, the very long task the worker is here to avoid.
+  worker.addEventListener('message', ({ data }: MessageEvent<Reply>) => {
+    const call = waiting.get(data.id)
+    if (!call) throw new Error(`the glyph field's worker answered job ${data.id}, which no call waits for`)
+    waiting.delete(data.id)
+    if ('error' in data) call.reject(new Error(`the glyph field's worker failed: ${data.error}`))
+    else call.resolve()
+  })
+  worker.addEventListener('error', event => {
+    const error = new Error(`the glyph field's worker did not run: ${event.message}`)
+    broken = error
+    for (const call of waiting.values()) call.reject(error)
+    waiting.clear()
+  })
+  return worker
+}
+
+/**
+ * Hands `targets` to the page's worker, which waits for the field's face and paints the field into them, and sets
+ * `data-field-ready="1"` on each once painted. A canvas can be handed over once only: a second call with the same
+ * canvas throws the platform's InvalidStateError.
+ * @param field the data from field.json
+ * @param targets the canvases to paint
+ * @returns settles once they are painted; rejects with the worker's error
+ */
+export async function drawField(field: Field, targets: readonly HTMLCanvasElement[]): Promise<void> {
+  if (targets.length === 0) throw new Error('drawField needs a canvas to paint the glyph field into')
+  if (broken) throw broken
+
+  // Everything that can throw is read before the canvases are handed over: a canvas transferred is the worker's for good.
   const cellW = parseFloat(token('--cell-w'))
   const cellH = parseFloat(token('--cell-h'))
   const dpr = Math.min(2, globalThis.devicePixelRatio)
+  const face = `${token('--weight-mono-medium')} ${token('--type-field')} ${token('--mono')}`
+  const load = loadFace()
+  const faces = monoFaces()
+  // No --field-filter is no filter: the footer's field and the hero's sharp copy.
+  const filters = targets.map(target => getComputedStyle(target).getPropertyValue('--field-filter').trim() || 'none')
+  if (!filters.includes('none')) throw new Error('drawField needs one canvas without a --field-filter to paint the field into')
   // The size is set before the transfer: a canvas handed to a worker keeps the width and height it had.
   const canvases = targets.map(target => {
     target.width = field.cols * cellW * dpr
     target.height = field.rows * cellH * dpr
     return target.transferControlToOffscreen()
   })
-  const job: Job = {
-    field,
-    cellW,
-    cellH,
-    dpr,
-    face: `${token('--weight-mono-medium')} ${token('--type-field')} ${token('--mono')}`,
-    load: loadFace(),
-    faces: monoFaces(),
-    canvases
-  }
-  const worker = new Worker(new URL('./glyph-field-worker.ts', import.meta.url), { type: 'module' })
-
-  // The worker is left idle once done, never terminated: traced at 4x CPU, terminate() held the main thread for 230 to
-  // 290 ms while Chrome tore down the worker and its canvases, the very long task the worker is here to avoid.
-  worker.addEventListener('message', ({ data }: MessageEvent<Reply>) => {
-    if ('error' in data) throw new Error(`the glyph field's worker failed: ${data.error}`)
-    document.documentElement.dataset['fieldReady'] = '1'
-  })
-  worker.addEventListener('error', event => {
-    throw new Error(`the glyph field's worker did not run: ${event.message}`)
-  })
-  worker.postMessage(job, canvases)
+  const job: Job = { id: jobs++, field, cellW, cellH, dpr, face, load, faces, canvases, filters }
+  const painted = new Promise<void>((resolve, reject) => waiting.set(job.id, { resolve, reject }))
+  painter().postMessage(job, canvases)
+  await painted
+  for (const target of targets) target.dataset['fieldReady'] = '1'
 }

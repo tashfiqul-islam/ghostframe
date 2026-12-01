@@ -1,0 +1,41 @@
+/* The ghost section's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md,
+   render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* The ghost section (Page-1440-b data-sec 5, Page-390-b): the stills' row 64 px under the heading (36 at 390), 32 px
+     apart (8), over a 28 px band (20); a still's art 400 px tall (136), 20 px over its caption (12), the size line 4 px
+     under the name (3) in 12 px mono; an arrow 230 px up from the row's foot, its label 10 px under its line, its head
+     7 px; the glyph still 1.7x as bright with a 14 px Fog glow (1.9x at 390); the ghost's cells 24 px (11), its box
+     padded 28 x 30 (14 x 16) with 12 px corners (8), standing 108 px over the row's foot (34); the line 40 px under the
+     row (24). The pin's length and line are in tokens.css: the journey (src/frame/journey.ts) reads them too. */
+  --gap-stages-phone: 36px;
+  --pad-stages: 28px;
+  --pad-stages-phone: 20px;
+  --stage-art-h: 400px;
+  --stage-art-h-phone: 136px;
+  --gap-stage: 20px;
+  --gap-stage-phone: 12px;
+  --gap-stage-size-phone: 3px;
+  --type-stage-size: 12px;
+  --stage-arrow-y: 230px;
+  --gap-stage-arrow: 10px;
+  --stage-chevron: 7px;
+  --stage-glyph-glow: rgba(126, 200, 190, 0.35);
+  --stage-glyph-filter: brightness(1.7) drop-shadow(0 0 14px var(--stage-glyph-glow));
+  /* At 390 the painted field's crisp glyphs come out brighter than the board's downscaled image: 0.85 opacity brings the
+     still's average to Page-390-b's (ghost-stages.e2e.ts; fix wave item 19). */
+  --stage-glyph-filter-phone: brightness(1.9) opacity(0.85);
+  --ghost-cell-stage: 24px;
+  --ghost-cell-stage-phone: 11px;
+  --pad-stage-ghost: 28px 30px;
+  --pad-stage-ghost-phone: 14px 16px;
+  --corner-stage: 12px;
+  --corner-stage-phone: 8px;
+  --stage-ghost-y: 108px;
+  --stage-ghost-y-phone: 34px;
+  --gap-stage-rail: 40px;
+
+  /* The shortest window the pin runs in: the sticky line, 96 px, plus the pinned block, 762 px at 1440 (its tallest),
+     plus 12 px to spare, so the status line is never frozen past the fold. A media query cannot read it: the pin's
+     query repeats it, as the --bp-* tokens record the widths. */
+  --ghost-pin-min-h: 870px;
+}

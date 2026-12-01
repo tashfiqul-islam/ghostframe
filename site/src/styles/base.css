@@ -3,9 +3,16 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--sans);
+    /* A classic scrollbar is there from the first paint: a slow first paint can come before the parser has the content
+       that makes the page scroll, and a scrollbar arriving then narrows the page and shifts it (CLS; Linux CI). Overlay
+       and hidden scrollbars take no room either way. (scrollbar-gutter: stable would also reserve room where scrollbars
+       are hidden.) */
+    overflow-y: scroll;
   }
   /* The rulers and edge lines are placed against the body, the whole page; flow-root keeps a first child's margin
-     inside it, so the body starts at the page's row 0. */
+     inside it, so the body starts at the page's row 0. It is no query container: with one, Chrome styles the page with
+     the browser's defaults while the stylesheet loads, and the docked bar, the nav frame and the copy button then
+     transition once at load (copy-button.e2e.ts); a stage spans the page by positioning instead (Stage.astro). */
   body {
     display: flow-root;
     position: relative;
@@ -35,6 +42,11 @@
     background: none;
     border: 0;
     cursor: pointer;
+  }
+  /* Owner, 2026-11-30: a neutral selection, not the boards' gold. */
+  ::selection {
+    background: var(--line-3);
+    color: var(--text);
   }
   :focus-visible {
     outline: 2px solid var(--gold);

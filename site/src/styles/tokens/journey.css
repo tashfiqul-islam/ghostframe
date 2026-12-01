@@ -1,0 +1,9 @@
+/* The journey's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md,
+   render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* The travelling frame stacks on the stages' level: later in main, it paints over the stages; the page overlay (.fx,
+     scanlines and vignette) comes after main and paints over it, as over the static frames it stands for. */
+  --z-journey: var(--z-stage);
+  /* It docks in the status rail's slot in 320 ms, ease-out (HANDOFF 6.3). */
+  --dock: 320ms;
+}

@@ -1,0 +1,42 @@
+/* The demo section's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md,
+   render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* The demo terminal (Page-1440-a, data-sec 2): the diff card's head, its context, removed and added lines, a done
+     step's bar and the pane's DONE badge. Cited in tokens.spec.ts. */
+  --term-diff-head: #16161d;
+  --term-diff: #0f0f14;
+  --term-diff-del: #1d1317;
+  --term-diff-add: #111b15;
+  --term-ok-bar: #3f6e68;
+  --term-ok-card: #132019;
+
+  /* Body text's weight and leading, which the demo's caption and its text version set. */
+  --weight-body: 400;
+  --leading-body: 1.55;
+
+  /* The demo (Page-1440-a, Page-390-a; handoff-vs-export row 1): the section 64 px down to its heading (40 at 390), 56
+     px to the terminal (20 at 390, after the 24 px down view switch); the grid label 28 px over the terminal, the
+     controls 16 px under it (12 at 390). The terminal's text padded 22 x 24 at 1440 and its foot 12 x 24, the prompt
+     12 px over the rail; at 390 the foot padded 16 x 12. A control's 12 px mono, padded 7 x 12 (14 at the side at 390);
+     the pager's 16 x 3 bars, 6 px apart. */
+  --gap-demo: 56px;
+  --gap-demo-phone: 20px;
+  --pad-term-y: 22px;
+  --pad-term-x: var(--space-4);
+  --pad-term-foot: 12px;
+  --pad-term-foot-phone: 16px 12px 0;
+  --type-control: 12px;
+  --pad-control: 7px 12px;
+  --pad-control-phone: 0 14px;
+  --gap-pager: 6px;
+
+  /* The pane's tab row: three cells between labels (terminal.ts), so a tab laid over the text keeps to its label. */
+  --gap-pane-tabs: 3ch;
+  --gap-controls-phone: 12px;
+
+  /* The demo's turn plays (Motion: session plays; HANDOFF 7.1): rows land 40 ms apart, each fading in over 180 ms. The
+     prompt types one cell per 300 / 22 ms, as the boot types its 22-cell command in 300 ms (motion.css .b1). */
+  --land-gap: 40ms;
+  --land: 180ms;
+  --type-cell: calc(300ms / 22);
+}

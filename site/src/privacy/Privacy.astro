@@ -1,0 +1,150 @@
+---
+// The privacy section (GLOSSARY section Privacy; Page-1440-b data-sec 9, Page-390-b data-sec 109): the statement, a
+// fact (README's sentence, with no network API under hooks/ or statusline/; plan ruling 12), the badge that says it
+// is checked, and the nested boxes: ghostframe inside the session, inside your machine (under it at 390).
+import '../styles/tokens/privacy.css'
+import { siteData } from '#build/site-data/site-data'
+import { words } from '../content/words'
+import Checked from '../how-it-works/Checked.astro'
+import Ghost from '../mascot/Ghost.astro'
+import TitleBlock from '../page/TitleBlock.astro'
+
+const { privacy } = words
+const [machine, session, name, does] = privacy.diagram
+if (!machine || !session || !name || !does) throw new Error('words.privacy.diagram names your machine, the session, ghostframe and what it does')
+---
+
+<TitleBlock file="09" name={privacy.name} count={privacy.count} />
+<div class="privacy" data-privacy>
+  <div class="said">
+    <h2>{privacy.heading.join(' ')}</h2>
+    <p class="statement" data-statement>{siteData().facts.privacy.statement}</p>
+    <div class="checked-at"><Checked said={privacy.checked} /></div>
+  </div>
+  <div class="boxes">
+    <div class="box machine">
+      <span class="box-label">{machine}</span>
+      <div class="box session">
+        <span class="box-label">{session}</span>
+        <div class="core">
+          <Ghost state="calm" />
+          <div>
+            <p class="core-name">{name}</p>
+            <p class="core-text">{does}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Page-1440-b: the statement over five columns, the boxes over seven. */
+  .privacy {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    padding-block: var(--section-top) var(--space-8);
+  }
+  .said {
+    grid-column: span 5;
+  }
+  .boxes {
+    grid-column: span 7;
+    padding: var(--space-2) 0 0 var(--pad-boxes);
+  }
+  p {
+    margin: 0;
+  }
+  .statement {
+    max-width: var(--statement-w);
+    margin-top: var(--gap-statement);
+    font-size: var(--type-statement);
+    line-height: var(--leading-lead);
+    color: var(--text);
+  }
+  .checked-at {
+    margin-top: var(--gap-checked);
+  }
+  .box {
+    position: relative;
+    border: 1px solid var(--line-3);
+  }
+  .machine {
+    padding: var(--pad-machine);
+    border-style: dashed;
+  }
+  .session {
+    padding: var(--pad-session);
+  }
+  .box-label {
+    position: absolute;
+    left: var(--box-label-x);
+    top: var(--box-label-y);
+    padding: 0 var(--space-2);
+    background: var(--bg);
+    font: var(--weight-label) var(--type-caption) var(--mono);
+    letter-spacing: var(--track-label);
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .core {
+    --ghost-cell-w: var(--privacy-cell);
+    --ghost-cell-h: var(--privacy-cell);
+    display: flex;
+    align-items: center;
+    gap: var(--gap-core);
+    padding: var(--pad-core);
+    border: 1px solid var(--gold);
+    background: var(--bg-deep);
+    font-family: var(--mono);
+  }
+  .core-name {
+    font-size: var(--type-core-name);
+    color: var(--text);
+  }
+  .core-text {
+    margin-top: var(--gap-core-text);
+    font-size: var(--type-core-text);
+    color: var(--text-2);
+  }
+  /* --bp-narrow: the 390 layout (Page-390-b): one column, the boxes under the badge. */
+  @media (max-width: 1023px) {
+    .privacy {
+      display: block;
+      padding-block: var(--section-top-phone) var(--space-7);
+    }
+    .statement {
+      max-width: none;
+      margin-top: var(--space-3);
+      font-size: var(--type-statement-phone);
+      line-height: var(--leading-lead-phone);
+    }
+    .checked-at {
+      margin-top: var(--gap-checked-phone);
+    }
+    .boxes {
+      padding: 0;
+      margin-top: var(--gap-boxes-phone);
+    }
+    .machine {
+      padding: var(--pad-machine-phone);
+    }
+    .session {
+      padding: var(--pad-session-phone);
+    }
+    .core {
+      --ghost-cell-w: var(--privacy-cell-phone);
+      --ghost-cell-h: var(--privacy-cell-phone);
+      gap: var(--gap-core-phone);
+      padding: var(--pad-core-phone);
+    }
+    .core-name {
+      font-size: var(--type-core-name-phone);
+    }
+    .core-text {
+      margin-top: var(--gap-core-text-phone);
+      font-size: var(--type-core-text-phone);
+    }
+  }
+</style>

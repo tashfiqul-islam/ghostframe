@@ -58,13 +58,20 @@ function context(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
   return c
 }
 
+/** How much smaller a filtered copy is drawn before it is scaled back up. */
+const BLOOM_SCALE = 4
+
+/** A CSS filter's lengths, given in the field's own pixels, in a canvas's pixels: dpr times as many. */
+const inCanvasPixels = (filter: string, dpr: number) => filter.replace(/(\d*\.?\d+)px/g, (_, n: string) => `${Number(n) * dpr}px`)
+
 /**
- * Draws the field once into the first target, then copies it into the others. No buffer of its own: the worker stays
+ * Draws the field once into the first unfiltered target, then copies it into the others through each one's filter (the
+ * hero's bloom is blurred here once, not by the compositor on every frame). No buffer of its own: the worker stays
  * alive once done, and a spare canvas would hold about 25 MB at dpr 2 for the page's life.
  */
-function paint({ field, cellW, cellH, dpr, face, canvases }: Job): void {
-  const [first, ...rest] = canvases
-  if (first === undefined) throw new Error('the glyph field job has no canvas to paint')
+function paint({ field, cellW, cellH, dpr, face, canvases, filters }: Job): void {
+  const first = canvases[filters.indexOf('none')]
+  if (first === undefined) throw new Error('the glyph field job has no unfiltered canvas to paint')
   const c = context(first)
 
   c.scale(dpr, dpr)
@@ -90,19 +97,43 @@ function paint({ field, cellW, cellH, dpr, face, canvases }: Job): void {
     }
   }
 
-  for (const target of rest) context(target).drawImage(first, 0, 0)
+  canvases.forEach((target, n) => {
+    if (target === first) return
+    const copy = context(target)
+    const filter = filters[n]!
+    if (filter === 'none') {
+      copy.drawImage(first, 0, 0)
+      return
+    }
+    // shortcut: the filter runs on a copy at a quarter of the size, then scales back up smoothed, which blurs as much
+    // for a sixteenth of the work (at full size, ten pages painting at once held the CPU for seconds); upgrade if a
+    // filter ever needs its exact edges.
+    const { width, height } = target
+    const small = { width: width / BLOOM_SCALE, height: height / BLOOM_SCALE }
+    copy.imageSmoothingEnabled = true
+    copy.imageSmoothingQuality = 'high'
+    copy.filter = inCanvasPixels(filter, dpr / BLOOM_SCALE)
+    copy.drawImage(first, 0, 0, small.width, small.height)
+    copy.filter = 'none'
+    copy.globalCompositeOperation = 'copy'
+    copy.drawImage(target, 0, 0, small.width, small.height, 0, 0, width, height)
+  })
 }
 
-/** The worker's one job: the page's mono faces, then the field's own face, then the paint. */
+// Every job carries the page's faces; the worker adds them with the first, so a later job loads no font twice.
+let facesAdded = false
+
+/** One job: the page's mono faces (the first job only), then the field's own face, then the paint. */
 async function run(job: Job): Promise<void> {
-  for (const { family, src, descriptors } of job.faces) scope.fonts.add(new FontFace(family, src, descriptors))
+  if (!facesAdded) for (const { family, src, descriptors } of job.faces) scope.fonts.add(new FontFace(family, src, descriptors))
+  facesAdded = true
   await faceLoaded(scope.fonts, job.load)
   paint(job)
 }
 
 scope.addEventListener('message', ({ data }) => {
   run(data).then(
-    () => scope.postMessage({ painted: true }, []),
-    (error: unknown) => scope.postMessage({ error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) }, [])
+    () => scope.postMessage({ id: data.id, painted: true }, []),
+    (error: unknown) => scope.postMessage({ id: data.id, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) }, [])
   )
 })

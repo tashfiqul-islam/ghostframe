@@ -1,0 +1,65 @@
+---
+// The demo's text version (HANDOFF 7.1: Read as text): the same finished turn as plain HTML, its heading, the prompt,
+// the answer with its list, the change and the table, and the receipt. Built at build time and hidden; Read as text
+// swaps it for the terminal once the controls are armed.
+import { session } from '../content/session'
+
+const { answer, receipt } = session
+const { diff, table } = answer
+---
+
+<div class="text-version" data-text-version hidden>
+  <h3>{`TURN ${String(session.turn)} · ${session.startedAt} → ${session.endedAt}`}</h3>
+  <p class="prompt">{session.prompt}</p>
+  <p>{answer.lead} {answer.rest}</p>
+  <h4>{answer.heading}</h4>
+  <ul>
+    {answer.bullets.map(bullet => <li>{bullet}</li>)}
+  </ul>
+  <p>{`${diff.folder}${diff.file} · +${String(diff.added)} −${String(diff.removed)}`}</p>
+  <pre translate="no">{diff.lines.map(line => `${line.sign ?? ' '} ${line.text}`).join('\n')}</pre>
+  <table>
+    <thead>
+      <tr>{table.head.map(cell => <th scope="col">{cell}</th>)}</tr>
+    </thead>
+    <tbody>
+      {table.rows.map(row => <tr>{row.map(cell => <td>{cell}</td>)}</tr>)}
+    </tbody>
+  </table>
+  <p>{`${receipt.state} · ${receipt.counts}`}</p>
+</div>
+
+<style>
+  .text-version {
+    max-width: 720px;
+    font: var(--weight-body) var(--type-body) / var(--leading-body) var(--sans);
+    color: var(--text);
+  }
+  h4 {
+    margin: 0;
+    font: var(--weight-title) var(--type-title) / var(--leading-title) var(--sans);
+  }
+  h3 {
+    margin: 0;
+    font: var(--weight-label) var(--type-label) var(--mono);
+    letter-spacing: var(--track-label);
+    color: var(--text-2);
+  }
+  pre {
+    margin: 0;
+    font: var(--weight-mono) var(--type-crop) / var(--leading-mono) var(--mono);
+    color: var(--term-text);
+  }
+  table {
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    padding: var(--space-1) var(--space-4) var(--space-1) 0;
+    border-bottom: 1px solid var(--line-1);
+    text-align: left;
+  }
+  th {
+    color: var(--text-2);
+  }
+</style>

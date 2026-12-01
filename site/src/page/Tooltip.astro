@@ -1,0 +1,51 @@
+---
+// The tooltip (GLOSSARY: tooltip; Components "version chip · tooltip"): one per page, over whatever matches `for`, on a
+// fine pointer's hover (tooltip.ts). Its text repeats what the control's own name says, so it is for the pointer only.
+interface Props {
+  text: string
+  /** The selector of the elements it explains. */
+  for: string
+}
+const { text, for: selector } = Astro.props
+---
+
+<span class="tooltip" role="tooltip" popover="manual" data-tooltip data-for={selector}>{text}</span>
+
+<script>
+  import { wireTooltip } from './tooltip'
+  for (const tip of document.querySelectorAll<HTMLElement>('[data-tooltip]')) {
+    const selector = tip.dataset['for']
+    if (!selector) throw new Error('a tooltip has no data-for selector')
+    wireTooltip(tip, selector)
+  }
+</script>
+
+<style>
+  /* Components: 12 px mono in Bone on Graphite, a --line-2 edge, 4 px corners, 6 px over its control's centre. */
+  .tooltip {
+    /* Its control's top centre in the window, which tooltip.ts writes as it opens. */
+    --x: 0;
+    --y: 0;
+    position: fixed;
+    inset: auto;
+    left: var(--x);
+    top: var(--y);
+    translate: -50% calc(-100% - var(--gap-tooltip));
+    margin: 0;
+    padding: var(--pad-tooltip);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+    background: var(--surface-2);
+    font: var(--weight-mono) var(--type-chip) var(--mono);
+    color: var(--text);
+    white-space: nowrap;
+    overflow: visible;
+  }
+  /* The gap down to the control is the tooltip's too, so the pointer crosses onto it without closing it. */
+  .tooltip::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: var(--gap-tooltip);
+  }
+</style>

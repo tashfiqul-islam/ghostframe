@@ -12,8 +12,12 @@ The one long page at `/`, a run of sections from the hero to the footer.
 _Avoid_: home, index, marketing page
 
 **Section**:
-One numbered part of the landing page, opened by a title block: the hero, the demo, Cockpit features, the status
-line, install, compatibility, how it works, privacy and the FAQ.
+One numbered part of the landing page, opened by a title block: the hero, the anatomy, the demo, Cockpit features, the
+status line, install, compatibility, how it works, privacy and the FAQ.
+
+**Anatomy**:
+The section that names ghostframe's parts beside a schematic of the terminal drawn to scale, its regions keyed A to E.
+_Avoid_: overview, diagram
 
 **Cockpit features**:
 The section that shows each part of Cockpit with a cropped piece of its real output.
@@ -50,6 +54,10 @@ The column scale under the nav and the row scale down the left edge.
 **Readout**:
 A live mono figure that reports a position: the pointer's column and row, the frame's cell, or the page's row.
 
+**Warm-up**:
+A drawing no one sees: the footer light over the wordmark, the footer's glow and the docked bar's backdrop blur, drawn once at load so
+the browser has their shaders ready before the page scrolls to them.
+
 **Words**:
 The site's own sentences and labels, each with an optional shorter form for phones.
 _Avoid_: copy (the copy button owns that word), strings
@@ -79,6 +87,11 @@ _Avoid_: drawer, dropdown
 Characters of a label resolving left to right from a fixed glyph set, once.
 
 ## The frame
+
+**Hero**:
+The first section of the landing page: the headline, the buttons and the status line's command over the glyph field,
+the lens over the mascot, and the status rail at its foot.
+_Avoid_: banner, header, masthead
 
 **Frame**:
 The one rectangle with four gold corner brackets that the page is built around. It is the lens in the hero, the
@@ -179,6 +192,9 @@ A copyable command in a well, with its copy button.
 **Copy button**:
 The button in a command block, in one of three copy states: idle, copied, or blocked (the clipboard refused, so the
 command is selected for the visitor to copy).
+
+**Tooltip**:
+The short note over a copy button while a fine pointer hovers it. Touch never shows it.
 
 **Terminal tabs**:
 The tabs over the install commands, one per terminal.

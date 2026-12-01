@@ -1,0 +1,64 @@
+/* The eye slip (HANDOFF 6.2; handoff build/motion.css, block 2, ported as written): every 13 s the red mascot
+   crossfades in over the gold (hot), the mascot swells 1.2% about the eyes (jit) and each pupil tightens to
+   scale(.8, .7) (pc), then all ease back. Each looping element carries data-ambient, which the motion switch stops
+   (base.css); under reduced motion nothing here runs. The frame's own parts of the slip (its veil and hairline) belong
+   to the frame. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes hot {
+    0%,
+    88% {
+      opacity: 0;
+      animation-timing-function: var(--ease-out);
+    }
+    88.5%,
+    89.5% {
+      opacity: 1;
+      animation-timing-function: var(--ease-out);
+    }
+    91.4%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes jit {
+    0%,
+    88% {
+      transform: scale(1);
+      animation-timing-function: var(--ease-out);
+    }
+    88.5%,
+    89.5% {
+      transform: scale(1.012);
+      animation-timing-function: var(--ease-out);
+    }
+    91.4%,
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes pc {
+    0%,
+    88% {
+      transform: scale(1);
+      animation-timing-function: var(--ease-out);
+    }
+    88.6%,
+    89.5% {
+      transform: scale(0.8, 0.7);
+      animation-timing-function: var(--ease-out);
+    }
+    91.4%,
+    100% {
+      transform: scale(1);
+    }
+  }
+  .slip-hot {
+    animation: hot var(--slip) infinite;
+  }
+  .slip-jit {
+    animation: jit var(--slip) infinite;
+  }
+  .slip-pc {
+    animation: pc var(--slip) infinite;
+  }
+}

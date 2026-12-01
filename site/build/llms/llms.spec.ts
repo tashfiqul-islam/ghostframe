@@ -22,9 +22,13 @@ describe('llmsTxt', () => {
     expect(commands).toEqual(data.facts.commands)
   })
 
-  test("links the landing page, the release notes and the feed at the site's origin", () => {
+  test("says what the status line needs, in the README's words", () => {
+    expect(text).toContain(`The status line needs ${data.facts.statusLineNeeds}; nothing else does.`)
+  })
+
+  test("links the landing page, its Markdown copy, the release notes and the feed at the site's origin", () => {
     const links = [...text.matchAll(/\]\((\S+)\)/g)].map(m => m[1])
-    expect(links).toEqual([`${origin}/`, `${origin}/releases/`, `${origin}/releases/feed.xml`])
+    expect(links).toEqual([`${origin}/`, `${origin}/index.md`, `${origin}/releases/`, `${origin}/releases/feed.xml`])
   })
 
   // Lighthouse 13.6.0, core/audits/agentic/llms-txt.js: an H1, a Markdown link, and 50 characters or more.

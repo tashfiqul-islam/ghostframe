@@ -1,0 +1,116 @@
+---
+// A tile (GLOSSARY: tile; Components "status tile"): one budget, its percentage, its name and its reset over its meter,
+// in its tone (facts.eyeThresholds): calm, busy (an amber edge, surface and percentage) or hot (its name red too).
+// A note, where the status line prints one, stands before the reset. With no value it is the unknown tile
+// (handoff-vs-export row 31): a dash, an empty meter, role img, never a fake 0%.
+import { siteData } from '#build/site-data/site-data'
+import { toneOf } from '../content/status-line'
+import { words } from '../content/words'
+import Meter from './Meter.astro'
+
+interface Props {
+  name: string
+  value?: number | undefined
+  /** When the budget resets, as the status line prints it. */
+  reset?: string | undefined
+  pace?: number | undefined
+  /** What the status line says beside the percentage under pressure ("at 95%", "ahead"). */
+  note?: string | undefined
+}
+const { name, value, reset, pace, note } = Astro.props
+const { statusRail } = words
+const tone = toneOf(value ?? 0, siteData().facts.eyeThresholds)
+const said = note ? `${statusRail[tone]}, ${note}` : statusRail[tone]
+const text = (reset ? statusRail.readingReset.replace('{when}', reset) : statusRail.reading).replace('{value}', String(value)).replace('{tone}', said)
+---
+
+{
+  value === undefined ? (
+    <div class="tile" role="img" aria-label={statusRail.unknown.replace('{tile}', name)}>
+      <div>
+        <b>{statusRail.none}</b>
+        <span class="name">{name}</span>
+      </div>
+      <i class="meter" />
+    </div>
+  ) : (
+    <div class="tile" data-tile data-tone={tone}>
+      {/* Read once, through the meter: its name, value, tone and reset. */}
+      <div class="head" aria-hidden="true">
+        <span>
+          <b>{value}%</b>
+          <span class="name">{name}</span>
+        </span>
+        {(note || reset) && (
+          <span>
+            {note && <span class="note">{note}</span>}
+            {reset && <span class="dim">{statusRail.reset.replace('{when}', reset)}</span>}
+          </span>
+        )}
+      </div>
+      <Meter value={value} label={name} text={text} pace={pace} tone={tone} />
+    </div>
+  )
+}
+
+<style>
+  .tile {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-tile);
+    padding: var(--pad-tile);
+    border-left: 1px solid var(--tile-edge);
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--gap-tile-name);
+  }
+  .name,
+  .dim {
+    color: var(--text-2);
+  }
+  .name {
+    margin-left: var(--gap-tile-name);
+    text-transform: uppercase;
+  }
+  .note {
+    color: var(--busy);
+  }
+  .note + .dim {
+    margin-left: var(--gap-tile-note);
+  }
+  [data-tone='busy'] {
+    border-left-color: var(--busy);
+    background: var(--tile-busy);
+  }
+  [data-tone='hot'] {
+    border-left-color: var(--hot);
+    background: var(--tile-hot);
+  }
+  [data-tone='busy'] b {
+    color: var(--busy);
+  }
+  [data-tone='hot'] b,
+  [data-tone='hot'] .name {
+    color: var(--hot);
+  }
+  /* An empty meter: the segments, none lit (Meter.astro's track, without its role). */
+  .meter {
+    height: var(--meter-h);
+    background: var(--meter-track);
+  }
+  /* --bp-narrow in tokens.css: the tiles take their own row under the slot. */
+  @media (max-width: 1023px) {
+    .tile {
+      padding-inline: var(--space-2);
+    }
+    .name {
+      margin-left: var(--space-2);
+    }
+  }
+</style>

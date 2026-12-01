@@ -3,14 +3,19 @@ import { words } from '../content/words'
 
 interface Props {
   command: string
+  /** The blinking block caret after the command, as the hero's command row draws it (Page-1440-a); ambient. */
+  caret?: boolean
+  /** Each word kept whole, so a well that wraps the command (the install steps at 390) breaks it only at its spaces. */
+  words?: boolean
 }
-const { command } = Astro.props
+const { command, caret = false, words: whole = false } = Astro.props
 ---
 
 <div class="command-block" data-command-block data-state="idle">
   <span class="prompt" aria-hidden="true">❯</span>
-  <code data-command translate="no">{command}</code>
-  <button type="button" data-copy aria-label={words.copy.label} data-idle={words.copy.idle} data-copied={words.copy.copied} data-blocked={words.copy.blocked}>{words.copy.idle}</button>
+  <code data-command translate="no">{whole ? command.split(' ').map((word, i) => [i > 0 && ' ', <span class="word">{word}</span>]) : command}</code>
+  {caret && <i class="caret" data-ambient aria-hidden="true" />}
+  <button type="button" class="press" data-copy aria-label={words.copy.label} data-idle={words.copy.idle} data-copied={words.copy.copied} data-blocked={words.copy.blocked}>{words.copy.idle}</button>
   <span class="sr-only" role="status" data-copy-status data-copied={words.copy.saidCopied} data-blocked={words.copy.saidBlocked}></span>
 </div>
 
@@ -31,9 +36,35 @@ const { command } = Astro.props
   }
   code {
     font: inherit; /* the browser's own monospace would set the command off the cell grid */
-    flex: 1;
+    flex: 0 1 auto;
+    /* Too long for its well (a narrow phone), it ends in an ellipsis rather than pushing the copy button out
+       (Page-390-a); the copy button still copies it whole. */
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
+  .word {
+    white-space: nowrap;
+  }
+  .caret {
+    width: var(--cell-w);
+    height: var(--cell-h);
+    background: var(--text);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes caret-blink {
+      50% {
+        opacity: 0;
+      }
+    }
+    .caret {
+      animation: caret-blink var(--blink) steps(1) infinite;
+    }
+  }
+  /* The copy button keeps the far end, the command and any caret before it (Page-1440-a, Page-390-a: space-between). */
   button {
+    margin-left: auto;
     font: var(--weight-label) var(--type-label) / 1 var(--mono);
     letter-spacing: 0.13em;
     padding: var(--pad-copy);
@@ -41,8 +72,35 @@ const { command } = Astro.props
     border-radius: var(--radius-chip);
     transition: color var(--press) var(--ease-out);
   }
+  /* Wide enough for COPIED ✓ (eight cells and their tracking), so the confirmation never moves the well. */
+  button {
+    box-sizing: content-box;
+    min-width: 10ch;
+  }
+  /* The boards' button:hover: the edge in --line-3, the label in --text. */
+  @media (hover: hover) and (pointer: fine) {
+    button:hover {
+      border-color: var(--line-3);
+      color: var(--text);
+    }
+  }
   [data-state='copied'] button {
     color: var(--calm-eye);
+  }
+  /* A coarse pointer's press lands in 44 px around the button (HANDOFF section 9), what is drawn unchanged. */
+  @media (pointer: coarse) {
+    button {
+      position: relative;
+    }
+    button::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, var(--touch-target));
+      height: max(100%, var(--touch-target));
+      translate: -50% -50%;
+    }
   }
 </style>
 

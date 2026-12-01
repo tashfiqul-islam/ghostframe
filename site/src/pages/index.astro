@@ -1,19 +1,187 @@
 ---
 import Page from '../layouts/Page.astro'
-import CommandBlock from '../install/CommandBlock.astro'
-import Words from '../content/Words.astro'
-import TitleBlock from '../page/TitleBlock.astro'
-import { siteData } from '#build/site-data/site-data'
+import Hero from '../frame/Hero.astro'
+import Anatomy from '../anatomy/Anatomy.astro'
+import Features from '../features/Features.astro'
+import Demo from '../demo/Demo.astro'
+import StatusSection from '../status-line/StatusSection.astro'
+import GhostStages from '../mascot/GhostStages.astro'
+import Install from '../install/Install.astro'
+import Compatibility from '../compatibility/Compatibility.astro'
+import HowItWorks from '../how-it-works/HowItWorks.astro'
+import Privacy from '../privacy/Privacy.astro'
+import Faq from '../faq/Faq.astro'
 import { words } from '../content/words'
-
-const install = siteData().facts.installCommand
+import { landingJsonLd } from '#build/seo/json-ld'
+import { siteData } from '#build/site-data/site-data'
+import { origin } from '../site'
+import '../styles/tokens/journey.css'
+import '../frame/journey.css'
 ---
 
-<Page title={words.landing.title} description={words.landing.description}>
-  <h1 translate="no">ghostframe</h1>
-  <CommandBlock command={install} />
-  <section id="cockpit" data-demo>
-    <TitleBlock file="02" name={words.demo.name} count={words.demo.count} />
-    <p data-demo-lede><Words of={words.demo.lede} /></p>
+<Page title={words.landing.title} description={words.landing.description} shareDescription={words.social.description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={landingJsonLd(siteData().facts, { origin, description: words.landing.description })} />
+  <link slot="head" rel="alternate" type="text/markdown" href="/index.md" title={words.page.markdown} />
+  <section id="top">
+    <Hero />
   </section>
+  <section id="anatomy">
+    <Anatomy />
+  </section>
+  <section id="demo" data-demo>
+    <Demo />
+  </section>
+  <section id="cockpit">
+    <Features />
+  </section>
+  <section id="status-line">
+    <StatusSection />
+  </section>
+  <section id="ghost">
+    <GhostStages />
+  </section>
+  <section id="install">
+    <Install />
+  </section>
+  <section id="compatibility">
+    <Compatibility />
+  </section>
+  <section id="how-it-works">
+    <HowItWorks />
+  </section>
+  <section id="privacy">
+    <Privacy />
+  </section>
+  <section id="faq">
+    <Faq />
+  </section>
+  {/* The journey's frame (journey.ts): fixed, so it stands outside every section, whose content rises in by transform. */}
+  <div class="journey" data-journey-frame aria-hidden="true">
+    <i data-edge="top"></i><i data-edge="right"></i><i data-edge="bottom"></i><i data-edge="left"></i>
+    <i data-corner="tl"><i></i></i><i data-corner="tr"><i></i></i><i data-corner="bl"><i></i></i><i data-corner="br"><i></i></i>
+  </div>
 </Page>
+
+<style>
+  /* Under the column ruler's band, as the 404's stage. */
+  #top {
+    margin-top: var(--cell-h);
+  }
+  /* --bp-narrow: no column ruler here (Ruler.astro); the 390 hero starts under the nav bar (Page-390-a). */
+  @media (max-width: 1023px) {
+    #top {
+      margin-top: 0;
+    }
+  }
+  /* A section's heading and lede (Page-1440-a, Page-390-a): 64 px display (40 at 390), the lede 22 px (18). */
+  section :global(h2) {
+    margin: 0;
+    font: var(--weight-display) var(--type-display) / var(--leading-display) var(--sans);
+    letter-spacing: var(--track-display);
+  }
+  section :global([data-lede]) {
+    font: var(--weight-lead) var(--type-lead) / var(--leading-lead) var(--sans);
+    color: var(--text);
+  }
+  /* No line of a lede, the privacy statement or an FAQ answer ends on one word alone. */
+  section :global(:is([data-lede], [data-demo-lede], [data-statement], [data-answer])) {
+    text-wrap: pretty;
+  }
+  @media (max-width: 1023px) {
+    section :global(h2) {
+      font-size: var(--type-display-phone);
+      line-height: var(--leading-display-phone);
+    }
+    section :global([data-lede]) {
+      font-size: var(--type-body);
+      line-height: var(--leading-lead-phone);
+    }
+  }
+  /* The side glow (Page-1440-a, data-sec 1 and 3 at the left, the dusk glow of the demo and the status line, data-sec 2
+     and 4, at the right; Page-1440-b the same pair on data-sec 5, 7 and 9, and 6, 8 and 10; 390 draws none): its
+     blurred result as the section's border image, which paints behind the content and reaches out to the page's edge
+     without widening the page (a border image outside the box is ink overflow), so it needs no element, no clip and no
+     filter. */
+  @media (width > 1023px) {
+    /* One stop list (tokens.css: the blur fitted as 11 stops), each section giving its glow's colour and side: Fog at
+       the left, its centre --glow-at from the image's left edge; dusk at the right, mirrored. */
+    #anatomy,
+    #cockpit,
+    #ghost,
+    #compatibility,
+    #privacy {
+      --glow: var(--side-glow);
+      --glow-at: calc(var(--side-glow-x) + var(--side-glow-w) / 2);
+      --glow-left: var(--side-glow-outset);
+    }
+    #demo,
+    #status-line,
+    #install,
+    #how-it-works,
+    #faq {
+      --glow: var(--side-glow-dusk);
+      --glow-at: calc(100% - (var(--side-glow-x) + var(--side-glow-w) / 2));
+      --glow-right: var(--side-glow-outset);
+    }
+    :is(#anatomy, #cockpit, #ghost, #compatibility, #privacy, #demo, #status-line, #install, #how-it-works, #faq) {
+      border-image: radial-gradient(
+          calc(var(--side-glow-w) / 2 + var(--side-glow-pad-x)) calc(var(--side-glow-h) / 2 + var(--side-glow-pad-y)) at
+            var(--glow-at) calc(var(--side-glow-y) + var(--side-glow-h) / 2),
+          color-mix(in srgb, var(--glow) 88%, transparent),
+          color-mix(in srgb, var(--glow) 84.2%, transparent) 10%,
+          color-mix(in srgb, var(--glow) 75.6%, transparent) 20%,
+          color-mix(in srgb, var(--glow) 65.4%, transparent) 30%,
+          color-mix(in srgb, var(--glow) 54.8%, transparent) 40%,
+          color-mix(in srgb, var(--glow) 44%, transparent) 50%,
+          color-mix(in srgb, var(--glow) 33.2%, transparent) 60%,
+          color-mix(in srgb, var(--glow) 22.4%, transparent) 70%,
+          color-mix(in srgb, var(--glow) 12%, transparent) 80%,
+          color-mix(in srgb, var(--glow) 4%, transparent) 90%,
+          transparent
+        )
+        0 fill / 0 / 0 var(--glow-right, 0) 0 var(--glow-left, 0) stretch;
+    }
+  }
+  /* Section enters (Motion; design inventory, item 40): a section's content rises 8 px and fades in the first time it
+     is in view, 40 ms apart (section.ts). It waits from the first paint, set by the head script's data-js on <html>, so
+     a section is never shown and then hidden; without JavaScript or under reduced motion nothing waits. The
+     transition runs only on entering by view: entering by keyboard focus shows the section at once. */
+  section > :global(*) {
+    --i: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html[data-js]) section:not(#top):not([data-entered]) > :global(*) {
+      opacity: 0;
+      transform: translateY(var(--enter-rise));
+    }
+    section[data-entered='view'] > :global(*) {
+      transition:
+        opacity var(--enter) var(--ease-out) calc(var(--i) * var(--enter-stagger)),
+        transform var(--enter) var(--ease-out) calc(var(--i) * var(--enter-stagger));
+    }
+    /* The fail-safe (fix wave item 9): the waiting state needs only the head script, the enters need the module. Until
+       the module arms them (section.ts sets data-sections), each section's content is set to show after
+       --enter-fail-safe, so a module that never runs leaves no blank page; armed in time, this never fires. The frames and
+       stills that wait for an enter under reduced motion carry their own (Terminal, StatusSection, GhostStages). */
+    :global(html[data-js]:not([data-sections])) section:not(#top) > :global(*) {
+      animation: sections-fail-safe 0s var(--enter-fail-safe) forwards;
+    }
+  }
+  @keyframes sections-fail-safe {
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+</style>
+
+<script>
+  import { wireSections } from '../page/section'
+  import { afterFirstFrame } from '../page/first-frame'
+  import { journeyRuns, wireJourney } from '../frame/journey'
+  wireSections(document)
+  const journey = document.querySelector<HTMLElement>('[data-journey-frame]')
+  if (!journey) throw new Error('the landing page has no [data-journey-frame]')
+  // The journey reads the page's layout, so it starts after the first frame (stack.md, render path).
+  if (journeyRuns()) afterFirstFrame(() => wireJourney(journey))
+</script>

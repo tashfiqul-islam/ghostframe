@@ -7,9 +7,12 @@ import { builtFile, builtPages } from '#build/page-text/pages'
 
 const LINE_LIMIT = 2000
 
+// A JSON data block (JSON-LD, application/json): the browser never runs it, so neither the CSP nor the budget counts it.
+const JSON_DATA = /(?<![\w-])type\s*=\s*(["']?)application\/(?:ld\+)?json\1(?=[\s/>]|$)/i
+
 /** The body of every inline script (one without `src`) in a page: what the CSP hashes and the script budget counts. */
 export function inlineScripts(html: string): string[] {
-  return [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]!)
+  return [...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)].filter(m => !JSON_DATA.test(m[1]!)).map(m => m[2]!)
 }
 
 export function siteHeaders(dist: string): string {
@@ -47,6 +50,8 @@ export function siteHeaders(dist: string): string {
     '  Content-Type: text/plain; charset=utf-8',
     '/sitemap.xml',
     '  Content-Type: application/xml',
+    '/index.md',
+    '  Content-Type: text/markdown; charset=utf-8',
     '/_astro/*',
     '  Cache-Control: public, max-age=31536000, immutable',
     ''

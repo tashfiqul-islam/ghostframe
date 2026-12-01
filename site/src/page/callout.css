@@ -1,0 +1,12 @@
+/* A lettered callout (Page-1440-a, Page-390-a): a part's letter, Obsidian on Bone, 18 px square, in the anatomy's legend
+   and drawing and beside each Cockpit feature and its crop. */
+.callout {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font: var(--weight-title) var(--type-label) var(--mono);
+  line-height: 18px;
+  text-align: center;
+  color: var(--bg);
+  background: var(--text);
+}

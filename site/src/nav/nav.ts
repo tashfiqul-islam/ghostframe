@@ -3,6 +3,7 @@
 // current link when the pointer leaves, or hides when there is none. Without JavaScript, CSS rests it on the current
 // link (Nav.astro, data-rest).
 import { decodeLabel } from './label-decode'
+import { afterFirstFrame } from '../page/first-frame'
 
 /** Sent to a nav when another script changes which of its links is current (the docked bar's section tracking). */
 export const CURRENT_CHANGED = 'nav-current-changed'
@@ -13,6 +14,8 @@ export function wireNav(nav: HTMLElement): void {
   if (!track || !frame) throw new Error('a nav needs a [data-nav-track] holding a [data-nav-frame]')
   const current = () => track.querySelector<HTMLAnchorElement>('a[aria-current]')
   let hot = false
+  // The label decode answers a fine pointer only (HANDOFF section 17); a touch never decodes a nav label.
+  const fine = matchMedia('(hover: hover) and (pointer: fine)')
   const moveTo = (link: HTMLAnchorElement | null, jump = false) => {
     if (!link) {
       frame.style.opacity = '0'
@@ -29,7 +32,7 @@ export function wireNav(nav: HTMLElement): void {
     link.addEventListener('pointerenter', () => {
       hot = true
       moveTo(link)
-      decodeLabel(label, 4)
+      if (fine.matches) void decodeLabel(label, 4)
     })
     link.addEventListener('focus', () => moveTo(link, true))
     link.addEventListener('blur', () => moveTo(current(), true))
@@ -41,5 +44,10 @@ export function wireNav(nav: HTMLElement): void {
   nav.addEventListener(CURRENT_CHANGED, () => {
     if (!hot) moveTo(current())
   })
-  moveTo(current(), true)
+  // data-rest has the frame on the current link until then; measuring the link before the first frame would run the
+  // page's whole first layout inside this script (first-frame.e2e.ts).
+  // A pointer or focus that reached a link sooner already placed the frame there, and keeps it.
+  afterFirstFrame(() => {
+    if (!hot && !track.contains(document.activeElement)) moveTo(current(), true)
+  })
 }

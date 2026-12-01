@@ -108,6 +108,19 @@ const whole =
     return { x: 0, y: b.y, width: clipWidth, height: b.height }
   }
 
+/** The band around the first element matching `selector`, with its text selected. */
+const selected =
+  (selector: string) =>
+  async (page: Page, clipWidth: number): Promise<Clip> => {
+    await page.evaluate(sel => {
+      const el = document.querySelector(sel)
+      if (!el) throw new Error(`no ${sel} to select`)
+      getSelection()?.selectAllChildren(el)
+    }, selector)
+    const b = await box(page, selector)
+    return { x: 0, y: b.y - 24, width: clipWidth, height: b.height + 48 }
+  }
+
 /** The artboard's 390 menu panel: the outermost 390 px box around the menu bar of the Nav board. */
 async function menuPanel(page: Page): Promise<Clip> {
   await tall(page)
@@ -188,12 +201,66 @@ function pairs(origin: string): Pair[] {
       site: { url: at('/does-not-exist/'), width: 1440, act: pointerAt(1264, 302, band(0, 900)) },
       ref: { url: ref('NotFound.html'), width: 1440, act: pointerAt(1264, 302, band(0, 900)) }
     },
-    // No 390 board exists for the 404: the reference is the 1440 board in a 390 window, its left 390 px.
+    // No 390 board exists for the 404: the reference is the 1440 board in a 390 window, its left 390 px. The site's
+    // 390 layout is its own (owner, 2026-11-30), shown down to the status rail.
     {
       state: 'not-found',
       width: 390,
-      site: { url: at('/does-not-exist/'), width: 390, act: band(0, 900) },
+      site: { url: at('/does-not-exist/'), width: 390, act: whole('[data-search-board]') },
       ref: { url: ref('NotFound.html'), width: 390, act: band(0, 900) }
+    },
+    // The same 390 layout at the widths with no board: the 560 px column at 1023 and 768, the narrowest phone at 320.
+    ...[1023, 768, 320].map(width => ({
+      state: 'not-found',
+      width,
+      site: { url: at('/does-not-exist/'), width, act: whole('[data-search-board]') },
+      ref: { url: ref('NotFound.html'), width, act: band(0, 900) }
+    })),
+    // The scaled 1440 stage at 1024 and the 1440 board at rest, its left 1024 px, both untouched by the 390 layout.
+    {
+      state: 'not-found',
+      width: 1024,
+      site: { url: at('/does-not-exist/'), width: 1024, act: band(0, 900) },
+      ref: { url: ref('NotFound.html'), width: 1440, act: band(0, 900) }
+    },
+    {
+      state: 'not-found',
+      width: 1440,
+      site: { url: at('/does-not-exist/'), width: 1440, act: band(0, 900) },
+      ref: { url: ref('NotFound.html'), width: 1440, act: band(0, 900) }
+    },
+    // The hero at rest, then with the pointer at (600, 400) on the board: the lens on column 39, row 11. At 1280 and 1024
+    // the stage is the 1440 board scaled by k, beside the board itself; at 390, Page-390-a down to the status rail.
+    ...[1440, 1280, 1024].flatMap(width => [
+      { state: 'hero', width, site: { url: at('/'), width, act: band(0, 900) }, ref: { url: landing1440, width: 1440, act: band(0, 900) } },
+      {
+        state: 'hero-lens',
+        width,
+        site: { url: at('/'), width, act: pointerAt((600 * width) / 1440, 96 + ((400 - 96) * width) / 1440, band(0, 900)) },
+        ref: { url: landing1440, width: 1440, act: pointerAt(600, 400, band(0, 900)) }
+      }
+    ]),
+    { state: 'hero', width: 390, site: { url: at('/'), width: 390, act: band(0, 794) }, ref: { url: landing390, width: 390, act: band(0, 794) } },
+    // The hero's status rail with the sample session: at the stage's foot at 1440 (800 px down), the one plain line at
+    // 390 (728 px down Page-390-a).
+    {
+      state: 'status-rail',
+      width: 1440,
+      site: { url: at('/'), width: 1440, act: whole('#top [data-status-rail]') },
+      ref: { url: landing1440, width: 1440, act: band(800, 100) }
+    },
+    {
+      state: 'status-rail',
+      width: 390,
+      site: { url: at('/'), width: 390, act: whole('#top [data-status-rail]') },
+      ref: { url: landing390, width: 390, act: band(728, 64) }
+    },
+    // A paragraph with its text selected (owner, 2026-11-30: a neutral selection), against the 404 board's own words.
+    {
+      state: 'selection',
+      width: 1440,
+      site: { url: at('/does-not-exist/'), width: 1440, act: selected('main p:not([translate])') },
+      ref: { url: ref('NotFound.html'), width: 1440, act: selected('p') }
     }
   ]
   // The release notes' joined filter chips: the walking skeleton's page, drawn here for their outline colour, one of the
@@ -204,6 +271,33 @@ function pairs(origin: string): Pair[] {
       width,
       site: { url: at('/releases/'), width, act: around('button[aria-pressed]', 96) },
       ref: { url: ref(`Releases-${String(width)}.html`), width, act: around('button[aria-pressed]', 96) }
+    })
+  }
+  // The anatomy and the Cockpit features at 1440, 1024 and 390, each whole, beside its board section (data-sec 1 and 3,
+  // 101 and 103 at 390). No board is 1024 wide: its reference is the 1440 board's section, its left 1024 px.
+  for (const width of [1440, 1024, 390]) {
+    const phone = width === 390
+    for (const [state, id, sec] of [
+      ['anatomy', 'anatomy', 1],
+      ['cockpit', 'cockpit', 3]
+    ] as const) {
+      list.push({
+        state,
+        width,
+        site: { url: at('/'), width, act: whole(`#${id}`) },
+        ref: { url: phone ? landing390 : landing1440, width: phone ? 390 : 1440, act: whole(`section[data-sec="${String(phone ? sec + 100 : sec)}"]`) }
+      })
+    }
+  }
+  // The demo, whole, at 1440, 1280, 1024 and 390, beside its board section (data-sec 2, 102 at 390); 1280 and 1024 beside
+  // the 1440 board's, its left part.
+  for (const width of [1440, 1280, 1024, 390]) {
+    const phone = width === 390
+    list.push({
+      state: 'demo',
+      width,
+      site: { url: at('/'), width, act: whole('#demo') },
+      ref: { url: phone ? landing390 : landing1440, width: phone ? 390 : 1440, act: whole(`section[data-sec="${phone ? '102' : '2'}"]`) }
     })
   }
   // The grid and the footer at 1440, 1024 and 390. No board is 1024 wide: its reference is the 1440 board's left 1024 px.

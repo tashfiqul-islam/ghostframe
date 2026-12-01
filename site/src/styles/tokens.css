@@ -1,5 +1,7 @@
-/* The only source of design tokens: the Components artboard (docs/design/website/Components.dc.html), files 11 to 13.
-   build/tokens/tokens.spec.ts holds this file to the artboard. */
+/* The design tokens: the Components artboard (docs/design/website/Components.dc.html), files 11 to 13.
+   build/tokens/tokens.spec.ts holds them to the artboard. This file, inline on every page, holds the first viewport's
+   tokens and those two or more sections share; a token only one below-fold section uses is in
+   src/styles/tokens/<group>.css, in that section's stylesheet (stack.md, render path). */
 :root {
   color-scheme: dark;
 
@@ -34,18 +36,11 @@
      cited in tokens.spec.ts), the lattice of Obsidian over the body
      (90%), over the wordmark (62%; 60% at 390) and the wordmark's scanlines (18%), the small hero copy's outline (Bone
      at 18%) and the teal glow at the footer's left (Fog at 6%) */
-  --light-soft: rgba(236, 234, 242, 0.13);
-  --light-soft-edge: rgba(236, 234, 242, 0.04);
   --light-mark-mid: rgba(236, 234, 242, 0.42);
   --light-mark-edge: rgba(236, 234, 242, 0.12);
-  --wordmark-top: #56525f;
-  --wordmark-bottom: #2b2932;
-  --lattice-body: rgba(11, 11, 14, 0.9);
-  --lattice-mark: rgba(11, 11, 14, 0.62);
-  --lattice-mark-phone: rgba(11, 11, 14, 0.6);
-  --mark-scanline: rgba(11, 11, 14, 0.18);
-  --hero-copy-edge: rgba(236, 234, 242, 0.18);
-  --footer-glow: rgba(126, 200, 190, 0.06);
+  --side-glow: rgba(126, 200, 190, 0.06);
+  /* the demo's side glow at the right (Page-1440-a, data-sec 2; a colour outside the palette, cited in tokens.spec.ts) */
+  --side-glow-dusk: rgba(76, 73, 86, 0.26);
   /* the 404 (NotFound artboard): the dim grid outside the search frame (a colour outside the Components palette, cited
      in tokens.spec.ts), the frame's outline (Bone at 18%) and its one shadow; the ghost's four greys, crown to hem
      (cited too); the status rail's text and a tile's left edge (cited too) */
@@ -58,6 +53,139 @@
   --ghost-hem: #35323d;
   --rail-text: #ececf1;
   --tile-edge: #2e5a55;
+  /* A busy and a hot tile's surface (Page-1440-a, Page-390-a, the status line section; cited in tokens.spec.ts). */
+  --tile-busy: #1e1a15;
+  --tile-hot: #22161c;
+  /* the hero's status rail (Page-1440-a, cited in tokens.spec.ts): an unlit effort pip and the lines added */
+  --pip-off: #2c2c37;
+  --added: #96d292;
+  /* the hero mascot's pupils (Page-1440-a, D-eyes; HANDOFF 6.1, a colour outside the Components palette, cited in
+     tokens.spec.ts): the slit #08080A and its 1 px rim and glow of Gold hi at 70% and 55% */
+  --pupil-fill: #08080a;
+  --pupil-ring: 0 0 0 1px rgba(255, 243, 201, 0.7), 0 0 16px 2px rgba(255, 243, 201, 0.55);
+  /* Cockpit's terminal palette (Page-1440-a and Page-390-a, the feature crops; the handoff's --term-* tokens): its
+     plain text, the dimmed machine text, an agent's mark, the timeline's spine, the prompt's card and the failure
+     card. The anatomy schematic's cell dots (Page-1440-a). All cited in tokens.spec.ts. */
+  --term-text: #b2b2bc;
+  --term-machine-dim: #5e918b;
+  --term-agent: #b4a0de;
+  --term-spine: #34343f;
+  --term-card: #14141b;
+  /* The hero (D-hero, Page-1440-a; broken-colours.md:46-48): the frame's tick marks, minor and major, of Bone at 30% and
+     42%; Fog at 7% (the fog), 8.5% (the cold glow low left), 28% fading to 5% (the three traces), 5.5% to 12% (the scan
+     band) and 40% (the crosshair); the dusk glow low right; Obsidian at 60% (the stage's vignette); the eyes' gold glow,
+     Gold at 50% to Gold lo at 16%; the warm light around the lens (13%) and inside the frame (16%; 14% at 390); the two
+     faint outlines behind the frame (Bone at 3.5% and 7%); the frame's scanlines (2.8%), its inner vignette and top
+     edge; the eye slip's hairline, Fog at 95% through Bone at 90%, and its glow. */
+  --tick-minor: rgba(236, 234, 242, 0.3);
+  --tick-major: rgba(236, 234, 242, 0.42);
+  --hero-fog: rgba(126, 200, 190, 0.07);
+  --hero-glow-cold: rgba(126, 200, 190, 0.085);
+  --hero-glow-cold-phone: rgba(126, 200, 190, 0.09);
+  --hero-glow-dusk: rgba(76, 73, 86, 0.34);
+  --hero-trace: rgba(126, 200, 190, 0.28);
+  --hero-trace-end: rgba(126, 200, 190, 0.05);
+  --hero-vignette: rgba(11, 11, 14, 0.6);
+  --scan-band-mid: rgba(126, 200, 190, 0.055);
+  --scan-band-edge: rgba(126, 200, 190, 0.12);
+  --crosshair: rgba(126, 200, 190, 0.4);
+  --eye-glow: rgba(255, 200, 61, 0.5);
+  --eye-glow-edge: rgba(255, 162, 26, 0.16);
+  --lens-glow: rgba(255, 192, 74, 0.13);
+  --frame-glow: rgba(255, 192, 74, 0.16);
+  --frame-glow-phone: rgba(255, 192, 74, 0.14);
+  --frame-after-far: rgba(236, 234, 242, 0.035);
+  --frame-after-near: rgba(236, 234, 242, 0.07);
+  --frame-scanline: rgba(236, 234, 242, 0.028);
+  --frame-vignette: inset 0 0 80px rgba(6, 6, 8, 0.9), inset 0 1px 0 rgba(236, 234, 242, 0.14);
+  --slip-line: rgba(126, 200, 190, 0.95);
+  --slip-line-mid: rgba(236, 234, 242, 0.9);
+  --slip-line-glow: 0 0 14px 1px rgba(126, 200, 190, 0.55);
+  /* The board's blurred glows, drawn as their blurred result so the compositor never re-blurs them on each frame: each
+     is its gradient run through the board's Gaussian (a 2D convolution: the cold glow 900 x 420 blurred 20 px, the dusk
+     glow 900 x 400 by 24, the lens light 816 x 668 by 10, the 390 cold glow 560 x 360 by 18, an eye's glow 190 x 150 by
+     6), fitted as 11 even stops over its box grown by the pads below (fitted with them; worst error 1.3/255). An eye's
+     glow runs from Gold at 50% through Gold lo at 16% (55%), so each stop mixes Gold into Gold lo, then fades.
+     src/frame/hero.e2e.ts holds each to the filter's result within 2/255. */
+  --hero-glow-cold-fill: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--hero-glow-cold) 92.5%, transparent),
+    color-mix(in srgb, var(--hero-glow-cold) 86.3%, transparent) 10%,
+    color-mix(in srgb, var(--hero-glow-cold) 76.2%, transparent) 20%,
+    color-mix(in srgb, var(--hero-glow-cold) 65.2%, transparent) 30%,
+    color-mix(in srgb, var(--hero-glow-cold) 54%, transparent) 40%,
+    color-mix(in srgb, var(--hero-glow-cold) 42.8%, transparent) 50%,
+    color-mix(in srgb, var(--hero-glow-cold) 31.6%, transparent) 60%,
+    color-mix(in srgb, var(--hero-glow-cold) 20.3%, transparent) 70%,
+    color-mix(in srgb, var(--hero-glow-cold) 9.2%, transparent) 80%,
+    color-mix(in srgb, var(--hero-glow-cold) 1.3%, transparent) 90%,
+    transparent
+  );
+  --hero-glow-dusk-fill: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--hero-glow-dusk) 90.1%, transparent),
+    color-mix(in srgb, var(--hero-glow-dusk) 84.6%, transparent) 10%,
+    color-mix(in srgb, var(--hero-glow-dusk) 74.8%, transparent) 20%,
+    color-mix(in srgb, var(--hero-glow-dusk) 63.7%, transparent) 30%,
+    color-mix(in srgb, var(--hero-glow-dusk) 52.3%, transparent) 40%,
+    color-mix(in srgb, var(--hero-glow-dusk) 40.8%, transparent) 50%,
+    color-mix(in srgb, var(--hero-glow-dusk) 29.2%, transparent) 60%,
+    color-mix(in srgb, var(--hero-glow-dusk) 17.7%, transparent) 70%,
+    color-mix(in srgb, var(--hero-glow-dusk) 7.1%, transparent) 80%,
+    color-mix(in srgb, var(--hero-glow-dusk) 1%, transparent) 90%,
+    transparent
+  );
+  --lens-glow-fill: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--lens-glow) 98.3%, transparent),
+    color-mix(in srgb, var(--lens-glow) 89.3%, transparent) 10%,
+    color-mix(in srgb, var(--lens-glow) 78.9%, transparent) 20%,
+    color-mix(in srgb, var(--lens-glow) 68.6%, transparent) 30%,
+    color-mix(in srgb, var(--lens-glow) 58.2%, transparent) 40%,
+    color-mix(in srgb, var(--lens-glow) 47.7%, transparent) 50%,
+    color-mix(in srgb, var(--lens-glow) 37.3%, transparent) 60%,
+    color-mix(in srgb, var(--lens-glow) 26.8%, transparent) 70%,
+    color-mix(in srgb, var(--lens-glow) 16.7%, transparent) 80%,
+    color-mix(in srgb, var(--lens-glow) 5.3%, transparent) 90%,
+    transparent
+  );
+  --hero-glow-cold-phone-fill: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 91%, transparent),
+    color-mix(in srgb, var(--hero-glow-cold-phone) 85.5%, transparent) 10%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 75.6%, transparent) 20%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 64.7%, transparent) 30%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 53.5%, transparent) 40%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 42.2%, transparent) 50%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 30.8%, transparent) 60%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 19.5%, transparent) 70%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 8.5%, transparent) 80%,
+    color-mix(in srgb, var(--hero-glow-cold-phone) 1.4%, transparent) 90%,
+    transparent
+  );
+  --eye-glow-fill: radial-gradient(
+    closest-side,
+    color-mix(in srgb, color-mix(in srgb, var(--gold) 94.7%, var(--gold-lo)) 45.37%, transparent),
+    color-mix(in srgb, color-mix(in srgb, var(--gold) 89.5%, var(--gold-lo)) 41.66%, transparent) 10%,
+    color-mix(in srgb, color-mix(in srgb, var(--gold) 81.6%, var(--gold-lo)) 35.41%, transparent) 20%,
+    color-mix(in srgb, color-mix(in srgb, var(--gold) 65.8%, var(--gold-lo)) 28.69%, transparent) 30%,
+    color-mix(in srgb, color-mix(in srgb, var(--gold) 39.5%, var(--gold-lo)) 21.85%, transparent) 40%,
+    color-mix(in srgb, color-mix(in srgb, var(--gold) 7.9%, var(--gold-lo)) 15.81%, transparent) 50%,
+    color-mix(in srgb, var(--gold-lo) 11.42%, transparent) 60%,
+    color-mix(in srgb, var(--gold-lo) 7.46%, transparent) 70%,
+    color-mix(in srgb, var(--gold-lo) 3.47%, transparent) 80%,
+    color-mix(in srgb, var(--gold-lo) 0.58%, transparent) 90%,
+    transparent
+  );
+  --hero-glow-cold-pad-x: 52px;
+  --hero-glow-cold-pad-y: 32px;
+  --hero-glow-dusk-pad-x: 67px;
+  --hero-glow-dusk-pad-y: 38px;
+  --lens-glow-pad: 16px;
+  --hero-glow-cold-phone-pad-x: 36px;
+  --hero-glow-cold-phone-pad-y: 29px;
+  --eye-glow-pad-x: 11px;
+  --eye-glow-pad-y: 10px;
 
   /* type */
   --sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;
@@ -76,17 +204,16 @@
   --weight-display: 800;
   --weight-title: 700;
   --weight-lead: 400;
-  --weight-body: 400;
   --weight-mono: 400;
   --weight-mono-medium: 500;
   --weight-label: 400;
   --leading-display: 0.98;
   --leading-title: 1.15;
   --leading-lead: 1.55;
-  --leading-body: 1.55;
   --leading-mono: 1.6;
   --track-display: -0.04em;
-  --track-title: -0.015em;
+  /* The hero's headline at 1440 (Page-1440-a; handoff-vs-export row 22). */
+  --track-hero: -0.035em;
   --track-label: 0.13em;
   /* the nav (Nav artboard): its mono size (links, chip, the sheet's buttons), the link numbers, the menu sheet's title
      and hint, its rows and its Install button; the numbers' and the readout's tracking, and the rows' */
@@ -98,10 +225,10 @@
   --track-nav-number: 0.06em;
   --track-readout: 0.08em;
   --track-sheet-row: -0.03em;
-  /* the ambient motion switch at 390 (Page-390-b) */
-  --type-switch-phone: 10.5px;
   /* the glyph field's glyphs (handoff build/field-render.ts: '500 13.333px "JetBrains Mono"') */
   --type-field: 13.333px;
+  /* The hero field's bloom copy (D-hero), in the field's own 1120 px: blurred 7 px, 1.9x as bright, 1.5x as saturated. */
+  --field-bloom: blur(7px) brightness(1.9) saturate(1.5);
   /* The small mono captions (Footer: the caption and, at 390, the headings; NotFound: the frame's label and readout;
      the title block at 390), the rulers' numerals on their 13 px line (Page-1440-a, NotFound), the status rail's
      text, and a phone's body text (NotFound at 390). */
@@ -110,11 +237,6 @@
   --leading-ruler: 13px;
   --type-rail: 13px;
   --type-body-phone: 16px;
-  /* The footer (Footer artboard, Page-390-b): the links and small print, the version, and their 390 sizes. */
-  --type-footer: 16px;
-  --type-footer-version: 13px;
-  --type-footer-phone: 14.5px;
-  --type-footer-version-phone: 12px;
   /* The 404's exits (NotFound artboard): 17 px at weight 600. */
   --type-exit: 17px;
   /* The strong weight of the outlined Install button, the skip link and the 404's exits (Nav, Page-1440-a,
@@ -189,12 +311,33 @@
   --gap-tile: 6px;
   --pad-tile: 6px 14px;
   --gap-tile-name: 12px;
+  /* A tile's note to its reset (Page-1440-a, the line under pressure: "ahead", then 10 px, then "↻ 37m"). */
+  --gap-tile-note: 10px;
   --touch-target: 44px;
-  /* The 404 stage's off-grid points (NotFound artboard): the frame's label 102 px down, the row ticks at x 76, the
-     first numeral 82 px down. */
+  /* The status rail with a reading (Page-1440-a, Page-390-a): 22 px either side of the rule between its readings, 6 px
+     before the effort's word; at 390 the one plain line at 11 px, 12 px after its ghost. The ghost's cells, 8 x 11 px
+     (NotFound, Page-1440-a), are 5 x 7 px in that line. */
+  --gap-rail-rule: 22px;
+  /* The three tiles' least width with a reading: the widest, the 5-hour tile with its reset, about 186 px, three times,
+     and their two 8 px gaps. Narrower, they take their own row. */
+  --rail-tiles-min: 576px;
+  /* A meter (HANDOFF 7.2): segments 5 px wide on the 8 px cell, 12 px tall, and its empty track; effort pips 10 px tall. */
+  --meter-seg: 5px;
+  --meter-h: 12px;
+  --meter-track: repeating-linear-gradient(90deg, var(--line-2) 0 var(--meter-seg), transparent var(--meter-seg) var(--cell-w));
+  --pip-h: 10px;
+  --gap-effort: 6px;
+  --type-rail-phone: 11px;
+  --gap-rail-phone: 12px;
+  --ghost-cell-w: var(--cell-w);
+  --ghost-cell-h: 11px;
+  --ghost-cell-w-phone: 5px;
+  --ghost-cell-h-phone: 7px;
+  /* The 404 stage's off-grid points (NotFound artboard): the frame's label 102 px down. A stage's own row ruler, on the
+     404 and in the hero (NotFound, D-hero): its ticks at x 76, its first numeral 82 px under the nav band. */
   --not-found-label-y: 102px;
-  --not-found-ticks-x: 76px;
-  --not-found-rows-y: 82px;
+  --stage-ticks-x: 76px;
+  --stage-rows-y: 82px;
   /* The rulers (Page-1440-a): a column numeral's 3 px drop, a row numeral's 6 px lift onto its row and its 10 px gap
      to the edge line. The title block's crosses (Page-1440-a): arms of 4 px either side of a 1 px stroke; the gap
      between its label's parts, 12 px (10 at 390). */
@@ -215,26 +358,122 @@
   /* The footer (Footer artboard, Page-390-b): the glow 260 px left of the page; the soft light 60 px right of the
      frame's centre and 502 px down the body (460 at 390); the hero copy's field 130 px up, its frame at (102, 65) and
      the mascot 195 px up in it; 2 px between links; the small print's 12 px gaps (10 at 390); the caption's 20 px
-     above and 14 px inside (14 and 12 at 390); at 390 the 20 px above a moved row and a heading's 6 px. */
-  --footer-glow-x: -260px;
-  --footer-soft-x: 60px;
-  --footer-soft-y: 502px;
-  --footer-soft-y-phone: 460px;
-  --hero-copy-field-y: -130px;
-  --hero-copy-frame-x: 102px;
-  --hero-copy-frame-y: 65px;
-  --hero-copy-mascot-y: -195px;
-  --gap-footer-links: 2px;
-  --gap-print: 12px;
-  --gap-print-phone: 10px;
-  --gap-caption: 20px;
-  --pad-caption: 14px;
-  --gap-caption-phone: 14px;
-  --pad-caption-phone: 12px;
-  --gap-footer-phone: 20px;
-  --gap-heading-phone: 6px;
-  /* The docked bar stacks over the page overlay (.fx), which paints last with no z-index (Page-1440-a: 60). */
+     above and 14 px inside (14 and 12 at 390); at 390 the 20 px above a moved row and a heading's 6 px. The hero
+     copy's field is 300 px tall (Footer artboard). */
+  --side-glow-x: -260px;
+  /* The hero mascot (HANDOFF 6.1 and 6.2), in the 1120 px drawing's own pixels: the pupils' top-left corners at (445,
+     627) and (665, 627), each slit tilted 14 degrees toward the nose; the eye slip swells about (560, 652). */
+  --pupil-left-x: 445px;
+  --pupil-right-x: 665px;
+  --pupil-y: 627px;
+  --pupil-tilt: 14deg;
+  --slip-origin: 560px 652px;
+  /* The hero stage's off-grid points (D-hero, Page-1440-a), in the stage's pixels, which start under the nav band, 96 px
+     down the board: the cold and dusk glows' tops (470 and 500 on the board), the second and third traces (330, 470),
+     the eyes' glows at (501, 187) and (749, 187), the lens light's top (54), the two outlines behind the frame at
+     (408, 162) and (420, 153), the frame's label (116), its notes' left (1020), its readout's left (314), the pointer
+     readout (134) and the 18 px over the hero's buttons. At 390 (Page-390-a, its first 56 px the nav bar): the field
+     at (-85, -132), the cold glow at (-150, 380), the frame's left (51), the mascot 260 px up inside it, the frame's
+     12 px corners and the command block's 12 px text. */
+  --hero-glow-cold-y: 374px;
+  --hero-glow-dusk-y: 404px;
+  --hero-trace-2-y: 234px;
+  --hero-trace-3-y: 374px;
+  --eye-glow-left-x: 501px;
+  --eye-glow-right-x: 749px;
+  --eye-glow-y: 91px;
+  --lens-glow-y: -42px;
+  --frame-after-far-y: 66px;
+  --frame-after-near-x: 420px;
+  --frame-after-near-y: 57px;
+  --frame-label-y: 20px;
+  --frame-note-x: 1020px;
+  --frame-readout-x: 314px;
+  --pointer-readout-y: 38px;
+  --gap-hero-buttons: 18px;
+  --hero-field-x-phone: -85px;
+  --hero-field-y-phone: -188px;
+  --hero-glow-x-phone: -150px;
+  --hero-glow-y-phone: 324px;
+  --hero-frame-x-phone: 51px;
+  --hero-mascot-y-phone: -260px;
+  --corner-frame-phone: 12px;
+  --type-command-phone: 12px;
+  /* The hero's buttons (Page-1440-a, Page-390-a): 15 px. */
+  --type-button: 15px;
+  /* A section's heading and lede at 390 (Page-390-a): the heading's leading, the lede's 1.5; a feature's title, 22 px. */
+  --leading-display-phone: 1;
+  --leading-lead-phone: 1.5;
+  /* A section's padding above its content, 56 px under the title block (40 at 390), and the cockpit's 36 px below at 390
+     (Page-1440-a, Page-390-a). */
+  --section-top: 56px;
+  --section-top-phone: 40px;
+  /* Page-1440-b's ledes beside their heading (compatibility, how it works): 560 px at most. */
+  --lede-w: 560px;
+  /* The "checked against the code" badge (how it works and privacy, Page-1440-b): a 6 px square in the calm eye's green. */
+  --checked-mark: 6px;
+  /* The anatomy (Page-1440-a, Page-390-a): 28 px above the lede (above the drawing at 390), 36 px above the legend; a
+     legend row's 12 px gap and padding (10 and 11 at 390), its name in 13 px mono (12) and its text in 15 px (14). */
+  --type-key: 13px;
+  --type-key-phone: 12px;
+  --type-legend: 15px;
+  --type-legend-phone: 14px;
+  /* The anatomy schematic, drawn to scale (Page-1440-a: 1 col = 5 px, 1 row = 9 px; at 390 it fills the column): 12 px
+     between its dimension lines (10 at 390), the A to C callouts 150 px down (60), D 180 px in (150), the status line's
+     ticks 4 px apart at 390. */
+  --schematic-col: 5px;
+  --schematic-row: 9px;
+  --schematic-tick-phone: 4px;
+  --schematic-tick: var(--schematic-col);
+  /* The Cockpit features (Page-1440-a, Page-390-a): 56 px above the rows; a row's 28 px padding at 390; 20 px between
+     the diagram and the title (16 at 390), the diagram 3 px down; 18 px above the keys (14), a key's 7 px padding. A
+     crop: 12.5 px mono (11), padded 20 x 24 (14 x 12, none on the right), 6 px corners; at 390 shifted 54 px left and
+     clipped 62 px in, past the time gutter. */
+  --type-crop: 12.5px;
+  --type-crop-phone: 11px;
+  --pad-crop-y-phone: 14px;
+  --pad-crop-x-phone: 12px;
+  --radius-crop: 6px;
+  --crop-shift-phone: 54px;
+  --crop-clip-phone: 62px;
+  /* The usage range's handle (handoff-vs-export row 23): 28 px with 5 px corners, 44 px (--touch-target) with 6 px on
+     touch, a 2 px gold edge; its track 2 px tall. Plan ruling (task 11): an eye state the range leaves dims to 40%. */
+  --state-off: 0.4;
+  /* The wordmark light's 720 px at 1440 and its six stops, and the side glow, 820 x 520 and blurred 30 px, 260 px left
+     of the page and 120 px down (the footer, Footer artboard; the anatomy and the Cockpit features, Page-1440-a). The
+     warm-up (src/page/warm-up.ts) draws these same values, so they live here once. */
+  --footer-light-size: 720px;
+  --side-glow-w: 820px;
+  --side-glow-h: 520px;
+  --side-glow-y: 120px;
+  --side-glow-fill: radial-gradient(closest-side, var(--side-glow), transparent);
+  --side-glow-blur: blur(30px);
+  /* The sections' side glow drawn as its blurred result, with no filter (as the hero's glows): the gradient through a
+     Gaussian of 30 px, fitted as 11 even stops over its ellipse grown 34 x 30 px (worst error 0.1/255; fitted by sampling
+     the blurred curve on both centre lines; the one stop list is in src/pages/index.astro, each section giving its colour
+     and side). It is painted out to the page's edge, the column's margin (--side-glow-outset: 80 px at 1440, 320 px at
+     1920); src/page/side-glow.e2e.ts holds it to the filter's result within 2/255. shortcut: 100vw counts a classic
+     scrollbar, so under one the glow sits half a scrollbar outward (about 8 px), which no one sees in a 30 px blur;
+     upgrade when a page-width unit without the scrollbar ships. */
+  --side-glow-pad-x: 34px;
+  --side-glow-pad-y: 30px;
+  --side-glow-outset: max(var(--space-6), (100vw - var(--content-w)) / 2);
+  --light-mark-fill: radial-gradient(
+    closest-side,
+    var(--gold),
+    var(--gold-hi) 9%,
+    var(--text) 30%,
+    var(--light-mark-mid) 58%,
+    var(--light-mark-edge) 78%,
+    transparent
+  );
+  /* The warm-up's opacity: above 0, or Chrome draws nothing, and under half of one 8-bit step, so no pixel changes. */
+  --warm-up-opacity: 0.001;
+  /* The docked bar stacks over the page overlay (.fx), which paints last on --z-stage (Page-1440-a: 60). */
   --z-docked-bar: 60;
+  /* A stage (src/page/Stage.astro) stacks over the row ruler, which paints after main; the page overlay takes the same
+     level and, later in the page, still paints over it. */
+  --z-stage: 1;
   --radius-frame: 0;
   --radius-chip: 4px;
   --radius-button: 6px;
@@ -244,18 +483,44 @@
   --ease-weight: cubic-bezier(0.16, 1, 0.3, 1);
   --press: 140ms;
   --move: 240ms;
-  --light: 320ms;
   --stagger: 30ms;
   --slide: 380ms;
   --pupil: 520ms;
+  /* What the pointer drives springs, and a new target interrupts it (Motion: "spring in the build"; handoff-vs-export
+     row 2): a damped spring (ratio 0.82) sampled at 21 points, overshooting 1.1%, settled by the end of its duration. */
+  --spring: linear(0, 0.099, 0.298, 0.506, 0.682, 0.813, 0.902, 0.958, 0.989, 1.004, 1.01, 1.011, 1.009, 1.007, 1.005, 1.003, 1.002, 1.001, 1, 1, 1);
+  /* The scan band drifts down the hero's 704 px in 9 s (D-hero). */
+  --scan: 9s;
+  /* The eye slip's cycle (HANDOFF 6.2): every 13 s, active from 88% to 91.4% (0.44 s). */
+  --slip: 13s;
   --blink: 1100ms;
+  /* A section's first time in view (Motion: section enters): its content rises 8 px and fades in, 320 ms, 40 ms apart. */
+  --enter: 320ms;
+  --enter-stagger: 40ms;
+  --enter-rise: 8px;
+  /* If the page's module never arms the enters (blocked, failed, thrown), the sections show anyway after this long. */
+  --enter-fail-safe: 3s;
   /* How long the copy button says COPIED before it is idle again (HANDOFF, the install section: COPIED for 1.2 s; Motion moment 14). */
   --copied-hold: 1200ms;
+  /* The meters boot (Motion: after a copy in Install): each meter's segments draw in left to right, 30 ms per segment. */
+  --meters-boot: 30ms;
+  /* The eye state changes colour over 240 ms with `ease` (Motion: eye state; handoff-vs-export row 9), on the status
+     line section and on the journey's corners. */
+  --eye-state: 240ms;
+  --ease-eye-state: ease;
+  /* Under reduced motion the ghost's stills and the static frames (the terminal's, the context tile's) crossfade in on
+     enter, opacity only, 240 ms (plan ruling 6; handoff-vs-export row 8). */
+  --crossfade: 240ms;
+  /* Motion (mascot to ghost): with scroll timelines the ghost section pins for 900 px of scroll, 96 px down, clear of
+     the docked bar; the journey's frame holds the ghost's slot through it. */
+  --ghost-pin: 900px;
+  --ghost-pin-top: var(--space-8);
 }
 /* --bp-narrow: the 390 layout. */
 @media (max-width: 1023px) {
   :root {
     --column: min(var(--content-w-narrow), 100% - 2 * var(--margin-phone));
     --outset: var(--space-2);
+    --schematic-tick: var(--schematic-tick-phone);
   }
 }

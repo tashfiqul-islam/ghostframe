@@ -1,0 +1,52 @@
+---
+// The hero mascot (ADR 0018): the state's brand artwork inlined as exported, at the glyph field's 1120 px, with the
+// pupils over it and the eye slip, whose red copy is the brand's red mascot as an <img> stacked over the art.
+import { siteData } from '#build/site-data/site-data'
+import { words } from '../content/words'
+import Eyes from './Eyes.astro'
+import './eye-slip.css'
+
+interface Props {
+  state: 'calm' | 'busy' | 'hot'
+}
+// The three eye states (docs/design/brand/README.md): green under 60%, amber from 60% (the brand default, the
+// master's gold eyes), red from 85%.
+const ART = { calm: 'ghostframe-mascot-green.svg', busy: 'ghostframe-mascot.svg', hot: 'ghostframe-mascot-red.svg' } as const
+const { state } = Astro.props
+const file = ART[state]
+const bytes = siteData().brand.get(file)
+if (!bytes) throw new Error(`BRAND_FILES has no ${file} for the ${state} mascot`)
+const svg = bytes.toString('utf8')
+---
+
+<div class="mascot" data-mascot data-state={state}>
+  <div class="slip-jit" data-ambient>
+    <div class="art" role="img" aria-label={words.hero.mascot} set:html={svg} />
+    <img class="slip-hot" src="/brand/ghostframe-mascot-red.svg" width="1000" height="1241" alt="" loading="lazy" decoding="async" fetchpriority="low" data-ambient />
+    <Eyes />
+  </div>
+</div>
+
+<style>
+  .mascot {
+    position: relative;
+    width: 1120px;
+    aspect-ratio: 1000 / 1241;
+  }
+  .slip-jit {
+    position: absolute;
+    inset: 0;
+    transform-origin: var(--slip-origin);
+  }
+  .art :global(svg),
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  img {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+</style>

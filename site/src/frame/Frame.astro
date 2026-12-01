@@ -1,0 +1,181 @@
+---
+// The frame (GLOSSARY: frame; HANDOFF section 6): a rectangle with a 1 px inner outline of Bone at 18% and four gold
+// corner brackets, 2 px thick, standing 2 px outside it. It fills its parent, which sizes and places it, and shows its
+// content only inside. In the hero (`hero`) it also draws, over that content, a warm light, scanlines every 4 px, an
+// inner vignette, tick marks along its top and left edges (every 8 and 16 px, longer every 80 px), and its two parts of
+// the eye slip (HANDOFF 6.2): the veil that dims the eyes to 38% and the hairline that sweeps its height. Corners never
+// scale: --corner sets their length (16 px, 12 px in the 390 hero).
+interface Props {
+  hero?: boolean
+}
+const { hero = false } = Astro.props
+---
+
+<div class:list={['frame', { hero }]} data-frame>
+  <div class="clip">
+    <slot />
+    {
+      hero && (
+        <>
+          <i class="light" />
+          <i class="scanlines" />
+          <i class="veil slip-dimr" data-ambient />
+          <i class="hairline slip-tearl" data-ambient />
+          <i class="vignette" />
+          <i class="ticks top minor" />
+          <i class="ticks top major" />
+          <i class="ticks left minor" />
+          <i class="ticks left major" />
+        </>
+      )
+    }
+  </div>
+  <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+</div>
+
+<style>
+  .frame {
+    --corner: var(--corner-frame);
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    outline: 1px solid var(--frame-edge);
+    outline-offset: -1px;
+    background: var(--bg-deep);
+  }
+  .clip,
+  .clip > i {
+    position: absolute;
+    inset: 0;
+  }
+  .clip {
+    overflow: hidden;
+  }
+  .light {
+    background: radial-gradient(ellipse at 50% 30%, var(--frame-glow), transparent 60%);
+  }
+  .scanlines {
+    background: repeating-linear-gradient(0deg, var(--frame-scanline) 0 1px, transparent 1px var(--space-1));
+  }
+  .veil {
+    background: var(--bg-deep);
+    opacity: 0;
+  }
+  .clip > .hairline {
+    bottom: auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--slip-line) 12%, var(--slip-line-mid) 50%, var(--slip-line) 88%, transparent);
+    box-shadow: var(--slip-line-glow);
+    opacity: 0;
+  }
+  .vignette {
+    box-shadow: var(--frame-vignette);
+  }
+  .clip > .top {
+    bottom: auto;
+  }
+  .clip > .left {
+    right: auto;
+  }
+  .top.minor {
+    height: var(--space-1);
+    background: repeating-linear-gradient(90deg, var(--tick-minor) 0 1px, transparent 1px var(--cell-w));
+  }
+  .top.major {
+    height: 7px;
+    background: repeating-linear-gradient(90deg, var(--tick-major) 0 1px, transparent 1px calc(10 * var(--cell-w)));
+  }
+  .left.minor {
+    width: var(--space-1);
+    background: repeating-linear-gradient(180deg, var(--tick-minor) 0 1px, transparent 1px var(--cell-h));
+  }
+  .left.major {
+    width: 7px;
+    background: repeating-linear-gradient(180deg, var(--tick-major) 0 1px, transparent 1px calc(10 * var(--cell-w)));
+  }
+  .corner {
+    position: absolute;
+    width: var(--corner);
+    height: var(--corner);
+    border: 0 solid var(--gold);
+  }
+  .tl {
+    top: calc(-1 * var(--corner-weight));
+    left: calc(-1 * var(--corner-weight));
+    border-width: var(--corner-weight) 0 0 var(--corner-weight);
+  }
+  .tr {
+    top: calc(-1 * var(--corner-weight));
+    right: calc(-1 * var(--corner-weight));
+    border-width: var(--corner-weight) var(--corner-weight) 0 0;
+  }
+  .bl {
+    bottom: calc(-1 * var(--corner-weight));
+    left: calc(-1 * var(--corner-weight));
+    border-width: 0 0 var(--corner-weight) var(--corner-weight);
+  }
+  .br {
+    bottom: calc(-1 * var(--corner-weight));
+    right: calc(-1 * var(--corner-weight));
+    border-width: 0 var(--corner-weight) var(--corner-weight) 0;
+  }
+  /* The frame's parts of the eye slip (HANDOFF 6.2; handoff build/motion.css, block 2, as written): in the 13 s cycle
+     the veil dips the eyes to 38% for 40 ms and the hairline sweeps the frame's 448 px in 180 ms. Ambient: never under
+     reduced motion, stopped by the motion switch (base.css). */
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes dimr {
+      0%,
+      87.7% {
+        opacity: 0;
+      }
+      88% {
+        opacity: 0.38;
+      }
+      88.5%,
+      100% {
+        opacity: 0;
+      }
+    }
+    @keyframes tearl {
+      0%,
+      88.3% {
+        opacity: 0;
+        transform: translateY(0);
+      }
+      88.35% {
+        opacity: 0.85;
+        transform: translateY(0);
+      }
+      89.75% {
+        opacity: 0.85;
+        transform: translateY(448px);
+      }
+      89.8%,
+      100% {
+        opacity: 0;
+        transform: translateY(448px);
+      }
+    }
+    .slip-dimr {
+      animation: dimr var(--slip) linear infinite;
+    }
+    .slip-tearl {
+      animation: tearl var(--slip) linear infinite;
+    }
+  }
+  /* --bp-narrow: the 390 hero's frame (Page-390-a) draws only its light and scanlines, with 12 px corners. */
+  @media (max-width: 1023px) {
+    .frame {
+      --corner: var(--corner-frame-phone);
+    }
+    .light {
+      background: radial-gradient(ellipse at 50% 30%, var(--frame-glow-phone), transparent 60%);
+    }
+    .veil,
+    .hairline,
+    .vignette,
+    .ticks {
+      display: none;
+    }
+  }
+</style>

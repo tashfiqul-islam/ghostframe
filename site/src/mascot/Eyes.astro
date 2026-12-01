@@ -1,0 +1,39 @@
+---
+// The pupils (HANDOFF 6.1): two dark slits, 10 x 50 px, tilted 14 degrees toward the nose, with a 1 px pale-gold rim,
+// over the mascot at (445, 627) and (665, 627) in its 1120 px drawing. They rest centred; the lens moves each
+// [data-pupil] by transform. Inside, each tightens with the eye slip (eye-slip.css).
+---
+
+<span class="pupil left" data-pupil><b class="slip-pc" data-ambient><i></i></b></span>
+<span class="pupil right" data-pupil><b class="slip-pc" data-ambient><i></i></b></span>
+
+<style>
+  .pupil {
+    position: absolute;
+    top: var(--pupil-y);
+    width: 10px;
+    height: 50px;
+  }
+  .left {
+    left: var(--pupil-left-x);
+  }
+  .right {
+    left: var(--pupil-right-x);
+  }
+  b,
+  i {
+    position: absolute;
+    inset: 0;
+  }
+  i {
+    border-radius: 50%;
+    background: var(--pupil-fill);
+    box-shadow: var(--pupil-ring);
+  }
+  .left i {
+    transform: rotate(calc(-1 * var(--pupil-tilt)));
+  }
+  .right i {
+    transform: rotate(var(--pupil-tilt));
+  }
+</style>

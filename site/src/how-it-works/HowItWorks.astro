@@ -1,0 +1,193 @@
+---
+// The how-it-works section (GLOSSARY section How it works; Page-1440-b data-sec 8, Page-390-b data-sec 108): two paths
+// of nodes out of one session, joined by arrows (side by side, each top to bottom, at 390). The status line's runtime
+// is StatusLineNeeds, never a word (plan ruling 3).
+import '../styles/tokens/how-it-works.css'
+import StatusLineNeeds from '../content/StatusLineNeeds.astro'
+import Words from '../content/Words.astro'
+import { type Wording, words } from '../content/words'
+import TitleBlock from '../page/TitleBlock.astro'
+import Checked from './Checked.astro'
+
+const { howItWorks } = words
+/** A wording's forms, each with where it shows (both, 1440 or 390) and its runs: text, or the runtime fact's slot. */
+const forms = (wording: Wording) =>
+  (typeof wording === 'string' ? [{ text: wording, only: undefined }] : [{ text: wording.text, only: 'wide' as const }, { text: wording.short, only: 'narrow' as const }]).map(form => ({
+    only: form.only,
+    runs: form.text.split(/\{(\w+)\}/).map((run, i) => {
+      if (i % 2 === 0) return run
+      if (run !== 'runtime') throw new Error(`words.howItWorks has a {${run}} no fact fills`)
+      return undefined
+    })
+  }))
+---
+
+<TitleBlock file="08" name={howItWorks.name} count={howItWorks.count} />
+<div class="how" data-how-it-works>
+  <div class="head">
+    <h2>{howItWorks.heading.join(' ')}</h2>
+    <p data-lede>{howItWorks.lede}</p>
+  </div>
+  <div class="paths">
+    {
+      howItWorks.paths.map(path => (
+        <ol class="path" data-path>
+          {path.map((node, i) => (
+            <li data-node>
+              {i > 0 && <i class="arrow" aria-hidden="true" />}
+              <div class="node">
+                <span class="name">
+                  <Words of={node.name} />
+                </span>
+                <span class="text">
+                  {forms(node.text).map(form => (
+                    <span class={form.only}>{form.runs.map(run => (run === undefined ? <StatusLineNeeds /> : run))}</span>
+                  ))}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      ))
+    }
+  </div>
+  <div class="checked-at"><Checked said={howItWorks.checked} /></div>
+</div>
+
+<style>
+  .how {
+    padding-block: var(--section-top) var(--space-8);
+  }
+  /* Page-1440-b: the heading over six columns, the lede over the other six. */
+  .head {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-4);
+  }
+  .head > * {
+    grid-column: span 6;
+  }
+  .head [data-lede] {
+    margin: var(--space-2) 0 0;
+    max-width: var(--lede-w);
+    font-size: var(--type-body);
+    line-height: var(--leading-lead);
+    color: var(--text-2);
+  }
+  /* Each path is a row of five slots, a node then an arrow and a node four times, so the second path's nodes stand
+     under the first's (Page-1440-b pads it with empty slots). Below 1440 the nodes give way before the arrows. */
+  .paths {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-path);
+    margin-top: var(--gap-paths);
+  }
+  .path {
+    display: grid;
+    grid-template-columns: minmax(0, var(--node-w)) repeat(4, minmax(var(--arrow-min), 1fr) minmax(0, var(--node-w)));
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .path li + li {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+  /* An arrow: a 1 px Line-3 rule ending in a 7 px Ash head. */
+  .arrow {
+    position: relative;
+    height: 1px;
+    background: var(--line-3);
+  }
+  .arrow::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: calc(var(--arrow-head) / -2);
+    width: var(--arrow-head);
+    height: var(--arrow-head);
+    box-sizing: border-box;
+    border-top: 1px solid var(--text-2);
+    border-right: 1px solid var(--text-2);
+    transform: rotate(45deg);
+  }
+  .node {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-node);
+    box-sizing: border-box;
+    padding: var(--pad-node);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-button);
+    background: var(--surface-1);
+    font-size: var(--type-node);
+    line-height: var(--leading-node);
+  }
+  .name {
+    font-family: var(--mono);
+    color: var(--text);
+  }
+  .text {
+    color: var(--text-2);
+  }
+  .checked-at {
+    margin-top: var(--gap-path);
+  }
+  .narrow {
+    display: none;
+  }
+  /* --bp-narrow: the 390 layout (Page-390-b): the two paths side by side, each node over the next, joined by a 14 px rule. */
+  @media (max-width: 1023px) {
+    .how {
+      padding-block: var(--section-top-phone) var(--space-7);
+    }
+    .head {
+      display: block;
+    }
+    .head [data-lede] {
+      margin-top: var(--space-3);
+      font-size: var(--type-body-phone);
+      line-height: var(--leading-lead-phone);
+    }
+    .paths {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: var(--gap-path-phone);
+      margin-top: var(--gap-paths-phone);
+    }
+    .path {
+      display: block;
+      flex: 1;
+      min-width: 0;
+    }
+    .path li + li {
+      display: block;
+    }
+    .arrow {
+      display: block;
+      width: 1px;
+      height: var(--link-node-phone);
+      margin-inline: auto;
+    }
+    .arrow::after {
+      display: none;
+    }
+    .node {
+      gap: var(--gap-node-phone);
+      padding: var(--pad-node-phone);
+      font-size: var(--type-node-phone);
+    }
+    .checked-at {
+      margin-top: var(--space-3);
+    }
+    .wide {
+      display: none;
+    }
+    .narrow {
+      display: inline;
+    }
+  }
+</style>

@@ -1,0 +1,44 @@
+<!-- The warm-up (warm-up.ts): hidden until the page has loaded, then drawn unseen for a few frames and removed. -->
+<div class="warm-up" aria-hidden="true" data-warm-up hidden>
+  <i data-warm="glow"></i><i data-warm="light"></i><i data-warm="bar"></i>
+</div>
+
+<style>
+  /* Fixed in the window, where Chrome rasterises it, at an opacity no pixel shows. It takes no space and no pointer. */
+  .warm-up {
+    position: fixed;
+    top: 0;
+    left: 0;
+    opacity: var(--warm-up-opacity);
+    pointer-events: none;
+  }
+  i {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  /* The footer's glow and wordmark light, and the docked bar's backdrop, with the values they are drawn with. */
+  [data-warm='glow'] {
+    width: var(--side-glow-w);
+    height: var(--side-glow-h);
+    background: var(--side-glow-fill);
+    filter: var(--side-glow-blur);
+  }
+  [data-warm='light'] {
+    width: var(--footer-light-size);
+    height: var(--footer-light-size);
+    background: var(--light-mark-fill);
+    will-change: transform;
+  }
+  [data-warm='bar'] {
+    width: var(--docked-w);
+    height: var(--docked-h);
+    background: var(--docked-fill);
+    backdrop-filter: var(--docked-blur);
+  }
+</style>
+
+<script>
+  import { wireWarmUp } from './warm-up'
+  wireWarmUp(document)
+</script>

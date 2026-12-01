@@ -1,0 +1,74 @@
+---
+// A meter (GLOSSARY: meter, pace marker; HANDOFF 7.2): a row of 5 px segments with 3 px gaps, 12 px tall, lit to its
+// percentage, with the 5 px white pace marker when there is a pace. One repeating gradient per layer, sized by --v and
+// placed by --pace, so no element per segment and no JavaScript. The CSP allows no style attribute, so the two numbers
+// go in an inline style element, hashed like every other (as Stage.astro does). Lit in its tone's colour.
+import type { Tone } from '../content/status-line'
+
+interface Props {
+  /** The budget used, 0 to 100. */
+  value: number
+  /** The accessible name: the tile's name. */
+  label: string
+  /** The value in words, read after the name. */
+  text: string
+  /** Where even pace stands, 0 to 100, if the budget has one. */
+  pace?: number | undefined
+  tone: Tone
+}
+const { value, label, text, pace, tone } = Astro.props
+for (const [name, n] of [['value', value], ['pace', pace ?? 0]] as const)
+  if (!(Number.isInteger(n) && n >= 0 && n <= 100)) throw new Error(`a meter's ${name} is a whole percentage, not ${String(n)}`)
+const vars = `[data-v='${value}']{--v:${value}}${pace === undefined ? '' : `[data-pace='${pace}']{--pace:${pace}}`}`
+---
+
+<style is:inline set:html={vars}></style>
+<span
+  class="meter"
+  role="meter"
+  aria-valuenow={value}
+  aria-valuemin="0"
+  aria-valuemax="100"
+  aria-label={label}
+  aria-valuetext={text}
+  data-v={value}
+  data-pace={pace}
+  data-tone={tone}></span>
+
+<style>
+  /* The lit colour, registered so a tone change can ease (the status line section's context tile; Motion: eye state). */
+  @property --lit {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: transparent;
+  }
+  .meter {
+    --lit: var(--calm);
+    position: relative;
+    display: block;
+    height: var(--meter-h);
+    background: var(--meter-track);
+  }
+  .meter::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: calc(var(--v) * 1%);
+    background: repeating-linear-gradient(90deg, var(--lit) 0 var(--meter-seg), transparent var(--meter-seg) var(--cell-w));
+  }
+  [data-tone='busy'] {
+    --lit: var(--busy);
+  }
+  [data-tone='hot'] {
+    --lit: var(--hot);
+  }
+  [data-pace]::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--pace) * 1%);
+    width: var(--meter-seg);
+    background: var(--rail-text);
+  }
+</style>

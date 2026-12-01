@@ -2,13 +2,18 @@
 // The 404 board (NotFound artboard; inventory row 51): the heading, the terminal line and the four exits on the left,
 // the search frame over the cell grid on the stage, the empty status rail along the bottom. The stage is the artboard
 // from under the nav band (row 6) to the rail, 1440 x 704; positions inside it are the artboard's, 96 px higher.
-// From 1024 to 1439 the stage and the copy are scaled by k = width / 1440 (HANDOFF section 9, as the hero). Below
-// 1024 (no design; ruling) the copy flows in the 390 column and the stage shows its 1320 px from x = 80, scaled to
-// the column. Without JavaScript or under reduced motion the frame rests on the ghost, found.
+// The copy, the stage and the found link sit on one Stage (src/page/Stage.astro), scaled by k = width / 1440 from 1024
+// to 1439 (HANDOFF section 9, as the hero). Below
+// 1024 there is no board (owner, 2026-11-30: a real 390 layout, no text under 11 px, nothing scaled down): the copy
+// flows in the 390 column, then a 48 x 32 cell stage at full size where the 390 hero's 36 x 14 cell frame hunts the
+// ghost lower down, then the found link as a 44 px row. Without JavaScript or under reduced motion the frame rests on
+// the ghost, found.
 import { siteData } from '#build/site-data/site-data'
+import Words from '../content/Words.astro'
 import { notFoundLines, words } from '../content/words'
 import Ghost from '../mascot/Ghost.astro'
 import StatusRail from '../status-line/StatusRail.astro'
+import Stage from '../page/Stage.astro'
 
 const { repository } = siteData().facts
 const { notFound, nav } = words
@@ -22,10 +27,13 @@ const exits = [
 ]
 // The found state the page ships: the frame at (936, 144), column 117, row 9.
 const readout = notFound.readout.replace('{col}', '117').replace('{row}', '9')
+// And below --bp-narrow, on the 390 stage: the frame at (48, 224), column 6, row 14.
+const narrowReadout = notFound.readout.replace('{col}', '6').replace('{row}', '14')
 const [first, second] = notFoundLines
 ---
 
 <div class="board" data-search-board data-found>
+  <Stage width={1440} height={704}>
   <div class="area">
     <div class="copy">
       <h1><span>{first}</span> <span>{second}</span></h1>
@@ -66,15 +74,16 @@ const [first, second] = notFoundLines
                 <div class="inner">
                   <i class="grid lit"></i>
                   <i class="trail lit"></i>
-                  <span class="ghost"><Ghost /></span>
+                  <span class="ghost"><Ghost state="calm" /></span>
                 </div>
               </div>
               <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
             </div>
             <div class="label">
-              <i class="tick"></i><i class="rule"></i><span>{notFound.frame}</span><i class="rule"></i><i class="tick"></i>
+              <i class="tick"></i><i class="rule"></i><span><Words of={notFound.frame} /></span><i class="rule"></i><i class="tick"></i>
             </div>
-            <span class="readout" data-frame-readout={notFound.readout}>{readout}</span>
+            <span class="readout wide" data-frame-readout={notFound.readout}>{readout}</span>
+            <span class="readout narrow" data-frame-readout-narrow>{narrowReadout}</span>
           </div>
           <i class="row-ticks"></i>
           <div class="rows" data-stage-rows>
@@ -87,6 +96,7 @@ const [first, second] = notFoundLines
     </div>
     <a class="found" href="/" tabindex="0" data-found-link><span>{notFound.found}</span></a>
   </div>
+  </Stage>
   <StatusRail code={notFound.code} detail={notFound.detail} />
 </div>
 
@@ -101,7 +111,6 @@ const [first, second] = notFoundLines
     margin-top: var(--cell-h);
   }
   .area {
-    --k: 1;
     position: relative;
     height: 704px;
   }
@@ -116,11 +125,10 @@ const [first, second] = notFoundLines
     --y: 144;
     position: absolute;
     top: 0;
-    left: max(0px, (100cqw - var(--stage-w)) / 2);
+    left: 0;
     width: var(--stage-w);
     height: 704px;
     overflow: hidden;
-    transform-origin: 0 0;
   }
   .scene,
   .grid {
@@ -296,6 +304,9 @@ const [first, second] = notFoundLines
     height: 1px;
     background: var(--line-3);
   }
+  .readout.narrow {
+    display: none;
+  }
   .readout {
     /* The artboard's 556 sits the 10 px span on a 16 px line, which drops it 4 px. */
     top: calc(58 * var(--cell-w));
@@ -306,7 +317,7 @@ const [first, second] = notFoundLines
      right-aligned in 16 px at x 56, the first 82 px down (the artboard's 178). Tick patterns take Border (stack.md). */
   .row-ticks {
     position: absolute;
-    left: var(--not-found-ticks-x);
+    left: var(--stage-ticks-x);
     top: 0;
     width: 4px;
     height: 704px;
@@ -315,7 +326,7 @@ const [first, second] = notFoundLines
   .rows {
     position: absolute;
     left: calc(7 * var(--cell-w));
-    top: var(--not-found-rows-y);
+    top: var(--stage-rows-y);
     display: flex;
     flex-direction: column;
     gap: calc(5 * var(--cell-h) - var(--leading-ruler));
@@ -332,9 +343,8 @@ const [first, second] = notFoundLines
   .found {
     position: absolute;
     z-index: 1;
-    left: calc(max(0px, (100cqw - var(--stage-w)) / 2) + calc(156 * var(--cell-w)));
+    left: calc(156 * var(--cell-w));
     top: calc(30 * var(--cell-w));
-    transform-origin: 0 0;
     font: var(--weight-mono) var(--type-nav) var(--mono);
     color: var(--text);
     text-decoration: none;
@@ -357,9 +367,8 @@ const [first, second] = notFoundLines
     position: absolute;
     z-index: 1;
     top: calc(14 * var(--cell-w));
-    left: calc(max(0px, (100cqw - var(--stage-w)) / 2) + calc(10 * var(--cell-w)));
+    left: calc(10 * var(--cell-w));
     width: 560px;
-    transform-origin: 0 0;
   }
   h1 {
     margin: 0;
@@ -428,52 +437,95 @@ const [first, second] = notFoundLines
     }
   }
 
-  /* --bp-wide: below 1440 the stage and the copy are drawn at k = width / 1440. */
-  @media (max-width: 1439px) {
-    .area {
-      --k: tan(atan2(100cqw, var(--stage-w)));
-      height: calc(704px * var(--k));
-    }
-    .stage,
-    .copy,
-    .found {
-      transform: scale(var(--k));
-    }
-    .copy {
-      top: calc(14 * var(--cell-w) * var(--k));
-      left: calc(10 * var(--cell-w) * var(--k));
-    }
-    .found {
-      top: calc(30 * var(--cell-w) * var(--k));
-      left: calc(156 * var(--cell-w) * var(--k));
-    }
-  }
-  /* --bp-narrow: the copy in the 390 column, then the stage's 1320 px from x = 80 scaled to the column. */
+  /* --bp-narrow: the 390 layout, with no board (owner, 2026-11-30). The copy in the 390 column, then the stage at full
+     size: 48 x 32 cells, centred, its own pixels (search-frame.ts NARROW). The 390 hero's frame, 36 x 14 cells, rests
+     at (48, 32) and parks found at (48, 224) over the ghost at (264, 368); the trail is the artboard's, moved with the
+     ghost. No row ruler: its 9 px numerals are under 11 px. Labels take --type-label. */
   @media (max-width: 1023px) {
     .area {
-      --k: tan(atan2(min(var(--content-w-narrow), 100cqw - 2 * var(--margin-phone)), 1320px));
       display: flex;
       flex-direction: column;
       gap: var(--space-5);
       height: auto;
       padding-block: var(--space-6) var(--space-5);
     }
+    /* Centred, overflowing both sides equally on a window narrower than the stage. */
     .fit {
       position: relative;
       inset: auto;
-      width: var(--column);
-      height: calc(704px * var(--k));
-      margin-inline: auto;
+      display: flex;
+      justify-content: center;
     }
     .stage {
+      --x: 48;
+      --y: 224;
+      position: relative;
       left: 0;
-      transform: scale(var(--k)) translateX(-80px);
+      flex: none;
+      width: 384px;
+      height: 512px;
+    }
+    .lens {
+      transform: translate(calc((var(--x) - 48) * 1px), calc((var(--y) - 32) * 1px));
+    }
+    .inner {
+      left: calc(-6 * var(--cell-w));
+      top: calc(-4 * var(--cell-w));
+      width: 384px;
+      height: 512px;
+      transform: translate(calc((48 - var(--x)) * 1px), calc((32 - var(--y)) * 1px));
+    }
+    .top {
+      top: calc(4 * var(--cell-w));
+    }
+    .bottom {
+      top: calc(32 * var(--cell-w));
+    }
+    .left {
+      left: calc(6 * var(--cell-w));
+    }
+    .right {
+      left: calc(42 * var(--cell-w));
+    }
+    .frame {
+      left: calc(6 * var(--cell-w));
+      top: calc(4 * var(--cell-w));
+      width: 288px;
+      height: 224px;
+    }
+    .ghost {
+      left: calc(33 * var(--cell-w));
+      top: calc(46 * var(--cell-w));
+    }
+    .trail {
+      left: calc(-122 * var(--cell-w));
+      top: calc(23 * var(--cell-w));
+    }
+    .label,
+    .readout {
+      left: calc(6 * var(--cell-w));
+      font-size: var(--type-label);
+    }
+    .label {
+      top: var(--cell-w);
+      width: 288px;
+      height: var(--cell-h);
+    }
+    .readout {
+      top: calc(33 * var(--cell-w));
+    }
+    .readout.wide,
+    .row-ticks,
+    .rows {
+      display: none;
+    }
+    .readout.narrow {
+      display: block;
     }
     .copy {
       position: static;
       width: var(--column);
       margin-inline: auto;
-      transform: none;
     }
     /* Under the stage at full size, a 44 px row (HANDOFF section 9); hidden, it keeps its row, so finding the ghost
        shifts nothing. */
@@ -485,7 +537,6 @@ const [first, second] = notFoundLines
       width: var(--column);
       min-height: var(--touch-target);
       margin-inline: auto;
-      transform: none;
     }
     h1 {
       font-size: var(--type-display-phone);

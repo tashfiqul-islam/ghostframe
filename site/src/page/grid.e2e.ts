@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { builtPages } from '#build/page-text/pages'
-import { readTokens } from '#build/tokens/tokens'
+import { readSiteTokens } from '#build/tokens/tokens'
 import { words } from '../content/words'
 
 const pages = builtPages(join(import.meta.dirname, '..', '..', 'dist'))
-const bg = readTokens(readFileSync(join(import.meta.dirname, '..', 'styles', 'tokens.css'), 'utf8')).get('--bg')
+const bg = readSiteTokens(join(import.meta.dirname, '..', '..')).get('--bg')
 if (!bg) throw new Error('tokens.css has no --bg')
 
 /** The content box of `main`: its border box less its inline padding. */
@@ -17,6 +16,26 @@ async function contentBox(page: Page): Promise<{ x: number; width: number }> {
     const left = parseFloat(style.paddingLeft)
     const right = parseFloat(style.paddingRight)
     return { x: box.left + left, width: box.width - left - right }
+  })
+}
+
+/** Every visible element in main that reaches past the window's sides, unless a box between it and main clips or
+    scrolls it sideways (a stage's frame, a scrolling crop): what main's own clipping would hide from scrollWidth. */
+function pastTheWindow(page: Page): Promise<string[]> {
+  return page.locator('main').evaluate(main => {
+    const width = document.documentElement.clientWidth
+    const clipped = (el: Element) => {
+      for (let up = el.parentElement; up && up !== main; up = up.parentElement) if (getComputedStyle(up).overflowX !== 'visible') return true
+      return false
+    }
+    return [...main.querySelectorAll('*')]
+      .filter(el => el.checkVisibility() && !clipped(el))
+      .flatMap(el => {
+        const box = el.getBoundingClientRect()
+        return box.right > width + 0.5 || box.left < -0.5
+          ? [`${el.tagName.toLowerCase()}.${el.className} ${Math.round(box.left)} to ${Math.round(box.right)}`]
+          : []
+      })
   })
 }
 
@@ -50,8 +69,39 @@ test.describe('the page grid', () => {
         })
         expect(scrollWidth).toBe(clientWidth)
       })
+
+      test(`${path} has nothing in main past the window's sides at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(path)
+        expect(await pastTheWindow(page)).toEqual([])
+      })
     }
   }
+
+  test('the check sees an element in main past the window, even where main clips', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('section#faq').evaluate(faq => {
+      const wide = document.createElement('p')
+      wide.className = 'too-wide'
+      wide.textContent = 'wide'
+      wide.style.width = '4000px'
+      faq.append(wide)
+    })
+    expect(await pastTheWindow(page)).toEqual([expect.stringMatching(/^p\.too-wide /)])
+  })
+
+  test('below 1024 the check sees an element inside the hero stage past the window', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await page.locator('[data-stage-scaled]').evaluate(scaled => {
+      const wide = document.createElement('p')
+      wide.className = 'too-wide'
+      wide.textContent = 'wide'
+      wide.style.width = '4000px'
+      scaled.append(wide)
+    })
+    expect(await pastTheWindow(page)).toEqual([expect.stringMatching(/^p\.too-wide /)])
+  })
 
   for (const width of [1024, 1100, 1280]) {
     test(`every row numeral is whole and inside the page at ${width}`, async ({ page }) => {
@@ -81,7 +131,10 @@ test.describe('the page grid', () => {
         return h1.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
       })
       expect(hit).toBe(true)
-      expect(await fx.evaluate(element => getComputedStyle(element).backgroundImage)).toContain('repeating-linear-gradient')
+      // The scanlines: one 3 px tile, repeated down the page from its top (Page.astro).
+      const layer = await fx.evaluate(element => ({ image: getComputedStyle(element).backgroundImage, size: getComputedStyle(element).backgroundSize }))
+      expect(layer.image).toMatch(/^linear-gradient\(/)
+      expect(layer.size.split(',')[0]?.trim()).toBe('100% 3px')
     })
   }
 
@@ -97,7 +150,7 @@ test.describe('the page grid', () => {
   test('a control under the scanlines takes the click', async ({ page }) => {
     await page.goto('/')
     // trial: Playwright's actionability check fails when another element would receive the click.
-    await page.getByRole('button', { name: words.copy.label }).click({ trial: true, timeout: 2000 })
+    await page.locator('section#top').getByRole('button', { name: words.copy.label }).click({ trial: true, timeout: 2000 })
   })
 
   test('the side vignette is drawn at 1440 and absent at 390', async ({ page }) => {
@@ -106,13 +159,63 @@ test.describe('the page grid', () => {
       await page.goto('/')
       return page.locator('[data-fx]').evaluate(element => getComputedStyle(element).backgroundImage.match(/(?:repeating-)?linear-gradient/g))
     }
-    expect(await gradients(1440)).toEqual(['repeating-linear-gradient', 'linear-gradient'])
-    expect(await gradients(390)).toEqual(['repeating-linear-gradient'])
+    // The scanlines' tile, then at 1440 the vignette.
+    expect(await gradients(1440)).toEqual(['linear-gradient', 'linear-gradient'])
+    expect(await gradients(390)).toEqual(['linear-gradient'])
   })
 
   test.describe('with the page hidden under its overlay', () => {
     // The overlay alone over the page's background: an injected style, so the CSP is bypassed for this test only.
     test.use({ bypassCSP: true })
+
+    for (const width of [1024, 1280, 1440]) {
+      test(`no row ruler numeral shows inside the hero at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto('/')
+        // The hero's art (its dot grid, glows and gradients) is left out of both shots, over the stage's own opaque
+        // ground: Chrome dithers gradients, and the repaint beneath the stage that hiding the ruler causes re-rasters
+        // them a colour step off, which would read as the ruler showing through. The sections after the hero are left out
+        // too: the anatomy title block's cross reaches 4 px up into the hero's box, and that section rises in as it enters,
+        // so a capture taken mid-rise and one taken after it differ there (task 10, fix round 2).
+        await page.addStyleTag({
+          content:
+            '[data-fx] { display: none !important; } [data-hero] .art { visibility: hidden !important; } main section:not(#top), main section:not(#top) * { visibility: hidden !important; }'
+        })
+        const hero = await page.locator('section#top').boundingBox()
+        if (!hero) throw new Error('no hero')
+        // The ruler draws outside the content column: its numerals and edge lines, on both sides of the stage.
+        const column = await contentBox(page)
+        const height = Math.min(900 - hero.y, hero.height)
+        const clips = [
+          { x: 0, y: hero.y, width: column.x, height },
+          { x: column.x + column.width, y: hero.y, width: width - column.x - column.width, height }
+        ]
+        const shown = await Promise.all(clips.map(clip => page.screenshot({ clip })))
+        // The same pixels with the row ruler gone: nothing of it shows through the hero's stage.
+        await page.addStyleTag({ content: '[data-ruler="row"] { visibility: hidden !important; }' })
+        const hidden = await Promise.all(clips.map(clip => page.screenshot({ clip })))
+        expect(hidden.map((shot, i) => shot.equals(shown[i]!))).toEqual([true, true])
+      })
+    }
+
+    // Linux CI (run 46592323167): the scanlines were laid from the page's bottom, so a page 14 px shorter moved them a row
+    // and the vignette test's row 450 became a dithered scanline row. They are laid from the top and hold still
+    // whatever the page's height; row 450 falls between them.
+    test('the scanlines hold still when the page grows, and row 450 falls between them', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.goto('/')
+      await page.addStyleTag({ content: 'body > :not([data-fx]) { visibility: hidden !important; }' })
+      const rows = () => page.screenshot({ clip: { x: 640, y: 446, width: 1, height: 9 } })
+      const before = await rows()
+      await page.locator('main').evaluate(main => (main.style.paddingBottom = '1px'))
+      expect((await rows()).equals(before)).toBe(true)
+      await page.locator('main').evaluate(main => (main.style.paddingBottom = '2px'))
+      expect((await rows()).equals(before)).toBe(true)
+      // Row 450 is no line: it matches the page with the overlay's scanlines taken away.
+      const at450 = await page.screenshot({ clip: { x: 640, y: 450, width: 1, height: 1 } })
+      await page.addStyleTag({ content: '[data-fx] { background: none !important; }' })
+      expect((await page.screenshot({ clip: { x: 640, y: 450, width: 1, height: 1 } })).equals(at450)).toBe(true)
+    })
 
     test('at 1280 the vignette ends at the edge line, so the space between it and the column is not darkened', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })

@@ -20,6 +20,37 @@ test('inlineScripts returns the body of every script without a src, in page orde
   expect(inlineScripts(html)).toEqual(['a()', '\nb()\n'])
 })
 
+describe('JSON-LD is not an inline script', () => {
+  const ld = '{"@context":"https://schema.org","@type":"SoftwareApplication"}'
+  const page = `<script type="application/ld+json">${ld}</script><script type="module">a()</script>`
+
+  test('inlineScripts leaves it out, so the script budget counts no bytes of it', () => {
+    expect(inlineScripts(page)).toEqual(['a()'])
+  })
+
+  test('inlineScripts skips JSON data in any case, quote or attribute order, and keeps every other type', () => {
+    const html = [
+      `<script id="ld" type='application/LD+JSON'>${ld}</script>`,
+      '<script type="application/json" data-x>{"a":1}</script>',
+      '<script type="application/javascript">b()</script>',
+      '<script type="importmap">{"imports":{}}</script>'
+    ].join('')
+    expect(inlineScripts(html)).toEqual(['b()', '{"imports":{}}'])
+  })
+
+  // A data-type attribute is not the script's type: a script that says data-type="application/json" still runs, so the
+  // CSP must hash it and the budget count it (fix wave item 13).
+  test('inlineScripts keeps a script whose only JSON type is a data-type attribute', () => {
+    expect(inlineScripts('<script data-type="application/json">c()</script>')).toEqual(['c()'])
+  })
+
+  test('the CSP adds no hash for it', () => {
+    const csp = /Content-Security-Policy: (.+)/.exec(siteHeaders(distWith({ 'index.html': page })))?.[1] ?? ''
+    expect(csp).toContain(`script-src 'self' ${sha('a()')};`)
+    expect(csp).not.toContain(sha(ld))
+  })
+})
+
 describe('siteHeaders', () => {
   const dist = distWith({
     'index.html': '<style>a{color:red}</style><script type="module">import "./x"</script><script src="/_astro/a.js"></script>',
@@ -61,6 +92,11 @@ describe('siteHeaders', () => {
   test('names the content type of robots.txt and the sitemap', () => {
     expect(headers).toContain('/robots.txt\n  Content-Type: text/plain; charset=utf-8')
     expect(headers).toContain('/sitemap.xml\n  Content-Type: application/xml')
+  })
+
+  // RFC 7763: Markdown is text/markdown; the default for an unknown extension would make a browser download it.
+  test("names the Markdown copy's content type", () => {
+    expect(headers).toContain('/index.md\n  Content-Type: text/markdown; charset=utf-8')
   })
 
   test('fails when the CSP outgrows one _headers line (2,000 characters)', () => {

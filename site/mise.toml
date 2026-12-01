@@ -72,7 +72,9 @@ sources = [
   "../README.md",
   "../CHANGELOG.md",
   "../docs/design/brand/**/*",
-  "../statusline/render.ts"
+  "../docs/guide/compatibility.md",
+  "../hooks/**/*",
+  "../statusline/**/*"
 ]
 outputs = ["dist/**/*", "public/brand/**/*"]
 
@@ -85,18 +87,21 @@ run = "bun build/checks/run.ts"
 [tasks.links]
 description = "Check the built pages' internal links and fragments with lychee, offline (the repository's pinned lychee)"
 depends = ["build"]
-# shortcut: the nav links to /#status-line and /#install before the landing page has those sections; drop the
-# exclude when the pull request that builds them lands.
-run = 'lychee --offline --include-fragments --no-progress --root-dir "{{config_root}}/dist" --index-files index.html --exclude "#(status-line|install)$" "dist/**/*.html"'
+run = 'lychee --offline --include-fragments --no-progress --root-dir "{{config_root}}/dist" --index-files index.html "dist/**/*.html"'
 sources = ["dist/**/*.html"]
 
 [tasks.dev]
 description = "Serve the site with Astro's dev server"
 run = ["bun build/brand/copy.ts", "astro dev"]
 
+[tasks.e2e-projects]
+description = "Check which Playwright project holds each browser test (it lists them, and listing reads dist/)"
+depends = ["build"]
+run = "bun test ./tests/playwright-config.spec.ts"
+
 [tasks.e2e]
 description = "Run the browser tests (Playwright with Chrome and axe) against dist/, served on port 4400"
-depends = ["build"]
+depends = ["build", "e2e-projects"]
 run = "playwright test"
 sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts", "package.json", "bun.lock"]
 
@@ -133,14 +138,15 @@ description = "Rebuild the font subsets, coverage.json, inputs.json and src/styl
 # `test` holds them to coverage.json and inputs.json without Python. woff = brotli, for --flavor=woff2.
 tools = { python = "3.14.5", uv = "0.11.19", "pipx:fonttools" = { version = "4.69.1", extras = "woff" } }
 run = "bun build/fonts/subset.ts"
-# The handoff files are GLYPH_INPUTS (build/site-data); build/checks/tasks.spec.ts holds this list to it.
+# The content files are GLYPH_INPUTS (build/site-data), named from the repository root; build/checks/tasks.spec.ts
+# holds this list to it.
 sources = [
   "build/fonts/glyphs.ts",
   "build/fonts/inputs.ts",
   "build/fonts/subset.ts",
-  "src/content/words.ts",
-  "../docs/design/website/handoff/build/session.ts",
-  "../docs/design/website/handoff/build/content.ts"
+  "../site/src/content/words.ts",
+  "../site/src/content/session.ts",
+  "../site/src/content/faq.ts"
 ]
 outputs = ["public/fonts/**/*", "src/styles/fonts.css"]
 

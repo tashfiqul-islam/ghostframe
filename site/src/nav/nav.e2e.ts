@@ -75,6 +75,32 @@ test.describe('the nav at 1440', () => {
     await expect.poll(() => frameOn(nav, link)).toEqual(resting)
   })
 
+  // Fix wave item 32: the frame's first placement waits for the first frame; a hover or a focus that comes sooner keeps
+  // the frame where it took it, rather than snapping back to the current link (or, on the landing page, away).
+  for (const how of ['hover', 'focus'] as const) {
+    test(`a ${how} before the first frame keeps the frame on its link`, async ({ page }) => {
+      // Holds the head script's first-frame callback until the test lets it go.
+      await page.addInitScript(() => {
+        const raf = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = callback => {
+          window.requestAnimationFrame = raf
+          addEventListener('release-first-frame', () => raf(callback), { once: true })
+          return 0
+        }
+      })
+      await page.goto('/')
+      await expect(page.locator('html')).not.toHaveAttribute('data-painted')
+      const nav = topNav(page)
+      const link = linkOf(nav, nameOf(words.nav.links[1]!))
+      if (how === 'hover') await link.hover()
+      else await link.focus()
+      await expect.poll(() => frameOn(nav, link)).toEqual(resting)
+      await page.evaluate(() => dispatchEvent(new Event('release-first-frame')))
+      await expect(page.locator('html')).toHaveAttribute('data-painted', '')
+      expect(await frameOn(nav, link)).toEqual(resting)
+    })
+  }
+
   test('jumps the frame to a link focused from the keyboard, with no transition', async ({ page }) => {
     await page.goto('/')
     const nav = topNav(page)
@@ -153,5 +179,44 @@ test.describe('the nav at 390', () => {
       height: 24
     })
     await expect(face).toHaveCSS('border-top', '1px solid rgb(42, 42, 52)')
+  })
+})
+
+test.describe('the nav frame at load', () => {
+  // Ten loads at once with the page's stylesheet 400 ms late (a slow link, a busy machine), each recording every
+  // transition a nav frame starts from before the page parses: at load the frame only jumps to its rest.
+  // @timing: its ten contexts run alone, after the other browser tests (playwright.config.ts).
+  test('starts no transition at load, its stylesheet late', { tag: '@timing' }, async ({ browser, baseURL }) => {
+    if (!baseURL) throw new Error('playwright.config.ts names no baseURL')
+    const load = async () => {
+      const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } })
+      const page = await context.newPage()
+      await page.addInitScript(() => {
+        document.addEventListener(
+          'transitionrun',
+          event => {
+            if (!(event.target instanceof Element) || !event.target.matches('[data-nav-frame]')) return
+            const root = document.documentElement
+            root.dataset['frameTransitions'] = `${root.dataset['frameTransitions'] ?? ''}${event.propertyName} `
+          },
+          true
+        )
+      })
+      // Its styles are first-viewport styles, inline in the page (stack.md, render path): only a late page brings them
+      // late, so the page is what waits; while they arrive with its markup, the hazard this guards stays shut.
+      await page.route(
+        url => url.pathname === '/',
+        async route => {
+          await new Promise(resolve => setTimeout(resolve, 400))
+          await route.continue()
+        }
+      )
+      await page.goto('/')
+      await page.waitForTimeout(600)
+      const seen = await page.locator('html').getAttribute('data-frame-transitions')
+      await context.close()
+      return seen
+    }
+    expect(await Promise.all(Array.from({ length: 10 }, load))).toEqual(Array.from({ length: 10 }, () => null))
   })
 })

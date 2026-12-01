@@ -1,0 +1,30 @@
+/* The cockpit section's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md,
+   render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* Cockpit's terminal palette (the feature crops; the handoff's --term-* tokens): the failure card, cited in
+     tokens.spec.ts. The colours the demo shares are in tokens.css. */
+  --term-err-card: #1a1216;
+
+  /* A feature's title tracking (Page-1440-a). */
+  --track-title: -0.015em;
+
+  /* A feature's title at 390, 22 px (Page-390-a). */
+  --type-title-phone: 22px;
+
+  /* The Cockpit features' 36 px below at 390 (Page-390-a). */
+  --section-bottom-cockpit-phone: 36px;
+
+  /* The Cockpit features (Page-1440-a, Page-390-a): 56 px above the rows; a row's 28 px padding at 390; 20 px between
+     the diagram and the title (16 at 390), the diagram 3 px down; 18 px above the keys (14), a key's 7 px padding. A
+     crop: 12.5 px mono (11), padded 20 x 24 (14 x 12, none on the right), 6 px corners; at 390 shifted 54 px left and
+     clipped 62 px in, past the time gutter. */
+  --gap-features: 56px;
+  --pad-feature-phone: 28px;
+  --gap-feature-head: 20px;
+  --feature-icon-drop: 3px;
+  --gap-keys: 18px;
+  --gap-keys-phone: 14px;
+  --pad-key: 7px;
+  --pad-crop-y: 20px;
+  --pad-crop-x: 24px;
+}

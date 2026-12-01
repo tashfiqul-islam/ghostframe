@@ -1,0 +1,88 @@
+---
+// The stage (HANDOFF section 9): a fixed drawing, width x height in its own pixels, as wide as the page. From
+// --bp-wide up it draws at full size, centred; from 1024 to 1439 it is one transform of the whole drawing, scaled by
+// k = page width / 1440 from its top centre, in a box `height * k` tall, so nothing inside reflows; below
+// --bp-narrow it draws its child untransformed, in the 390 layout. Children read k as --k. The stage is opaque and
+// stacks over the row ruler, so no row numeral shows through it. The CSP allows no style attribute, so the size goes
+// in an inline style element, hashed like every other.
+interface Props {
+  width: number
+  height: number
+}
+const { width, height } = Astro.props
+if (!(width > 0 && height > 0)) throw new Error(`a stage needs a positive width and height, not ${width} x ${height}`)
+const size = `${width}x${height}`
+---
+
+<style is:inline set:html={`[data-stage='${size}']{--stage-width:${width}px;--stage-height:${height}px}`}></style>
+<div class="stage" data-stage={size}>
+  <div class="frame" data-stage-frame>
+    <div class="scaled" data-stage-scaled><slot /></div>
+  </div>
+</div>
+
+<style>
+  /* The stage holds the drawing's height in the page's flow, height * k; its frame spans the page exactly, positioned
+     against the body (no positioned box may sit between a stage and the body), opaque and over the row ruler. k is
+     100cqw / width: the 404's board, a query container, or with none (the landing page) the viewport, which counts a
+     classic scrollbar. shortcut: under a classic scrollbar, from 1024 to 1439 px, the drawing and its height are one
+     scrollbar width too large (scrollbar / page width: about 1.5 % at 1024, 1 % at 1439; none below 1024 or from 1440),
+     and the frame clips the overshoot, so the page never scrolls sideways; upgrade when a page-width unit without the
+     scrollbar ships, or if a stage ever needs its edges exact there. The stage is no query container itself: inside one,
+     Chrome styles its content with the browser's defaults while the stylesheet loads, and the content's transitions run
+     once at load (copy-button.e2e.ts). */
+  .stage {
+    --k: 1;
+    height: var(--stage-height);
+  }
+  .frame {
+    position: absolute;
+    z-index: var(--z-stage);
+    left: 0;
+    right: 0;
+    height: var(--stage-height);
+    overflow: clip;
+    background: var(--bg);
+  }
+  .scaled {
+    position: absolute;
+    top: 0;
+    left: calc((100% - var(--stage-width)) / 2);
+    width: var(--stage-width);
+    height: var(--stage-height);
+    transform-origin: top center;
+  }
+  /* --bp-wide: below 1440, k = width / 1440. */
+  @media (max-width: 1439px) {
+    .stage {
+      --k: tan(atan2(100cqw, var(--stage-width)));
+    }
+    .stage,
+    .frame {
+      height: calc(var(--stage-height) * var(--k));
+    }
+    .scaled {
+      transform: scale(var(--k));
+    }
+  }
+  /* --bp-narrow: the 390 layout, its child in flow at full size, as wide as the stage's own box. */
+  @media (max-width: 1023px) {
+    .stage {
+      --k: 1;
+    }
+    .stage,
+    .frame {
+      height: auto;
+    }
+    .frame {
+      position: relative;
+      overflow: visible;
+    }
+    .scaled {
+      position: static;
+      width: auto;
+      height: auto;
+      transform: none;
+    }
+  }
+</style>

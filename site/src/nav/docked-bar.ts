@@ -67,7 +67,8 @@ export function wireDockedBar(bar: HTMLElement, sentinel: HTMLElement): void {
         if (entry.isIntersecting) inView.add(entry.target)
         else inView.delete(entry.target)
       }
-      const section = [...inView][0]
+      // The uppermost section in the band, by document order, whichever way the page scrolled.
+      const section = [...inView].toSorted((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0]
       const key = section ? TRACKED[section.id] : undefined
       for (const link of links) {
         if (link.getAttribute('aria-current') === 'page') continue

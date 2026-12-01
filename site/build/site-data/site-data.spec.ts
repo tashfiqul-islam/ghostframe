@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { JOBS, planOf, runsIn } from '../../../tools/ci/map'
@@ -29,9 +29,37 @@ describe('readSiteData', () => {
     const data = readSiteData(repo, {})
     expect({ version: data.facts.version, releases: data.releases }).toEqual({ version: '1.0.0', releases: [] })
   })
+
+  test('lists the code the privacy fact scans and the guide the compatibility marks come from', () => {
+    expect([...SITE_INPUTS]).toEqual([
+      '.claude-plugin/plugin.json',
+      'README.md',
+      'CHANGELOG.md',
+      'docs/design/brand',
+      'docs/guide/compatibility.md',
+      'hooks',
+      'statusline'
+    ])
+  })
 })
 
 describe('readSiteData, brand files', () => {
+  // No web manifest: it would ship unlinked, naming icons the site does not serve (plan ruling 19, amended).
+  test('BRAND_FILES lists the state mascots and social cards, and no webmanifest', () => {
+    expect([...BRAND_FILES]).toEqual([
+      'icons/favicon-32.png',
+      'icons/apple-touch-icon.png',
+      'ghostframe-mascot.svg',
+      'ghostframe-mascot-green.svg',
+      'ghostframe-mascot-amber.svg',
+      'ghostframe-mascot-red.svg',
+      'ghostframe-lockup-dark.svg',
+      'ghostframe-wordmark-white.svg',
+      'social/og-image.png',
+      'social/twitter-card.png'
+    ])
+  })
+
   test('holds the bytes of every listed brand file, as exported', () => {
     const { brand } = readSiteData(fixture)
     expect([...brand.keys()]).toEqual([...BRAND_FILES])
@@ -47,8 +75,16 @@ describe('readSiteData, brand files', () => {
 })
 
 describe('readGlyphInputs', () => {
-  test('reads each handoff file whose strings the font subsets cover, in GLYPH_INPUTS order', () => {
-    expect(readGlyphInputs(fixture)).toEqual(["export const line = '✓ done'\n", "export const boot = 'ghostframe --attach'\n"])
+  test("lists the site's own content files, whose strings the font subsets cover", () => {
+    expect([...GLYPH_INPUTS]).toEqual(['site/src/content/words.ts', 'site/src/content/session.ts', 'site/src/content/faq.ts'])
+  })
+
+  test('reads each glyph input, in GLYPH_INPUTS order', () => {
+    expect(readGlyphInputs(fixture)).toEqual([
+      "export const boot = 'ghostframe --attach'\n",
+      "export const line = '✓ done'\n",
+      "export const faq = [{ q: 'Why?', a: '◆ because' }]\n"
+    ])
   })
 
   test('fails, naming the file, when one is missing', () => {
@@ -115,7 +151,7 @@ describe('lastChanged', () => {
 })
 
 // A folder input stands for any file in it.
-const changed = (input: string): string => (input === 'docs/design/brand' ? `${input}/ghostframe-mascot.svg` : input)
+const changed = (input: string): string => (statSync(join(import.meta.dir, '..', '..', '..', input)).isDirectory() ? `${input}/a-file.ts` : input)
 
 describe("the website's CI jobs", () => {
   const website = JOBS.filter(j => j.runs === 'site')

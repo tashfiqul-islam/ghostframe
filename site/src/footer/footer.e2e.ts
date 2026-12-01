@@ -35,9 +35,9 @@ async function parked(page: Page): Promise<{ wordmark: Point; soft: Point }> {
 }
 
 /** Lengthens the landing page before its scripts run, so the footer starts far below the window. */
-async function farFooter(page: Page): Promise<void> {
+async function farFooter(page: Page, path: string): Promise<void> {
   await page.route(
-    url => url.pathname === '/',
+    url => url.pathname === path,
     async route => {
       const response = await route.fetch()
       const body = (await response.text()).replace(/<main id="main"[^>]*>/, `$&${'<br>'.repeat(300)}`)
@@ -114,6 +114,20 @@ test.describe('the footer at 390', () => {
   })
 })
 
+test.describe('the footer at 1024', () => {
+  test.use({ viewport: { width: 1024, height: 900 } })
+
+  // Owner, 2026-11-30: the small hero copy's glyph field must not touch the wordmark; --space-5 stays between them.
+  test('keeps --space-5 between the glyph field and the wordmark', async ({ page }) => {
+    await page.goto('/')
+    const space = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-5')))
+    expect(space).toBe(32)
+    const [field, mark] = await Promise.all([footer(page).locator('.hero-copy').boundingBox(), wordmark(page).boundingBox()])
+    if (!field || !mark) throw new Error('the footer has no hero copy or wordmark box')
+    expect(field.y + field.height + space).toBeLessThanOrEqual(mark.y)
+  })
+})
+
 test.describe('the footer caption', () => {
   // No board covers 1024 to 1439, where the column holds fewer than 160 columns: the count shows only from 1440.
   for (const [width, shown] of [
@@ -174,14 +188,15 @@ test.describe('the footer at 1440', () => {
   test('paints the glyph field only once the footer nears view, loading its data no sooner', async ({ page }) => {
     const requests: string[] = []
     page.on('request', request => requests.push(new URL(request.url()).pathname))
-    await farFooter(page)
-    await page.goto('/')
+    // On the release notes: the landing page's hero paints its own field from the same data at load (ruling 5).
+    await farFooter(page, '/releases/')
+    await page.goto('/releases/')
     await expect(footer(page).locator('[data-title-block]')).toHaveAttribute('data-measured', '')
     await page.waitForLoadState('networkidle')
     expect(requests.filter(path => path.includes('field'))).toEqual([])
-    await expect(page.locator('html')).not.toHaveAttribute('data-field-ready')
+    await expect(footer(page).locator('canvas[data-field]')).not.toHaveAttribute('data-field-ready')
     await footer(page).scrollIntoViewIfNeeded()
-    await expect(page.locator('html')).toHaveAttribute('data-field-ready', '1')
+    await expect(footer(page).locator('canvas[data-field]')).toHaveAttribute('data-field-ready', '1')
     expect(requests.filter(path => path.includes('field')).length).toBeGreaterThan(0)
     const canvas = await footer(page)
       .locator('canvas[data-field]')

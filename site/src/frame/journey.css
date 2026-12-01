@@ -1,0 +1,163 @@
+/* The journey (GLOSSARY: frame; D-journey; HANDOFF 6.3; plan rulings 9 and 10): one fixed frame, drawn as four hairline
+   edges and four corners, that journey.ts moves by transform alone along the page's scroll timeline. Its edges scale
+   along their own length only and its corners only translate, so neither the 1 px outline nor the 2 px brackets ever
+   scale. It shows only once journey.ts has wired it (html[data-journey]): from 1024 up, with scroll timelines,
+   JavaScript and no-preference. Then it stands for each section's static frame, which steps aside; anywhere else those
+   static frames are the page (the baseline), and this frame is not drawn. */
+
+.journey {
+  --state: var(--calm);
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-journey);
+  pointer-events: none;
+}
+html[data-journey] .journey {
+  display: block;
+}
+/* Docked, the slot under the ghost holds the frame (below). */
+html[data-journey='docked'] .journey {
+  visibility: hidden;
+}
+/* The eye state the status line section's range sets (usage-slider.ts) colours the corners at the context tile. */
+html:has([data-usage][data-state='busy']) .journey {
+  --state: var(--busy);
+}
+html:has([data-usage][data-state='hot']) .journey {
+  --state: var(--hot);
+}
+.journey [data-edge] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  background: var(--frame-edge);
+  transform-origin: 0 0;
+}
+/* A corner stands at its point of the frame (journey.ts translates it there), 2 px outside the outline, as Frame.astro
+   draws them. */
+[data-journey-frame] [data-corner],
+[data-dock] [data-corner] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--c);
+  height: var(--c);
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: var(--gold);
+}
+.journey [data-corner] {
+  --c: var(--corner-frame);
+}
+:is([data-journey-frame], [data-dock]) [data-corner='tl'] {
+  margin: calc(-1 * var(--corner-weight)) 0 0 calc(-1 * var(--corner-weight));
+  border-width: var(--corner-weight) 0 0 var(--corner-weight);
+}
+:is([data-journey-frame], [data-dock]) [data-corner='tr'] {
+  margin: calc(-1 * var(--corner-weight)) 0 0 calc(var(--corner-weight) - var(--c));
+  border-width: var(--corner-weight) var(--corner-weight) 0 0;
+}
+:is([data-journey-frame], [data-dock]) [data-corner='bl'] {
+  margin: calc(var(--corner-weight) - var(--c)) 0 0 calc(-1 * var(--corner-weight));
+  border-width: 0 0 var(--corner-weight) var(--corner-weight);
+}
+:is([data-journey-frame], [data-dock]) [data-corner='br'] {
+  margin: calc(var(--corner-weight) - var(--c)) 0 0 calc(var(--corner-weight) - var(--c));
+  border-width: 0 var(--corner-weight) var(--corner-weight) 0;
+}
+/* The state layer: the same bracket in the eye state's colour, faded in at the tile (journey.ts), its colour changing
+   over 240 ms with `ease` (Motion: eye state). */
+.journey [data-corner] > i {
+  position: absolute;
+  inset: calc(-1 * var(--corner-weight));
+  border: inherit;
+  border-color: var(--state);
+  opacity: 0;
+  transition: border-color var(--eye-state) var(--ease-eye-state);
+}
+
+/* The static frames step aside while the travelling frame stands for them: the terminal's, the context tile's and the
+   ghost's slot. */
+html[data-journey] [data-terminal],
+html[data-journey] [data-usage-tile],
+html[data-journey] #ghost [data-still='ghost'] [data-art] {
+  outline-color: transparent;
+}
+html[data-journey] [data-terminal]::after,
+html[data-journey] [data-usage-tile] [data-corners],
+html[data-journey] #ghost [data-still='ghost'] [data-corners] {
+  display: none;
+}
+
+/* The slot frame in the status rail under the ghost (plan ruling 9): hidden until the frame docks, then its corners
+   travel from the ghost's slot onto the rail's ghost, 320 ms ease-out (time, not scroll), and its outline fades in.
+   journey.ts measures where the rail's ghost stands and how far the slot is from it. */
+[data-dock] {
+  /* journey.ts writes each of these when the page's size changes. */
+  --dock-x: 0px;
+  --dock-y: 0px;
+  --dock-w: 0px;
+  --dock-h: 0px;
+  --dock-from-x: 0px;
+  --dock-from-y: 0px;
+  --dock-from-w: 0px;
+  --dock-from-h: 0px;
+  position: absolute;
+  left: var(--dock-x);
+  top: var(--dock-y);
+  width: var(--dock-w);
+  height: var(--dock-h);
+  visibility: hidden;
+  pointer-events: none;
+}
+[data-dock]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  outline: 1px solid var(--frame-edge);
+  outline-offset: -1px;
+  opacity: 0;
+}
+[data-dock] [data-corner] {
+  --c: var(--corner-dock);
+  translate: var(--x) var(--y);
+}
+[data-dock] [data-corner='tl'] {
+  --x: var(--dock-from-x);
+  --y: var(--dock-from-y);
+}
+[data-dock] [data-corner='tr'] {
+  --x: calc(var(--dock-from-x) + var(--dock-from-w) + var(--dock-w));
+  --y: var(--dock-from-y);
+}
+[data-dock] [data-corner='bl'] {
+  --x: var(--dock-from-x);
+  --y: calc(var(--dock-from-y) + var(--dock-from-h) + var(--dock-h));
+}
+[data-dock] [data-corner='br'] {
+  --x: calc(var(--dock-from-x) + var(--dock-from-w) + var(--dock-w));
+  --y: calc(var(--dock-from-y) + var(--dock-from-h) + var(--dock-h));
+}
+html[data-journey='docked'] [data-dock] {
+  visibility: visible;
+}
+html[data-journey='docked'] [data-dock]::before {
+  opacity: 1;
+  transition: opacity var(--dock) var(--ease-out);
+}
+html[data-journey='docked'] [data-dock] [data-corner] {
+  --x: 0px;
+  --y: 0px;
+  transition: translate var(--dock) var(--ease-out);
+}
+html[data-journey='docked'] [data-dock] [data-corner='tr'],
+html[data-journey='docked'] [data-dock] [data-corner='br'] {
+  --x: var(--dock-w);
+}
+html[data-journey='docked'] [data-dock] [data-corner='bl'],
+html[data-journey='docked'] [data-dock] [data-corner='br'] {
+  --y: var(--dock-h);
+}

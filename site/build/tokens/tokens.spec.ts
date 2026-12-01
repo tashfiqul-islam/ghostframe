@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { rawValues, readTokens, undeclaredBreakpoints, undeclaredTokens } from './tokens'
+import { rawValues, readSiteTokens, readTokens, undeclaredBreakpoints, undeclaredTokens } from './tokens'
 
 const site = join(import.meta.dir, '..', '..')
-const tokensCss = readFileSync(join(site, 'src/styles/tokens.css'), 'utf8')
+// tokens.css and each below-fold group's own token file.
+const siteTokens = readSiteTokens(site)
 
 // The colour tokens exactly as the Components artboard lists them (docs/design/website/Components.dc.html, file 11).
 const artboardColours = {
@@ -43,22 +43,47 @@ const citedColours = {
   '--ghost-body': '#403d49',
   '--ghost-hem': '#35323d',
   '--rail-text': '#ececf1',
-  '--tile-edge': '#2e5a55'
+  '--tile-edge': '#2e5a55',
+  // Page-1440-a, the hero's status rail: an unlit effort pip #2C2C37 and the lines added #96D292.
+  '--pip-off': '#2c2c37',
+  '--added': '#96d292',
+  // Page-1440-a and D-eyes: the hero mascot's pupils, background:#08080A.
+  '--pupil-fill': '#08080a',
+  // Page-1440-a and Page-390-a, the Cockpit feature crops: color:#B2B2BC (the pre), #5E918B, #B4A0DE, #34343F, and
+  // background:#14141B and #1A1216; the anatomy schematic's radial-gradient(circle,#1B1B22 .8px, ...).
+  '--term-text': '#b2b2bc',
+  '--term-machine-dim': '#5e918b',
+  '--term-agent': '#b4a0de',
+  '--term-spine': '#34343f',
+  '--term-card': '#14141b',
+  '--term-err-card': '#1a1216',
+  // Page-1440-a, the demo terminal: the diff card's background:#16161D (head), #0F0F14, #1D1317 and #111B15, a done
+  // step's bar color:#3F6E68 and the pane's DONE badge background:#132019.
+  '--term-diff-head': '#16161d',
+  '--term-diff': '#0f0f14',
+  '--term-diff-del': '#1d1317',
+  '--term-diff-add': '#111b15',
+  '--term-ok-bar': '#3f6e68',
+  '--term-ok-card': '#132019',
+  '--schematic-dot': '#1b1b22',
+  // Page-1440-a and Page-390-a, the status line section: a busy tile's background:#1E1A15, a hot one's #22161C.
+  '--tile-busy': '#1e1a15',
+  '--tile-hot': '#22161c'
 }
 
 describe('tokens.css', () => {
   test('holds every colour token of the Components artboard, with its value', () => {
-    const tokens = readTokens(tokensCss)
+    const tokens = siteTokens
     for (const [name, value] of Object.entries(artboardColours)) expect([name, tokens.get(name)]).toEqual([name, value])
   })
 
   test('holds each cited colour outside the palette, with its value', () => {
-    const tokens = readTokens(tokensCss)
+    const tokens = siteTokens
     for (const [name, value] of Object.entries(citedColours)) expect([name, tokens.get(name)]).toEqual([name, value])
   })
 
   test('declares no solid colour beyond the artboard palette and the cited list', () => {
-    const colours = [...readTokens(tokensCss)].filter(([, v]) => v.startsWith('#') || v.startsWith('rgb(')).map(([n]) => n)
+    const colours = [...siteTokens].filter(([, v]) => v.startsWith('#') || v.startsWith('rgb(')).map(([n]) => n)
     expect(colours.toSorted()).toEqual([...Object.keys(artboardColours), ...Object.keys(citedColours)].toSorted())
   })
 })
@@ -220,7 +245,9 @@ const artboardValues = {
   '--lattice-mark-phone': 'rgba(11, 11, 14, 0.6)',
   '--mark-scanline': 'rgba(11, 11, 14, 0.18)',
   '--hero-copy-edge': 'rgba(236, 234, 242, 0.18)',
-  '--footer-glow': 'rgba(126, 200, 190, 0.06)',
+  '--side-glow': 'rgba(126, 200, 190, 0.06)',
+  // Page-1440-a data-sec 2, the demo's side glow: radial-gradient(closest-side,rgba(76,73,86,.26),transparent).
+  '--side-glow-dusk': 'rgba(76, 73, 86, 0.26)',
   // Page-390-b: the ambient motion switch, font-size:10.5px;letter-spacing:.13em.
   '--type-switch-phone': '10.5px',
   // The 404 (NotFound.dc.html): the search frame's outline rgba(236,234,242,.18) and shadow 0 32px 64px -24px
@@ -259,8 +286,8 @@ const artboardValues = {
   '--type-exit': '17px',
   '--weight-strong': '600',
   '--not-found-label-y': '102px',
-  '--not-found-ticks-x': '76px',
-  '--not-found-rows-y': '82px',
+  '--stage-ticks-x': '76px',
+  '--stage-rows-y': '82px',
   '--pad-ruler': '3px',
   '--ruler-lift': '6px',
   '--ruler-gap': '10px',
@@ -272,7 +299,7 @@ const artboardValues = {
   '--pad-filter': '12px',
   '--pad-skip': '10px 14px',
   '--skip-top': '12px',
-  '--footer-glow-x': '-260px',
+  '--side-glow-x': '-260px',
   '--footer-soft-x': '60px',
   '--footer-soft-y': '502px',
   '--footer-soft-y-phone': '460px',
@@ -289,14 +316,39 @@ const artboardValues = {
   '--pad-caption-phone': '12px',
   '--gap-footer-phone': '20px',
   '--gap-heading-phone': '6px',
-  '--copied-hold': '1200ms'
+  '--copied-hold': '1200ms',
+  // The demo's playback (Motion: session plays, 40 ms per step, 180 ms each; the boot's 22 cells typed in 300 ms).
+  '--land-gap': '40ms',
+  '--land': '180ms',
+  '--type-cell': 'calc(300ms / 22)',
+  // The status rail with a reading (Page-1440-a, Page-390-a; HANDOFF 7.2): meter segments 5px wide, 12px tall;
+  // effort pips 10px tall; the rule's margin 0 22px; the effort word's margin-left 6px; at 390 the line's 11px type,
+  // its 12px gap and the ghost's 5 x 7 px cells (8 x 11 px at 1440, NotFound).
+  '--meter-seg': '5px',
+  '--meter-h': '12px',
+  '--pip-h': '10px',
+  '--gap-rail-rule': '22px',
+  '--gap-effort': '6px',
+  '--type-rail-phone': '11px',
+  '--gap-rail-phone': '12px',
+  '--ghost-cell-h': '11px',
+  // The status line section's range (Page-1440-a: a 28px handle, border-radius:5px, 2px solid #FFC83D; Page-390-a:
+  // 44px, 6px; handoff-vs-export row 23) and its colour change (Motion: eye state, 240 ms, ease; row 9).
+  '--handle': '28px',
+  '--radius-handle': '5px',
+  '--radius-handle-touch': '6px',
+  '--handle-edge': '2px',
+  '--eye-state': '240ms',
+  '--ease-eye-state': 'ease',
+  '--ghost-cell-w-phone': '5px',
+  '--ghost-cell-h-phone': '7px'
 }
 
 test('tokens.css holds the grid, type, motion and breakpoint values of the artboard', () => {
-  const tokens = readTokens(tokensCss)
+  const tokens = siteTokens
   for (const [name, value] of Object.entries(artboardValues)) expect([name, tokens.get(name)]).toEqual([name, value])
 })
 
 test('tokens.css no longer declares --bp-phone', () => {
-  expect(readTokens(tokensCss).has('--bp-phone')).toBe(false)
+  expect(siteTokens.has('--bp-phone')).toBe(false)
 })

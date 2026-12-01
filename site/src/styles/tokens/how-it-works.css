@@ -1,0 +1,22 @@
+/* The how-it-works section's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet
+   (stack.md, render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* Page-1440-b data-sec 8, Page-390-b data-sec 108: the paths 56 px under the heading (24 at 390), 20 px apart (12, side
+     by side); a node 176 px wide, padded 14 x 16 px (10 x 12), its name in 13 px mono over its text in 13 px (12 each)
+     on a 1.4 line, 4 px apart (2); an arrow at least 24 px long, its head 7 px; at 390 the nodes stack with 14 px links. */
+  --gap-paths: 56px;
+  --gap-paths-phone: 24px;
+  --gap-path: 20px;
+  --gap-path-phone: 12px;
+  --node-w: 176px;
+  --pad-node: 14px 16px;
+  --pad-node-phone: 10px 12px;
+  --type-node: 13px;
+  --type-node-phone: 12px;
+  --leading-node: 1.4;
+  --gap-node: 4px;
+  --gap-node-phone: 2px;
+  --arrow-min: 24px;
+  --arrow-head: 7px;
+  --link-node-phone: 14px;
+}

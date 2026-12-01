@@ -1,0 +1,36 @@
+/* The privacy section's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet
+   (stack.md, render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* Page-1440-b data-sec 9, Page-390-b data-sec 109: the statement 24 px on a 1.55 line, 480 px at most, 28 px under the
+     heading (19 px on 1.5, 16 px under, at 390); the badge 20 px under it (14). The boxes stand 64 px in and 8 px down
+     (32 px under the badge at 390): your machine dashed, padded 40 x 48 px (28 x 16), the session solid, 36 x 40 px
+     (24 x 16), ghostframe in gold on the deep ground, 20 x 24 px (14 x 16), its ghost 10 px cells (8) 20 px (14) before
+     its name in 13 px mono (12) over what it does in 12 px (10.5), 4 px apart (3). A box's label sits on its edge, 12 px
+     in, 8 px up, padded 8 px on the page's ground. */
+  --type-statement: 24px;
+  --type-statement-phone: 19px;
+  --statement-w: 480px;
+  --gap-statement: 28px;
+  --gap-checked: 20px;
+  --gap-checked-phone: 14px;
+  --pad-boxes: 64px;
+  --gap-boxes-phone: 32px;
+  --pad-machine: 40px 48px;
+  --pad-machine-phone: 28px 16px;
+  --pad-session: 36px 40px;
+  --pad-session-phone: 24px 16px;
+  --pad-core: 20px 24px;
+  --pad-core-phone: 14px 16px;
+  --gap-core: 20px;
+  --gap-core-phone: 14px;
+  --privacy-cell: 10px;
+  --privacy-cell-phone: 8px;
+  --type-core-name: 13px;
+  --type-core-name-phone: 12px;
+  --type-core-text: 12px;
+  --type-core-text-phone: 10.5px;
+  --gap-core-text: 4px;
+  --gap-core-text-phone: 3px;
+  --box-label-x: 12px;
+  --box-label-y: -8px;
+}

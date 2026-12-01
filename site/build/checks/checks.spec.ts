@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -22,6 +23,7 @@ const shipped = Object.fromEntries(BRAND_FILES.map(p => [`public/brand/${p}`, br
 
 const pages = {
   'dist/index.html': '<h1>ghostframe</h1><p>v1.0.0</p><code>/plugin install ghostframe@ghostframe</code>',
+  'dist/_headers': "/*\n  Content-Security-Policy: default-src 'self'\n",
   'src/styles/tokens.css': ':root { --gold: #ffc83d; }',
   'src/page/a.css': '.a { color: var(--gold); }'
 }
@@ -33,7 +35,7 @@ describe('checkSite', () => {
   })
 
   test('fails on a site with no dist/ rather than passing with nothing to check', () => {
-    const { ['dist/index.html']: _page, ...rest } = clean
+    const { ['dist/index.html']: _page, ['dist/_headers']: _headers, ...rest } = clean
     expect(() => checkSite({ site: siteWith(rest), repo })).toThrow(/no .*dist: run the build first/)
   })
 
@@ -73,6 +75,46 @@ describe('checkSite', () => {
     const site = siteWith({ ...clean, 'dist/llms.txt': '# ghostframe\n\nThe status line needs Node 22.3 or newer.\n' })
     expect(checkSite({ site, repo })).toEqual([
       'dist/llms.txt: "Node" names a runtime outside a data-fact="status-line-needs" element; the README says the status line needs "Bun"'
+    ])
+  })
+
+  test("reads the landing page's Markdown copy, index.md, as a page: a wrong fact or an internal name in it is a finding", () => {
+    const site = siteWith({ ...clean, 'dist/index.md': '# ghostframe\n\nVersion 1.0.1, built in phase 5.\n' })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.md: version 1.0.1 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)',
+      'dist/index.md: internal name "phase 5"'
+    ])
+  })
+
+  test("a text file names the runtime with no finding where it says the README's own words for what the status line needs", () => {
+    const site = siteWith({ ...clean, 'dist/llms.txt': '# ghostframe\n\nThe status line needs Bun; nothing else does.\n', 'dist/index.md': '- Needs: Bun\n' })
+    expect(checkSite({ site, repo })).toEqual([])
+  })
+
+  test("a command in a text file's code span is checked against the README, as a page's <code> is", () => {
+    const site = siteWith({ ...clean, 'dist/index.md': 'Run `/plugin install ghostframe@ghostframe`, then `/plugin install other`.\n' })
+    expect(checkSite({ site, repo })).toEqual(['dist/index.md: command "/plugin install other" is not in the README'])
+  })
+
+  test('`@v2` in an action ref is not an internal name', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': '<section data-demo><pre>uses: oven-sh/setup-bun@v2</pre></section><p>Cockpit v8</p>' })
+    expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])
+  })
+
+  // A Cockpit feature crop as Features.astro renders it (plan ruling 3): the story may name a runtime and a version.
+  const crop =
+    '<pre translate="no"><span class="bright">CI was on Bun 1.4.1.</span> The runner was old.\n<span class="dim">▸ shell  </span>bun test hooks/width</pre>'
+
+  test('a feature crop inside [data-demo] names a runtime and a version with no finding', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': `<section id="cockpit"><div class="crop" data-demo>${crop}</div></section>` })
+    expect(checkSite({ site, repo })).toEqual([])
+  })
+
+  test('the same crop outside [data-demo] is a statement: its runtime and version are findings', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': `<section id="cockpit"><div class="crop">${crop}</div></section>` })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.html: version 1.4.1 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)',
+      'dist/index.html: "Bun" names a runtime outside a data-fact="status-line-needs" element; the README says the status line needs "Bun"'
     ])
   })
 
@@ -118,6 +160,30 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual(['src/page/b.astro: undeclared token --golden'])
   })
 
+  test("reads a group's own token file, and names a module outside that group that uses one of its tokens", () => {
+    const site = siteWith({
+      ...clean,
+      // A raw value in a token file is where it belongs.
+      'src/styles/tokens/install.css': ':root { --gap-steps: 40px; }',
+      'src/install/Install.astro': '<style>.i { margin-top: var(--gap-steps); }</style>',
+      // The first viewport's inline CSS, and another section's stylesheet, cannot see the install stylesheet's tokens.
+      'src/page/Hero.astro': '<style>.h { margin-top: var(--gap-steps); }</style>',
+      'src/styles/tokens.css': ':root { --gold: #ffc83d; --gap-hero: var(--gap-steps); }',
+      'src/footer/Footer.astro': '<style>.f { margin-top: var(--gap-steps); }</style>'
+    })
+    const where = 'is declared only in src/styles/tokens/install.css, which only the install stylesheet carries; move it to tokens.css'
+    expect(checkSite({ site, repo })).toEqual([
+      `src/footer/Footer.astro: --gap-steps ${where}`,
+      `src/page/Hero.astro: --gap-steps ${where}`,
+      `src/styles/tokens.css: --gap-steps ${where}`
+    ])
+  })
+
+  test('names a token file no below-fold group carries', () => {
+    const site = siteWith({ ...clean, 'src/styles/tokens/glossary.css': ':root { --gap-glossary: 40px; }' })
+    expect(checkSite({ site, repo })).toEqual(['src/styles/tokens/glossary.css: no below-fold group named glossary carries it (build/css/below-fold.ts)'])
+  })
+
   test('names a raw design value in a stylesheet or an .astro style, and leaves tokens.css and markup alone', () => {
     const site = siteWith({
       ...clean,
@@ -138,6 +204,96 @@ describe('checkSite', () => {
       'src/page/c.astro': '<style>@media (max-width: 768px) { .c { color: var(--gold); } }</style>'
     })
     expect(checkSite({ site, repo })).toEqual(['src/page/c.astro: breakpoint 768px is not a --bp-* token in tokens.css'])
+  })
+})
+
+/** Random text from a 64-letter alphabet: it barely gzips, so its gzipped size is easy to aim at. */
+const noise = (length: number) => randomBytes(length).toString('base64').slice(0, length).replace(/[+/=]/g, 'x')
+
+/** A page of `pad` noise whose level-9 gzipped size falls within 512 bytes under `target`. */
+function pageGzipped(target: number, pad: (text: string) => string): string {
+  let length = target
+  for (;;) {
+    const html = pad(noise(length))
+    const bytes = Bun.gzipSync(html, { level: 9 }).length
+    if (bytes <= target && bytes > target - 512) return html
+    length += Math.round((target - 256 - bytes) * 1.2)
+  }
+}
+const page = (head: string, body: string) => `<html><head>${head}</head><body><h1>ghostframe</h1>${body}</body></html>`
+
+describe('checkSite, first paint', () => {
+  test('names a stylesheet linked in <head>, in any attribute order or quoting: first paint would wait for it', () => {
+    const site = siteWith({
+      ...clean,
+      'dist/index.html': page(`<link rel="stylesheet" href="/_astro/a.css"><link href='/_astro/b.css' rel=stylesheet>`, '')
+    })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.html: links the stylesheet /_astro/a.css in <head>; first paint would wait for it, so below-fold styles link in <body> (build/css/below-fold.ts)',
+      'dist/index.html: links the stylesheet /_astro/b.css in <head>; first paint would wait for it, so below-fold styles link in <body> (build/css/below-fold.ts)'
+    ])
+  })
+
+  const demoCss = { 'dist/_astro/demo.x.css': '.demo[data-astro-cid-abc123]{color:var(--gold)}h2[data-astro-cid-def456]{margin:0}' }
+
+  test('takes a stylesheet linked in <body>, before its section, with no finding', () => {
+    const body =
+      '<link rel="stylesheet" href="/_astro/demo.x.css"><section id="demo"><div class="demo" data-astro-cid-abc123><h2 data-astro-cid-def456>x</h2></div></section>'
+    const site = siteWith({ ...clean, ...demoCss, 'dist/index.html': page('', body) })
+    expect(checkSite({ site, repo })).toEqual([])
+  })
+
+  test('names a body stylesheet linked after the first element it styles: Chrome would paint that element unstyled', () => {
+    const body =
+      '<section id="demo"><div class="demo" data-astro-cid-abc123><h2 data-astro-cid-def456>x</h2></div></section><link rel=stylesheet href="/_astro/demo.x.css">'
+    const site = siteWith({ ...clean, ...demoCss, 'dist/index.html': page('', body) })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.html: links the stylesheet /_astro/demo.x.css after <div class="demo" data-astro-cid-abc123>, which it styles; Chrome would paint that unstyled, so a below-fold link goes before its section (build/css/below-fold.ts)'
+    ])
+  })
+
+  test('names a self-closing element that a stylesheet linked after it styles', () => {
+    const body = '<section id="demo"><img class="demo" data-astro-cid-abc123/></section><link rel=stylesheet href="/_astro/demo.x.css">'
+    const site = siteWith({ ...clean, ...demoCss, 'dist/index.html': page('', body) })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.html: links the stylesheet /_astro/demo.x.css after <img class="demo" data-astro-cid-abc123/>, which it styles; Chrome would paint that unstyled, so a below-fold link goes before its section (build/css/below-fold.ts)'
+    ])
+  })
+
+  test('names a body stylesheet the build did not write, rather than pass a link it cannot order', () => {
+    const site = siteWith({ ...clean, 'dist/index.html': page('', '<link rel="stylesheet" href="/_astro/gone.x.css"><section id="demo"></section>') })
+    expect(checkSite({ site, repo })).toEqual(['dist/index.html: links the stylesheet /_astro/gone.x.css, which dist/ lacks'])
+  })
+
+  test('takes a page just under the 40 KB gzipped budget, and names one over it', () => {
+    const under = pageGzipped(40 * 1024, text => page('', `<!-- ${text} -->`))
+    expect(checkSite({ site: siteWith({ ...clean, 'dist/index.html': under }), repo })).toEqual([])
+    const over = pageGzipped(41 * 1024, text => page('', `<!-- ${text} -->`))
+    const [finding, ...rest] = checkSite({ site: siteWith({ ...clean, 'dist/index.html': over }), repo })
+    expect(rest).toEqual([])
+    expect(finding).toMatch(/^dist\/index\.html: the page is \d+ bytes gzipped, over its 40960-byte budget \(two round trips\)$/)
+  })
+
+  test('takes inline styles just under their 14 KB gzipped budget, and names them over it', () => {
+    const under = pageGzipped(14 * 1024, text => page(`<style>/* ${text} */</style>`, ''))
+    expect(checkSite({ site: siteWith({ ...clean, 'dist/index.html': under }), repo })).toEqual([])
+    const over = pageGzipped(15 * 1024, text => page(`<style>/* ${text} */</style>`, ''))
+    const [finding, ...rest] = checkSite({ site: siteWith({ ...clean, 'dist/index.html': over }), repo })
+    expect(rest).toEqual([])
+    expect(finding).toMatch(/^dist\/index\.html: its inline styles are \d+ bytes gzipped, over their 14336-byte budget \(first viewport only\)$/)
+  })
+
+  test('names a CSP line over its 1,400-character budget', () => {
+    const csp = `  Content-Security-Policy: default-src 'self'; style-src 'self' ${"'sha256-x' ".repeat(140)}`
+    const site = siteWith({ ...clean, 'dist/_headers': `/*\n${csp}\n` })
+    expect(checkSite({ site, repo })).toEqual([
+      `dist/_headers: the CSP line is ${csp.length} characters, over its 1400-character budget (one per-page value style, stack.md render path)`
+    ])
+  })
+
+  test('fails on a build with no _headers rather than pass with no CSP to measure', () => {
+    const { ['dist/_headers']: _headers, ...rest } = clean
+    expect(checkSite({ site: siteWith(rest), repo })).toEqual(['dist/_headers: missing; build/headers/write.ts writes it'])
   })
 })
 

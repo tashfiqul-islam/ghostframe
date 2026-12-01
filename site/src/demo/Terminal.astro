@@ -1,0 +1,394 @@
+---
+// The demo terminal (GLOSSARY: demo; Page-1440-a, D-terminal, Page-390-a; HANDOFF 7.1): the finished turn, built from
+// the session at build time. At 1440 a 1280 x 656 box, 160 x 41 cells of the grid, its text at 12.5 px on 20 px rows
+// (handoff-vs-export row 1): the conversation left, the 520 px pane right with its five tabs (the Timeline shown, the
+// others hidden until the tabs are armed), and the foot: the prompt over the bare status rail at the turn's end. Below
+// --bp-narrow, the 350 x 452 crop: the conversation past its time gutter at 11 px, then the pane, in a box that scrolls
+// sideways on its own, over the rail's one plain line. Real text, one <pre translate="no"> per region, one span per
+// run, never an element per cell.
+import { samples, session, type RailReading } from '../content/session'
+import { words } from '../content/words'
+import StatusRail from '../status-line/StatusRail.astro'
+import { beats, conversation, html, pane } from './terminal'
+
+const { tabs } = session.pane
+// The rail as the turn ends: the hero's sample reading with the session's three budgets (HANDOFF 7.1: up to 47 / 36 / 8).
+const [context, fiveHour, week] = samples.rail.tiles
+const reading: RailReading = {
+  ...samples.rail,
+  tiles: [
+    { ...context, value: session.statusLine.context },
+    { ...fiveHour, value: session.statusLine.fiveHour },
+    { ...week, value: session.statusLine.week }
+  ]
+}
+// The playback (session-player.ts): each row's beat, the prompt's cells and each beat's --at, in a hashed inline style
+// element, as Meter.astro writes its numbers (the CSP allows no style attribute).
+const beat = beats(session)
+const prompt = conversation(session)[2]!.find(run => typeof run !== 'string' && run[0].includes('card'))
+if (!prompt || typeof prompt === 'string') throw new Error('the conversation has no prompt card on its third row')
+const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Array.from({ length: beat.last }, (_, i) => `[data-land='${String(i + 1)}']{--at:${String(i + 1)}}`)].join('')
+---
+
+<style is:inline set:html={playback}></style>
+<div class="terminal" data-terminal data-steps={session.pane.steps.length} data-rail-from={samples.rail.tiles.map(tile => tile.value).join(' ')}>
+  <div class="crop" data-crop tabindex="0" role="region" aria-label={words.demo.cropLabel}>
+    <pre class="conversation" translate="no" data-conversation set:html={html(conversation(session), beat.conversation)} />
+    <div class="pane" data-pane>
+      <div class="tabs" role="tablist" aria-label={words.demo.paneTabs} hidden>
+        {
+          tabs.map(tab => (
+            <button type="button" role="tab" class="press" data-tab={tab.id} aria-selected={tab.id === 'timeline' ? 'true' : 'false'} aria-controls={`demo-pane-${tab.id}`}>
+              {tab.count ? `${tab.label} ${tab.count}` : tab.label}
+            </button>
+          ))
+        }
+      </div>
+      {tabs.map(tab => <pre id={`demo-pane-${tab.id}`} translate="no" data-pane-tab={tab.id} hidden={tab.id !== 'timeline'} set:html={html(pane(session, tab.id), tab.id === 'timeline' ? beat.timeline : undefined)} />)}
+    </div>
+  </div>
+  <div class="foot">
+    <div class="prompt" aria-hidden="true"><span class="mark">❯</span> <i class="cursor"></i></div>
+    <StatusRail reading={reading} />
+  </div>
+</div>
+
+<style>
+  /* The frame (HANDOFF section 6): a 1 px inner outline at 18% white and gold corners, over Obsidian. */
+  .terminal {
+    --corner: var(--corner-frame);
+    position: relative;
+    width: 1280px;
+    height: 656px;
+    outline: 1px solid var(--frame-edge);
+    outline-offset: -1px;
+    background: var(--bg);
+  }
+  .terminal::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--corner-weight));
+    pointer-events: none;
+    background:
+      linear-gradient(var(--gold) 0 0) left top / var(--corner) var(--corner-weight) no-repeat,
+      linear-gradient(var(--gold) 0 0) left top / var(--corner-weight) var(--corner) no-repeat,
+      linear-gradient(var(--gold) 0 0) right top / var(--corner) var(--corner-weight) no-repeat,
+      linear-gradient(var(--gold) 0 0) right top / var(--corner-weight) var(--corner) no-repeat,
+      linear-gradient(var(--gold) 0 0) left bottom / var(--corner) var(--corner-weight) no-repeat,
+      linear-gradient(var(--gold) 0 0) left bottom / var(--corner-weight) var(--corner) no-repeat,
+      linear-gradient(var(--gold) 0 0) right bottom / var(--corner) var(--corner-weight) no-repeat,
+      linear-gradient(var(--gold) 0 0) right bottom / var(--corner-weight) var(--corner) no-repeat;
+  }
+  .crop {
+    position: absolute;
+    inset: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 520px;
+    height: 544px;
+    overflow: hidden;
+  }
+  pre {
+    margin: 0;
+    font: var(--weight-mono) var(--type-crop) / var(--leading-mono) var(--mono);
+    color: var(--term-text);
+    white-space: pre;
+  }
+  .conversation {
+    padding: var(--pad-term-y) var(--pad-term-x);
+  }
+  .pane {
+    padding: var(--pad-term-y) var(--pad-term-x);
+    border-left: 1px solid var(--line-1);
+    background: var(--surface-1);
+  }
+  .foot {
+    position: absolute;
+    inset: auto 0 0;
+    box-sizing: border-box;
+    height: 112px;
+    padding: var(--pad-term-foot) var(--pad-term-x) 0;
+    border-top: 1px solid var(--line-1);
+    background: var(--bg);
+  }
+  .prompt {
+    margin-bottom: var(--pad-term-foot);
+    font: var(--weight-mono) var(--type-rail) var(--mono);
+  }
+  .mark {
+    color: var(--gold);
+  }
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 16px;
+    vertical-align: -3px;
+    background: var(--text);
+  }
+  /* The terminal's palette (Page-1440-a): the runs' tones, as terminal.ts names them. */
+  pre :global(.machine) {
+    color: var(--calm);
+  }
+  pre :global(.machine-dim) {
+    color: var(--term-machine-dim);
+  }
+  pre :global(.accent) {
+    color: var(--busy-eye);
+  }
+  pre :global(.bright) {
+    color: var(--text);
+  }
+  pre :global(.rule) {
+    color: var(--line-2);
+  }
+  pre :global(.spine) {
+    color: var(--term-spine);
+  }
+  pre :global(.dim) {
+    color: var(--text-2);
+  }
+  pre :global(.ok) {
+    color: var(--added);
+  }
+  pre :global(.ok-bar) {
+    color: var(--term-ok-bar);
+  }
+  pre :global(.err) {
+    color: var(--hot);
+  }
+  pre :global(.agent) {
+    color: var(--term-agent);
+  }
+  pre :global(.bold) {
+    font-weight: var(--weight-title);
+  }
+  pre :global(.card) {
+    background: var(--term-card);
+  }
+  pre :global(.ok-card) {
+    background: var(--term-ok-card);
+  }
+  pre :global(.diff-head) {
+    background: var(--term-diff-head);
+  }
+  pre :global(.diff) {
+    background: var(--term-diff);
+  }
+  pre :global(.diff-del) {
+    background: var(--term-diff-del);
+  }
+  pre :global(.diff-add) {
+    background: var(--term-diff-add);
+  }
+  /* The pane's tabs (HANDOFF 7.1): real buttons laid over the tab row's text, each over its own label, their own text
+     transparent so the row draws once. */
+  .pane {
+    position: relative;
+  }
+  .tabs:not([hidden]) {
+    position: absolute;
+    /* Over the tab row's text, whose unlit layer positions it (the playback, below). */
+    z-index: 1;
+    top: var(--pad-term-y);
+    left: var(--pad-term-x);
+    display: flex;
+    gap: var(--gap-pane-tabs);
+  }
+  .tabs,
+  .tabs button {
+    font: var(--weight-mono) var(--type-crop) / var(--leading-mono) var(--mono);
+  }
+  .tabs button {
+    padding: 0;
+    border: 0;
+    color: transparent;
+    background: none;
+    cursor: pointer;
+  }
+  /* A fine pointer's hover outlines the tab over its label (the boards' hover edge, --line-3). */
+  @media (hover: hover) and (pointer: fine) {
+    .tabs button:hover {
+      outline: 1px solid var(--line-3);
+    }
+  }
+  /* A coarse pointer's press lands in 44 px around the button (HANDOFF section 9), what is drawn unchanged. */
+  @media (pointer: coarse) {
+    .tabs button {
+      position: relative;
+    }
+    .tabs button::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, var(--touch-target));
+      height: max(100%, var(--touch-target));
+      translate: -50% -50%;
+    }
+  }
+  /* The playback (session-player.ts; Motion: session plays). Ready waits at the turn's start: the prompt card cut away,
+     the rows still to land unseen, the tab row unlit (in --text-3, below). On types the prompt, one cell a --type-cell,
+     then lands each row on its beat (--at), --land-gap apart, each fading in over --land, as the tab row lights. */
+  .terminal {
+    --typed: calc(var(--chars) * var(--type-cell));
+  }
+  .terminal[data-play='ready'] .conversation :global(.card) {
+    clip-path: inset(0 100% 0 0);
+  }
+  .terminal[data-play='ready'] :global([data-land]:not([data-light])) {
+    opacity: 0;
+  }
+  /* The tab row's unlit layer: its own text in --text-3 over the lit row, so the tabs read at 4.5:1 while they wait to
+     be clicked (fix wave item 5); it fades out as the row lights, opacity only. */
+  .terminal[data-play] :global([data-light]) {
+    position: relative;
+  }
+  .terminal[data-play] :global([data-light])::after {
+    content: attr(data-unlit);
+    position: absolute;
+    inset: 0;
+    color: var(--text-3);
+    background: var(--surface-1);
+    opacity: 0;
+  }
+  .terminal[data-play='ready'] :global([data-light])::after {
+    opacity: 1;
+  }
+  .terminal[data-play='on'] .conversation :global(.card) {
+    animation: demo-type var(--typed) steps(var(--chars), end) both;
+  }
+  .terminal[data-play='on'] :global([data-land]) {
+    animation: demo-land var(--land) var(--ease-out) calc(var(--typed) + (var(--at) - 1) * var(--land-gap)) both;
+  }
+  .terminal[data-play='on'] :global([data-light]) {
+    animation: none;
+  }
+  .terminal[data-play='on'] :global([data-light])::after {
+    animation: demo-light var(--land) var(--ease-out) calc(var(--typed) + (var(--at) - 1) * var(--land-gap)) both;
+  }
+  /* Read as text (session-player.ts): the terminal steps out of the flow and out of sight, its animations kept, while
+     the text version takes its place. */
+  .terminal[data-away] {
+    position: absolute;
+    inset: 0 0 auto;
+    visibility: hidden;
+  }
+  .terminal[data-paused] :global([data-land]),
+  .terminal[data-paused] :global([data-light])::after,
+  .terminal[data-paused] .conversation :global(.card) {
+    animation-play-state: paused;
+  }
+  @keyframes terminal-fail-safe {
+    to {
+      outline-color: var(--frame-edge);
+    }
+  }
+  @keyframes corners-fail-safe {
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes demo-type {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes demo-land {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes demo-light {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  /* Reduced motion (plan ruling 6; handoff-vs-export row 8): the frame fades from the hero's to the terminal's. Until the
+     section enters, the terminal's corners and outline wait; then they fade in, and nothing runs at load. Entering by
+     keyboard focus shows them at once (section.ts). */
+  @media (prefers-reduced-motion: reduce) {
+    :global(html[data-js]) :global(section:not([data-entered])) .terminal {
+      outline-color: transparent;
+    }
+    :global(html[data-js]) :global(section:not([data-entered])) .terminal::after {
+      opacity: 0;
+    }
+    /* The fail-safe (index.astro): if the page's module never arms the enters, the frame shows after --enter-fail-safe. */
+    :global(html[data-js]:not([data-sections])) .terminal {
+      animation: terminal-fail-safe 0s var(--enter-fail-safe) forwards;
+    }
+    :global(html[data-js]:not([data-sections])) .terminal::after {
+      animation: corners-fail-safe 0s var(--enter-fail-safe) forwards;
+    }
+    :global(section[data-entered='view']) .terminal {
+      transition: outline-color var(--crossfade) var(--ease-eye-state);
+    }
+    :global(section[data-entered='view']) .terminal::after {
+      transition: opacity var(--crossfade) var(--ease-eye-state);
+    }
+  }
+  /* --bp-narrow: the 390 crop (Page-390-a), in the column. */
+  @media (max-width: 1023px) {
+    .terminal {
+      --corner: var(--corner-frame-phone);
+      width: auto;
+      height: 452px;
+    }
+    /* The crop fades out at its right edge, over the scrolling text. */
+    .terminal::before {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      right: 0;
+      width: 56px;
+      height: 400px;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, var(--bg));
+    }
+    .crop {
+      display: flex;
+      height: 400px;
+      overflow: auto hidden;
+    }
+    pre,
+    .tabs,
+    .tabs button {
+      font-size: var(--type-crop-phone);
+    }
+    .tabs:not([hidden]) {
+      top: var(--pad-crop-y-phone);
+      left: var(--pad-crop-x-phone);
+    }
+    .conversation {
+      flex: none;
+      padding: var(--pad-crop-y-phone) var(--pad-crop-x-phone) 0 0;
+      margin-left: calc(-1 * var(--crop-shift-phone));
+      clip-path: inset(0 0 0 var(--crop-clip-phone));
+    }
+    .pane {
+      flex: none;
+      padding: var(--pad-crop-y-phone) var(--pad-crop-x-phone);
+    }
+    /* The rail's plain line stays on one line, run past the padding and cut at the box, as Page-390-a draws it. */
+    .foot {
+      height: 52px;
+      padding: var(--pad-term-foot-phone);
+      overflow: hidden;
+    }
+    .foot :global([data-rail-line]) {
+      white-space: nowrap;
+    }
+    .prompt {
+      display: none;
+    }
+  }
+</style>

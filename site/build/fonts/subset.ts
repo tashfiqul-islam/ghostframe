@@ -8,6 +8,10 @@ import { join } from 'node:path'
 import { FONT_FILES, GLYPHS, GLYPH_FACE_POINTS, SANS_GLYPHS } from './glyphs'
 import { INSTANCER_AXES, JULIA_LICENSE_SHA256, JULIA_REGULAR_SHA256, PYFTSUBSET_EXTRA, PYFTSUBSET_FLAGS, inputsHash, pins } from './inputs'
 
+// The mono weight range the instancer keeps (ADR 0032); the glyph face claims the same range, so no weight synthesises it.
+const monoAxis = /^wght=(\d+):(\d+)$/.exec(INSTANCER_AXES.jetbrains)
+if (!monoAxis) throw new Error(`INSTANCER_AXES.jetbrains is ${INSTANCER_AXES.jetbrains}, not wght=N:M`)
+const MONO_WEIGHTS = `${monoAxis[1]} ${monoAxis[2]}`
 const site = join(import.meta.dirname, '..', '..')
 const repo = join(site, '..')
 const out = join(site, 'public', 'fonts')
@@ -119,9 +123,11 @@ subset(at('hanken-400-800.ttf'), FONT_FILES['Hanken Grotesk'], SANS_GLYPHS, ...P
 subset(at('jetbrains-400-500.ttf'), FONT_FILES['JetBrains Mono'], GLYPHS, ...PYFTSUBSET_EXTRA.jetbrains)
 subset(juliaRegular, FONT_FILES.glyphs, GLYPH_FACE_POINTS, ...PYFTSUBSET_EXTRA.glyphs)
 
-writeFileSync(target('OFL-hanken-grotesk.txt'), readFileSync(at('hankenOfl')))
-writeFileSync(target('OFL-jetbrains-mono.txt'), readFileSync(at('jetbrainsOfl')))
-writeFileSync(target('OFL-julia-mono.txt'), readFileSync(at('julia/LICENSE')))
+// The licences are committed with LF endings; JuliaMono's ships CRLF, so each is written with LF (fonts.spec.ts holds it).
+const lf = (file: string) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
+writeFileSync(target('OFL-hanken-grotesk.txt'), lf(at('hankenOfl')))
+writeFileSync(target('OFL-jetbrains-mono.txt'), lf(at('jetbrainsOfl')))
+writeFileSync(target('OFL-julia-mono.txt'), lf(at('julia/LICENSE')))
 
 const glyphFace = tables(target(FONT_FILES.glyphs))
 for (const point of GLYPH_FACE_POINTS) {
@@ -160,7 +166,7 @@ writeFileSync(
 @font-face {
   font-family: 'JetBrains Mono';
   src: url('/fonts/${FONT_FILES['JetBrains Mono']}') format('woff2');
-  font-weight: 400 500;
+  font-weight: ${MONO_WEIGHTS};
   font-display: swap;
 }
 
@@ -169,7 +175,7 @@ writeFileSync(
 @font-face {
   font-family: 'Julia Glyphs';
   src: url('/fonts/${FONT_FILES.glyphs}') format('woff2');
-  font-weight: 400 500;
+  font-weight: ${MONO_WEIGHTS};
   font-display: swap;
   unicode-range: ${GLYPH_FACE_POINTS.map(p => `U+${p.toString(16).toUpperCase()}`).join(', ')};
   ascent-override: 102%;

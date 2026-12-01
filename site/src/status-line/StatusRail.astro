@@ -1,43 +1,137 @@
 ---
-// The status rail with its slot (GLOSSARY: status rail, slot, tile, meter), in its empty state only, as the NotFound
-// artboard draws it: an empty slot, what the page reports instead, and three tiles with no reading.
+// The status rail with its slot (GLOSSARY: status rail, slot, tile, meter), in two states. Empty, as the NotFound
+// artboard draws it: an empty slot, what the page reports instead, and three tiles with no reading. With a reading, as
+// Page-1440-a draws the hero's: the ghost in the slot, the model and its effort, the repository and branch, the lines,
+// and three tiles with meters; below --bp-narrow, as Page-390-a draws it, the one plain line the status line prints
+// under its one-line width (HANDOFF section 9).
+import { siteData } from '#build/site-data/site-data'
+import type { RailReading } from '../content/session'
+import { TONES, toneOf, type Tone } from '../content/status-line'
 import { words } from '../content/words'
+import Ghost from '../mascot/Ghost.astro'
+import Tile from './Tile.astro'
 
-interface Props {
-  /** What stands where the model and the repository would: a short code, then a line under it. */
-  code: string
-  detail: string
-}
-const { code, detail } = Astro.props
+type Props =
+  | {
+      /** What stands where the model and the repository would: a short code, then a line under it. */
+      code: string
+      detail: string
+    }
+  | {
+      reading: RailReading
+      /** The label over the rail at 1440, and the one over the plain line below --bp-narrow. With neither the rail is
+       bare: no labels and no band of its own, for a box that draws the band (the demo terminal's foot). */
+      note?: string
+      narrow?: string
+    }
+const props = Astro.props
 const { statusRail } = words
-const tiles = [statusRail.context, statusRail.fiveHour, statusRail.week]
+const names = [statusRail.context, statusRail.fiveHour, statusRail.week]
+// Its phrases never break inside, so at 320 the label wraps only where they meet: no-break spaces inside each phrase
+// and before the dot. One text node, so the label draws exactly as it did at 390 and 1440.
+const empty = statusRail.empty
+  .split(' · ')
+  .map(phrase => phrase.replaceAll(' ', '\u00a0'))
+  .join('\u00a0· ')
+const reading = 'reading' in props ? props.reading : undefined
+if (reading && !(Number.isInteger(reading.model.effort) && reading.model.effort >= 0 && reading.model.effort <= 5))
+  throw new Error(`effort is 0 to 5 pips, not ${String(reading.model.effort)}`)
+// The ghost's eyes take the worst tile's tone.
+const thresholds = siteData().facts.eyeThresholds
+const eyes = (reading?.tiles ?? [])
+  .map(tile => toneOf(tile.value, thresholds))
+  .reduce<Tone>((worst, tone) => (TONES.indexOf(tone) > TONES.indexOf(worst) ? tone : worst), 'calm')
+const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${reading.model.effort}}` : ''
 ---
 
-<div class="rail" data-status-rail>
-  <div class="column">
-    <div class="labels">
-      <span>{statusRail.empty}</span>
-      <span>{statusRail.docked}</span>
-    </div>
-    <div class="row">
-      <i class="slot" data-slot aria-hidden="true"></i>
-      <div class="what"><b>{code}</b><span>{detail}</span></div>
-      <div class="tiles">
-        {
-          tiles.map(tile => (
-            <div class="tile" role="img" aria-label={statusRail.unknown.replace('{tile}', tile)}>
-              <div>
-                <b>{statusRail.none}</b>
-                <span class="name">{tile}</span>
-              </div>
-              <i class="meter" />
+{
+  reading && 'reading' in props ? (
+    <div class:list={['rail', { bare: props.note === undefined }]} data-status-rail data-reading>
+      <style is:inline set:html={effort} />
+      <div class="column">
+        {props.note !== undefined && (
+          <div class="labels wide">
+            <span>{props.note}</span>
+          </div>
+        )}
+        <div class="row wide">
+          <Ghost state={eyes} />
+          <div class="what">
+            <b>{reading.model.name}</b>
+            <span>
+              <i class="effort" data-effort={reading.model.effort} />
+              <span class="dim">{reading.model.effortWord}</span>
+            </span>
+          </div>
+          <i class="rule" />
+          <div class="what">
+            <b>{reading.repo.name}</b>
+            <span class="branch">
+              {reading.repo.branch}
+              {reading.repo.dirty && [' ', <span class="dirty">●</span>]}
+            </span>
+          </div>
+          <i class="rule" />
+          {reading.pr ? (
+            <div class="what before-tiles">
+              <b class="lines">{reading.pr.name}</b>
+              <span class="removed">{reading.pr.state}</span>
             </div>
-          ))
-        }
+          ) : (
+            <div class="what before-tiles">
+              <span class="lines">
+                <span class="added">{reading.lines.added}</span> <span class="removed">{reading.lines.removed}</span>
+              </span>
+              <span class="dim">{reading.lines.cache}</span>
+            </div>
+          )}
+          <div class="tiles">
+            {reading.tiles.map(tile => (
+              <Tile name={statusRail[tile.name]} value={tile.value} reset={tile.reset} pace={tile.pace} note={tile.note} />
+            ))}
+          </div>
+        </div>
+        {props.narrow !== undefined && (
+          <div class="labels narrow">
+            <span>{props.narrow}</span>
+          </div>
+        )}
+        <div class="one narrow">
+          <Ghost state={eyes} />
+          <span data-rail-line>
+            <b>{reading.model.name}</b>{' '}
+            <span>
+              <span class="dim">·</span> <span class="branch">{reading.repo.branch}</span>
+              {reading.repo.dirty && [' ', <span class="dirty">●</span>]}
+            </span>
+            {reading.tiles.map(tile => [
+              ' ',
+              <span>
+                <span class="dim">·</span> {statusRail.line[tile.name]} <span data-value>{tile.value}</span>%
+              </span>
+            ])}
+          </span>
+        </div>
       </div>
     </div>
-  </div>
-</div>
+  ) : (
+    <div class="rail" data-status-rail>
+      <div class="column">
+        <div class="labels">
+          <span>{empty}</span>
+        </div>
+        <div class="row">
+          <i class="slot" data-slot aria-hidden="true" />
+          <div class="what">
+            <b>{'code' in props && props.code}</b>
+            <span>{'detail' in props && props.detail}</span>
+          </div>
+          <div class="tiles">{names.map(name => <Tile name={name} />)}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 <style>
   .rail {
@@ -84,7 +178,7 @@ const tiles = [statusRail.context, statusRail.fiveHour, statusRail.week]
     white-space: nowrap;
   }
   .what span,
-  .name {
+  .dim {
     color: var(--text-2);
   }
   .tiles {
@@ -92,36 +186,104 @@ const tiles = [statusRail.context, statusRail.fiveHour, statusRail.week]
     display: flex;
     gap: var(--space-2);
   }
-  .tile {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--gap-tile);
-    padding: var(--pad-tile);
-    border-left: 1px solid var(--tile-edge);
-    background: var(--surface-2);
-    white-space: nowrap;
+  /* With a reading (Page-1440-a): 30 px after the ghost, a rule between readings, 24 px before the tiles. */
+  [data-reading] .what {
+    margin-inline: 0;
   }
-  .name {
-    margin-left: var(--gap-tile-name);
-    text-transform: uppercase;
+  .row > :global([data-ghost]) {
+    margin-right: var(--gap-slot);
   }
-  /* An empty meter: the segments, none filled. */
-  .meter {
-    height: 12px;
-    background: repeating-linear-gradient(90deg, var(--line-2) 0 5px, transparent 5px var(--cell-w));
+  /* The tiles wrap onto their own row before a tile would clip (the plain rail in the 928 px column at 1024). The
+     24 px before them is the reading's own right margin, so a wrapped tile row starts at the column's edge. */
+  [data-reading] .tiles {
+    flex: 1 1 var(--rail-tiles-min);
   }
-  /* --bp-narrow in tokens.css: the tiles take their own row under the slot. */
+  /* Marked in the markup, not found by :has(+ .tiles): a first paint that comes before the parser reaches the tiles
+     would lay the row out without the margin and shift it when they arrive (CLS). */
+  [data-reading] .before-tiles {
+    margin-right: var(--space-4);
+  }
+  .rule {
+    align-self: stretch;
+    width: 1px;
+    margin-inline: var(--gap-rail-rule);
+    background: var(--line-2);
+  }
+  /* Five 5 x 10 px pips, 3 px apart, lit amber to the effort. */
+  .effort {
+    display: inline-block;
+    width: calc(5 * var(--cell-w));
+    height: var(--pip-h);
+    margin-right: var(--gap-effort);
+    background:
+      repeating-linear-gradient(90deg, var(--busy-eye) 0 var(--meter-seg), transparent var(--meter-seg) var(--cell-w)) 0 0 /
+        calc(var(--effort) * var(--cell-w)) 100% no-repeat,
+      repeating-linear-gradient(90deg, var(--pip-off) 0 var(--meter-seg), transparent var(--meter-seg) var(--cell-w));
+  }
+  /* The reading's colours, weighted over `.what span` above. */
+  .rail .lines {
+    color: var(--rail-text);
+  }
+  .rail .added {
+    color: var(--added);
+  }
+  .rail .removed {
+    color: var(--hot);
+  }
+  .rail .branch {
+    color: var(--calm);
+  }
+  .rail .dirty {
+    color: var(--busy-eye);
+  }
+  .narrow {
+    display: none;
+  }
+  /* Bare: the box around it draws the band. */
+  .rail.bare {
+    min-height: 0;
+    padding-block: 0;
+    border: 0;
+    background: none;
+  }
+  .bare .column {
+    width: auto;
+  }
+  /* --bp-narrow in tokens.css: the tiles take their own row under the slot; with a reading, the one plain line. */
   @media (max-width: 1023px) {
     .tiles {
       flex-basis: 100%;
     }
-    .tile {
-      padding-inline: var(--space-2);
+    /* In the content column, its band still full bleed (Page-390-a): the band's border image reaches past the column
+       as ink, which never scrolls the page sideways. */
+    [data-reading] {
+      min-height: 0;
+      border-image: linear-gradient(var(--line-1) 0 1px, var(--bg-deep) 0) fill 0 / 0 / 0 50vw;
     }
-    .name {
-      margin-left: var(--space-2);
+    [data-reading] .column {
+      width: auto;
+    }
+    .rail.bare {
+      border-image: none;
+    }
+    .wide {
+      display: none;
+    }
+    .narrow {
+      display: flex;
+    }
+    .labels.narrow {
+      font-size: var(--type-caption);
+    }
+    .one {
+      --ghost-cell-w: var(--ghost-cell-w-phone);
+      --ghost-cell-h: var(--ghost-cell-h-phone);
+      align-items: center;
+      gap: var(--gap-rail-phone);
+      font-size: var(--type-rail-phone);
+    }
+    [data-rail-line] > * {
+      white-space: nowrap;
     }
   }
 </style>
