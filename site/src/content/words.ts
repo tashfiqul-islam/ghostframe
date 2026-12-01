@@ -370,6 +370,8 @@ export const words = {
     states: { untagged: 'on main · not tagged yet', latest: 'latest' },
     commits: 'commits',
     notes: 'in the notes',
+    // Read between the compare range's two ends, where the frame draws an arrow (aria-hidden).
+    rangeTo: 'to',
     feedLink: 'Atom feed',
     github: { text: 'Releases on GitHub', short: 'Releases' },
     road: {

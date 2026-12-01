@@ -68,7 +68,7 @@ const oldest = releases.at(-1)
             </span>
           </span>
           <span data-compare>
-            {newest.history.from} <span class="arrow">→</span> {newest.history.to}
+            {newest.history.from} <span class="arrow" aria-hidden="true">→</span><span class="sr-only"> {said.rangeTo}</span> {newest.history.to}
           </span>
         </p>
       </div>

@@ -45,7 +45,11 @@ test.describe('the release header at 1440', () => {
     }
     await expect(frame.locator('[data-commits]')).toHaveText(String(newest.history.commits))
     await expect(frame.locator('[data-notes]')).toHaveText(String(model.notes[0]))
-    await expect(frame.locator('[data-compare]')).toHaveText(`${newest.history.from} → ${newest.history.to}`)
+    // The arrow is drawn, not read: a screen reader hears "<from> to <to>", never "right arrow".
+    await expect(frame.locator('[data-compare] .arrow')).toHaveText('→')
+    await expect(frame.locator('[data-compare] .arrow')).toHaveAttribute('aria-hidden', 'true')
+    await expect(frame.locator('[data-compare]')).toHaveText(`${newest.history.from} → ${said.rangeTo} ${newest.history.to}`)
+    await expect(frame.locator('[data-compare] .sr-only')).toHaveText(said.rangeTo)
   })
 
   test('draws the road to the first release: one bar per day, the release week gold, its numbers in the label', async ({ page }) => {
