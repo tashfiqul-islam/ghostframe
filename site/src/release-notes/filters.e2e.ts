@@ -28,6 +28,14 @@ async function showsAll(page: Page, query: string): Promise<void> {
   expect(await shown(page)).toEqual(everyGroupShown())
 }
 
+/** Presses `key` from the element at `at` (the h1 is clicked, the rest focused): no chip takes the focus. */
+async function keepsFocus(page: Page, at: string, key: string): Promise<void> {
+  if (at === 'h1') await page.locator(at).click()
+  else await page.locator(at).focus()
+  await page.keyboard.press(key)
+  await expect(chips(page).first()).not.toBeFocused()
+}
+
 test.describe('the release filters at 1440', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -67,11 +75,25 @@ test.describe('the release filters at 1440', () => {
     await expect(page.locator('section[data-group="internal"] details').first()).toHaveAttribute('open')
   })
 
-  test('f focuses the first chip, but not from inside a select, nor with Ctrl held', async ({ page }) => {
+  test('f focuses the first chip, but not from a field, a select or contenteditable, nor with a modifier held', async ({ page }) => {
     await page.goto('/releases/')
+    // A field and an editable element, as a browser extension or a later page part might add.
+    await page.evaluate(() => {
+      const input = document.createElement('input')
+      input.setAttribute('aria-label', 'a test field')
+      input.dataset['testField'] = ''
+      const editable = document.createElement('div')
+      editable.contentEditable = 'true'
+      editable.dataset['testEditable'] = ''
+      document.querySelector('main')!.append(input, editable)
+    })
+    await keepsFocus(page, '[data-test-field]', 'f')
+    await keepsFocus(page, '[data-test-editable]', 'f')
+    await keepsFocus(page, 'h1', 'Control+f')
+    await keepsFocus(page, 'h1', 'Alt+f')
+    await keepsFocus(page, 'h1', 'Meta+f')
+    await keepsFocus(page, 'h1', 'Shift+f')
     await page.locator('h1').click()
-    await page.keyboard.press('Control+f')
-    await expect(chips(page).first()).not.toBeFocused()
     await page.keyboard.press('f')
     await expect(chips(page).first()).toBeFocused()
     // A select inside the page (the rail's picker, shown here so it can take focus).
@@ -141,6 +163,19 @@ test.describe('the release filters at 1440', () => {
         )
     )
     expect(running.filter(where => where === 'filters')).toEqual([])
+  })
+})
+
+// Below 1024 px the hint and the off control are not shown, so the f key is off too (WCAG 2.1.4): a zoomed desktop
+// or a tablet with a keyboard is never given a one-key shortcut it cannot turn off.
+test.describe('the release filters at 1000', () => {
+  test.use({ viewport: { width: 1000, height: 800 } })
+
+  test('f does nothing while its off control is hidden', async ({ page }) => {
+    await page.goto('/releases/')
+    await expect(chips(page).first()).toBeVisible()
+    await expect(keyControl(page)).toBeHidden()
+    await keepsFocus(page, 'h1', 'f')
   })
 })
 

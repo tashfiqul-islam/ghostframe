@@ -2,7 +2,8 @@
 // alone, in every release, and hides the other groups and their rail links and picker options; the highlights and the
 // rest stay. The choice is mirrored as ?show=<group> with replaceState; an unknown or empty value shows ALL. Filtering
 // to Internal opens it. Nothing animates. The f key focuses the first chip, unless focus is in a field or a modifier
-// is held; the control beside the hint turns the key off, remembered in localStorage when storage allows (WCAG 2.1.4).
+// is held, and only where the control beside the hint shows; that control turns the key off, remembered in localStorage
+// when storage allows (WCAG 2.1.4).
 
 const PARAM = 'show'
 const ALL = 'all'
@@ -25,7 +26,10 @@ export function wireReleaseFilters(root: HTMLElement): void {
     }
     for (const part of document.querySelectorAll<HTMLElement>('[data-release-rail] [data-part]')) {
       const key = part.dataset['part']!
-      if (groups.has(key)) part.hidden = hide(key)
+      if (!groups.has(key)) continue
+      part.hidden = hide(key)
+      // Some native pickers list a hidden option anyway; a disabled one cannot be chosen.
+      if (part instanceof HTMLOptionElement) part.disabled = part.hidden
     }
   }
   const asked = new URLSearchParams(location.search).get(PARAM)?.toLowerCase() ?? ALL
@@ -62,6 +66,8 @@ export function wireReleaseFilters(root: HTMLElement): void {
   })
   document.addEventListener('keydown', event => {
     if (!keyOn || event.key !== 'f' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.defaultPrevented) return
+    // The key answers only where its hint and off control show: below 1024 px they are hidden (WCAG 2.1.4).
+    if (!keyControl.checkVisibility()) return
     const at = event.target
     if (at instanceof HTMLElement && (at.isContentEditable || at.matches('input, textarea, select'))) return
     event.preventDefault()

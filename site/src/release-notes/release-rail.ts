@@ -7,8 +7,9 @@ import { afterFirstFrame } from '../page/first-frame'
 const ROW = 36
 
 /**
- * Calls `onPart` with the index into `hrefs` (each `#<id>`) of the part that enters the band. A part filtered away is
- * hidden and never enters it. Starts after the first frame, as the observer's first callback would join its work.
+ * Calls `onPart` with the index into `hrefs` (each `#<id>`) of the last part in the band, or -1 when none is. A part
+ * filtered away is hidden and leaves the band. Starts after the first frame, as the observer's first callback would join its
+ * work.
  */
 export function watchParts(hrefs: string[], onPart: (index: number) => void): void {
   const targets = hrefs.map(href => {
@@ -17,10 +18,14 @@ export function watchParts(hrefs: string[], onPart: (index: number) => void): vo
     return target
   })
   afterFirstFrame(() => {
+    const inBand = new Set<Element>()
     const observer = new IntersectionObserver(
       entries => {
-        const entered = entries.findLast(e => e.isIntersecting)
-        if (entered) onPart(targets.findIndex(t => t === entered.target))
+        for (const e of entries) {
+          if (e.isIntersecting) inBand.add(e.target)
+          else inBand.delete(e.target)
+        }
+        onPart(targets.findLastIndex(t => inBand.has(t)))
       },
       { rootMargin: '-20% 0px -70% 0px' }
     )
@@ -35,6 +40,11 @@ export function wireReleaseRail(rail: HTMLElement): void {
   watchParts(
     links.map(a => a.hash),
     index => {
+      // Between parts the last one stays current; a part the filters hid does not.
+      if (index < 0) {
+        for (const a of links) if (a.hidden) a.removeAttribute('aria-current')
+        return
+      }
       links.forEach((a, i) => (i === index ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current')))
       const row = links.filter(a => !a.hidden).indexOf(links[index]!)
       marker.style.transform = `translateY(${row * ROW}px)`

@@ -50,6 +50,17 @@ test.describe('the rail marker at 1440', () => {
     await expect(marker(page)).toHaveCSS('transition-duration', '0s')
   })
 
+  test('a filter that hides the part in view takes its current mark too', async ({ page }) => {
+    const other = newest.groups.find(g => g.name !== 'Fixes')!.name.toLowerCase()
+    await page.goto('/releases/')
+    await toPart(page, 'fixes')
+    await expect(rail(page).locator('a[data-part="fixes"]')).toHaveAttribute('aria-current', 'location')
+    // Pressed where it stands, so the press scrolls nothing.
+    await page.locator(`[data-filter="${other}"]`).evaluate((chip: HTMLElement) => chip.click())
+    await expect(rail(page).locator('a[data-part="fixes"]')).toBeHidden()
+    await expect(rail(page).locator('a[hidden][aria-current]')).toHaveCount(0)
+  })
+
   test('no layout reads on scroll: a trace of scrolling the entry holds no layout inside a scroll handler', async ({ page }) => {
     await page.goto('/releases/')
     const first = await rail(page).locator('a[data-part]').first().getAttribute('data-part')

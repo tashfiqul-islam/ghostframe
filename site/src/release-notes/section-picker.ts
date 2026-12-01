@@ -14,5 +14,7 @@ export function wireSectionPicker(select: HTMLSelectElement): void {
     if (!part) throw new Error(`the picker offers ${select.value}, which is not on the page`)
     ;(part.querySelector('h3') ?? part).scrollIntoView({ behavior: byKey || still.matches ? 'instant' : 'smooth' })
   })
-  watchParts(values, index => (select.value = values[index]!))
+  watchParts(values, index => {
+    if (index >= 0) select.value = values[index]!
+  })
 }
