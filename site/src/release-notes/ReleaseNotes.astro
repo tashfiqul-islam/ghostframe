@@ -43,7 +43,8 @@ const count = `${releases.length} ${releases.length === 1 ? said.version : said.
   }
   /* clip, never hidden: hidden makes a scroll container, and the rail's sticky would stick to it (handoff-vs-export
      row 28). Its margin keeps the rail's version frame whole: the frame stands 16 px out, its gold corners 2 px beyond.
-     One token, not a calc(): Chrome computes a calc() of two var()s here as 0. */
+     One token: calc(var(--space-3) + var(--corner-weight)) computed as 0px in a probe (cause not found). The margin
+     opens all four sides; release.e2e.ts holds that nothing else in the entry paints past its box. */
   .release-entry {
     overflow: clip;
     overflow-clip-margin: var(--space-4);

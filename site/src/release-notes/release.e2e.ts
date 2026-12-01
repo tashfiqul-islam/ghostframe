@@ -32,6 +32,45 @@ const isGroup = (r: ReleaseEntry, part: string) => r.groups.some(g => g.name.toL
 /** Whether each of `locator`'s elements sits inside quoted history. */
 const quoted = (locator: Locator) => locator.evaluateAll(els => els.map(el => el.closest('[data-quoted]') !== null))
 
+// The entries' wrapper clips with a 24 px margin on every side (ReleaseNotes.astro) so the rail's version frame, 16 px
+// out with its 2 px corners, stays whole. Nothing else may lean on that margin: every box in the entries sits inside
+// the wrapper's, unless a clipping box of its own (a crop, a scroller) holds it.
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 }
+]) {
+  test.describe(`the release entries at ${String(viewport.width)}`, () => {
+    test.use({ viewport })
+
+    test('paint nothing past their wrapper but the version frame, which stays inside its 24 px margin', async ({ page }) => {
+      await page.goto('/releases/')
+      const found = await page.locator('.release-entry').evaluate(wrapper => {
+        const box = wrapper.getBoundingClientRect()
+        const past = (r: DOMRect) => Math.max(box.left - r.left, box.top - r.top, r.right - box.right, r.bottom - box.bottom)
+        // Under a box that clips (overflow other than visible), an element is that box's to hold.
+        const held = (el: Element) => {
+          for (let up = el.parentElement; up && up !== wrapper; up = up.parentElement) {
+            const style = getComputedStyle(up)
+            if (style.overflowX !== 'visible' || style.overflowY !== 'visible') return true
+          }
+          return false
+        }
+        const frames = [...wrapper.querySelectorAll('[data-release-rail] .tag')]
+        const outside = [...wrapper.querySelectorAll('*')]
+          // checkVisibility: a closed <details>'s content keeps a box but is never painted.
+          .filter(el => !frames.includes(el) && el.checkVisibility() && !held(el))
+          .map(el => ({ el, r: el.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 0 && r.height > 0 && past(r) > 0.5)
+          .map(({ el, r }) => `${el.tagName.toLowerCase()}.${el.className} ${past(r).toFixed(1)} px`)
+        return { outside, frames: frames.map(el => past(el.getBoundingClientRect())) }
+      })
+      expect(found.outside).toEqual([])
+      // The frame and its corners (2 px, --corner-weight) inside the 24 px margin.
+      for (const out of found.frames) expect(out + 2).toBeLessThanOrEqual(24)
+    })
+  })
+}
+
 test.describe('the release entry at 1440', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 

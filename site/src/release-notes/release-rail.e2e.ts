@@ -69,12 +69,19 @@ test.describe('the rail marker at 1440', () => {
   // Releases-1440 draws the version's frame 16 px out from the rail, with a gold corner at each of its four corners;
   // the entry's clipping wrapper must not cut the left two away.
   test("the version's frame shows all four gold corners", async ({ page }) => {
+    // The frame's foot sits below a 900 px window at rest: a taller one shows the whole frame.
+    await page.setViewportSize({ width: 1440, height: 1100 })
     await page.goto('/releases/')
     const tag = await rail(page).locator('.tag').boundingBox()
     if (!tag) throw new Error('the rail has no drawn version frame')
-    // One row of pixels 1 px above the frame, inside the corners' 2 px arms: 6 px in from each side.
-    const row = await pixels(page, { x: Math.round(tag.x) - 2, y: Math.round(tag.y) - 1, width: Math.round(tag.width) + 4, height: 1 })
-    expect([gold(row[4]!), gold(row[row.length - 5]!)]).toEqual([true, true])
+    // A row of pixels 1 px above the frame and one 1 px below it, inside the corners' 2 px arms: each sampled 6 px in
+    // from either side, top left, top right, bottom left, bottom right.
+    const [x, width] = [Math.round(tag.x) - 2, Math.round(tag.width) + 4]
+    const [top, bottom] = await Promise.all([
+      pixels(page, { x, y: Math.round(tag.y) - 1, width, height: 1 }),
+      pixels(page, { x, y: Math.round(tag.y + tag.height), width, height: 1 })
+    ])
+    expect([top[4]!, top[top.length - 5]!, bottom[4]!, bottom[bottom.length - 5]!].map(gold)).toEqual([true, true, true, true])
   })
 
   test('under reduced motion the marker jumps', async ({ page }) => {
