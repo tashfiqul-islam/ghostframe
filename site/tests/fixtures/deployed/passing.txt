@@ -1,0 +1,66 @@
+### /
+HTTP/2 200
+date: Wed, 02 Dec 2026 10:00:00 GMT
+content-type: text/html; charset=utf-8
+cache-control: public, max-age=0, must-revalidate
+content-security-policy: default-src 'self'; script-src 'self' 'sha256-AAAA'
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+cross-origin-opener-policy: same-origin
+permissions-policy: camera=(), microphone=(), geolocation=()
+strict-transport-security: max-age=31536000
+server: cloudflare
+
+### /releases
+HTTP/2 307
+date: Wed, 02 Dec 2026 10:00:00 GMT
+location: /releases/
+server: cloudflare
+
+### /releases/
+HTTP/2 200
+content-type: text/html; charset=utf-8
+cache-control: public, max-age=0, must-revalidate
+
+### /index.md
+HTTP/2 200
+content-type: text/markdown; charset=utf-8
+
+### /releases/index.md
+HTTP/2 200
+content-type: text/markdown; charset=utf-8
+
+### /llms.txt
+HTTP/2 200
+content-type: text/plain; charset=utf-8
+
+### /robots.txt
+HTTP/2 200
+content-type: text/plain; charset=utf-8
+
+### /sitemap.xml
+HTTP/2 200
+content-type: application/xml
+
+### /releases/feed.xml
+HTTP/2 200
+content-type: application/atom+xml; charset=utf-8
+
+### /does-not-exist/
+HTTP/2 404
+content-type: text/html; charset=utf-8
+
+### /404.html
+HTTP/2 200
+content-type: text/html; charset=utf-8
+
+### /.well-known/ard.json
+HTTP/2 404
+content-type: text/html; charset=utf-8
+
+### /_astro/site.Ab12Cd34.css
+HTTP/2 200
+content-type: text/css
+cache-control: public, max-age=31536000, immutable
+content-encoding: br
+vary: accept-encoding
