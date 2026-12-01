@@ -655,32 +655,42 @@ Where the build settled something this file states otherwise, the build's choice
   does not spend `gf-boot`. It covers the stage's art only (the headline is the page's own from the first paint), and
   repaints only the log, the hex dump, the targeting lines, the frame copy and the eyes' band: the board's full-stage
   veil, frame hold and flash cost desktop Speed Index its score of 1.
-- **Per page, PR 3, Windows, Lighthouse 13.6.0** (`dist/` with the pending changelog; medians of three):
+- **Per page, PR 3, Windows, Lighthouse 13.6.0** (`dist/` with the pending changelog; medians of three, the mobile
+  ones from the passing rerun: the first mobile run read LCP 1,656 ms on `/releases/` and 2,109 ms on one `/` run):
 
   | Page         | Page, gzipped      | Inline styles, gzipped | JS gzipped (inline + network)   | Mobile LCP / TBT | Desktop LCP / TBT |
   | ------------ | ------------------ | ---------------------- | ------------------------------- | ---------------- | ----------------- |
   | `/`          | 39,542 of 40,960 B | 13,447 of 14,336 B     | 50,707 B (2,963 + 47,744)       | 854 ms / 14 ms   | 534 ms / 0 ms     |
   | `/404.html`  | 15,571 of 40,960 B | 9,752 of 14,336 B      | 20,072 B mobile, 32,975 desktop | 762 ms / 51 ms   | 221 ms / 0 ms     |
-  | `/releases/` | 26,391 of 40,960 B | 9,874 of 14,336 B      | 23,622 B (2,435 + 21,187)       | 832 ms / 24 ms   | 221 ms / 0 ms     |
+  | `/releases/` | 26,395 of 40,960 B | 9,874 of 14,336 B      | 23,622 B (2,435 + 21,187)       | 832 ms / 24 ms   | 221 ms / 0 ms     |
 
   Speed Index on `/`: mobile 1,192 to 1,238 ms over three runs (the curtain shows nowhere below `--bp-narrow`;
   Lighthouse scores mobile Speed Index 1 up to about 1,970 ms). Desktop, with the curtain playing, 703 to 724 ms over
   five runs, each scored 1, against about 740 ms, where the score would round below 1.
 
 - **Headroom.** `/` has 1,418 B of page and 889 B of inline styles left: the next first-viewport addition to `/` needs
-  a trim first (the curtain's hex dump is the largest piece). `/releases/` has 14,569 B of page left. With no
-  changelog it is 15,244 B, so release 1.0.0 (86 change rows, four highlights, four "Also in" items) costs 11,147 B
+  a trim first (the curtain's hex dump is the largest piece). `/releases/` has 14,565 B of page left. With no
+  changelog it is 15,244 B, so release 1.0.0 (86 change rows, four highlights, four "Also in" items) costs 11,151 B
   gzipped: one more release that size fits, and the one after it needs older releases folded or moved first.
-- **Mobile TBT on `/` is unchanged by PR 3.** The curtain's markup is `display: none` below `--bp-narrow`, so a phone
-  parses it (about 3 ms of a 4x-throttled load) and never styles or lays it out. An interleaved A/B on this machine
-  (ten runs each) read a median of 13 ms on main (`d1ca0a3`) and 6.5 ms on PR 3; throttled traces of the two loads
-  agree within noise on style, layout and script. The TBT a run shows depends on whether the document's second long
-  task (about 97 ms simulated) ends after FCP, the same on both. Lighthouse scores TBT 1 only up to 64 ms, so a single
-  slow run can fail: CI's main runs after #184 read 0 to 29 ms with one at 301 ms.
-- **Desktop Speed Index on `/` is marginal on this Windows machine with or without the curtain** (the page without it
-  scored 0.99 on 3 of 5 local runs in task 6); Linux CI scores it 1 on every run.
+- **Mobile TBT on `/`: no measurable cost from PR 3 locally; on Linux the risk is single-run variance.** The curtain's
+  markup is `display: none` below `--bp-narrow`, so a phone parses it (about 3 ms of a 4x-throttled load) and never
+  styles or lays it out; throttled traces of main (`d1ca0a3`) and PR 3 agree within noise on style, layout and script.
+  An interleaved A/B on Windows (ten runs each) read medians of 13 ms on main and 6.5 ms on PR 3, but single runs spread
+  from 0 to 38 ms on both, so the medians separate nothing. The TBT a run shows depends on whether the document's second
+  long task (about 97 ms simulated) ends after FCP. Linux CI, three runs a job: main after #184 read 301, 4, 0; 29, 0,
+  1; and 11, 0, 5. PR 3 read 50, 27 (median), 71 on `542d470`, the third failing TBT, and 5, 12 (median), 4 on
+  `c6f98ea`. Lighthouse scores TBT 1 only up to 64 ms, so one slow run near that line can fail a job on either branch.
+- **Desktop Speed Index on `/` is marginal on this Windows machine with or without the curtain**: in task 6's
+  measurements the page with the curtain hidden read 705, 756, 739, 760 and 694 ms, scoring 0.99 on 3 of the 5 (the
+  score rounds below 1 from about 740 ms). Linux CI scores it 1 on every run.
 - **Local mobile LCP is bimodal on Windows.** The h1 is the LCP element in every run, but Lantern sometimes simulates it
   at about 1,656 ms instead of with first paint (`/releases/` in 2 of 3 runs once, `/` at 2,109 ms in 1 of 3; the
   same with or without PR 3's last change). The rerun passed 9 of 9; Linux CI has not shown it.
-- **Linux CI**, Site run on `TODO(controller): the pushed SHA`: TODO(controller): the Website build and both
-  Lighthouse jobs' numbers per page (LCP, TBT, JS), mobile and desktop.
+- **Linux CI on `c6f98ea`** ([run 46738811476](https://github.com/tashfiqul-islam/ghostframe/actions/runs/46738811476),
+  all green), runs 1, 2 and 3, every run passing:
+
+  | Page         | Mobile TBT, ms    | Mobile LCP, ms    | Desktop TBT, ms | Desktop LCP, ms   | JS gzipped (inline + network) |
+  | ------------ | ----------------- | ----------------- | --------------- | ----------------- | ----------------------------- |
+  | `/`          | 5, 12 (median), 4 | 876, 836 (m), 813 | 0, 0, 0         | 233, 234 (m), 236 | 50,707 B (2,963 + 47,744)     |
+  | `/404.html`  | 0, 0, 0           | 817, 809, 810 (m) | 0, 0, 0         | 210, 212 (m), 215 | 20,072 mobile, 32,975 desktop |
+  | `/releases/` | 0, 0 (median), 0  | 775, 815 (m), 838 | 0, 0, 0         | 210, 222 (m), 224 | 23,622 B (2,435 + 21,187)     |
