@@ -134,14 +134,20 @@ for (const width of [600, 768, 1023, 1024, 1200, 1280]) {
       const cut = () => page.locator('[data-command]').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent))
       expect(await cut()).toEqual([])
       // COPIED ✓ widens the copy button; the command makes room by wrapping, not by an ellipsis.
+      // One well at a time, measured while it still says COPIED ✓ (it holds 1.2 s).
       const wells = await section(page).locator('[data-step="1"] [data-command-block]').all()
-      await Promise.all(
-        wells.map(async well => {
-          await well.getByRole('button', { name: words.copy.label }).click()
-          await expect(well.getByRole('button', { name: words.copy.label })).toHaveText(words.copy.copied)
-        })
+      await wells.reduce<Promise<void>>(
+        (done, well) =>
+          done.then(async () => {
+            // The copy listener arrives with the page's module: under load the first click can come before it.
+            await expect(async () => {
+              await well.getByRole('button', { name: words.copy.label }).click()
+              await expect(well).toHaveAttribute('data-state', 'copied', { timeout: 500 })
+            }).toPass()
+            return expect(await cut()).toEqual([])
+          }),
+        Promise.resolve()
       )
-      expect(await cut()).toEqual([])
     })
   })
 }
