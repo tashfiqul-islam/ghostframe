@@ -102,8 +102,21 @@ run = "bun test ./tests/playwright-config.spec.ts"
 [tasks.e2e]
 description = "Run the browser tests (Playwright with Chrome and axe) against dist/, served on port 4400"
 depends = ["build", "e2e-projects"]
-run = "playwright test"
+# One project at a time: each serves dist/ on the same port, and the timing tests measure an otherwise idle machine.
+run = [{ task = "e2e-desktop" }, { task = "e2e-timing" }]
 sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts", "package.json", "bun.lock"]
+
+# Neither project's task builds: they test the dist/ there is (CI's browser test jobs download it). CI splits the
+# desktop project over three jobs (`mise -C site run e2e-desktop --shard=1/3`); the timing project runs after the third,
+# alone, with no other test competing for the CPU it measures. --no-deps: its dependency on desktop only orders a full
+# local run, and here it would run every desktop test again.
+[tasks.e2e-desktop]
+description = "Run the desktop project's browser tests against the built site (extra arguments go to Playwright)"
+run = "playwright test --project=desktop"
+
+[tasks.e2e-timing]
+description = "Run the timing project's browser tests, one at a time, against the built site"
+run = "playwright test --project=timing --no-deps"
 
 [tasks.lighthouse]
 description = "Run Lighthouse on every built page against the budgets, mobile then desktop"

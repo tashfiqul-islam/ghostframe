@@ -6,8 +6,13 @@
 // - The first frame: data-painted on <html> and the gf-first-frame event (src/page/first-frame.ts, FIRST_FRAME), in a
 //   task after the first frame, so scripts can start their observers outside the first paint. This script is inline,
 //   so its own frame callback adds no file to the first paint's work.
+// - data-fail-safe on <html> once a section's fail-safe has shown it (src/pages/index.astro): a page module that comes
+//   that late reads this rather than the page's animations, a read that recalculates every style in its task (#182).
 export function beforePaint(): void {
   document.documentElement.dataset['js'] = ''
+  addEventListener('animationend', event => {
+    if (event instanceof AnimationEvent && event.animationName.endsWith('fail-safe')) document.documentElement.dataset['failSafe'] = ''
+  })
   try {
     if (localStorage.getItem('gf-motion') === 'off') document.documentElement.dataset['motion'] = 'off'
   } catch {

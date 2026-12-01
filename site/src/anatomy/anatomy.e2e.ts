@@ -14,6 +14,18 @@ test.describe('the anatomy', () => {
   test('draws the terminal to scale: 1 col = 5 px, 1 row = 9 px, its pane half the width', async ({ page }) => {
     await page.goto('/')
     const drawing = page.locator('#anatomy [data-schematic]')
+    // Measure once the section holds still: it enters by a rise when it comes into view (section.ts), and a box read
+    // mid-transition is off by a sub-pixel (Linux CI read 360.0001).
+    await drawing.scrollIntoViewIfNeeded()
+    await expect(page.locator('#anatomy')).toHaveAttribute('data-entered', /./)
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter(a => a.timeline === document.timeline && Number.isFinite(a.effect?.getComputedTiming().endTime))
+          .map(a => a.finished)
+      )
+    )
     const box = await drawing.boundingBox()
     // 144 columns by 40 rows (Page-1440-a: 720 x 360).
     expect([box?.width, box?.height]).toEqual([Number(cols) * 5, 40 * 9])

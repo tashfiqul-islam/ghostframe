@@ -42,13 +42,16 @@ describe('the first frame', () => {
     expect([painted(), seen]).toEqual([true, ['started']])
   })
 
-  test('a script that loads after the first frame starts at once', () => {
+  // A start reads layout: run inside the module's evaluation, it joined that task, past mobile's blocking time (#182).
+  test('a script that loads after the first frame starts in the next task, never inside its own evaluation', () => {
     browser()
     beforePaint()
     run(frames)
     run(timers)
     const seen: string[] = []
     afterFirstFrame(() => seen.push('started'))
+    expect(seen).toEqual([])
+    run(timers)
     expect(seen).toEqual(['started'])
   })
 

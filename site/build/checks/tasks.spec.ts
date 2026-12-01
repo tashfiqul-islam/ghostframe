@@ -45,16 +45,24 @@ const ran = (name: string): string[] => {
   if (!Array.isArray(run) || run.some(e => typeof e === 'string')) return [name]
   return run.flatMap(e => (typeof e === 'string' ? [] : 'task' in e ? ran(e.task) : e.tasks.flatMap(ran)))
 }
+/** Every task a task reaches: itself and, when its run is a list of tasks, theirs, in depth. */
+const reached = (name: string): string[] => {
+  const run = every[name]?.run
+  if (!Array.isArray(run)) return [name]
+  return [name, ...run.flatMap(e => (typeof e === 'string' ? [] : 'task' in e ? reached(e.task) : e.tasks.flatMap(reached)))]
+}
 const local = ran('check')
+// A step's task name, without the arguments it passes on (the browser test jobs' --shard).
 const ci = JOBS.filter(j => j.runs === 'site')
   .flatMap(j => j.steps ?? [])
   .flatMap(s => /^mise -C site run (.+)$/.exec(s.run)?.[1]?.split(' ::: ') ?? [])
+  .map(call => call.split(' ')[0] ?? call)
 
 test("CI's website steps run every task `check` runs", () => {
   expect(ci).toEqual(expect.arrayContaining(local))
 })
 
 test("CI's website steps run no task `check` does not, but what those depend on", () => {
-  const depends = new Set(local.flatMap(t => every[t]?.depends ?? []))
+  const depends = new Set(reached('check').flatMap(t => every[t]?.depends ?? []))
   expect(ci.filter(t => !local.includes(t) && !depends.has(t))).toEqual([])
 })

@@ -145,9 +145,17 @@ import '../frame/journey.css'
   /* Section enters (Motion; design inventory, item 40): a section's content rises 8 px and fades in the first time it
      is in view, 40 ms apart (section.ts). It waits from the first paint, set by the head script's data-js on <html>, so
      a section is never shown and then hidden; without JavaScript or under reduced motion nothing waits. The
-     transition runs only on entering by view: entering by keyboard focus shows the section at once. */
+     transition runs only on entering by view: entering by keyboard focus shows the section at once. --i numbers the
+     content for the stagger, a piece's script not counted; a section holds three pieces at most. Set here, not by the
+     module: a write to every piece made the module's task restyle them all, past mobile's blocking time (#182). */
   section > :global(*) {
     --i: 0;
+  }
+  section > :global(:nth-child(2 of :not(script, style))) {
+    --i: 1;
+  }
+  section > :global(:nth-child(3 of :not(script, style))) {
+    --i: 2;
   }
   @media (prefers-reduced-motion: no-preference) {
     :global(html[data-js]) section:not(#top):not([data-entered]) > :global(*) {
