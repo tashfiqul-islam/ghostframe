@@ -68,9 +68,10 @@ Each is `what · why · cost if wrong`. Each task carries its own.
    working", and the terminal's bold draws in 700. Cost: subset bytes, which the task measures and records.
 8. `GLYPH_INPUTS` reads the site's own content (`src/content/words.ts`, `session.ts`, `faq.ts`), not the handoff. ◆
    U+25C6 joins the glyph list. Cost: one regeneration.
-9. There is no viewport-fixed bottom rail. The journey's frame ends docked in the status rail's slot in the status line
-   section. Why: no board draws a fixed rail (`D-journey:35`, `D-terminal:61`). Cost: if you meant a fixed rail, one
-   task.
+9. There is no viewport-fixed bottom rail. The journey's frame ends docked in the status rail's slot under the ghost's
+   stills (`#ghost .line-under`), the status line the ghost lives in, which the nav counts under the status line. Why:
+   no board draws a fixed rail (`D-journey:35`, `D-terminal:61`), and `#status-line`'s pressure rail stands above the
+   ghost section, so a dock there would happen off screen (task 15). Cost: if you meant a fixed rail, one task.
 10. Below 1024 the journey is static frames per section. Why: there is no 390 journey board. Cost: none.
 11. GLOSSARY gains **Hero** and **Anatomy**. The hero lives in `src/frame/`, anatomy in `src/anatomy/`, the ghost
     section in `src/mascot/`. Cost: none.

@@ -52,19 +52,19 @@ html:has([data-usage][data-state='hot']) .journey {
 .journey [data-corner] {
   --c: var(--corner-frame);
 }
-[data-corner='tl'] {
+:is([data-journey-frame], [data-dock]) [data-corner='tl'] {
   margin: calc(-1 * var(--corner-weight)) 0 0 calc(-1 * var(--corner-weight));
   border-width: var(--corner-weight) 0 0 var(--corner-weight);
 }
-[data-corner='tr'] {
+:is([data-journey-frame], [data-dock]) [data-corner='tr'] {
   margin: calc(-1 * var(--corner-weight)) 0 0 calc(var(--corner-weight) - var(--c));
   border-width: var(--corner-weight) var(--corner-weight) 0 0;
 }
-[data-corner='bl'] {
+:is([data-journey-frame], [data-dock]) [data-corner='bl'] {
   margin: calc(var(--corner-weight) - var(--c)) 0 0 calc(-1 * var(--corner-weight));
   border-width: 0 0 var(--corner-weight) var(--corner-weight);
 }
-[data-corner='br'] {
+:is([data-journey-frame], [data-dock]) [data-corner='br'] {
   margin: calc(var(--corner-weight) - var(--c)) 0 0 calc(var(--corner-weight) - var(--c));
   border-width: 0 var(--corner-weight) var(--corner-weight) 0;
 }
