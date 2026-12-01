@@ -84,11 +84,20 @@ yourself.
 
 - **The deploy.** On a push to main, the Website deploy job waits for the Website build, browser tests and Lighthouse
   on the same commit. It rebuilds the site from the build's changelog, stops unless the rebuild equals the tested
-  `site-dist` artifact, then runs `deploy`: `wrangler deploy --domain <host>`, with the host of the origin. The first
-  deploy creates the Custom Domain. The deploy refuses a placeholder origin before it uploads anything.
+  `site-dist` artifact, and checks that its commit is still the head of main, so a rerun of an older run never
+  replaces a newer site. Then it runs `deploy`: `wrangler deploy --domain <host>`, with the host of the origin. The
+  first deploy creates the Custom Domain. The deploy refuses a placeholder origin before it uploads anything.
 - **The deployed check.** The job then runs `deployed`: `curl` reads the live statuses, headers and content types, the
   CSP against the built `_headers`, HSTS, the stylesheets' compression, and any script in `/` the build did not write.
-  Any finding fails the job. Run it against the live site with `mise -C site run deployed` after a local build.
+  Any finding fails the job. To run it against the live site, build with the live origin, then pass it to the check
+  (`deployed` reads `dist/`, and its origin defaults to the build's, which is the stand-in when `SITE_ORIGIN` is
+  unset):
+
+  ```sh
+  SITE_ORIGIN=https://<SITE_HOST> mise -C site run build
+  mise -C site run deployed -- https://<SITE_HOST>
+  ```
+
 - **The origin.** The repository variable `SITE_ORIGIN` (for example `https://<SITE_HOST>`) is the site's origin, and
   every website job builds with it. Without it, a build uses `src/site.ts`'s stand-in, which the deploy refuses.
 
@@ -102,4 +111,5 @@ bash tools/scripts/site-deploy-wizard.sh
 It walks the host and zone checks, the API token, the GitHub environment `site` with its two secrets, `SITE_ORIGIN`,
 the zone settings, and last, after a typed confirmation, `SITE_DEPLOY`. For the first deploy, run CI on main from the
 Actions tab and watch **Website deploy**. If the deployed check fails only because the certificate is still pending,
-rerun the job once it is issued; any other finding is a bug.
+rerun the job once it is issued; any other finding is a bug. Rerun only the latest main run, within 7 days: the job
+deploys only main's head, and its artifacts keep 7 days.

@@ -23,8 +23,10 @@ The 404 page is checked in two parts, with no exemption anywhere:
 
 ## Consequences
 
-- Workers static assets serves `/404.html` as a file and serves it with a 404 status for missing paths
-  (`not_found_handling: "404-page"`); both behaviours are what the two checks rely on, and the first deploy confirms
-  them with `curl`.
+- Workers static assets serves the 404 page with a 404 status for missing paths (`not_found_handling: "404-page"`).
+  It also serves the page as a file with status 200, at `/404`. Under `html_handling: "auto-trailing-slash"`, `/404.html`
+  redirects to `/404` (Cloudflare's html-handling docs, read 2026-12-02). The local test server Lighthouse audits
+  serves `/404.html` itself with status 200, so the audited bytes are the same. The deployed check confirms each of
+  these with `curl` (`site/tests/deployed.ts`).
 - If a later Lighthouse version scores 404 responses, the browser test still holds the status; nothing needs to
   change.

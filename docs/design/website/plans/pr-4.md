@@ -352,13 +352,16 @@ Cloudflare zone that holds it), `<CLOUDFLARE_ACCOUNT_ID>` and `<ACCOUNT_SUBDOMAI
 Marks: **V** means verified from Cloudflare's docs or source on 2026-12-01; **U** means unverified, so check it in the
 dashboard.
 
-### 1. The host (before Task 4)
+### 1. The host
 
-- Choose `<SITE_HOST>` and give it to the implementer; Task 4 sets `https://<SITE_HOST>` in `site/src/site.ts`.
+- Choose `<SITE_HOST>`. It goes in the repository variable `SITE_ORIGIN` (section 3), not in the code: no hand-off to
+  an implementer, and no code change.
 - The zone `<SITE_ZONE>` is active on Cloudflare (its nameservers point there). Cloudflare's docs list "an active
   Cloudflare zone" as a prerequisite. **V**
-- `<SITE_HOST>` has no existing CNAME DNS record: "You cannot create a Custom Domain on a hostname with an existing
-  CNAME DNS record or on a zone you do not own." **V**
+- `<SITE_HOST>` serves nothing you want to keep. CI runs `wrangler deploy` without a terminal, and wrangler then
+  replaces any A, AAAA or CNAME record on the host, and any other Worker's Custom Domain there, without asking
+  (`override_existing_dns_record` and `override_existing_origin` in wrangler 4.168.0's `publishCustomDomains`). **V**
+  The wizard checks A, AAAA and CNAME records and warns.
 - The zone sits in the same account as the Worker. The docs do not require it, but the token below is scoped to one
   account and that zone. **U**
 
@@ -388,38 +391,48 @@ dashboard.
     **V**
   - **`CLOUDFLARE_ACCOUNT_ID`**: `<CLOUDFLARE_ACCOUNT_ID>` (dashboard, Workers & Pages, Account details). The step
     reads it as `secrets.CLOUDFLARE_ACCOUNT_ID`. **V**
-- Repository variable **`SITE_DEPLOY`** = `on` (Settings, Secrets and variables, Actions, Variables). Set it last: it
-  turns the deploy job on (ruling 1).
+- Repository variable **`SITE_ORIGIN`** = `https://<SITE_HOST>` (Settings, Secrets and variables, Actions,
+  Variables). It must be a repository variable, not an environment one: every website job builds with it, and an
+  environment variable would reach only the deploy job, whose rebuild would then differ from the tested build.
+- Repository variable **`SITE_DEPLOY`** = `on`. Set it last: it turns the deploy job on (ruling 1).
 - No ruleset or branch protection changes. The Merge gate stays the one required check.
 
 ### 4. Zone settings on `<SITE_ZONE>` (before the first deploy; stack.md owner's list item 4)
 
-- **Block AI bots: off** (Security, Bots) and **managed robots.txt: off** (AI Crawl Control) (ADR 0026). **U**: the
-  menu names.
-- **HTTP/3: on** (Speed, Optimization, Protocol). **U**: the menu name.
-- **Always Use HTTPS: on** and **HSTS: on** (SSL/TLS, Edge Certificates): max-age 12 months (`31536000`),
+Dashboard names as Cloudflare's docs gave them on 2026-12-02.
+
+- **AI crawlers allowed** (ADR 0026): Security > Settings, filter Bot traffic, **AI Crawler and Agent access
+  policies**: Search, Agent and Training all **Allow**.
+- **No managed robots.txt**: **Enable Bot Preference Sync** off (also under AI Crawl Control > Quick Actions).
+- **HTTP/3: on** (Speed > Settings > Protocol Optimization).
+- **Always Use HTTPS: on** and **HSTS: on** (SSL/TLS > Edge Certificates): max-age 12 months (`31536000`),
   includeSubDomains off, preload off, No-Sniff off (`_headers` already sends `nosniff`) (ADR 0020). The deployed check
-  asserts `max-age=31536000` exactly. **U**: the menu names.
+  asserts `max-age=31536000` exactly. Both cover every proxied host in the zone, not only `<SITE_HOST>`: Always Use
+  HTTPS is "for all subdomains and hosts" **V**; HSTS likewise, by Cloudflare's advice to use a subdomain setup to
+  limit it to one host **U**.
 - **Nothing that injects a script**, since the CSP blocks it and Lighthouse Best Practices drops:
   - Web Analytics automatic setup: off for `<SITE_HOST>` (ADR 0024);
-  - Email Address Obfuscation (Scrape Shield): off;
-  - Rocket Loader: off.
+  - Email Address Obfuscation: off (Security > Settings);
+  - Rocket Loader: off (Speed > Settings > Content Optimization);
+  - Bot Fight Mode: off (Security > Settings, filter Bot traffic). Its JavaScript detections inject a script under
+    `/cdn-cgi/challenge-platform/`, and "cannot be disabled" on their own. **V**
 
   **U**: whether each applies to Worker static asset responses; the deployed check finds any that does.
 
-### 5. The custom-domain route
+### 5. The Custom Domain
 
-- Nothing by hand. `wrangler.jsonc` carries `routes: [{ "pattern": "<SITE_HOST>", "custom_domain": true }]` after
-  Task 4. The first deploy creates the Custom Domain, and Cloudflare "will create DNS records and issue necessary
-  certificates". **V** for the docs' wording; **U** that `wrangler deploy` itself creates the DNS record (the docs
-  imply it).
+- Nothing by hand, and no routes: `wrangler.jsonc` carries none. The deploy runs `wrangler deploy --domain <SITE_HOST>`
+  (the host of `SITE_ORIGIN`), which creates the Custom Domain on the first deploy, and Cloudflare "will create DNS
+  records and issue necessary certificates". **V** for the docs' wording; **U** that `wrangler deploy` itself creates
+  the DNS record (the docs imply it).
 
 ### Runbook for the first deploy
 
-1. Do steps 1 to 4. Merge PR 4.
+1. Merge PR 4. Do steps 1 to 4 (`tools/scripts/site-deploy-wizard.sh` walks them).
 2. Set `SITE_DEPLOY=on`. In Actions, run CI on `main` (workflow_dispatch).
 3. Watch **Website deploy**. If the deployed check fails only because the certificate is pending, rerun the job once
-   it is issued (ruling 8). Any other finding is a bug: report it.
+   it is issued (ruling 8), within 7 days (the artifacts' retention). Rerun only the latest main run: an older one
+   stops at the head check. Any other finding is a bug: report it.
 4. Check by hand once: `curl -sSI https://<SITE_HOST>/index.md` shows `content-type: text/markdown; charset=utf-8`.
 
 ## Couldn't verify
@@ -428,11 +441,11 @@ dashboard.
   · Edit.
 - The exact dashboard names of the zone settings in section 4.
 - Whether the zone features in section 4 inject into Worker static asset responses.
-- That `_headers` can override `Content-Type` for `.md` files on Workers static assets (wrangler sets types at
-  upload). Task 2's check confirms it on the first deploy.
-- The status code `auto-trailing-slash` redirects with (307 or 308). The check accepts any 3xx to `/releases/`.
-- That `/404.html` answers 200 as a file under `404-page` handling, which ADR 0027 assumes.
-- The Node 24 LTS patch version to pin, and whether wrangler 4.168.0 or a newer version is the right pin under the
-  repo's release-age rule.
+- That `_headers` can override `Content-Type` on Workers static assets (wrangler sets types at upload). The
+  controller read workers-sdk's asset worker (`attachCustomHeaders` sets `_headers` rules over the default type); the
+  first deploy's check confirms it for `.md` and the feed.
+- Settled since: Cloudflare's html-handling docs give a 307 for both `auto-trailing-slash` redirects, and `/404.html`
+  redirects to `/404` (the check expects that, and `/404` answers 200). Node 24.22.3 and wrangler 4.168.0 are pinned
+  (stack.md, PR 4).
 - That `wrangler deploy --dry-run` needs no credentials for this config. The workers-sdk source says a dry run skips
   every API call; Task 1 proves it in CI.

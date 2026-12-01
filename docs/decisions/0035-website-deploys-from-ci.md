@@ -19,8 +19,14 @@ owner's Cloudflare token, and until the owner adds it, a deploy job that runs wo
   sets it, the job is skipped and main stays green.
 - **The tested bytes deploy.** The job checks out full history and downloads the changelog the build read (the
   `site-changelog` artifact). It rebuilds the site with `mise -C site run build`, downloads the tested `site-dist`
-  artifact into `site/dist-tested/`, and stops unless `diff -r site/dist site/dist-tested` is empty. The diff names
-  the first file that differs.
+  artifact into `site/dist-tested/`, and stops unless `diff -rq site/dist site/dist-tested` is empty. The diff names
+  each file that differs.
+- **Only main's head deploys.** Before the upload, the job fetches `origin/main` and stops unless `GITHUB_SHA` is still
+  its head. A rerun of an older run would otherwise replace a newer site with an older one.
+- **The origin is one repository variable.** Every website job reads `SITE_ORIGIN` from `vars.SITE_ORIGIN`, and
+  `ci.ts --check` holds each of them to it. It must be a repository variable, not an environment one. An environment
+  variable reaches only the deploy job, so the rebuild would differ from the tested build, and the compare would stop
+  the deploy.
 - **The secrets reach one step.** `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` live in the GitHub environment
   `site`, and only the deploy step's `env:` reads them. The job's permissions are `contents: read`.
 - **One deploy at a time.** Job-level `concurrency` (`site-deploy`, never cancelled) keeps two pushes from interleaving
@@ -37,3 +43,5 @@ owner's Cloudflare token, and until the owner adds it, a deploy job that runs wo
 - The owner turns the deploy on with one variable, after adding the environment and its secrets. Turning it off is the
   same variable.
 - Rerunning a failed deploy job is the only retry: a first deploy whose certificate is still pending is rerun by hand.
+  Rerun only the latest main run. An older run stops at the head check. The `site-dist` and `site-changelog` artifacts
+  keep 7 days, so a rerun after a late certificate or a late approval still finds them.

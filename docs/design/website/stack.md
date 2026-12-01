@@ -706,7 +706,8 @@ Where the build settled something this file states otherwise, the build's choice
   than the repo's three-day release-age rule. Its `engines` asks for Node `>=22.12.0`, so the `deploy-check` and
   `deploy` tasks pin **Node 24.22.3** (LTS, 2026-11-10; 24.23.0 was inside the release-age window) at task level, as
   `fonts` pins Python. CI run 46757957565 installed no Node in the Website build job, so wrangler ran on the runner's
-  own Node; installing the pinned Node in CI is pending in this PR's final wave.
+  own Node. The Website build and deploy jobs now install `node@24.22.3` in their setup step, and `ci.ts --check` holds
+  each job's setup tools to every tool a mise task it runs pins.
 - **`wrangler.jsonc` has no `main` and no `routes`**, with `workers_dev: false` and `preview_urls: false`. The deploy
   task (`build/deploy/deploy.ts`) runs `wrangler deploy --domain <host of the origin>`, which creates the Custom Domain
   on the first deploy, and refuses a placeholder origin before wrangler starts.
@@ -718,11 +719,12 @@ Where the build settled something this file states otherwise, the build's choice
   46757957565.
 - **The Website deploy job** (`site-deploy`, ADR 0035) needs the change detection, the Website build, the browser tests
   and Lighthouse, and runs on main only while the repository variable `SITE_DEPLOY` is `on`. It downloads the build's
-  `site-changelog`, rebuilds, stops unless the rebuild equals the tested `site-dist` artifact, deploys with the `site`
-  environment's two secrets on that step alone, then runs `deployed`, the curl check of the live site. Its permissions
-  are `contents: read`, and it is not in the Merge gate.
+  `site-changelog` and rebuilds. It stops unless the rebuild equals the tested `site-dist` artifact and its commit is
+  still main's head. It deploys with the `site` environment's two secrets on that step alone, then runs `deployed`, the
+  curl check of the live site. Its permissions are `contents: read`, and it is not in the Merge gate.
 - **Firefox and Safari** (`mise run e2e-engines`, local only): Playwright's Firefox 159.0 and WebKit 27.2 failed two
-  checks on 2026-12-02 (the footer drawn before its stylesheet; WebKit's missing `transferControlToOffscreen` in the
-  glyph field). Fixes are pending in this PR's final wave. ADR 0033 holds the details.
+  checks on 2026-12-02: the footer was drawn before its stylesheet, and WebKit had no `transferControlToOffscreen` for
+  the glyph field. Now the footer's inline style hides it until `footer.*.css` shows it, and the glyph field stays
+  unpainted where the transfer is missing. Both engines pass, 8 of 8 tests (2026-12-02). ADR 0033 holds the details.
 - **The owner's setup** is one wizard, `tools/scripts/site-deploy-wizard.sh`: the host and zone checks, the API token,
   the `site` environment and its secrets, `SITE_ORIGIN`, the zone settings, and last `SITE_DEPLOY=on`.
