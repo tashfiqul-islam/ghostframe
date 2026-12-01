@@ -128,8 +128,12 @@ for (const width of [600, 768, 1023, 1024, 1200, 1280]) {
   test.describe(`the install section at ${String(width)}`, () => {
     test.use({ viewport: { width, height: 900 } })
 
-    test('every command shows whole, the plugin rows also while they say COPIED ✓', async ({ page, context }) => {
-      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    test('every command shows whole, the plugin rows also while they say COPIED ✓', async ({ page }) => {
+      // The width is the subject here, not the clipboard: the system clipboard, shared by parallel workers, can stall a
+      // write under load, so this page's write always succeeds (copy-button.e2e.ts covers the real clipboard).
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() } })
+      })
       await page.goto('/')
       const cut = () => page.locator('[data-command]').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent))
       expect(await cut()).toEqual([])
@@ -139,11 +143,8 @@ for (const width of [600, 768, 1023, 1024, 1200, 1280]) {
       await wells.reduce<Promise<void>>(
         (done, well) =>
           done.then(async () => {
-            // The copy listener arrives with the page's module: under load the first click can come before it.
-            await expect(async () => {
-              await well.getByRole('button', { name: words.copy.label }).click()
-              await expect(well).toHaveAttribute('data-state', 'copied', { timeout: 500 })
-            }).toPass()
+            await well.getByRole('button', { name: words.copy.label }).click()
+            await expect(well).toHaveAttribute('data-state', 'copied')
             return expect(await cut()).toEqual([])
           }),
         Promise.resolve()
