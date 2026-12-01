@@ -5,9 +5,9 @@
 //
 //   bun tools/scripts/git-env.ts <command...>   runs the command with git's variables cleared, exits with its code
 //   bun tools/scripts/git-env.ts --self-test       every pre-push check goes through this, and it keeps a repo safe
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { tempDir } from '../bench/temp'
 
 const PREFIX = 'bun tools/scripts/git-env.ts '
 
@@ -61,7 +61,7 @@ function selfTest(): void {
 
   // A throwaway repository stands in for the developer's own; GIT_DIR points at it, as a hook's does.
   const clean = withoutGitEnv(process.env)
-  const victim = mkdtempSync(join(tmpdir(), 'git-env-victim-'))
+  const victim = tempDir('gf-git-env-victim-')
 
   if (run(['git', 'init', '-q'], victim, clean) !== 0) fail('git init failed')
   const config = join(victim, '.git', 'config')
@@ -70,7 +70,7 @@ function selfTest(): void {
   // A spec's own throwaway repository, where its git command means to write. With the hook's GIT_DIR, the write lands in
   // the victim's config instead, on every system (the incident's `git init` rewrites core.worktree only on some).
   const specRepo = (): string => {
-    const spec = mkdtempSync(join(tmpdir(), 'git-env-spec-'))
+    const spec = tempDir('gf-git-env-spec-')
 
     if (run(['git', 'init', '-q'], spec, clean) !== 0) fail('git init failed')
     return spec
