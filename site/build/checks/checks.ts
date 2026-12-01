@@ -30,9 +30,10 @@ export function checkSite({ site, repo }: Inputs): string[] {
   const findings: string[] = []
   const at = (file: string, message: string) => findings.push(`${relative(site, file).replaceAll('\\', '/')}: ${message}`)
 
-  // Text files (llms.txt) read as a page with no markup: the same facts and the same internal names apply.
-  for (const page of files(join(site, 'dist')).filter(f => f.endsWith('.html') || f.endsWith('.txt'))) {
-    const html = readFileSync(page, 'utf8')
+  // Text files (llms.txt, the Markdown copy index.md) read as a page: the same facts and the same internal names apply.
+  for (const page of files(join(site, 'dist')).filter(f => /\.(html|txt|md)$/.test(f))) {
+    const text = readFileSync(page, 'utf8')
+    const html = page.endsWith('.html') ? text : textAsPage(text, facts.statusLineNeeds)
     for (const finding of checkFacts(html, facts, releaseVersions)) at(page, finding)
     for (const name of internalNames(html)) at(page, `internal name "${name}"`)
     if (page.endsWith('.html')) {
@@ -169,6 +170,19 @@ function cspFindings(headers: string): string[] {
   return line.length > CSP_BUDGET
     ? [`the CSP line is ${line.length} characters, over its ${CSP_BUDGET}-character budget (one per-page value style, stack.md render path)`]
     : []
+}
+
+const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+/**
+ * A text file as the page a check reads: its text escaped, each code span a <code> (so its commands are checked as a
+ * page's are), and the README's words for what the status line needs marked as that fact, which plain text cannot mark.
+ * A runtime named in any other words is still a finding.
+ */
+function textAsPage(text: string, statusLineNeeds: string): string {
+  return escape(text)
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replaceAll(escape(statusLineNeeds), `<span data-fact="status-line-needs">${escape(statusLineNeeds)}</span>`)
 }
 
 /** The CSS of a stylesheet, or of an .astro file's <style> blocks (its markup and scripts are not styles). */

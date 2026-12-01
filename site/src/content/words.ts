@@ -53,7 +53,24 @@ export const words = {
     description: 'A Claude Code plugin: a turn timeline, a docked pane and a status line.'
   },
   page: {
-    skip: 'Skip to content'
+    skip: 'Skip to content',
+    // The landing page's Markdown copy, linked with rel="alternate".
+    markdown: 'ghostframe, as Markdown'
+  },
+  // The Markdown copy's own lines (src/content/twin.ts); everything else in it is the page's words.
+  twin: {
+    version: 'Version {version}, {licence} licence. Source: {repository}',
+    runtime: 'The status line',
+    columns: ['Where', 'Mark', 'Note'],
+    more: "The README's other commands"
+  },
+  // The share cards' text and alt text, from the brand kit's head.html (docs/design/brand/head.html:11-26). The title is
+  // the page's own; on the landing page it is head.html's.
+  social: {
+    siteName: 'ghostframe',
+    description: 'A redesigned chat UI and a live status line for Claude Code, in one plugin.',
+    ogImageAlt: 'The ghostframe mascot, a hooded skull with glowing gold eyes, beside the ghostframe wordmark.',
+    xImageAlt: 'The ghostframe mascot beside the ghostframe wordmark.'
   },
   titleBlock: {
     file: 'file',

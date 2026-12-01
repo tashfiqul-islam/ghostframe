@@ -606,5 +606,27 @@ Where the build settled something this file states otherwise, the build's choice
   that touches a page's inputs. The build needs full history, and fails on a shallow clone or a missing input.
 - **The 404 board draws no page overlay**, and the status rail (`src/status-line/`) starts in its empty state: an empty
   slot and three tiles with no reading.
+- **The landing page's structured data, Markdown copy and share cards** (task 16). `build/seo/json-ld.ts` writes the
+  `WebSite` and `SoftwareApplication` JSON-LD from the facts, no offers or rating; it is a data block, so the CSP hashes
+  nothing for it. `/index.md` is the landing page as Markdown (`src/content/twin.ts`, the demo left out), linked with
+  `rel="alternate" type="text/markdown"` and from `llms.txt`, which now also says what the status line needs; `_headers`
+  serves it as `text/markdown; charset=utf-8`. The site checks read `.md` files as pages: their code spans are checked
+  as commands, and only the README's exact words for what the status line needs may name a runtime. Every page carries
+  Open Graph and X tags with head.html's text and the brand kit's two cards on the site origin.
+- **No web app manifest is linked.** Lighthouse 13.6 has no manifest or installability audit (the PWA category left in
+  12), and the brand kit's `site.webmanifest` names `/icon-192.png` and two more icons at the root that the site does not
+  ship, and `display: standalone`, which would make the site an installable app: an owner's call, not a template line.
+- **No script reads layout before the first frame** (`src/page/first-frame.e2e.ts`): the nav frame measuring its link,
+  the 404's search frame and the demo's in-view check each forced the page's whole first layout inside their own script
+  task. They now wait for the first frame (`first-frame.ts`), where the layout is already done.
+- **The mobile TBT left on `/404.html` and `/releases/` is the harness, not the page** (Windows, measured in task 16).
+  A fresh Chrome profile per Lighthouse run compiles GPU shaders (Dawn on D3D11, `CompileShaderFXC`) on the GPU process's
+  main thread during navigation; the page's renderer then blocks 25 to 30 ms creating its compositor frame sink
+  (`GpuChannel::CreateCommandBuffer`), which Lantern multiplies by 4 into a 100 to 120 ms unattributable task straddling
+  first paint. The same GPU tasks run on a blank page. With `--disable-gpu` both pages read TBT 0 in 5 of 5 runs; the
+  flag is not adopted, as it moves canvas drawing into the renderer. The Linux runs above read TBT 0 throughout.
+- **Per page, task 16, Windows, Lighthouse 13.6.0**, medians of three: JS gzipped (inline + network) `/` 47,621 B,
+  `/404.html` 18,621 B mobile (31,092 desktop), `/releases/` 16,383 B mobile (28,854 desktop); mobile LCP `/` 849 ms,
+  `/404.html` 760, `/releases/` 610; desktop LCP 232, 205 and 175; mobile TBT 41, 60 and 59; desktop TBT 0 everywhere.
 - **The wordmark's two fill colours** are the owner's: `#56525f` and `#2b2932` (the reference's Footer.html:495;
   `--wordmark-top` and `--wordmark-bottom` in `tokens.css`).

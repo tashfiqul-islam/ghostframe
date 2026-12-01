@@ -50,6 +50,8 @@ export function siteHeaders(dist: string): string {
     '  Content-Type: text/plain; charset=utf-8',
     '/sitemap.xml',
     '  Content-Type: application/xml',
+    '/index.md',
+    '  Content-Type: text/markdown; charset=utf-8',
     '/_astro/*',
     '  Cache-Control: public, max-age=31536000, immutable',
     ''

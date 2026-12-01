@@ -86,3 +86,36 @@ test('every page names its canonical URL on the site origin', async ({ page }) =
   await page.goto('/releases/')
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${origin}/releases/`)
 })
+
+test("the landing page's share cards carry the brand kit's text and its cards on the site origin", async ({ page, request }) => {
+  await page.goto('/')
+  const meta = (key: string) => page.locator(`meta[property="${key}"], meta[name="${key}"]`)
+  await expect(meta('og:title')).toHaveAttribute('content', words.landing.title)
+  await expect(meta('og:description')).toHaveAttribute('content', words.social.description)
+  await expect(meta('og:url')).toHaveAttribute('content', `${origin}/`)
+  await expect(meta('twitter:card')).toHaveAttribute('content', 'summary_large_image')
+  await expect(meta('twitter:description')).toHaveAttribute('content', words.social.description)
+  // The cards ship as brand files: each URL's path answers here with a PNG.
+  for (const key of ['og:image', 'twitter:image']) {
+    const url = new URL((await meta(key).getAttribute('content')) ?? '')
+    expect(url.origin).toBe(origin)
+    const response = await request.get(url.pathname)
+    expect([response.status(), response.headers()['content-type']]).toEqual([200, 'image/png'])
+  }
+})
+
+test("the landing page's JSON-LD parses and names the plugin's version from the facts", async ({ page }) => {
+  await page.goto('/')
+  const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '')
+  expect(data['@graph'].map((node: { '@type': string }) => node['@type'])).toEqual(['WebSite', 'SoftwareApplication'])
+  expect(data['@graph'][1].softwareVersion).toBe(siteData().facts.version)
+})
+
+test('the Markdown copy is linked from the landing page and served as UTF-8 Markdown', async ({ page, request }) => {
+  await page.goto('/')
+  await expect(page.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute('href', '/index.md')
+  const response = await request.get('/index.md')
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toBe('text/markdown; charset=utf-8')
+  expect((await response.text()).startsWith(`# ghostframe\n\n> ${words.landing.description}\n`)).toBe(true)
+})

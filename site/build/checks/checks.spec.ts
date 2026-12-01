@@ -78,6 +78,24 @@ describe('checkSite', () => {
     ])
   })
 
+  test("reads the landing page's Markdown copy, index.md, as a page: a wrong fact or an internal name in it is a finding", () => {
+    const site = siteWith({ ...clean, 'dist/index.md': '# ghostframe\n\nVersion 1.0.1, built in phase 5.\n' })
+    expect(checkSite({ site, repo })).toEqual([
+      'dist/index.md: version 1.0.1 is not a fact (known: 1.0.0, 2.1.329, 2.2.0)',
+      'dist/index.md: internal name "phase 5"'
+    ])
+  })
+
+  test("a text file names the runtime with no finding where it says the README's own words for what the status line needs", () => {
+    const site = siteWith({ ...clean, 'dist/llms.txt': '# ghostframe\n\nThe status line needs Bun; nothing else does.\n', 'dist/index.md': '- Needs: Bun\n' })
+    expect(checkSite({ site, repo })).toEqual([])
+  })
+
+  test("a command in a text file's code span is checked against the README, as a page's <code> is", () => {
+    const site = siteWith({ ...clean, 'dist/index.md': 'Run `/plugin install ghostframe@ghostframe`, then `/plugin install other`.\n' })
+    expect(checkSite({ site, repo })).toEqual(['dist/index.md: command "/plugin install other" is not in the README'])
+  })
+
   test('`@v2` in an action ref is not an internal name', () => {
     const site = siteWith({ ...clean, 'dist/index.html': '<section data-demo><pre>uses: oven-sh/setup-bun@v2</pre></section><p>Cockpit v8</p>' })
     expect(checkSite({ site, repo })).toEqual(['dist/index.html: internal name "v8"'])

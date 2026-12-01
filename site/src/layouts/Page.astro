@@ -8,6 +8,8 @@ interface Props {
   fx?: boolean
   /** False leaves out the row ruler and its edge lines: the NotFound artboard numbers its own stage rows instead. */
   rows?: boolean
+  /** The share cards' description, where it differs from the page's (the landing page takes the brand kit's). */
+  shareDescription?: string
 }
 import '../styles/tokens.css'
 import '../styles/fonts.css'
@@ -22,7 +24,10 @@ import WarmUp from '../page/WarmUp.astro'
 import { beforePaint } from '../motion/head'
 import { words, type NavKey } from '../content/words'
 import { origin } from '../site'
-const { title, description, current, fx = true, rows = true } = Astro.props
+const { title, description, current, fx = true, rows = true, shareDescription = description } = Astro.props
+const canonical = new URL(Astro.url.pathname, origin).href
+// The brand kit's social cards, shipped as exported (BRAND_FILES); a share card needs an absolute URL.
+const card = (file: string) => new URL(`/brand/social/${file}`, origin).href
 // A meta tag cannot read a custom property, so the build writes --bg's value into it.
 const themeColour = readTokens(tokensCss).get('--bg')
 if (!themeColour) throw new Error('tokens.css has no --bg')
@@ -39,7 +44,22 @@ if (!themeColour) throw new Error('tokens.css has no --bg')
     <meta name="description" content={description} />
     <link rel="icon" href="/brand/icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/brand/icons/apple-touch-icon.png" />
-    <link rel="canonical" href={new URL(Astro.url.pathname, origin).href} />
+    <link rel="canonical" href={canonical} />
+    <!-- Open Graph and X, as the brand kit's head.html lays them out (docs/design/brand/head.html:11-26). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={words.social.siteName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={shareDescription} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={card('og-image.png')} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={words.social.ogImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={shareDescription} />
+    <meta name="twitter:image" content={card('twitter-card.png')} />
+    <meta name="twitter:image:alt" content={words.social.xImageAlt} />
     <!-- Set before first paint: head.ts's function inlined at build time, hashed into the CSP by build/headers. -->
     <script is:inline set:html={`(${beforePaint.toString()})()`} />
     <slot name="head" />

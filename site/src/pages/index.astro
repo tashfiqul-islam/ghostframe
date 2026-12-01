@@ -12,11 +12,16 @@ import HowItWorks from '../how-it-works/HowItWorks.astro'
 import Privacy from '../privacy/Privacy.astro'
 import Faq from '../faq/Faq.astro'
 import { words } from '../content/words'
+import { landingJsonLd } from '#build/seo/json-ld'
+import { siteData } from '#build/site-data/site-data'
+import { origin } from '../site'
 import '../styles/tokens/journey.css'
 import '../frame/journey.css'
 ---
 
-<Page title={words.landing.title} description={words.landing.description}>
+<Page title={words.landing.title} description={words.landing.description} shareDescription={words.social.description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={landingJsonLd(siteData().facts, { origin, description: words.landing.description })} />
+  <link slot="head" rel="alternate" type="text/markdown" href="/index.md" title={words.page.markdown} />
   <section id="top">
     <Hero />
   </section>

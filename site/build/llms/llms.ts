@@ -16,6 +16,7 @@ export function llmsTxt({ facts }: SiteData, { origin, summary }: LlmsOptions): 
     `> ${summary}`,
     '',
     `Version ${facts.version}, for Claude Code ${facts.claudeCode.from} and later, below ${facts.claudeCode.below}.`,
+    `The status line needs ${facts.statusLineNeeds}; nothing else does.`,
     '',
     '## Commands',
     '',
@@ -24,6 +25,7 @@ export function llmsTxt({ facts }: SiteData, { origin, summary }: LlmsOptions): 
     '## Pages',
     '',
     `- [ghostframe](${origin}/): what it does, the demo, install and compatibility`,
+    `- [ghostframe, as Markdown](${origin}/index.md): the same page as text`,
     `- [Release notes](${origin}/releases/): every release, newest first`,
     `- [Release notes feed](${origin}/releases/feed.xml): the same, as Atom`,
     ''
