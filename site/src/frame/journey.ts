@@ -91,7 +91,9 @@ export function wireJourney(frame: HTMLElement): void {
   const draw = () => {
     const height = innerHeight
     const max = root.scrollHeight - height
-    if (!(max > 0)) throw new Error('the landing page does not scroll, so the journey has nowhere to go')
+    // A window as tall as the page leaves the journey nowhere to go: it stands down, the static frames showing, until
+    // a resize makes the page scroll again (fix wave item 22).
+    if (!(max > 0)) return standDown()
     const centred = (b: Box, from: number): Stop => {
       const at = clamp(b.y + b.h / 2 - height / 2, from, max)
       return { at, box: { ...b, y: b.y - at } }
@@ -165,6 +167,12 @@ export function wireJourney(frame: HTMLElement): void {
       '--dock-from-h': slot.height - ghost.height
     }
     for (const [name, value] of Object.entries(vars)) dock.style.setProperty(name, px(value))
+    show()
+  }
+  function standDown(): void {
+    for (const animation of running) animation.cancel()
+    running = []
+    delete root.dataset['journey']
   }
 
   const show = () => {
@@ -182,11 +190,10 @@ export function wireJourney(frame: HTMLElement): void {
       else seen.delete(entry.target)
     }
     past = seen.size > 0
-    show()
+    if (running.length > 0) show()
   })
   const sync = () => {
     if (wanted.matches) {
-      show()
       // The body's box changes with the layout; the frame's (fixed, inset 0) with the window, whose height alone moves
       // every stop.
       resized.observe(document.body)
@@ -197,9 +204,7 @@ export function wireJourney(frame: HTMLElement): void {
     seen.clear()
     resized.disconnect()
     docking.disconnect()
-    for (const animation of running) animation.cancel()
-    running = []
-    delete root.dataset['journey']
+    standDown()
   }
   wanted.addEventListener('change', sync)
   sync()

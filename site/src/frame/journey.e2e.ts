@@ -212,6 +212,25 @@ test.describe('the journey at 1440', () => {
     await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
   })
 
+  // Fix wave item 22: a window as tall as the page leaves the journey nowhere to go; it stands down (the static frames
+  // show) instead of throwing, and comes back when the page scrolls again.
+  test('a window as tall as the page stands the journey down, without an error, and back up', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
+    const fold = (shut: boolean) =>
+      page.evaluate(on => document.querySelectorAll<HTMLElement>('main > section:not(#top), footer').forEach(el => (el.style.display = on ? 'none' : '')), shut)
+    await fold(true)
+    await page.setViewportSize({ width: 1440, height: 2400 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+    await expect(page.locator('html')).not.toHaveAttribute('data-journey')
+    await fold(false)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(page.locator('html')).toHaveAttribute('data-journey', /on|docked/)
+    expect(errors).toEqual([])
+  })
+
   test("docked, the ghost's slot draws no corners of its own: one gold frame, the dock's", async ({ page }) => {
     await page.goto('/')
     const slotCorners = page.locator('#ghost [data-still="ghost"] .corners')

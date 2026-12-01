@@ -43,7 +43,7 @@ const text = (wording: Wording) => (typeof wording === 'string' ? wording : word
     {
       faq.map((item, i) => (
         <details open={i < 2}>
-          <summary>
+          <summary class="press">
             <span>{text(item.q)}</span>
             <span class="sign open" aria-hidden="true">
               {said.open}
@@ -123,6 +123,12 @@ const text = (wording: Wording) => (typeof wording === 'string' ? wording : word
   }
   summary::-webkit-details-marker {
     display: none;
+  }
+  /* A fine pointer's hover lights the question's sign. */
+  @media (hover: hover) and (pointer: fine) {
+    summary:hover .sign {
+      color: var(--text);
+    }
   }
   .sign {
     font: var(--weight-mono) var(--type-sign) var(--mono);

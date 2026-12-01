@@ -15,7 +15,7 @@ const { command, caret = false, words: whole = false } = Astro.props
   <span class="prompt" aria-hidden="true">❯</span>
   <code data-command translate="no">{whole ? command.split(' ').map((word, i) => [i > 0 && ' ', <span class="word">{word}</span>]) : command}</code>
   {caret && <i class="caret" data-ambient aria-hidden="true" />}
-  <button type="button" data-copy aria-label={words.copy.label} data-idle={words.copy.idle} data-copied={words.copy.copied} data-blocked={words.copy.blocked}>{words.copy.idle}</button>
+  <button type="button" class="press" data-copy aria-label={words.copy.label} data-idle={words.copy.idle} data-copied={words.copy.copied} data-blocked={words.copy.blocked}>{words.copy.idle}</button>
   <span class="sr-only" role="status" data-copy-status data-copied={words.copy.saidCopied} data-blocked={words.copy.saidBlocked}></span>
 </div>
 
@@ -72,10 +72,36 @@ const { command, caret = false, words: whole = false } = Astro.props
     border-radius: var(--radius-chip);
     transition: color var(--press) var(--ease-out);
   }
+  /* Wide enough for COPIED ✓ (eight cells and their tracking), so the confirmation never moves the well. */
+  button {
+    box-sizing: content-box;
+    min-width: 10ch;
+  }
+  /* The boards' button:hover: the edge in --line-3, the label in --text. */
+  @media (hover: hover) and (pointer: fine) {
+    button:hover {
+      border-color: var(--line-3);
+      color: var(--text);
+    }
+  }
   [data-state='copied'] button {
     color: var(--calm-eye);
   }
-</style>
+  /* A coarse pointer's press lands in 44 px around the button (HANDOFF section 9), what is drawn unchanged. */
+  @media (pointer: coarse) {
+    button {
+      position: relative;
+    }
+    button::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, var(--touch-target));
+      height: max(100%, var(--touch-target));
+      translate: -50% -50%;
+    }
+  }</style>
 
 <script>
   import { wireCopyButtons } from './copy-button'

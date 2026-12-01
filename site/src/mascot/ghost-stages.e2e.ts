@@ -182,7 +182,7 @@ test.describe('the ghost section at 1440', () => {
   test('the title-block ranges are measured', async ({ page }) => {
     await page.goto('/')
     const block = section(page).locator('[data-title-block]')
-    await expect(block).toContainText(`${words.titleBlock.file} 05 · ${ghost.name} · ${ghost.count}`)
+    await expect(block).toContainText(`${words.titleBlock.file} 05 · ${ghost.name} · ${ghost.count.text}`)
     await expect(block).toHaveAttribute('data-measured', '')
     const [from, to] = await section(page).evaluate(el => {
       const box = el.getBoundingClientRect()
@@ -241,4 +241,40 @@ test.describe('the ghost section at 390', () => {
     await expect.poll(() => opacities(page)).toEqual({ vector: 1, text: 1, ghost: 1 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   })
+})
+
+// Fix wave item 19: at 390 the glyph still is as bright as Page-390-b's: the board's still, measured in its reference
+// render at 390 (field-phosphor.png under brightness(1.9), 110 x 136), averages 23.0 luminance over its box, Obsidian
+// included; the site's painted canvas must average the same, within 1.
+test('at 390 the glyph still is as bright as the board draws it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const canvas = page.locator('#ghost canvas[data-field]')
+  await canvas.scrollIntoViewIfNeeded()
+  await expect(canvas).toHaveAttribute('role', 'img')
+  await expect(page.locator('section#ghost')).toHaveAttribute('data-entered', 'view')
+  await page.locator('section#ghost').evaluate(el =>
+    Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .filter(a => a instanceof CSSTransition)
+        .map(a => a.finished)
+    )
+  )
+  const png = (await canvas.screenshot()).toString('base64')
+  const mean = await page.evaluate(async b64 => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${b64}`
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = img.width
+    c.height = img.height
+    const x = c.getContext('2d')!
+    x.drawImage(img, 0, 0)
+    const d = x.getImageData(0, 0, img.width, img.height).data
+    let sum = 0
+    for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!
+    return sum / (d.length / 4)
+  }, png)
+  expect(Math.abs(mean - 23.0)).toBeLessThanOrEqual(1)
 })

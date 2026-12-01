@@ -114,7 +114,7 @@ const [first, ...rest] = install.heading
           <div class="tabs" role="tablist" aria-label={install.terminal} data-terminal-tabs>
             {
               tabs.map((tab, i) => (
-                <button type="button" role="tab" id={`terminal-tab-${tab.id}`} data-tab={tab.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} aria-controls={`terminal-${tab.id}`}>
+                <button type="button" role="tab" class="press" id={`terminal-tab-${tab.id}`} data-tab={tab.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} aria-controls={`terminal-${tab.id}`}>
                   {said(tab.label, t => [{ text: t }]).map(p => (p.only ? <span class={p.only}>{p.text}</span> : p.text))}
                 </button>
               ))
@@ -311,6 +311,11 @@ const [first, ...rest] = install.heading
   [role='tab'][aria-selected='true'] {
     border-bottom-color: var(--gold);
     color: var(--text);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    [role='tab']:hover {
+      color: var(--text);
+    }
   }
   .panel {
     margin-top: var(--gap-step-body);

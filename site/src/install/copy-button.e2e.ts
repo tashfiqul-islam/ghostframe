@@ -126,3 +126,67 @@ test.describe('the copy button at load', () => {
     })
   }
 })
+
+// Fix wave item 20: on a coarse pointer every COPY button and every demo pane tab takes a press 44 px across, its hit
+// area grown around what is drawn; the drawn box stays the board's.
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true })
+
+  for (const width of [390, 1440]) {
+    test(`at ${String(width)} the copy buttons and pane tabs have 44 px hit areas`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      const areas = await page.locator('[data-copy], [data-pane] [role="tab"]').evaluateAll(list =>
+        list.map(el => {
+          const hit = getComputedStyle(el, '::after')
+          return { width: parseFloat(hit.width), height: parseFloat(hit.height), drawn: el.getBoundingClientRect().height }
+        })
+      )
+      expect(areas.length).toBeGreaterThan(5)
+      for (const area of areas) {
+        expect(area.width).toBeGreaterThanOrEqual(44)
+        expect(area.height).toBeGreaterThanOrEqual(44)
+      }
+    })
+  }
+})
+
+// Fix wave item 21: COPY, the FAQ's questions, the install tabs and the demo pane tabs press (HANDOFF section 10) and
+// take a hover on a fine pointer; COPY keeps its width from COPY to COPIED ✓; the range's handle grabs while held.
+test.describe('presses and hovers', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('every one of them carries the press', async ({ page }) => {
+    await page.goto('/')
+    const missing = await page
+      .locator('[data-copy], #faq summary, #install [role="tab"], [data-pane] [role="tab"]')
+      .evaluateAll(list => list.filter(el => !el.classList.contains('press')).map(el => el.outerHTML.slice(0, 60)))
+    expect(missing).toEqual([])
+  })
+
+  test('COPY takes the hover edge and keeps its width when it says COPIED ✓', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto('/')
+    const button = hero(page).getByRole('button', { name: copy.label })
+    const idle = (await button.boundingBox())!.width
+    await button.hover()
+    await expect.poll(() => button.evaluate(el => getComputedStyle(el).borderTopColor)).toBe('rgb(58, 58, 71)')
+    await button.click()
+    await expect(button).toHaveText(copy.copied)
+    expect((await button.boundingBox())!.width).toBe(idle)
+  })
+
+  test("the range's handle shows grabbing while held", async ({ page }) => {
+    await page.goto('/')
+    const grabbing = await page.evaluate(() =>
+      [...document.styleSheets].some(sheet => {
+        try {
+          return [...sheet.cssRules].some(rule => rule.cssText.includes(':active::-webkit-slider-thumb') && rule.cssText.includes('grabbing'))
+        } catch {
+          return false
+        }
+      })
+    )
+    expect(grabbing).toBe(true)
+  })
+})

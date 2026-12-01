@@ -82,3 +82,13 @@ test.describe('a title block', () => {
     })
   })
 })
+
+// Fix wave item 18: at 390 every section's label shows whole, as Page-390-a and -b print them ("3 STAGES", not "3 STA…").
+test('at 390 every label shows whole beside its range', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const cut = await page
+    .locator('main [data-title-block] [data-label]')
+    .evaluateAll(labels => labels.filter(el => el.scrollWidth > el.clientWidth).map(el => `${el.textContent} (${el.scrollWidth - el.clientWidth} px)`))
+  expect(cut).toEqual([])
+})

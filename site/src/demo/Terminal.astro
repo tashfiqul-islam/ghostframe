@@ -38,7 +38,7 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
       <div class="tabs" role="tablist" aria-label={words.demo.paneTabs} hidden>
         {
           tabs.map(tab => (
-            <button type="button" role="tab" data-tab={tab.id} aria-selected={tab.id === 'timeline' ? 'true' : 'false'} aria-controls={`demo-pane-${tab.id}`}>
+            <button type="button" role="tab" class="press" data-tab={tab.id} aria-selected={tab.id === 'timeline' ? 'true' : 'false'} aria-controls={`demo-pane-${tab.id}`}>
               {tab.count ? `${tab.label} ${tab.count}` : tab.label}
             </button>
           ))
@@ -204,7 +204,27 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
     background: none;
     cursor: pointer;
   }
-  /* The playback (session-player.ts; Motion: session plays). Ready waits at the turn's start: the prompt card cut away,
+  /* A fine pointer's hover outlines the tab over its label (the boards' hover edge, --line-3). */
+  @media (hover: hover) and (pointer: fine) {
+    .tabs button:hover {
+      outline: 1px solid var(--line-3);
+    }
+  }
+  /* A coarse pointer's press lands in 44 px around the button (HANDOFF section 9), what is drawn unchanged. */
+  @media (pointer: coarse) {
+    .tabs button {
+      position: relative;
+    }
+    .tabs button::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, var(--touch-target));
+      height: max(100%, var(--touch-target));
+      translate: -50% -50%;
+    }
+  }  /* The playback (session-player.ts; Motion: session plays). Ready waits at the turn's start: the prompt card cut away,
      the rows still to land unseen, the tab row unlit in the rule's tone. On types the prompt, one cell a --type-cell,
      then lands each row on its beat (--at), --land-gap apart, each fading in over --land, as the tab row lights. */
   .terminal {

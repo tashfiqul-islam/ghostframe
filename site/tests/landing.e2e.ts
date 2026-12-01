@@ -119,3 +119,16 @@ test('the Markdown copy is linked from the landing page and served as UTF-8 Mark
   expect(response.headers()['content-type']).toBe('text/markdown; charset=utf-8')
   expect((await response.text()).startsWith(`# ghostframe\n\n> ${words.landing.description}\n`)).toBe(true)
 })
+
+// Fix wave item 23: the ledes, the privacy statement and the FAQ's answers wrap pretty, so no line ends on one word
+// alone ("credentials.", "blocks.", "pane.").
+for (const width of [390, 1440]) {
+  test(`at ${String(width)} the ledes, the statement and the answers wrap pretty`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    const wraps = await page
+      .locator('main [data-lede], main [data-demo-lede], main [data-statement], main [data-answer]')
+      .evaluateAll(list => list.filter(el => getComputedStyle(el).textWrapStyle !== 'pretty').map(el => el.textContent?.slice(0, 30)))
+    expect(wraps).toEqual([])
+  })
+}

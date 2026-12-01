@@ -296,3 +296,20 @@ test('the effort lights its pips amber, the rest unlit', async ({ page }) => {
   expect(kinds.map(([c]) => c)).toEqual([...Array.from({ length: effort }, () => PIP_LIT), ...Array.from({ length: 5 - effort }, () => PIP_OFF)])
   for (const [, n] of kinds) expect(n).toBe(5)
 })
+
+// Fix wave item 17: where the tiles wrap onto their own row (the 928 px column at 1024), that row starts at the
+// column's edge, not 24 px in.
+test('at 1024 a wrapped tile row starts at the column edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await page.goto('/')
+  const rails = await page.locator('main [data-status-rail][data-reading] .row.wide').evaluateAll(list =>
+    list.map(band => {
+      const tiles = band.querySelector('.tiles')!.getBoundingClientRect()
+      const ghost = band.querySelector('[data-ghost]')!.getBoundingClientRect()
+      return { wrapped: tiles.top >= ghost.bottom, inset: Math.round(tiles.left - band.getBoundingClientRect().left) }
+    })
+  )
+  const wrapped = rails.filter(rail => rail.wrapped)
+  expect(wrapped.length).toBeGreaterThanOrEqual(2)
+  expect(wrapped.map(rail => rail.inset)).toEqual(wrapped.map(() => 0))
+})

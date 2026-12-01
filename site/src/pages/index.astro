@@ -83,6 +83,10 @@ import '../frame/journey.css'
     font: var(--weight-lead) var(--type-lead) / var(--leading-lead) var(--sans);
     color: var(--text);
   }
+  /* No line of a lede, the privacy statement or an FAQ answer ends on one word alone. */
+  section :global(:is([data-lede], [data-demo-lede], [data-statement], [data-answer])) {
+    text-wrap: pretty;
+  }
   @media (max-width: 1023px) {
     section :global(h2) {
       font-size: var(--type-display-phone);

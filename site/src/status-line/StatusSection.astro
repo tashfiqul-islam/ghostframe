@@ -206,6 +206,13 @@ const [first, ...rest] = statusLine.heading
     background: var(--bg);
     cursor: grab;
   }
+  /* Held, the handle grabs. */
+  input:active::-webkit-slider-thumb {
+    cursor: grabbing;
+  }
+  input:active::-moz-range-thumb {
+    cursor: grabbing;
+  }
   /* A 44 px handle with 6 px corners on touch, the range still 28 px in the layout (Page-390-a). */
   @media (pointer: coarse) {
     input {

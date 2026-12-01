@@ -21,7 +21,9 @@
   --stage-chevron: 7px;
   --stage-glyph-glow: rgba(126, 200, 190, 0.35);
   --stage-glyph-filter: brightness(1.7) drop-shadow(0 0 14px var(--stage-glyph-glow));
-  --stage-glyph-filter-phone: brightness(1.9);
+  /* At 390 the painted field's crisp glyphs come out brighter than the board's downscaled image: 0.85 opacity brings the
+     still's average to Page-390-b's (ghost-stages.e2e.ts; fix wave item 19). */
+  --stage-glyph-filter-phone: brightness(1.9) opacity(0.85);
   --ghost-cell-stage: 24px;
   --ghost-cell-stage-phone: 11px;
   --pad-stage-ghost: 28px 30px;

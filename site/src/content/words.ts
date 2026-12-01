@@ -208,7 +208,9 @@ export const words = {
   },
   ghost: {
     name: 'mascot to ghost',
-    count: '3 stages',
+    // At 390 the count alone, as the compatibility block's: in JetBrains Mono the whole label and its range run 16 px past
+    // the column (handoff-vs-export, fix wave item 18).
+    count: { text: '3 stages', short: '3' },
     heading: ['The terminal can only draw text.', 'So the ghost becomes text.'],
     // Each still's name, its size and, as the board's alt text names it, its art.
     stages: [
