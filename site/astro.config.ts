@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'astro/config'
 import { BELOW_FOLD, groupOf, placeBelowFold } from '#build/css/below-fold'
-import { mergeValueStyles } from '#build/css/value-styles'
+import { joinStyles, mergeValueStyles } from '#build/css/value-styles'
 import { builtFile, builtPages } from '#build/page-text/pages'
 
 // Rolldown finds a tsconfig per file and, for a file site/tsconfig.json does not include (Astro's virtual page modules),
@@ -16,7 +16,8 @@ export default defineConfig({
   // first paint waits for the page alone; each below-fold section's styles in their own stylesheet, linked in <body>
   // before the section.
   build: { format: 'directory', inlineStylesheets: 'auto' },
-  // After the build, each page's below-fold links move into <body> and its value styles merge into one <style>.
+  // After the build, each page's below-fold links move into <body>, its value styles merge into one <style>, and the
+  // head's adjacent styles join into one: one CSP hash per page.
   integrations: [
     {
       name: 'page-styles',
@@ -25,7 +26,7 @@ export default defineConfig({
           const dist = fileURLToPath(dir)
           for (const page of builtPages(dist)) {
             const file = builtFile(dist, page)
-            writeFileSync(file, mergeValueStyles(placeBelowFold(readFileSync(file, 'utf8'))))
+            writeFileSync(file, joinStyles(mergeValueStyles(placeBelowFold(readFileSync(file, 'utf8')))))
           }
         }
       }

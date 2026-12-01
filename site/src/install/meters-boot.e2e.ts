@@ -1,7 +1,7 @@
 // The meters boot (GLOSSARY: meters boot; HANDOFF 7.3; Motion "after a copy in Install"): after any copy in the install
 // section its status line redraws each meter, segment by segment, 30 ms apart, left to right; under reduced motion the
 // meters stay filled.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { words } from '../content/words'
 
@@ -16,6 +16,15 @@ async function open(page: Page): Promise<void> {
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Animation.enable')
   await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 })
+}
+
+/**
+ * Presses a copy button and waits for COPIED: the clipboard write is asynchronous, and the boot starts on the copy it
+ * confirms (copy-button.ts says `copied` before the label changes), so reading the meters right after the click races it.
+ */
+async function copyWith(button: Locator): Promise<void> {
+  await button.click()
+  await expect(button).toHaveText(words.copy.copied)
 }
 
 /** Each install meter's boot: its lit width in segments (8 px each), and its animations' count, duration and steps. */
@@ -50,7 +59,7 @@ test.describe('the meters boot', () => {
       await expect(meters(page)).toHaveCount(3)
       // At rest, nothing draws.
       expect((await boots(page)).map(b => b.count)).toEqual([0, 0, 0])
-      await page.locator('section#install').getByRole('button', { name: words.copy.label }).nth(at).click()
+      await copyWith(page.locator('section#install').getByRole('button', { name: words.copy.label }).nth(at))
       for (const boot of await boots(page)) {
         expect(boot.segments).toBeGreaterThan(0)
         expect(boot.count).toBe(1)
@@ -63,15 +72,15 @@ test.describe('the meters boot', () => {
   test('a second copy restarts the boot, one per meter', async ({ page }) => {
     await open(page)
     const copy = page.locator('section#install').getByRole('button', { name: words.copy.label })
-    await copy.first().click()
-    await copy.last().click()
+    await copyWith(copy.first())
+    await copyWith(copy.last())
     // The first boot cancelled, the second running: one each.
     expect((await boots(page)).map(b => b.count)).toEqual([1, 1, 1])
   })
 
   test('the segments draw in left to right, one each 30 ms', async ({ page }) => {
     await open(page)
-    await page.locator('section#install [data-step="2"]').getByRole('button', { name: words.copy.label }).click()
+    await copyWith(page.locator('section#install [data-step="2"]').getByRole('button', { name: words.copy.label }))
     // Held 2 segments in: the lit run starts at the meter's left edge and reaches 2 segments, on the segment grid.
     const shift = await meters(page)
       .first()
@@ -88,7 +97,7 @@ test.describe('the meters boot', () => {
 
   test('a copy outside the section draws nothing', async ({ page }) => {
     await open(page)
-    await page.locator('section#top').getByRole('button', { name: words.copy.label }).click()
+    await copyWith(page.locator('section#top').getByRole('button', { name: words.copy.label }))
     expect((await boots(page)).map(b => b.count)).toEqual([0, 0, 0])
   })
 
@@ -106,7 +115,7 @@ test.describe('the meters boot', () => {
   test('reduced motion fills them at once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page)
-    await page.locator('section#install [data-undo]').getByRole('button', { name: words.copy.label }).click()
+    await copyWith(page.locator('section#install [data-undo]').getByRole('button', { name: words.copy.label }))
     expect((await boots(page)).map(b => b.count)).toEqual([0, 0, 0])
     // Filled: each meter lit to its value.
     const filled = await meters(page).evaluateAll(list =>

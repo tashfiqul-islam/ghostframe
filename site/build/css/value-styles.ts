@@ -10,6 +10,17 @@ const VALUE_BLOCK = /^(?:(?:\[data-[a-z-]+(?:='[^'\]]*')?\]|:root)\{--[a-z-]+:[^
 const VALUE_RULE = /(?:\[data-[a-z-]+(?:='[^'\]]*')?\]|:root)\{[^{}]*\}/g
 const STYLE = /<style>([\s\S]*?)<\/style>/g
 
+/**
+ * A built page with the head's adjacent <style> blocks joined into one, in order. Astro inlines each CSS chunk as its
+ * own block, and how the build chunks the first viewport's styles shifts as pieces import shared CSS; each block is
+ * one more hash in the CSP header every response carries. Adjacent blocks cascade the same as one.
+ */
+export function joinStyles(html: string): string {
+  const headEnd = html.indexOf('</head>')
+  if (headEnd < 0) throw new Error('a page has no </head>')
+  return html.slice(0, headEnd).replaceAll('</style><style>', '') + html.slice(headEnd)
+}
+
 /** A built page with its value blocks merged into one <style> at the end of <head>. */
 export function mergeValueStyles(html: string): string {
   const rules = new Set<string>()
