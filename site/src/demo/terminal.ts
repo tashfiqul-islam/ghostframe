@@ -223,10 +223,12 @@ export function html(lines: readonly Line[], mark: (row: number) => string = () 
   return lines
     .map((line, row) => {
       const attrs = mark(row)
+      // A lit row's runs carry their text for the unlit layer drawn over them (Terminal.astro's playback).
+      const own = (t: string) => (attrs.includes(' data-light') ? `${attrs} data-unlit="${escape(t).replaceAll('"', '&quot;')}"` : attrs)
       return line
         .map(run => {
-          if (typeof run !== 'string') return `<span class="${run[0]}"${attrs}>${escape(run[1])}</span>`
-          return attrs && run.trim() ? `<span${attrs}>${escape(run)}</span>` : escape(run)
+          if (typeof run !== 'string') return `<span class="${run[0]}"${own(run[1])}>${escape(run[1])}</span>`
+          return attrs && run.trim() ? `<span${own(run)}>${escape(run)}</span>` : escape(run)
         })
         .join('')
     })

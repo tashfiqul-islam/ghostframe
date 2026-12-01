@@ -12,15 +12,21 @@ const controls = (page: Page) => [
   section(page).getByRole('tab', { name: demo.conversation, includeHidden: true })
 ]
 
-/** The finished turn reads, and every control, the tabs and the text version wait, hidden. */
-async function finishedTurn(page: Page): Promise<void> {
+/**
+ * The finished turn reads, and the text version waits, hidden. Without JavaScript every control and tab waits, hidden;
+ * under reduced motion the tabs and Read as text are armed and only Pause and Replay stay hidden (fix wave item 6).
+ */
+async function finishedTurn(page: Page, armed: boolean): Promise<void> {
   const terminal = section(page).locator('[data-terminal]')
   await expect(terminal.locator('[data-conversation]')).toBeVisible()
   await expect(terminal.locator('[data-conversation]')).toContainText(session.prompt)
   await expect(terminal.locator('[data-conversation]')).toContainText(session.receipt.counts)
   await expect(terminal.locator('[data-pane-tab="timeline"]')).toBeVisible()
   await expect(terminal.locator('[data-pane-tab="timeline"]')).toContainText(session.pane.head.summary)
-  await Promise.all(controls(page).flatMap(control => [expect(control).toHaveCount(1), expect(control).toBeHidden()]))
+  const playback = [demo.pause, demo.replay].map(name => section(page).getByRole('button', { name, includeHidden: true }))
+  await Promise.all(playback.flatMap(control => [expect(control).toHaveCount(1), expect(control).toBeHidden()]))
+  if (!armed) await Promise.all(controls(page).flatMap(control => [expect(control).toHaveCount(1), expect(control).toBeHidden()]))
+  else await expect(section(page).getByRole('button', { name: demo.readAsText })).toBeVisible()
   // The text version is built and waits, hidden, for Read as text.
   const version = section(page).locator('[data-text-version]')
   await expect(version).toBeHidden()
@@ -132,26 +138,26 @@ test.describe('the demo at 390', () => {
 })
 
 // Review Focus 1 (plan pr-2.md): with JavaScript off and under reduced motion the finished turn is readable, the
-// controls are hidden and the page never scrolls sideways at 390.
-for (const [mode, options] of [
-  ['without JavaScript', { javaScriptEnabled: false }],
-  ['under reduced motion', { reducedMotion: 'reduce' }]
+// playback's controls are hidden and the page never scrolls sideways at 390.
+for (const [mode, options, armed] of [
+  ['without JavaScript', { javaScriptEnabled: false }, false],
+  ['under reduced motion', { reducedMotion: 'reduce' }, true]
 ] as const) {
   test.describe(`the demo ${mode}`, () => {
     test.use(options)
 
-    test('the finished turn is readable and the controls are hidden', async ({ page }) => {
+    test('the finished turn is readable and the playback controls are hidden', async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/')
-      await finishedTurn(page)
+      await finishedTurn(page, armed)
     })
 
     test('at 390 the finished turn is readable, the crop scrolls in its own box and the page never scrolls sideways', async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 })
       await page.goto('/')
-      await finishedTurn(page)
+      await finishedTurn(page, armed)
       await cropScrolls(page)
-      await viewSwitch(page, false)
+      await viewSwitch(page, armed)
     })
   })
 }

@@ -95,6 +95,14 @@ describe('the demo terminal', () => {
     expect(html(lines, row => (row === 0 ? ' data-land="1"' : ''))).toBe('  <span data-land="1">a</span><span class="ok" data-land="1">✓</span>\nb')
   })
 
+  // The unlit tab row is a layer over the lit one, drawn from this copy of its text, that fades out as it lights: an
+  // opacity crossfade, never a colour animation (DESIGN.md; fix wave item 5).
+  test('a lit row carries its own text for the unlit layer, quotes escaped', () => {
+    expect(html([['a"b ', ['ok', '<✓>']]], () => ' data-light')).toBe(
+      '<span data-light data-unlit="a&quot;b ">a"b </span><span class="ok" data-light data-unlit="&lt;✓&gt;">&lt;✓&gt;</span>'
+    )
+  })
+
   test('the turn plays in beats: the conversation after the prompt in order, the steps 1 to 9, the receipt last', () => {
     const { conversation: talk, timeline, last } = beats(session)
     const rows = conversation(session).length

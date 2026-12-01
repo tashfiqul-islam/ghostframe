@@ -186,6 +186,8 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
   }
   .tabs:not([hidden]) {
     position: absolute;
+    /* Over the tab row's text, whose unlit layer positions it (the playback, below). */
+    z-index: 1;
     top: var(--pad-term-y);
     left: var(--pad-term-x);
     display: flex;
@@ -214,8 +216,21 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
   .terminal[data-play='ready'] :global([data-land]:not([data-light])) {
     opacity: 0;
   }
-  .terminal[data-play='ready'] :global([data-light]) {
-    color: var(--line-2);
+  /* The tab row's unlit layer: its own text in --text-3 over the lit row, so the tabs read at 4.5:1 while they wait to
+     be clicked (fix wave item 5); it fades out as the row lights, opacity only. */
+  .terminal[data-play] :global([data-light]) {
+    position: relative;
+  }
+  .terminal[data-play] :global([data-light])::after {
+    content: attr(data-unlit);
+    position: absolute;
+    inset: 0;
+    color: var(--text-3);
+    background: var(--surface-1);
+    opacity: 0;
+  }
+  .terminal[data-play='ready'] :global([data-light])::after {
+    opacity: 1;
   }
   .terminal[data-play='on'] .conversation :global(.card) {
     animation: demo-type var(--typed) steps(var(--chars), end) both;
@@ -224,7 +239,10 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
     animation: demo-land var(--land) var(--ease-out) calc(var(--typed) + (var(--at) - 1) * var(--land-gap)) both;
   }
   .terminal[data-play='on'] :global([data-light]) {
-    animation-name: demo-light;
+    animation: none;
+  }
+  .terminal[data-play='on'] :global([data-light])::after {
+    animation: demo-light var(--land) var(--ease-out) calc(var(--typed) + (var(--at) - 1) * var(--land-gap)) both;
   }
   /* Read as text (session-player.ts): the terminal steps out of the flow and out of sight, its animations kept, while
      the text version takes its place. */
@@ -234,6 +252,7 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
     visibility: hidden;
   }
   .terminal[data-paused] :global([data-land]),
+  .terminal[data-paused] :global([data-light])::after,
   .terminal[data-paused] .conversation :global(.card) {
     animation-play-state: paused;
   }
@@ -255,7 +274,10 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
   }
   @keyframes demo-light {
     from {
-      color: var(--line-2);
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
     }
   }
   /* Reduced motion (plan ruling 6; handoff-vs-export row 8): the frame fades from the hero's to the terminal's. Until the

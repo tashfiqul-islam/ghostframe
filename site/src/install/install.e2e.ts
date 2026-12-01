@@ -112,6 +112,20 @@ test.describe('the install section at 390', () => {
   })
 })
 
+// Below 1280 the install commands wrap at whole words, as the marketplace row does at 390, and never end in an
+// ellipsis: the board shows each command whole (fix wave item 4).
+for (const width of [1024, 1200, 1280]) {
+  test.describe(`the install section at ${String(width)}`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    test('every command shows whole', async ({ page }) => {
+      await page.goto('/')
+      const cut = await page.locator('[data-command]').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent))
+      expect(cut).toEqual([])
+    })
+  })
+}
+
 test.describe('the install section at 1024', () => {
   test.use({ viewport: { width: 1024, height: 900 } })
 

@@ -56,7 +56,8 @@
   --gap-after: 56px;
   --gap-after-caption: 12px;
   --pad-command-end-phone: 6px;
-  --pad-command-wrap-phone: 13px;
+  /* A wrapped command's well: 13 px over and under its lines (Page-390-b, step 1). */
+  --pad-command-wrap: 13px;
 
   /* The tooltip stands 6 px over its button (Components: "version chip · tooltip", gap 6 px). */
   --gap-tooltip: 6px;

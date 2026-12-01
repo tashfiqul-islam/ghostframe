@@ -1,9 +1,10 @@
-// The demo's player (GLOSSARY: demo; HANDOFF 7.1; Motion: session plays). Armed only under no-preference: it shows
-// the controls, the pane's tabs and the view switch, and sets the turn at its start, the rail at the hero's reading
-// and the counter at step 0. When the section is 40% in view the turn plays: Terminal.astro's CSS types the prompt and
-// lands each row on its beat; each beat a timeline step lands on moves the counter (round(23 × shown / 9), plan ruling
-// 18) and ticks the rail toward the session's reading. Pause holds the animations where they are, Replay starts
-// over, and Read as text swaps the terminal for the text version. The selected pane tab is mirrored in `?pane=`.
+// The demo's player (GLOSSARY: demo; HANDOFF 7.1; Motion: session plays). It shows the controls, the pane's tabs and the
+// view switch, and wires the tabs and Read as text; under reduced motion that is all, Pause and Replay hidden. Under
+// no-preference it also sets the turn at its start, the rail at the hero's reading and the counter at step 0. When the
+// section is 40% in view the turn plays: Terminal.astro's CSS types the prompt and lands each row on its beat; each beat
+// a timeline step lands on moves the counter (round(23 × shown / 9), plan ruling 18) and ticks the rail toward the
+// session's reading. Pause holds the animations where they are, Replay starts over, and Read as text swaps the terminal
+// for the text version. The selected pane tab is mirrored in `?pane=`.
 import { wireTabs } from '../page/tabs'
 
 function find(root: ParentNode, selector: string): HTMLElement {
@@ -15,7 +16,7 @@ function find(root: ParentNode, selector: string): HTMLElement {
 const numbers = (text: string | undefined) => (text ?? '').split(' ').map(Number)
 const pressed = (button: HTMLElement, on: boolean) => button.setAttribute('aria-pressed', String(on))
 
-export function wirePlayer(figure: HTMLElement): void {
+export function wirePlayer(figure: HTMLElement, motion: boolean): void {
   const terminal = find(figure, '[data-terminal]')
   const version = find(figure, '[data-text-version]')
   const progress = find(figure, '[data-progress]')
@@ -58,9 +59,47 @@ export function wirePlayer(figure: HTMLElement): void {
     if (beat > shown && shown < steps) show(Math.min(beat, steps))
   })
 
+  for (const hidden of [find(figure, '[data-demo-controls]'), find(figure, '[data-views]'), tabList]) hidden.hidden = false
+  read.addEventListener('click', () => {
+    // Away, not hidden: display: none would end every row's animation and replay the turn on return (review I1).
+    const away = terminal.toggleAttribute('data-away')
+    version.hidden = !away
+    pressed(read, away)
+  })
+
+  // A pointer's tab change slides the new tab's underline (its pane's first accent run) from the tab it left, --move
+  // long (Motion: pane tab click); from the keyboard the panes swap at once. Web Animations, so the slide composes with
+  // the playback's own CSS animation on the Timeline's underline instead of restarting it.
+  const style = getComputedStyle(figure)
+  const move = style.getPropertyValue('--move').trim()
+  const duration = parseFloat(move) * (move.endsWith('ms') ? 1 : 1000)
+  const easing = style.getPropertyValue('--ease-out').trim()
+  if (!(duration > 0) || !easing) throw new Error(`--move or --ease-out is not a time and an easing: "${move}", "${easing}"`)
+  const tabs = [...tabList.querySelectorAll<HTMLElement>('[role="tab"]')]
+  let at = 0
+  wireTabs(tabList, {
+    param: 'pane',
+    onSelect: (index, byPointer) => {
+      const dx = tabs[at]!.offsetLeft - tabs[index]!.offsetLeft
+      at = index
+      if (!motion || !byPointer || dx === 0) return
+      const underline = find(figure, '[data-pane-tab]:not([hidden]) .accent')
+      underline.style.display = 'inline-block'
+      underline.animate({ translate: [`${String(dx)}px 0`, '0 0'] }, { duration, easing })
+    }
+  })
+  at = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true')
+
+  // Under reduced motion the turn stays finished as built: the tabs swap at once and Read as text works, and only the
+  // playback's controls stay hidden (PRODUCT.md: the whole story intact; fix wave item 6).
+  if (!motion) {
+    pause.hidden = true
+    replay.hidden = true
+    return
+  }
+
   show(0)
   terminal.dataset['play'] = 'ready'
-  for (const hidden of [find(figure, '[data-demo-controls]'), find(figure, '[data-views]'), tabList]) hidden.hidden = false
   const section = figure.closest('section')
   if (!section) throw new Error('the demo figure sits outside a section')
   // 40% of the section in view (HANDOFF 7.1); on a window shorter than that, once the section fills 90% of the window.
@@ -89,33 +128,4 @@ export function wirePlayer(figure: HTMLElement): void {
     pressed(pause, false)
     play()
   })
-  read.addEventListener('click', () => {
-    // Away, not hidden: display: none would end every row's animation and replay the turn on return (review I1).
-    const away = terminal.toggleAttribute('data-away')
-    version.hidden = !away
-    pressed(read, away)
-  })
-
-  // A pointer's tab change slides the new tab's underline (its pane's first accent run) from the tab it left, --move
-  // long (Motion: pane tab click); from the keyboard the panes swap at once. Web Animations, so the slide composes with
-  // the playback's own CSS animation on the Timeline's underline instead of restarting it.
-  const style = getComputedStyle(figure)
-  const move = style.getPropertyValue('--move').trim()
-  const duration = parseFloat(move) * (move.endsWith('ms') ? 1 : 1000)
-  const easing = style.getPropertyValue('--ease-out').trim()
-  if (!(duration > 0) || !easing) throw new Error(`--move or --ease-out is not a time and an easing: "${move}", "${easing}"`)
-  const tabs = [...tabList.querySelectorAll<HTMLElement>('[role="tab"]')]
-  let at = 0
-  wireTabs(tabList, {
-    param: 'pane',
-    onSelect: (index, byPointer) => {
-      const dx = tabs[at]!.offsetLeft - tabs[index]!.offsetLeft
-      at = index
-      if (!byPointer || dx === 0) return
-      const underline = find(figure, '[data-pane-tab]:not([hidden]) .accent')
-      underline.style.display = 'inline-block'
-      underline.animate({ translate: [`${String(dx)}px 0`, '0 0'] }, { duration, easing })
-    }
-  })
-  at = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true')
 }

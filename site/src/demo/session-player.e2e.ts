@@ -1,7 +1,7 @@
 // The demo's player (HANDOFF 7.1; Motion "session plays"): the turn waits at its start until the section is 40% in view,
 // then the prompt types and the steps land 40 ms apart, each fading in over 180 ms, while the rail ticks from the hero's
 // 41 / 34 / 8 to 47 / 36 / 8 and the counter to step 23 of 23 (plan ruling 18). Pause, Replay and Read as text.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { samples, session } from '../content/session'
 import { words } from '../content/words'
@@ -18,6 +18,8 @@ const meters = (page: Page) =>
     .locator('[data-terminal] [role="meter"]')
     .evaluateAll(list => list.map(m => m.getAttribute('aria-valuenow')))
 const counter = (page: Page) => section(page).locator('[data-progress]')
+/** A button's surface and edge colours. */
+const colours = (el: Locator) => el.evaluate(b => ({ surface: getComputedStyle(b).backgroundColor, edge: getComputedStyle(b).borderTopColor }))
 
 /** Scrolls so that `ratio` of the demo section shows at the viewport's bottom. */
 async function showSection(page: Page, ratio: number): Promise<void> {
@@ -156,6 +158,55 @@ test.describe('the demo player at 1440', () => {
     await expect(version).toBeHidden()
   })
 
+  // Fix wave item 7: the demo's buttons press (HANDOFF section 10), take the boards' hover (the edge in --line-3), and a
+  // pressed one shows it: the surface --line-2 (#2A2A34), the edge --line-3 (#3A3A47); the label stays.
+  test('the controls press, hover, and show when they are pressed', async ({ page }) => {
+    await page.goto('/')
+    const pause = button(page, demo.pause)
+    await expect(pause).toBeVisible()
+    await Promise.all([demo.pause, demo.replay, demo.readAsText].map(name => expect(button(page, name)).toHaveClass(/\bpress\b/)))
+    expect(await colours(pause)).not.toEqual({ surface: 'rgb(42, 42, 52)', edge: 'rgb(58, 58, 71)' })
+    await pause.click()
+    await page.mouse.move(0, 0)
+    await expect(pause).toHaveText(demo.pause)
+    await expect.poll(() => colours(pause)).toEqual({ surface: 'rgb(42, 42, 52)', edge: 'rgb(58, 58, 71)' })
+    const replay = button(page, demo.replay)
+    await replay.hover()
+    await expect.poll(() => colours(replay).then(l => l.edge)).toBe('rgb(58, 58, 71)')
+  })
+
+  // Fix wave item 5: the unlit tab row, clickable before the turn plays, reads at 4.5:1 (--text-3, #7F7B8B); it lights
+  // by an opacity crossfade (DESIGN.md: transform and opacity only), never by animating its colour.
+  test('the unlit tab row is --text-3 and lights by opacity alone', async ({ page }) => {
+    await page.goto('/')
+    const row = section(page).locator('[data-pane-tab="timeline"] [data-light]')
+    await expect(section(page).locator('[data-terminal]')).toHaveAttribute('data-play', 'ready')
+    const unlit = await row.evaluateAll(list =>
+      list.map(el => {
+        const layer = getComputedStyle(el, '::after')
+        return { colour: layer.color, opacity: layer.opacity, text: layer.content === `"${el.textContent ?? ''}"` }
+      })
+    )
+    expect(unlit.length).toBeGreaterThan(0)
+    for (const layer of unlit) expect(layer).toEqual({ colour: 'rgb(127, 123, 139)', opacity: '1', text: true })
+    await section(page).scrollIntoViewIfNeeded()
+    await expect(section(page).locator('[data-terminal]')).toHaveAttribute('data-play', 'on')
+    const animated = await section(page)
+      .locator('[data-terminal]')
+      .evaluate(el =>
+        el
+          .getAnimations({ subtree: true })
+          .map(a => a.effect)
+          .flatMap(e =>
+            e instanceof KeyframeEffect && e.target?.hasAttribute('data-light')
+              ? e.getKeyframes().flatMap(k => Object.keys(k).filter(p => !['offset', 'easing', 'composite', 'computedOffset'].includes(p)))
+              : []
+          )
+      )
+    expect(animated.length).toBeGreaterThan(0)
+    expect(new Set(animated)).toEqual(new Set(['opacity']))
+  })
+
   // Review I1: the swap must not restart the turn. A finished turn comes back finished, the counter where it was; a
   // paused one comes back as it was paused, not blank at its first keyframe.
   for (const paused of [false, true]) {
@@ -194,6 +245,24 @@ test.describe('the demo player under reduced motion', () => {
     expect(await terminal.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0)
     // Every landed row is drawn.
     expect(await terminal.locator('[data-land]').evaluateAll(list => list.filter(el => getComputedStyle(el).opacity !== '1').length)).toBe(0)
+  })
+
+  // Fix wave item 6 (PRODUCT.md: the whole story intact under reduced motion): the pane's tabs and Read as text work,
+  // the tabs swap with no slide; only the playback's controls, Pause and Replay, stay hidden.
+  test('reduced motion keeps the tabs and Read as text, without Pause or Replay', async ({ page }) => {
+    await page.goto('/')
+    await section(page).scrollIntoViewIfNeeded()
+    const tabs = section(page).getByRole('tablist', { name: demo.paneTabs })
+    await tabs.getByRole('tab', { name: 'FILES 3' }).click()
+    await expect(tabs.getByRole('tab', { name: 'FILES 3' })).toHaveAttribute('aria-selected', 'true')
+    await expect(section(page).locator('[data-pane-tab="files"]')).toBeVisible()
+    // No slide: no animation but the section's own entering transitions.
+    expect(await section(page).evaluate(el => el.getAnimations({ subtree: true }).filter(a => !(a instanceof CSSTransition)).length)).toBe(0)
+    await expect(section(page).getByRole('button', { name: demo.pause, includeHidden: true })).toBeHidden()
+    await expect(section(page).getByRole('button', { name: demo.replay, includeHidden: true })).toBeHidden()
+    await button(page, demo.readAsText).click()
+    await expect(section(page).locator('[data-text-version]')).toBeVisible()
+    await expect(section(page).locator('[data-terminal]')).toBeHidden()
   })
 })
 
