@@ -150,7 +150,7 @@ const fixAndCommit: Suite = {
       receipt?.text ?? '(no receipt)'
     )
     const timeline = timelineRows(cap)
-    const long = timeline.filter(r => r.isLong || widthOf(r.result) > 14)
+    const long = timeline.filter(r => widthOf(r.result) > 8)
 
     if (layoutOf(cap).pane === undefined) {
       noPane(one, '5. a fixed failure keeps its × row; its rerun is a ✓ row', cols)

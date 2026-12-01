@@ -1,9 +1,11 @@
 // The check helpers against a screen built from text: the divider found, the regions split, a receipt below its
 // header, the pill and the selected row read with their colours. `bun test` in tools/live.
 import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { TINT, TOKEN } from '../../hooks/shared/look/palette.ts'
-import { hasReceipt, hexOf, layoutOf, leftRows, paneRows, pillOf, receipts, rowsMatching, selectedRow } from './checks.ts'
+import { hasReceipt, hexOf, layoutOf, leftRows, paneRows, pillOf, receipts, rowsMatching, selectedRow, timelineRows } from './checks.ts'
 import type { Capture, Cell } from './screen.ts'
 
 const W = 100
@@ -74,4 +76,20 @@ test('no pane docked: one region, the whole body', () => {
 
   expect(layoutOf(bare).pane).toBeUndefined()
   expect(pillOf(bare)).toBeUndefined()
+})
+
+// A real screen: step 2 (a failing test) in Claude Code 2.1.333 at 200 × 50, saved as its rows of text. The timeline
+// rows draw their state in the status column (#130): the glyph, then the time or result, at the pane's right end.
+test('the timeline rows are read from the status column of a screen the engine drew', () => {
+  const lines = readFileSync(join(import.meta.dirname, 'fixtures', 'step2-200x50-2.1.333.txt'), 'utf8')
+    .trimEnd()
+    .split('\n')
+  const cells = lines.map(l => Array.from(l.padEnd(200)).map((ch): Cell => ({ ch, width: 1, fg: null, bg: null, bold: false })))
+  const cap: Capture = { name: 'step2-2.1.333', cols: 200, rows: lines.length, cells, cursor: { x: 0, y: 0 } }
+  const rows = timelineRows(cap)
+
+  expect(layoutOf(cap).pane).toBeDefined()
+  expect(rows.map(r => r.glyph)).toEqual(['✓', '✓', '✓', '×'])
+  expect(rows.map(r => r.result)).toEqual(['<1s', '<1s', '<1s', '1s'])
+  expect(rows[3]?.text).toContain('test bun test · 3 of 3')
 })
