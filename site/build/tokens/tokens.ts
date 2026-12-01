@@ -1,19 +1,30 @@
 // The design tokens live in src/styles/tokens.css, the first viewport's and those two or more sections share, inline
-// in every page; and in src/styles/tokens/<group>.css, the tokens only one below-fold section uses, carried in that
-// group's stylesheet (build/css/below-fold.ts). These read them, so tests and build checks see the same values the
+// in every page; in src/styles/tokens/<group>.css, the tokens only one below-fold section uses, carried in that
+// group's stylesheet (build/css/below-fold.ts); and in src/styles/page-tokens/<page>.css, the tokens only one page's
+// first viewport uses, inline on that page alone (PAGE_TOKENS). These read them, so tests and build checks see the same values the
 // browser does, and nothing else holds a copy.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** The token files of the site/ folder `site`, as paths inside it: tokens.css first, then each group's file. */
+/**
+ * The pages with a token file of their own (src/styles/page-tokens/<page>.css): the tokens only that page's first
+ * viewport uses. The page's component imports the file, so it is inline on that page alone, and only the modules that
+ * build the page (paths inside site/) may use its tokens.
+ */
+export const PAGE_TOKENS: Record<string, RegExp> = { releases: /^src\/(?:release-notes|pages\/releases)\// }
+
+/** The token files of the site/ folder `site`, as paths inside it: tokens.css, each group's file, each page's file. */
 export function tokenFiles(site: string): string[] {
-  const groups = join(site, 'src', 'styles', 'tokens')
-  const own = existsSync(groups)
-    ? readdirSync(groups)
-        .filter(f => f.endsWith('.css'))
-        .toSorted()
-    : []
-  return ['src/styles/tokens.css', ...own.map(f => `src/styles/tokens/${f}`)]
+  const own = (folder: string) => {
+    const dir = join(site, 'src', 'styles', folder)
+    return existsSync(dir)
+      ? readdirSync(dir)
+          .filter(f => f.endsWith('.css'))
+          .toSorted()
+          .map(f => `src/styles/${folder}/${f}`)
+      : []
+  }
+  return ['src/styles/tokens.css', ...own('tokens'), ...own('page-tokens')]
 }
 
 /** Every token the site declares, across its token files. */

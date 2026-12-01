@@ -184,6 +184,40 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual(['src/styles/tokens/glossary.css: no below-fold group named glossary carries it (build/css/below-fold.ts)'])
   })
 
+  // A page's component imports its page token file, so the file is inline on that page alone.
+  const releasesPage = {
+    'src/styles/page-tokens/releases.css': ':root { --type-version: 96px; }',
+    'src/release-notes/ReleaseNotes.astro': "---\nimport '../styles/page-tokens/releases.css'\n---\n<style>.r { font-size: var(--type-version); }</style>"
+  }
+
+  test("reads a page's own token file, and names a module on another page that uses one of its tokens", () => {
+    const site = siteWith({
+      ...clean,
+      ...releasesPage,
+      // The landing page's inline CSS, and tokens.css on every page, cannot see the release notes page's tokens.
+      'src/page/Hero.astro': '<style>.h { font-size: var(--type-version); }</style>',
+      'src/styles/tokens.css': ':root { --gold: #ffc83d; --type-hero: var(--type-version); }'
+    })
+    const where = 'is declared only in src/styles/page-tokens/releases.css, which only the releases page carries; move it to tokens.css'
+    expect(checkSite({ site, repo })).toEqual([`src/page/Hero.astro: --type-version ${where}`, `src/styles/tokens.css: --type-version ${where}`])
+  })
+
+  test('names a page token file no component imports', () => {
+    const site = siteWith({ ...clean, 'src/styles/page-tokens/releases.css': ':root { --type-version: 96px; }' })
+    expect(checkSite({ site, repo })).toEqual([
+      'src/styles/page-tokens/releases.css: no component imports it, so no page carries it inline (build/tokens/tokens.ts, PAGE_TOKENS)'
+    ])
+  })
+
+  test('names a page token file for a page PAGE_TOKENS does not know', () => {
+    const site = siteWith({
+      ...clean,
+      'src/styles/page-tokens/glossary.css': ':root { --gap-glossary: 40px; }',
+      'src/glossary/Glossary.astro': "---\nimport '../styles/page-tokens/glossary.css'\n---\n<style>.g { margin-top: var(--gap-glossary); }</style>"
+    })
+    expect(checkSite({ site, repo })).toEqual(['src/styles/page-tokens/glossary.css: no page named glossary in PAGE_TOKENS (build/tokens/tokens.ts)'])
+  })
+
   test('names a raw design value in a stylesheet or an .astro style, and leaves tokens.css and markup alone', () => {
     const site = siteWith({
       ...clean,

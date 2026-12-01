@@ -27,9 +27,11 @@ did not change is skipped; `mise run --force <task>` reruns it. Done means `mise
   `<script lang="ts">`: the attribute makes Astro ship the script untranspiled.
 - Read repository files only through build/site-data. A new repository file the site reads joins `SITE_INPUTS`;
   site-data.spec.ts and tasks.spec.ts then name the CI map and the build task's sources that must list it too.
-- Take every design value from a token; a new value is a new token. A token the first viewport uses, or that two or
-  more sections share, goes in src/styles/tokens.css (inline on every page). A token only one below-fold section uses
-  goes in src/styles/tokens/<group>.css, which that section's component imports (stack.md, render path).
+- Take every design value from a token; a new value is a new token. A token the first viewport uses on every page, or
+  that two or more sections share, goes in src/styles/tokens.css (inline on every page). A token only one page's first
+  viewport uses goes in src/styles/page-tokens/<page>.css, which that page's component imports, so it is inline there
+  alone; the page joins `PAGE_TOKENS` (build/tokens/tokens.ts). A token only one below-fold section uses goes in
+  src/styles/tokens/<group>.css, which that section's component imports (stack.md, render path).
   [DESIGN.md](DESIGN.md) holds the design's rules, [PRODUCT.md](PRODUCT.md) the product record.
 - Name things with the words in [GLOSSARY.md](../docs/design/website/GLOSSARY.md). A piece lives in the `src/` folder
   of its glossary section: `Piece.astro`, `piece.ts` and `piece.e2e.ts` side by side.

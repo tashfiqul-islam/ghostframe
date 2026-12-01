@@ -240,9 +240,12 @@ mini build (3.5 KB) is the measured upgrade (risk 3).
     and the journey's frame. Chrome loads such a link at Medium priority and holds back only the content after it. Lighthouse's
     simulation leaves it out of first paint.
   - Where tokens live. `src/styles/tokens.css` holds the first viewport's tokens and those two or more sections share;
-    it is inline on every page. A token only one below-fold section uses lives in `src/styles/tokens/<group>.css`,
-    which that section's component imports, so it rides in the group's stylesheet. The site checks name any module
-    outside the group that uses one, and a token file no group carries.
+    it is inline on every page. A token only one page's first viewport uses lives in
+    `src/styles/page-tokens/<page>.css`, which that page's component imports, so it is inline on that page alone; the
+    page and the modules that build it are listed in `PAGE_TOKENS` (`build/tokens/tokens.ts`). A token only one
+    below-fold section uses lives in `src/styles/tokens/<group>.css`, which that section's component imports, so it
+    rides in the group's stylesheet. The site checks name any module outside the group or page that uses one, a token
+    file no group carries, a page token file for no listed page, and one no component imports.
   - A new section's styles join a below-fold group, not the inline styles.
   - A piece's own values (meter, stage, demo beats, footer lattice) are custom properties, which the CSP will not allow
     as a style attribute. They merge into one `<style>` per page (`build/css/value-styles.ts`): one CSP hash per page.
@@ -321,7 +324,7 @@ site/
       index.astro  404.astro  releases/index.astro  releases/feed.xml.ts
       llms.txt.ts  robots.txt.ts  sitemap.xml.ts  index.md.ts  releases/index.md.ts
     layouts/Page.astro         head, canonical, skip link, the head script (motion switch, boot gate)
-    styles/                    tokens.css and tokens/<group>.css (the only token sources), base.css, motion.css
+    styles/                    tokens.css, tokens/<group>.css and page-tokens/<page>.css (the only token sources), base.css, motion.css
     content/                   the site's words (words.ts, Words.astro) and data: session.ts, faq.ts, status-line.ts
     page/                      pieces of the page itself: sections' title blocks, ruler, section label, heading echo, the
                                stage scaling, and the shared controls every area uses (tabs, tooltip, press)

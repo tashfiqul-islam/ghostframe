@@ -31,6 +31,8 @@ Measured on `/`:
 
 - **The first viewport's styles are inline.** These are the tokens, fonts, page shell, nav, hero, frame, stage and
   status rail.
+  A token only one page's first viewport uses is in that page's own token file
+  (`site/src/styles/page-tokens/<page>.css`), inline on that page alone.
 - **Each below-fold section's styles are their own hashed stylesheet.** That covers the anatomy, demo, Cockpit
   features, status line section and footer. Each is linked in `<body>` just before its section. `astro.config.ts`
   builds each group into its own chunk. `site/build/css/below-fold.ts` names the groups and moves their links out of

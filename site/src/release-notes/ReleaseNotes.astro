@@ -6,6 +6,8 @@ import TitleBlock from '../page/TitleBlock.astro'
 import { words } from '../content/words'
 import ReleaseHeader from './ReleaseHeader.astro'
 import FilterBar from './FilterBar.astro'
+// The page's own first-viewport tokens, inline on this page alone (build/tokens/tokens.ts, PAGE_TOKENS).
+import '../styles/page-tokens/releases.css'
 
 interface Props {
   releases: ReleaseEntry[]
