@@ -118,6 +118,16 @@ export const words = {
     tty: 'tty 180 × 56',
     grid: 'text outside · 8 × 16'
   },
+  // The boot curtain (HANDOFF 10.1; the handoff's content.ts `boot` and Boot.dc.html): its log and the text its hex
+  // dump encodes. {version} is facts.version, {tty} the hero's tty label, {cells} the glyph field's cells (field.json)
+  // and {command} facts.statusLineCommand.
+  boot: {
+    header: 'ghostframe {version} · {tty}',
+    command: 'ghostframe --attach',
+    lines: ['reading the grid', 'resolving {cells} cells', 'docking the frame', 'waking the ghost'],
+    ok: 'ok',
+    dump: 'ghostframe: the cockpit for Claude Code. {command}. runs inside your own session. '
+  },
   anatomy: {
     name: 'anatomy',
     count: '5 parts',

@@ -11,7 +11,10 @@ import { join } from 'node:path'
  * viewport uses. The page's component imports the file, so it is inline on that page alone, and only the modules that
  * build the page (paths inside site/) may use its tokens.
  */
-export const PAGE_TOKENS: Record<string, RegExp> = { releases: /^src\/(?:release-notes|pages\/releases)\// }
+export const PAGE_TOKENS: Record<string, RegExp> = {
+  releases: /^src\/(?:release-notes|pages\/releases)\//,
+  landing: /^src\/(?:motion\/BootCurtain|pages\/index)\.astro$/
+}
 
 /** The token files of the site/ folder `site`, as paths inside it: tokens.css, each group's file, each page's file. */
 export function tokenFiles(site: string): string[] {

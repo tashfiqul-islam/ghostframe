@@ -45,6 +45,8 @@ describe('BELOW_FOLD', () => {
     expect(of('/x/site/src/motion/MotionSwitch.astro?astro&type=style&index=0&lang.css')).toBe('footer')
     const inline = [
       'frame/Hero.astro',
+      // The boot curtain covers the hero's art from the first paint.
+      'motion/BootCurtain.astro',
       'nav/Nav.astro',
       'status-line/StatusRail.astro',
       'status-line/Meter.astro',

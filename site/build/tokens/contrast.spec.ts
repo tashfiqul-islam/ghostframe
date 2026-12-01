@@ -36,7 +36,9 @@ const DECORATIVE: Record<string, string[]> = {
   'src/features/Features.astro': ['pre :global(.rule)', 'pre :global(.spine)'],
   'src/release-notes/Highlight.astro': ['pre :global(.rule)', 'pre :global(.spine)'],
   // A change row's dot where it has no pull request (aria-hidden): a mark in an empty column, not a word.
-  'src/release-notes/ChangeRow.astro': ['.none']
+  'src/release-notes/ChangeRow.astro': ['.none'],
+  // The boot curtain's log leaders (aria-hidden): a row of dots typing toward "ok", drawn in --line-3 (Boot.dc.html).
+  'src/motion/BootCurtain.astro': ['.dots']
 }
 
 /** Surfaces that only ever hold one text colour, set by another rule: the pressed demo button holds --text. */

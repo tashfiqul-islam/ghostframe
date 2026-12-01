@@ -8,15 +8,32 @@
 //   so its own frame callback adds no file to the first paint's work.
 // - data-fail-safe on <html> once a section's fail-safe has shown it (src/pages/index.astro): a page module that comes
 //   that late reads this rather than the page's animations, a read that recalculates every style in its task (#182).
+// - data-boot on <html>: the boot curtain plays (motion/BootCurtain.astro), on a page marked data-boot-page, once per
+//   session (sessionStorage gf-boot), never under reduced motion or with ambient motion off; storage that throws
+//   means no curtain. Set before first paint, so a repeat view never flashes the curtain.
 export function beforePaint(): void {
-  document.documentElement.dataset['js'] = ''
+  const root = document.documentElement
+  root.dataset['js'] = ''
   addEventListener('animationend', event => {
-    if (event instanceof AnimationEvent && event.animationName.endsWith('fail-safe')) document.documentElement.dataset['failSafe'] = ''
+    if (event instanceof AnimationEvent && event.animationName.endsWith('fail-safe')) root.dataset['failSafe'] = ''
   })
   try {
-    if (localStorage.getItem('gf-motion') === 'off') document.documentElement.dataset['motion'] = 'off'
+    if (localStorage.getItem('gf-motion') === 'off') root.dataset['motion'] = 'off'
   } catch {
     // Storage is blocked: motion stays on for the visit, the default.
+  }
+  try {
+    if (
+      'bootPage' in root.dataset &&
+      root.dataset['motion'] !== 'off' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      !sessionStorage.getItem('gf-boot')
+    ) {
+      sessionStorage.setItem('gf-boot', '1')
+      root.dataset['boot'] = ''
+    }
+  } catch {
+    // Storage is blocked: no curtain, so it can never play on every view.
   }
   requestAnimationFrame(() =>
     setTimeout(() => {

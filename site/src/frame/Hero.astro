@@ -5,7 +5,7 @@
 // 96 px higher, and the stage scales it by k below 1440. Back to front: the dot grid, the fog and glows, the glyph field
 // twice (a blurred bright copy for bloom, then the sharp one), the traces, the vignette, the fade and the scan band, the
 // eyes' glow, then the lens (the frame and what travels with it, the command row too) and the crosshair, the rulers and
-// labels, the copy, and the rail. Below --bp-narrow it is the 390 board: the frame holds on the eyes over the field, and
+// labels, the boot curtain over all of the art (motion/BootCurtain.astro), the copy, and the rail. Below --bp-narrow it is the 390 board: the frame holds on the eyes over the field, and
 // the copy and the rail follow in the column. The headline is the page's largest paint (ADR 0018): the field is canvas
 // and the mascot inline SVG, neither of which is a candidate.
 import { siteData } from '#build/site-data/site-data'
@@ -15,6 +15,7 @@ import Mascot from '../mascot/Mascot.astro'
 import StatusRail from '../status-line/StatusRail.astro'
 import Stage from '../page/Stage.astro'
 import Frame from './Frame.astro'
+import BootCurtain from '../motion/BootCurtain.astro'
 import { samples } from '../content/session'
 import { words } from '../content/words'
 import { icon } from '../nav/icons'
@@ -69,6 +70,7 @@ const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
       <span class="tag tty" aria-hidden="true">{hero.tty}</span>
       <span class="tag grid" aria-hidden="true">{hero.grid}</span>
       <span class="tag pointer" aria-hidden="true" data-pointer-readout data-template={hero.pointer} data-off-grid={hero.offGrid}>{hero.offGrid}</span>
+      <BootCurtain />
     </div>
     </div>
     <div class="copy">
