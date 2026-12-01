@@ -80,14 +80,16 @@ const releaseConfig = z.object({ 'bootstrap-sha': z.string().regex(/^[0-9a-f]{40
  */
 function releaseEntries(repo: string, releases: Release[]): ReleaseEntry[] {
   const bootstrap = releaseConfig.parse(JSON.parse(readFileSync(join(repo, 'release-please-config.json'), 'utf8')))['bootstrap-sha']
+  const tagged = releases.map(r => isTagged(repo, r.version))
+  // The newest tagged release is the latest; a pending, untagged one above it does not take that from it.
+  const latest = tagged.indexOf(true)
   return releases.map((release, i) => {
-    const tagged = isTagged(repo, release.version)
-    const state: ReleaseState = !tagged ? { kind: 'untagged' } : i === 0 ? { kind: 'latest', date: release.date } : { kind: 'dated', date: release.date }
+    const state: ReleaseState = !tagged[i] ? { kind: 'untagged' } : { kind: i === latest ? 'latest' : 'dated', date: release.date }
     const previous = releases[i + 1]
     const from = previous ? `v${previous.version}` : bootstrap.slice(0, 7)
     const file = `docs/development/releases/${release.version}.md`
     const doc = existsSync(join(repo, file)) ? readReleaseDoc(readFileSync(join(repo, file), 'utf8'), release.version, file) : null
-    return { ...release, state, doc, history: releaseHistory(repo, from, tagged ? `v${release.version}` : 'HEAD') }
+    return { ...release, state, doc, history: releaseHistory(repo, from, tagged[i] ? `v${release.version}` : 'HEAD') }
   })
 }
 
@@ -103,16 +105,17 @@ const DAY_MS = 86_400_000
 
 /**
  * The first-parent commits after `from` up to `to` in the repository at `repo`, and their count on each day from the
- * first one's to the last one's, zero days included (committer dates). The last 7 days are the release week. Throws in
- * a shallow clone and on a range with no commit.
+ * earliest date to the latest, zero days included (committer dates, which can run backwards in log order). The last 7
+ * days are the release week. Throws in a shallow clone and on a range with no commit.
  */
 export function releaseHistory(repo: string, from: string, to: string): History {
   const days = fullGit(repo)('log', '--first-parent', '--format=%cs', `${from}..${to}`).split('\n').filter(Boolean)
   if (days.length === 0) throw new Error(`no commit between ${from} and ${to}`)
   const counts = new Map<string, number>()
   for (const day of days) counts.set(day, (counts.get(day) ?? 0) + 1)
-  const first = Date.parse(days.at(-1)!)
-  const last = Date.parse(days[0]!)
+  const times = days.map(day => Date.parse(day))
+  const first = Math.min(...times)
+  const last = Math.max(...times)
   const perDay = []
   for (let t = first; t <= last; t += DAY_MS) {
     const date = new Date(t).toISOString().slice(0, 10)

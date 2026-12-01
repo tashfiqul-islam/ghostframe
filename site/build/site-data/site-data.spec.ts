@@ -230,6 +230,24 @@ describe('release history from git', () => {
     expect(week).toEqual(['2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12'])
   })
 
+  test('takes the range from the earliest to the latest date, even when a committer date runs backwards', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'release-history-'))
+    git(repo, 'init', '-q')
+    const root = commitOn(repo, '2026-11-01')
+    commitOn(repo, '2026-11-10')
+    commitOn(repo, '2026-11-05')
+    const { commits, perDay } = releaseHistory(repo, root, 'HEAD')
+    expect(perDay.map(d => [d.date, d.count])).toEqual([
+      ['2026-11-05', 1],
+      ['2026-11-06', 0],
+      ['2026-11-07', 0],
+      ['2026-11-08', 0],
+      ['2026-11-09', 0],
+      ['2026-11-10', 1]
+    ])
+    expect(perDay.reduce((n, d) => n + d.count, 0)).toBe(commits)
+  })
+
   test('fails on a range with no commit', () => {
     expect(() => releaseHistory(history().repo, 'v1.0.0', 'HEAD')).toThrow('no commit between v1.0.0 and HEAD')
   })
@@ -300,6 +318,16 @@ describe('readSiteData, release entries', () => {
     writeFileSync(join(repo, 'CHANGELOG.md'), twoReleases)
     const releases = readSiteData(repo).releases
     expect(releases.map(r => r.doc?.highlights.length ?? null)).toEqual([null, 4])
+  })
+
+  // release-please's branch carries the next pending version above the last one tagged (ruling 2).
+  test('an untagged pending release above a tagged one: the pending one is untagged, the tagged one latest', () => {
+    const { repo } = fixtureRepo()
+    commitOn(repo, '2026-11-20')
+    git(repo, 'tag', 'v1.0.0')
+    commitOn(repo, '2026-12-01')
+    writeFileSync(join(repo, 'CHANGELOG.md'), twoReleases)
+    expect(readSiteData(repo).releases.map(r => r.state)).toEqual([{ kind: 'untagged' }, { kind: 'latest', date: '2026-11-28' }])
   })
 
   test('gives the start of history: the root commit', () => {
