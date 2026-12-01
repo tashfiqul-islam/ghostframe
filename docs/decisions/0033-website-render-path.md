@@ -55,6 +55,10 @@ Measured on `/`:
 - A new section's styles go in a new below-fold group, not in the first viewport's inline CSS.
 - The below-fold stylesheets are cached immutably and shared across pages ([0020](0020-website-on-workers-static-assets.md)).
 - In Chrome, content after a body stylesheet waits for that file, so a visitor sees it styled or not yet drawn, never
-  unstyled. Firefox and Safari are not yet verified.
+  unstyled. Firefox and Safari, checked 2026-12-02 with `mise -C site run e2e-engines` (`site/tests/engines.e2e.ts`,
+  each stylesheet 300 ms late; Playwright 1.65.1's Firefox 159.0 and WebKit 27.2 on Windows): both draw every section
+  before the footer only once its stylesheet has loaded, but both draw the footer while its stylesheet is still in flight,
+  on all three pages. Playwright's WebKit also throws `transferControlToOffscreen is not a function` from the glyph field
+  (`site/src/mascot/glyph-field.ts`) on every page. Neither result has changed the render path yet.
 - The page still grows with every section's markup. If it nears 40 KB, the next lever is the inline mascot SVG
   ([0018](0018-website-brand-art-as-exported.md)), and that is a new decision.

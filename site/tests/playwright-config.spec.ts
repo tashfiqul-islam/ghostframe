@@ -54,3 +54,15 @@ test("the timing project holds every INP test, the long-frame test of the glyph 
   // Two Playwright listings, each a cold Node start that loads every browser test: under the pre-push gate's parallel
   // load they took over bun's 5 s default.
 }, 30_000)
+
+// Firefox and Safari (ADR 0033) run one spec, tests/engines.e2e.ts, on demand (`mise run e2e-engines`): never in CI,
+// which downloads no browser, and never in the desktop project, which runs Chrome.
+test('the firefox and webkit projects run tests/engines.e2e.ts alone, and desktop never runs it', () => {
+  const engines = (line: string) => /^tests[\\/]engines\.e2e\.ts/.test(line)
+  expect(listed('desktop').filter(engines)).toEqual([])
+  for (const project of ['firefox', 'webkit']) {
+    const tests = listed(project)
+    expect(tests.length).toBeGreaterThan(0)
+    expect(tests.filter(line => !engines(line))).toEqual([])
+  }
+}, 30_000)

@@ -145,6 +145,13 @@ run = "playwright test --project=desktop"
 description = "Run the timing project's browser tests, one at a time, against the built site"
 run = "playwright test --project=timing --no-deps"
 
+# Firefox and Safari (ADR 0033), on demand only: not in `check` and never in CI, which downloads no browser. It builds
+# first, since nothing else here hands it a dist/, then downloads Playwright's Firefox and WebKit.
+[tasks.e2e-engines]
+description = "Run tests/engines.e2e.ts in Playwright's Firefox and WebKit against the built site (local only: downloads both browsers)"
+depends = ["build"]
+run = ["playwright install firefox webkit", "playwright test --project=firefox --project=webkit"]
+
 [tasks.lighthouse]
 description = "Run Lighthouse on every built page against the budgets, mobile then desktop"
 depends = ["build"]
