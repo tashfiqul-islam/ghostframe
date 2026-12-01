@@ -111,9 +111,25 @@ function escape(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
+/**
+ * A changelog group's key: the slug its part id (`v<version>-<key>`), rail link, picker option, section, filter chip and
+ * `?show=` value all carry. release-please writes headings such as `⚠ BREAKING CHANGES` and `Bug Fixes`; a key holds no
+ * space and needs no percent-encoding in a fragment. Throws on a name that leaves no key.
+ */
+export function groupKey(name: string): string {
+  const key = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+  if (key === '') throw new Error(`changelog group "${name}" has no letter or digit to key it by`)
+  return key
+}
+
 export interface FilterChip {
   /** The group the chip shows, or null for every change. */
   group: string | null
+  /** Its data-filter and ?show= value: the group's key, or `all`. */
+  key: string
   label: string
   count: number
 }
@@ -128,7 +144,12 @@ export function releaseNotesPage(releases: ReleaseEntry[]): { chips: FilterChip[
   const groups = releases.flatMap(r => r.groups)
   const names = [...new Set(groups.map(g => g.name))]
   const count = (name: string | null) => groups.filter(g => name === null || g.name === name).reduce((n, g) => n + g.changes.length, 0)
-  const chips = [{ group: null, label: 'ALL', count: count(null) }, ...names.map(name => ({ group: name, label: name.toUpperCase(), count: count(name) }))]
+  const chips = [
+    { group: null, key: 'all', label: 'ALL', count: count(null) },
+    ...names.map(name => ({ group: name, key: groupKey(name), label: name.toUpperCase(), count: count(name) }))
+  ]
+  const keys = chips.map(c => c.key)
+  if (new Set(keys).size !== keys.length) throw new Error(`two filter chips share a key: ${keys.join(', ')}`)
   const notes = releases.map(r => r.groups.reduce((n, g) => n + g.changes.length, 0))
   return { chips, feed: '/releases/feed.xml', notes }
 }

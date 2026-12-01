@@ -6,7 +6,7 @@
 // are quoted history; the version, state, counts, range and commands are what the site states now, outside it.
 import { installCommands } from '#build/facts/facts'
 import { inlineHtml } from '#build/release-notes/release-doc'
-import { type ReleaseEntry, formatDay } from '#build/release-notes/releases'
+import { type ReleaseEntry, formatDay, groupKey } from '#build/release-notes/releases'
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 import CommandBlock from '../install/CommandBlock.astro'
@@ -29,7 +29,7 @@ const { facts } = siteData()
 const { repository } = facts
 const install = newest ? installCommands(facts) : []
 const id = (key: string) => `v${version}-${key}`
-const key = (group: string) => group.toLowerCase()
+const key = groupKey
 // The changelog group Internal opens on demand (plan ruling 10).
 const INTERNAL = 'Internal'
 const parts: Part[] = [
@@ -40,6 +40,7 @@ const parts: Part[] = [
   ...(doc && doc.limits.length > 0 ? [{ key: 'limits', label: entry.limits }] : []),
   ...(install.length > 0 ? [{ key: 'install', label: entry.install }] : [])
 ]
+if (new Set(parts.map(p => p.key)).size !== parts.length) throw new Error(`release ${version}: two parts share a key (${parts.map(p => p.key).join(', ')})`)
 ---
 
 <article id={`v${version}`} class="release">

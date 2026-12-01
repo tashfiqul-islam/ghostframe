@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { type ReleaseEntry, formatDay } from '#build/release-notes/releases'
+import { type ReleaseEntry, formatDay, groupKey } from '#build/release-notes/releases'
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
@@ -20,14 +20,14 @@ function parts(r: ReleaseEntry, i: number): string[] {
   return [
     ...(doc && doc.highlights.length > 0 ? ['highlights'] : []),
     ...(doc && doc.also.length > 0 ? ['also'] : []),
-    ...r.groups.map(g => g.name.toLowerCase()),
+    ...r.groups.map(g => groupKey(g.name)),
     ...(doc && doc.requirements.length > 0 ? ['requirements'] : []),
     ...(doc && doc.limits.length > 0 ? ['limits'] : []),
     ...(i === 0 ? ['install'] : [])
   ]
 }
 
-const isGroup = (r: ReleaseEntry, part: string) => r.groups.some(g => g.name.toLowerCase() === part)
+const isGroup = (r: ReleaseEntry, part: string) => r.groups.some(g => groupKey(g.name) === part)
 
 /** Whether each of `locator`'s elements sits inside quoted history. */
 const quoted = (locator: Locator) => locator.evaluateAll(els => els.map(el => el.closest('[data-quoted]') !== null))

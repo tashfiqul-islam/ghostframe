@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { groupKey } from '#build/release-notes/releases'
 import { siteData } from '#build/site-data/site-data'
 import { words } from '../content/words'
 
@@ -8,7 +9,7 @@ import { words } from '../content/words'
 
 const { releases } = siteData()
 const newest = releases[0]!
-const groups = [...new Set(releases.flatMap(r => r.groups.map(g => g.name.toLowerCase())))]
+const groups = [...new Set(releases.flatMap(r => r.groups.map(g => groupKey(g.name))))]
 const said = words.releaseNotes
 
 const chips = (page: Page) => page.getByRole('group', { name: said.filters }).getByRole('button')
@@ -18,8 +19,8 @@ const keyControl = (page: Page) => page.locator('[data-filter-key]')
 const keyed = (locator: Locator, attribute: string) =>
   locator.evaluateAll((els, name) => els.map(el => [el.getAttribute(name) ?? '', el.checkVisibility()] as [string, boolean]), attribute)
 const shown = (page: Page) => keyed(page.locator('section[data-group]'), 'data-group')
-const everyGroupShown = () => releases.flatMap(r => r.groups.map(g => [g.name.toLowerCase(), true]))
-const only = (group: string) => releases.flatMap(r => r.groups.map(g => [g.name.toLowerCase(), g.name.toLowerCase() === group]))
+const everyGroupShown = () => releases.flatMap(r => r.groups.map(g => [groupKey(g.name), true]))
+const only = (group: string) => releases.flatMap(r => r.groups.map(g => [groupKey(g.name), groupKey(g.name) === group]))
 
 async function showsAll(page: Page, query: string): Promise<void> {
   await page.goto(`/releases/${query}`)
@@ -49,7 +50,7 @@ test.describe('the release filters at 1440', () => {
     await expect.poll(() => shown(page)).toEqual(only('fixes'))
     const rail = page.locator(`article[id="v${newest.version}"] [data-release-rail] a[data-part]`)
     const links = await keyed(rail, 'data-part')
-    expect(links.filter(([part]) => groups.includes(part))).toEqual(newest.groups.map(g => [g.name.toLowerCase(), g.name.toLowerCase() === 'fixes']))
+    expect(links.filter(([part]) => groups.includes(part))).toEqual(newest.groups.map(g => [groupKey(g.name), groupKey(g.name) === 'fixes']))
     expect(links.filter(([part]) => !groups.includes(part)).every(([, visible]) => visible)).toBe(true)
     if (newest.doc?.highlights.length) await expect(page.locator(`[id="v${newest.version}-highlights"]`)).toBeVisible()
     expect(new URL(page.url()).searchParams.get('show')).toBe('fixes')
@@ -66,6 +67,28 @@ test.describe('the release filters at 1440', () => {
     await expect.poll(() => shown(page)).toEqual(only('fixes'))
     await showsAll(page, '?show=nope')
     await showsAll(page, '?show=')
+  })
+
+  // Whatever the changelog's group names (release-please's "⚠ BREAKING CHANGES" or "Bug Fixes" among them), each
+  // group's key is a slug: ?show=<key> loads it alone, and every id, rail link and picker option in the entries needs
+  // no percent-encoding and lands on its part.
+  test('every group loads alone from ?show=<its key>, and every part id and rail link is a slug that resolves', async ({ page }) => {
+    await page.goto('/releases/')
+    const anchors = await page.locator('.release-entry').evaluate(entry => ({
+      ids: [...entry.querySelectorAll('[id]')].map(el => el.id),
+      targets: [...entry.querySelectorAll<HTMLAnchorElement | HTMLOptionElement>('[data-release-rail] a[href^="#"], [data-release-rail] option')].map(el =>
+        el instanceof HTMLAnchorElement ? el.hash.slice(1) : el.value.slice(1)
+      )
+    }))
+    for (const id of anchors.ids) expect(id).toMatch(/^[a-z0-9.-]+$/)
+    for (const target of anchors.targets) expect(anchors.ids).toContain(target)
+    // One page at a time, in turn.
+    await groups.reduce<Promise<void>>(async (before, group) => {
+      await before
+      await page.goto(`/releases/?show=${group}`)
+      await expect(chip(page, group)).toHaveAttribute('aria-pressed', 'true')
+      await expect.poll(() => shown(page)).toEqual(only(group))
+    }, Promise.resolve())
   })
 
   test('INTERNAL opens its details', async ({ page }) => {

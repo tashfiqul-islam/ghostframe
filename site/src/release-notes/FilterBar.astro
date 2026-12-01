@@ -16,7 +16,7 @@ const said = words.releaseNotes
   <div role="group" aria-label={said.filters} class="chips">
     {
       chips.map(c => (
-        <button type="button" class="chip" data-filter={(c.group ?? c.label).toLowerCase()} aria-pressed={c.group === null ? 'true' : 'false'}>
+        <button type="button" class="chip" data-filter={c.key} aria-pressed={c.group === null ? 'true' : 'false'}>
           {c.label} <span>{c.count}</span>
         </button>
       ))

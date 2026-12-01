@@ -68,4 +68,26 @@ describe('ReleaseNotes', () => {
     expect(older).toContain('data-release-start')
     expect(latest).not.toContain('data-release-start')
   })
+
+  // release-please writes `### ⚠ BREAKING CHANGES` for a `type!:` commit: its part's id, rail link, picker option,
+  // section and chip all carry one slug, so no id holds a space and no link needs percent-encoding.
+  test('keys a ⚠ BREAKING CHANGES group and a two-word group by one slug everywhere', async () => {
+    const [second, first] = readReleases(readFileSync(join(import.meta.dir, '../../build/release-notes/fixtures/breaking.md'), 'utf8'))
+    const releases: ReleaseEntry[] = [
+      { ...second!, state: { kind: 'latest', date: second!.date }, doc: null, history: history('v1.0.0', 'v1.1.0', '2026-12-05') },
+      { ...first!, state: { kind: 'dated', date: first!.date }, doc: null, history: history('128622c', 'v1.0.0', '2026-11-28') }
+    ]
+    const html = await render({ releases, start: { date: '2026-11-18', commit: '22234d3' } })
+    const values = (attribute: string) => [...html.matchAll(new RegExp(`\\s${attribute}="([^"]*)"`, 'g'))].map(m => m[1]!)
+    const ids = values('id')
+    const fragments = [...values('href'), ...values('value')].filter(v => v.startsWith('#')).map(v => v.slice(1))
+    for (const value of [...ids, ...fragments, ...values('data-part'), ...values('data-group'), ...values('data-filter')]) {
+      expect(value).toMatch(/^[a-z0-9.-]+$/)
+    }
+    expect(ids).toContain('v1.1.0-breaking-changes')
+    expect(ids).toContain('v1.1.0-bug-fixes')
+    expect(values('data-filter')).toEqual(['all', 'breaking-changes', 'bug-fixes', 'features'])
+    // Every in-page link lands on an id.
+    for (const fragment of fragments) expect(ids).toContain(fragment)
+  })
 })

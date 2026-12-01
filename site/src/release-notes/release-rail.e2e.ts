@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { groupKey } from '#build/release-notes/releases'
 import { siteData } from '#build/site-data/site-data'
 
 // The rail marker (GLOSSARY: rail marker; HANDOFF 16, step 4): as a part of the release crosses the band 20% to 30%
@@ -93,7 +94,7 @@ test.describe('the rail marker at 1440', () => {
   })
 
   test('a filter that hides the part in view takes its current mark too', async ({ page }) => {
-    const other = newest.groups.find(g => g.name !== 'Fixes')!.name.toLowerCase()
+    const other = groupKey(newest.groups.find(g => g.name !== 'Fixes')!.name)
     await page.goto('/releases/')
     await toPart(page, 'fixes')
     await expect(rail(page).locator('a[data-part="fixes"]')).toHaveAttribute('aria-current', 'location')
