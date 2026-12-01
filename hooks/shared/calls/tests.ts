@@ -20,6 +20,24 @@ export const stripNoise = (t: string): string => t.replace(NOISE, '')
  */
 export const withoutControls = (t: string): string => t.replace(/\r\n?/g, '\n').replace(ANSI, '')
 
+// The controls the engine refuses in a Text (it keeps a tab and a line break): C0, DEL and C1.
+// oxlint-disable-next-line eslint/no-control-regex -- control characters are the point: this finds them
+const CONTROL = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g
+
+/**
+ * Text with every control character drawn as a visible mark, so the engine accepts it and the person sees what was
+ * there: C0 as its Control Pictures glyph (ESC as `␛`, BEL `␇`, NUL `␀`, CR `␍`), DEL as `␡`, C1 as `\x85`. A mark
+ * takes one cell where the control took none, so text that is measured is measured after this.
+ * @param t the text
+ * @returns it, the same unless it holds a control
+ */
+export const showControls = (t: string): string =>
+  t.replace(CONTROL, c => {
+    const n = c.charCodeAt(0)
+
+    return n < 0x20 ? String.fromCharCode(0x2400 + n) : n === 0x7f ? '␡' : `\\x${n.toString(16)}`
+  })
+
 export const clean = (t: string): string => stripNoise(withoutControls(t))
 
 export type TestCounts = { passed: number; failed: number; skipped: number }
