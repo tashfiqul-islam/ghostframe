@@ -103,7 +103,7 @@ export function wireJourney(frame: HTMLElement): void {
     const pinCss = getComputedStyle(pin)
     const pinTop = parseFloat(pinCss.getPropertyValue('--ghost-pin-top'))
     const hold = pinCss.position === 'sticky' ? parseFloat(pinCss.getPropertyValue('--ghost-pin')) : 0
-    if (!(pinTop > 0) || Number.isNaN(hold)) throw new Error('the journey needs --ghost-pin-top and --ghost-pin from tokens/ghost.css')
+    if (!(pinTop > 0) || Number.isNaN(hold)) throw new Error('the journey needs --ghost-pin-top and --ghost-pin from tokens.css')
     const pinAt = pageBox(stages).y + parseFloat(getComputedStyle(stages).paddingTop)
     const slot = cells.getBoundingClientRect()
     const slotAt = clamp(pinAt - pinTop, tileStop.at, max)
