@@ -131,7 +131,10 @@ test.describe('the page grid', () => {
         return h1.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
       })
       expect(hit).toBe(true)
-      expect(await fx.evaluate(element => getComputedStyle(element).backgroundImage)).toContain('repeating-linear-gradient')
+      // The scanlines: one 3 px tile, repeated down the page from its top (Page.astro).
+      const layer = await fx.evaluate(element => ({ image: getComputedStyle(element).backgroundImage, size: getComputedStyle(element).backgroundSize }))
+      expect(layer.image).toMatch(/^linear-gradient\(/)
+      expect(layer.size.split(',')[0]?.trim()).toBe('100% 3px')
     })
   }
 
@@ -156,8 +159,9 @@ test.describe('the page grid', () => {
       await page.goto('/')
       return page.locator('[data-fx]').evaluate(element => getComputedStyle(element).backgroundImage.match(/(?:repeating-)?linear-gradient/g))
     }
-    expect(await gradients(1440)).toEqual(['repeating-linear-gradient', 'linear-gradient'])
-    expect(await gradients(390)).toEqual(['repeating-linear-gradient'])
+    // The scanlines' tile, then at 1440 the vignette.
+    expect(await gradients(1440)).toEqual(['linear-gradient', 'linear-gradient'])
+    expect(await gradients(390)).toEqual(['linear-gradient'])
   })
 
   test.describe('with the page hidden under its overlay', () => {
@@ -193,6 +197,25 @@ test.describe('the page grid', () => {
         expect(hidden.map((shot, i) => shot.equals(shown[i]!))).toEqual([true, true])
       })
     }
+
+    // Linux CI (run 46592323167): the scanlines were laid from the page's bottom, so a page 14 px shorter moved them a row
+    // and the vignette test's row 450 became a dithered scanline row. They are laid from the top and hold still
+    // whatever the page's height; row 450 falls between them.
+    test('the scanlines hold still when the page grows, and row 450 falls between them', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.goto('/')
+      await page.addStyleTag({ content: 'body > :not([data-fx]) { visibility: hidden !important; }' })
+      const rows = () => page.screenshot({ clip: { x: 640, y: 446, width: 1, height: 9 } })
+      const before = await rows()
+      await page.locator('main').evaluate(main => (main.style.paddingBottom = '1px'))
+      expect((await rows()).equals(before)).toBe(true)
+      await page.locator('main').evaluate(main => (main.style.paddingBottom = '2px'))
+      expect((await rows()).equals(before)).toBe(true)
+      // Row 450 is no line: it matches the page with the overlay's scanlines taken away.
+      const at450 = await page.screenshot({ clip: { x: 640, y: 450, width: 1, height: 1 } })
+      await page.addStyleTag({ content: '[data-fx] { background: none !important; }' })
+      expect((await page.screenshot({ clip: { x: 640, y: 450, width: 1, height: 1 } })).equals(at450)).toBe(true)
+    })
 
     test('at 1280 the vignette ends at the edge line, so the space between it and the column is not darkened', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
