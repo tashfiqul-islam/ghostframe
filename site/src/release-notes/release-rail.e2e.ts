@@ -20,6 +20,30 @@ async function toPart(page: Page, part: string): Promise<void> {
   }, `v${newest.version}-${part}`)
 }
 
+/** Each pixel of a one-pixel-tall shot, as [r, g, b]. */
+async function pixels(page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<number[][]> {
+  const png = await page.screenshot({ clip })
+  return page.evaluate(
+    async src => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('no 2d context')
+      context.drawImage(image, 0, 0)
+      const data = context.getImageData(0, 0, image.width, image.height).data
+      return Array.from({ length: data.length / 4 }, (_, i) => [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!])
+    },
+    `data:image/png;base64,${png.toString('base64')}`
+  )
+}
+
+/** A pixel near --gold (#ffc83d). */
+const gold = (p: number[]) => p[0]! > 200 && p[1]! > 150 && p[2]! < 120
+
 type TraceEvent = { name: string; ts: number; dur?: number; tid: number; args?: { data?: { type?: string } } }
 const isTraceEvent = (e: unknown): e is TraceEvent => typeof e === 'object' && e !== null && 'name' in e && 'ts' in e && 'tid' in e
 
@@ -40,6 +64,17 @@ test.describe('the rail marker at 1440', () => {
     await expect(marker(page)).toHaveCSS('transition-timing-function', 'cubic-bezier(0.16, 1, 0.3, 1)')
     await expect(marker(page)).toHaveCSS('transition-property', 'transform')
     await expect.poll(() => marker(page).evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m42)).toBe(index * 36)
+  })
+
+  // Releases-1440 draws the version's frame 16 px out from the rail, with a gold corner at each of its four corners;
+  // the entry's clipping wrapper must not cut the left two away.
+  test("the version's frame shows all four gold corners", async ({ page }) => {
+    await page.goto('/releases/')
+    const tag = await rail(page).locator('.tag').boundingBox()
+    if (!tag) throw new Error('the rail has no drawn version frame')
+    // One row of pixels 1 px above the frame, inside the corners' 2 px arms: 6 px in from each side.
+    const row = await pixels(page, { x: Math.round(tag.x) - 2, y: Math.round(tag.y) - 1, width: Math.round(tag.width) + 4, height: 1 })
+    expect([gold(row[4]!), gold(row[row.length - 5]!)]).toEqual([true, true])
   })
 
   test('under reduced motion the marker jumps', async ({ page }) => {

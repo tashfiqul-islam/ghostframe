@@ -42,9 +42,11 @@ const count = `${releases.length} ${releases.length === 1 ? said.version : said.
     padding-bottom: var(--space-7);
   }
   /* clip, never hidden: hidden makes a scroll container, and the rail's sticky would stick to it (handoff-vs-export
-     row 28). */
+     row 28). Its margin keeps the rail's version frame whole: the frame stands 16 px out, its gold corners 2 px beyond.
+     One token, not a calc(): Chrome computes a calc() of two var()s here as 0. */
   .release-entry {
     overflow: clip;
+    overflow-clip-margin: var(--space-4);
   }
   @media (max-width: 1023px) {
     .release-head > :global([data-release-header]) {
