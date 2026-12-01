@@ -366,20 +366,37 @@ export const JOBS: readonly Job[] = [
       { id: 'runtimes', name: 'Test the Node status line', run: 'bun tools/dist/runtimes.ts --self-test && bun tools/dist/runtimes.ts' }
     ]
   },
-  // The site's own gate, `mise -C site run check` (site/mise.toml), split over two jobs so each fits its budget: its
+  // The site's own gate, `mise -C site run check` (site/mise.toml), split over three jobs so each fits its budget: its
   // tasks, called as a person at the repo root calls them. site/build/checks/tasks.spec.ts holds the two together.
   {
     workflow: 'ci.yml',
     job: 'site',
     name: 'Website build',
     runs: 'site',
-    why: `${DECISIONS.site.guards}: its code checks, one build, the built site's checks and the browser tests`,
+    why: `${DECISIONS.site.guards}: its code checks, one build, and the built site's checks`,
     steps: [
       SITE_INSTALL,
       { id: 'code', name: 'Check the site code', run: 'mise -C site run typecheck ::: lint ::: fmt-check ::: test' },
       { id: 'build', name: 'Build the site', run: 'mise -C site run build' },
-      { id: 'built', name: 'Check the built site', run: 'mise -C site run checks ::: links' },
-      { id: 'e2e', name: 'Run the browser tests', run: 'mise -C site run e2e' }
+      { id: 'built', name: 'Check the built site', run: 'mise -C site run checks ::: links ::: e2e-projects' }
+    ]
+  },
+  // One job ran every browser test in about 5 minutes, and 7.7 on a slow runner, past its 8-minute limit (#182). Each
+  // job here runs a third of the desktop project with the same two workers, so a test meets the same contention as before.
+  {
+    workflow: 'ci.yml',
+    job: 'site-e2e',
+    name: 'Website browser tests',
+    matrix: ['1 of 3', '2 of 3', '3 of 3'],
+    runs: 'site',
+    why: `${DECISIONS.site.guards}: the browser tests on the build job's site, a third of them per job, the timing tests after the last third`,
+    // CI runs the step of its matrix shard, and the timing tests in the third; here, all of them.
+    steps: [
+      SITE_INSTALL,
+      { id: 'shard-1', name: 'Run the first third', run: 'mise -C site run e2e-desktop --shard=1/3' },
+      { id: 'shard-2', name: 'Run the second third', run: 'mise -C site run e2e-desktop --shard=2/3' },
+      { id: 'shard-3', name: 'Run the last third', run: 'mise -C site run e2e-desktop --shard=3/3' },
+      { id: 'timing', name: 'Run the timing tests', run: 'mise -C site run e2e-timing' }
     ]
   },
   {
