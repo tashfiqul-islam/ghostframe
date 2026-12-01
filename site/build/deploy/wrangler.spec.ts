@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'astro/zod'
 import { origin } from '../../src/site'
-import { deployArgs } from './deploy'
+import { childEnv, deployArgs, exitCodeOf } from './deploy'
 
 const site = join(import.meta.dir, '..', '..')
 const config = z.record(z.string(), z.unknown()).parse(Bun.JSONC.parse(readFileSync(join(site, 'wrangler.jsonc'), 'utf8')))
@@ -40,6 +40,20 @@ test('the deploy refuses a placeholder origin, and its dry run allows one', () =
     'ghostframe.example.workers.dev',
     '--dry-run'
   ])
+})
+
+// A local dry run never hands wrangler a token, even when the machine holds one.
+test("the dry run's child environment holds no CLOUDFLARE_ variable; the deploy's keeps them", () => {
+  const env = { PATH: '/bin', CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a', cloudflare_api_token: 'l', WRANGLER_SEND_METRICS: 'false' }
+  expect(childEnv(env, ['--dry-run'])).toEqual({ PATH: '/bin', WRANGLER_SEND_METRICS: 'false' })
+  expect(childEnv(env, [])).toEqual(env)
+})
+
+// A wrangler killed by a signal has no exit code: that is a failure, never a pass.
+test('the deploy exits with wrangler’s code, and 1 when a signal ended it', () => {
+  expect(exitCodeOf(0)).toBe(0)
+  expect(exitCodeOf(3)).toBe(3)
+  expect(exitCodeOf(null)).toBe(1)
 })
 
 // The dry run goes through the same script, so CI proves the deploy's own command on every pull request.

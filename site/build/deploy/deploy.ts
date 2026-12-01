@@ -11,7 +11,18 @@ export function deployArgs(siteOrigin: string, extra: readonly string[]): string
   return ['wrangler', 'deploy', '--domain', new URL(siteOrigin).host, ...extra]
 }
 
+/** wrangler's environment: a dry run gets no CLOUDFLARE_* variable (any case: Windows names ignore it), so a local dry
+ * run never holds the machine's token; the real deploy keeps the secrets CI's deploy step hands it. */
+export function childEnv(env: Readonly<Record<string, string | undefined>>, extra: readonly string[]): Record<string, string | undefined> {
+  if (!extra.includes('--dry-run')) return { ...env }
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !name.toUpperCase().startsWith('CLOUDFLARE_')))
+}
+
+/** The task's exit code: wrangler's, or 1 when a signal ended it (no code), so a killed deploy never passes. */
+export const exitCodeOf = (code: number | null): number => code ?? 1
+
 if (import.meta.main) {
-  const run = Bun.spawnSync(deployArgs(origin, Bun.argv.slice(2)), { stdio: ['inherit', 'inherit', 'inherit'] })
-  process.exit(run.exitCode)
+  const extra = Bun.argv.slice(2)
+  const run = Bun.spawnSync(deployArgs(origin, extra), { stdio: ['inherit', 'inherit', 'inherit'], env: childEnv(process.env, extra) })
+  process.exit(exitCodeOf(run.exitCode))
 }
