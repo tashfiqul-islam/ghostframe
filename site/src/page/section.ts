@@ -39,8 +39,9 @@ async function decodeOver(label: HTMLElement): Promise<void> {
   const clone = document.createElement('span')
   clone.setAttribute('aria-hidden', 'true')
   clone.toggleAttribute('data-decode-clone', true)
-  // A label with a 390 form (Words: one form per width) decodes the form on screen.
-  clone.textContent = [...label.children].find(form => form.checkVisibility())?.textContent ?? label.textContent
+  // A label with a 390 form (Words: one form per width) decodes the form on screen, or its first form where none is.
+  const forms = [...label.children]
+  clone.textContent = (forms.find(form => form.checkVisibility()) ?? forms[0] ?? label).textContent
   label.toggleAttribute('data-decoding', true)
   label.append(clone)
   await decodeLabel(clone, 5)

@@ -199,4 +199,30 @@ test.describe('with a coarse pointer', () => {
     // Done: the real text shows again.
     expect(await text.evaluate(el => getComputedStyle(el).color)).not.toBe('rgba(0, 0, 0, 0)')
   })
+
+  test("a label with a 390 form decodes that form alone (compatibility's count)", async ({ page }) => {
+    const { count } = words.compatibility
+    if (typeof count === 'string') throw new Error('the compatibility count has a 390 form')
+    const rows = words.compatibility.rows.length
+    const label = `${words.titleBlock.file} 07 · ${words.compatibility.name} · ${count.short.replace('{count}', String(rows))}`
+    // Every text the aria-hidden clone shows, from before the page loads, kept on <html> as an attribute.
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        const clone = document.querySelector('section#compatibility [data-decode-clone]')
+        if (!clone) return
+        const root = document.documentElement
+        root.dataset['seen'] = `${root.dataset['seen'] ?? ''}${clone.textContent ?? ''}\n`
+      }).observe(document, { childList: true, characterData: true, subtree: true })
+    })
+    await page.goto('/')
+    await lengthen(page)
+    await scrollTo(page, (await pageTop(page, 'section#compatibility')) - 200)
+    await expect(page.locator('section#compatibility')).toHaveAttribute('data-entered', 'view')
+    await expect(page.locator('section#compatibility [data-decode-clone]')).toHaveCount(0)
+    const seen = (await page.locator('html').getAttribute('data-seen'))?.split('\n').filter(Boolean)
+    if (!seen) throw new Error('the clone never showed')
+    // The first and last frames are the 390 label; every frame is its length, never the two forms joined.
+    expect([seen[0], seen.at(-1)]).toEqual([label, label])
+    for (const frame of seen) expect(frame).toHaveLength(label.length)
+  })
 })
