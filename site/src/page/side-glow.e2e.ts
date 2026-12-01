@@ -17,8 +17,10 @@ const GLOWS = [
   { id: 'cockpit', side: 'left', colour: '--side-glow', channel: 1 },
   { id: 'demo', side: 'right', colour: '--side-glow-dusk', channel: 2 },
   { id: 'status-line', side: 'right', colour: '--side-glow-dusk', channel: 2 },
-  // Page-1440-b draws the same pair on compatibility and privacy (data-sec 7 and 9, left) and how it works and the FAQ
-  // (data-sec 8 and 10, right).
+  // Page-1440-b draws the same pair on the ghost section, compatibility and privacy (data-sec 5, 7 and 9, left), and on
+  // install, how it works and the FAQ (data-sec 6, 8 and 10, right).
+  { id: 'ghost', side: 'left', colour: '--side-glow', channel: 1 },
+  { id: 'install', side: 'right', colour: '--side-glow-dusk', channel: 2 },
   { id: 'compatibility', side: 'left', colour: '--side-glow', channel: 1 },
   { id: 'how-it-works', side: 'right', colour: '--side-glow-dusk', channel: 2 },
   { id: 'privacy', side: 'left', colour: '--side-glow', channel: 1 },
@@ -109,4 +111,28 @@ test('at 390 no section draws the side glow', async ({ page }) => {
   await page.goto('/')
   const images = await Promise.all(GLOWS.map(async glow => (await read(page, glow.id, glow.colour)).image))
   expect(images).toEqual(GLOWS.map(() => 'none'))
+})
+
+// The ghost section pins its stills only where it scrubs by scroll (plan ruling 17), which makes the section 900 px
+// taller. Its glow is measured from the section's top, so pinned or not it is the same image at the same place.
+async function ghostGlow(page: Page) {
+  await page.goto('/')
+  const drawn = await read(page, 'ghost', '--side-glow')
+  const section = page.locator('section#ghost')
+  await page.evaluate(top => window.scrollTo(0, top), (await section.evaluate(el => el.getBoundingClientRect().top + scrollY)) - 100)
+  const y = await section.evaluate((el, cy) => Math.round(el.getBoundingClientRect().top + cy), BOARD.top + BOARD.height / 2)
+  const [glow] = await pixels(page, { x: 70, y, width: 1, height: 1 })
+  const [none] = await pixels(page, { x: 1370, y, width: 1, height: 1 })
+  return { image: drawn.image, height: drawn.height, green: glow![1]! - none![1]! }
+}
+
+test('#ghost paints the same glow at the same place, pinned or not', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const pinned = await ghostGlow(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const still = await ghostGlow(page)
+  expect(pinned.height - still.height).toBe(900)
+  expect(still.image).toBe(pinned.image)
+  expect(pinned.green).toBeGreaterThanOrEqual(8)
+  expect(still.green).toBeGreaterThanOrEqual(8)
 })

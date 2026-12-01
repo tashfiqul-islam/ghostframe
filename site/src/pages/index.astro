@@ -82,18 +82,21 @@ import { words } from '../content/words'
     }
   }
   /* The side glow (Page-1440-a, data-sec 1 and 3 at the left, the dusk glow of the demo and the status line, data-sec 2
-     and 4, at the right; Page-1440-b the same pair on data-sec 7 and 9, and 8 and 10; 390 draws none): its blurred
-     result as the section's border image, which paints behind the content and reaches out to the page's edge without widening the page (a border image outside the box is ink
-     overflow), so it needs no element, no clip and no filter. */
+     and 4, at the right; Page-1440-b the same pair on data-sec 5, 7 and 9, and 6, 8 and 10; 390 draws none): its
+     blurred result as the section's border image, which paints behind the content and reaches out to the page's edge
+     without widening the page (a border image outside the box is ink overflow), so it needs no element, no clip and no
+     filter. */
   @media (width > 1023px) {
     #anatomy,
     #cockpit,
+    #ghost,
     #compatibility,
     #privacy {
       border-image: var(--side-glow-blurred) 0 fill / 0 / 0 0 0 var(--side-glow-outset) stretch;
     }
     #demo,
     #status-line,
+    #install,
     #how-it-works,
     #faq {
       border-image: var(--side-glow-blurred-right) 0 fill / 0 / 0 var(--side-glow-outset) 0 0 stretch;
