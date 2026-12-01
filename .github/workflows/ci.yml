@@ -330,6 +330,9 @@ jobs:
     timeout-minutes: 8
     permissions:
       contents: read # check out this repo
+    env:
+      # The site's origin (the owner's repository variable; src/site.ts's stand-in when unset).
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -417,6 +420,9 @@ jobs:
     timeout-minutes: 8
     permissions:
       contents: read # check out this repo
+    env:
+      # The site's origin, as the build job reads it (the owner's repository variable; src/site.ts's when unset).
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
     steps:
       # The tests read the site's facts as the build does (site/build/site-data): the history, and the changelog the
       # build read, never a newer pending one (#182's follow-up: release-please moved it between the two fetches).
@@ -486,6 +492,9 @@ jobs:
     timeout-minutes: 8
     permissions:
       contents: read # check out this repo
+    env:
+      # The site's origin, as the build job reads it (the owner's repository variable; src/site.ts's when unset).
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
