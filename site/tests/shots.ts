@@ -406,11 +406,11 @@ function pairs(origin: string): Pair[] {
       site: { url: at('/releases/'), width: 1440, act: scrolledToElement('#v1\\.0\\.0-fixes') },
       ref: { url: releases1440, width: 1440, act: clickedThen('[data-rk="Fixes"]', band(0, 900)) }
     },
-    // At 390 the rail is the section picker, a native select.
+    // At 390 the rail is the part picker, a native select.
     {
       state: 'releases-picker',
       width: 390,
-      site: { url: at('/releases/'), width: 390, act: around('[data-section-picker]', 120) },
+      site: { url: at('/releases/'), width: 390, act: around('[data-part-picker]', 120) },
       ref: { url: ref('Releases-390.html'), width: 390, act: around('button[aria-haspopup]', 120) }
     }
   )

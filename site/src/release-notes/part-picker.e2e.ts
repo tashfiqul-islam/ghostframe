@@ -1,18 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
 import { siteData } from '#build/site-data/site-data'
 
-// The 390 section picker (plan ruling 11; design inventory row 47): a native <select> in the rail's bar. Choosing a
+// The 390 part picker (plan ruling 11; design inventory row 47): a native <select> in the rail's bar. Choosing a
 // part scrolls its heading into view (at once under reduced motion); scrolling keeps the value on the part in view.
 // Without JavaScript the picker is hidden and the rail's links are the jump list.
 
 const { releases } = siteData()
 const newest = releases[0]!
 const article = (page: Page) => page.locator(`article[id="v${newest.version}"]`)
-const picker = (page: Page) => article(page).locator('select[data-section-picker]')
+const picker = (page: Page) => article(page).locator('select[data-part-picker]')
 const fixes = `#v${newest.version}-fixes`
 const headingTop = (page: Page) => page.evaluate(id => document.getElementById(id)!.querySelector('h3')!.getBoundingClientRect().top, fixes.slice(1))
 
-test.describe('the section picker at 390', () => {
+test.describe('the part picker at 390', () => {
   test.use({ viewport: { width: 390, height: 844 } })
   test.skip(!newest.groups.some(g => g.name === 'Fixes'), 'the newest release has no Fixes group')
 
@@ -46,7 +46,7 @@ test.describe('the section picker at 390', () => {
   })
 })
 
-test.describe('the section picker without JavaScript', () => {
+test.describe('the part picker without JavaScript', () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } })
 
   test('is hidden, and the rail links show as jump links', async ({ page }) => {

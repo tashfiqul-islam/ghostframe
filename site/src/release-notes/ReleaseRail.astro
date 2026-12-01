@@ -2,7 +2,7 @@
 // A release's rail (GLOSSARY: rail marker; Releases-1440, Releases-390; HANDOFF 16, step 4): the version in a small
 // gold-cornered frame, then one 36 px link per part of the entry on a vertical line, with the gold marker that
 // release-rail.ts slides to the part in view. At 390 it is a 48 px bar, the version and a native <select> picker
-// (section-picker.ts); without JS the picker is hidden and the links show as a list of jump links (plan ruling 11).
+// (part-picker.ts); without JS the picker is hidden and the links show as a list of jump links (plan ruling 11).
 import releaseCss from '../styles/tokens/release.css?raw'
 import { readTokens } from '#build/tokens/tokens'
 import { words } from '../content/words'
@@ -28,7 +28,7 @@ if (!row?.endsWith('px')) throw new Error('tokens/release.css has no --rail-row 
 <nav class="rail" data-release-rail data-row={Number.parseFloat(row)} aria-label={`${said.rail} ${version}`}>
   <div class="tag">
     <span class="version">v{version}</span>
-    <select class="picker" data-section-picker aria-label={`${said.picker} ${version}`}>
+    <select class="picker" data-part-picker aria-label={`${said.picker} ${version}`}>
       {parts.map(p => <option value={`#v${version}-${p.key}`} data-part={p.key}>{p.label}</option>)}
     </select>
   </div>
@@ -186,7 +186,7 @@ if (!row?.endsWith('px')) throw new Error('tokens/release.css has no --rail-row 
 
 <script>
   import { wireReleaseRail } from './release-rail'
-  import { wireSectionPicker } from './section-picker'
+  import { wirePartPicker } from './part-picker'
   for (const rail of document.querySelectorAll<HTMLElement>('[data-release-rail]')) wireReleaseRail(rail)
-  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-section-picker]')) wireSectionPicker(select)
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-part-picker]')) wirePartPicker(select)
 </script>

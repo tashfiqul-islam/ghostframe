@@ -121,12 +121,12 @@ test.describe('the release filters at 1440', () => {
     await expect(chips(page).first()).toBeFocused()
     // A select inside the page (the rail's picker, shown here so it can take focus).
     await page.evaluate(() => {
-      const select = document.querySelector<HTMLSelectElement>('[data-section-picker]')!
+      const select = document.querySelector<HTMLSelectElement>('[data-part-picker]')!
       select.style.display = 'block'
       select.focus()
     })
     await page.keyboard.press('f')
-    await expect(page.locator('[data-section-picker]').first()).toBeFocused()
+    await expect(page.locator('[data-part-picker]').first()).toBeFocused()
   })
 
   test('the off control turns f off, and a reload keeps it off', async ({ page }) => {
