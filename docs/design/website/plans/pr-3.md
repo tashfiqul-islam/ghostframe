@@ -66,8 +66,9 @@ PR 1's and PR 2's constraints stand ([pr-1.md](pr-1.md), [pr-2.md](pr-2.md), Glo
   34 px with line height 1.02 of handoff-vs-export row 22 are each release's title, the h2 (row 57). The version in its
   frame is 96 px mono. Each new size is a new token.
 - **Boot timeline in ms** (HANDOFF §10.1): 0 attach, 420 read, 630 resolve, 1300 dock, 1500 wake, 1650 cut. The node
-  is removed at 2400. The field and frame layers are `visibility: hidden` until 440 and 1200. Each value is a token in
-  `tokens.css`. The boot may animate `clip-path` (stepped reveals) and `visibility` besides `transform` and `opacity`
+  is removed at 2400. Each mark is a token in `page-tokens/landing.css`, inline on `/` alone (built: only the landing
+  page's first viewport uses them). The frame copy is `visibility: hidden` until 1300; there is no field layer (ruling
+  17, as built). The boot may animate `clip-path` (stepped reveals) and `visibility` besides `transform` and `opacity`
   (HANDOFF §10, rule 2); nothing else.
 - **JavaScript.** About 0.74 KB gzipped for the release notes behaviour and 0.5 KB for the curtain (inventory). The
   ceiling stays 120 KB per page. Measured after Task 4: the release notes behaviour is about 1.64 KB gzipped (the
@@ -139,12 +140,16 @@ Each is `what · why · evidence · cost if wrong`. Each task carries its own.
     It sets `gf-boot` at once. Storage that throws means no curtain. The curtain markup exists on `/` only. · Why:
     HANDOFF §10.1 and stack.md's Boot curtain row. · Cost: none.
 
-16. The curtain's eyes are no `<img>` and no SVG `<image>`. They are `<use href>` of the hero mascot's eye group,
-    animated by CSS. · An `<img>` became a late LCP candidate at about 1.8 s; inline SVG shapes are never candidates.
-    · handoff-vs-export row 27 (the canvas served this aim). · A test asserts no LCP entry falls inside the curtain.
-    If you want the canvas exactly, that is one task.
-17. The noise layers are repeating CSS gradients, not PNGs. · `noise-tile-a/b.png` are not in the repository. · PR 2
-    ruling 14 is the same call. · Cost: the noise texture differs from the reference.
+16. The curtain's eyes are no `<img>` and no SVG `<image>`. As built, there is no copy of the eyes at all: a copy of
+    the frame (outline and gold corners) docks on the lens's rest cell over the real hero, shutters close on the eyes'
+    band, and a gold slit reopens them onto the real mascot (task 6, ruling 1; it replaces the planned `<use href>`).
+    · An `<img>` became a late LCP candidate at about 1.8 s; inline SVG shapes are never candidates. · handoff-vs-export
+    row 27 (the canvas served this aim). · A test asserts no LCP entry falls inside the curtain. If you want the canvas
+    exactly, that is one task.
+17. Dropped as built: the board's full-stage noise veil, its rows resolving to the field, the frame hold and the flash.
+    Repainting most of the viewport for 1.8 s cost desktop Speed Index its score of 1 (task 6's ruling round); the
+    curtain repaints only the log, the hex dump, the targeting lines, the frame copy and the eyes' band. (The plan had
+    the noise as repeating CSS gradients, `noise-tile-a/b.png` not being in the repository.) · Cost: no noise texture.
 18. The curtain's CSS is inline: it must cover the stage from the first paint. It must fit the 14 KB inline budget,
     and `/` carried 11.9 KB before it. If it does not fit, stop and bring the numbers. Never move the budget.
 19. The hex dump is built at build time by `hexDump(text, rows)` from `words.boot.dump`, with the command from facts.
@@ -485,9 +490,9 @@ Each is `what · why · evidence · cost if wrong`. Each task carries its own.
 - [ ] **Step 2: Run them.** Expected: they fail.
 - [ ] **Step 3: Implement.**
   - The CSS keyframes follow `motion.css` §4 at run-once and `fill: forwards`. Each percentage there is ms ÷ 80.
-  - The log lines type with stepped `clip-path`. The noise rows resolve to the real glyph field beneath (ruling 17).
+  - The log lines type with stepped `clip-path`. (Built without the noise rows: ruling 17.)
   - The targeting lines cross. The frame copy snaps to the lens's rest cell (432, 144) at 1300. A gold slit opens
-    into the eyes at 1500 (ruling 16). The curtain cuts at 1650.
+    onto the real eyes at 1500 (ruling 16). The curtain cuts at 1650.
   - The curtain is `aria-hidden="true"` and `pointer-events: none`.
   - Measure `/`'s inline styles before and after (ruling 18).
 - [ ] **Step 4: Verify.**
