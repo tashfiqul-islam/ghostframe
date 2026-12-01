@@ -3,7 +3,7 @@
 import { describe, test } from 'bun:test'
 import * as fc from 'fast-check'
 
-import { clean } from '../../hooks/shared/calls/tests'
+import { clean, showControls } from '../../hooks/shared/calls/tests'
 import { stripAnsi, widthOf } from '../../hooks/shared/look/width'
 import { factsOf } from '../../statusline/facts'
 
@@ -40,6 +40,17 @@ describe("a shell's output, cleaned", () => {
 
   test('cleaning twice is cleaning once', () => {
     fc.assert(fc.property(output, s => clean(clean(s)) === clean(s)))
+  })
+})
+
+describe('a control character, shown', () => {
+  test('leaves no control character, whatever the text', () => {
+    fc.assert(fc.property(output, s => !CONTROL.test(showControls(s))))
+  })
+
+  test('keeps text with no control as it was, and takes one cell for each control it replaces', () => {
+    fc.assert(fc.property(fc.stringMatching(/^[ -~\n\t]*$/), s => showControls(s) === s))
+    fc.assert(fc.property(control, c => !CONTROL.test(c) || widthOf(showControls(c)) === (c < '\x20' || c === '\x7f' ? 1 : 4)))
   })
 })
 

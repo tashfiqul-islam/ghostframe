@@ -1,5 +1,6 @@
 // A step's kind word, subject and fix key (spec E.12), read off the call's tool and input.
 import { describe, mcpName, TEST_CMD } from '../../shared/calls/describe'
+import { showControls } from '../../shared/calls/tests'
 import { commitSubject, subjectCommand } from './failures'
 import { relPath } from '../../shared/url'
 
@@ -64,8 +65,10 @@ export function kindOf(tool: string, input: unknown): string {
   }
 }
 
-/** The E.12 subject for a call. */
-export function subjectOf(tool: string, input: unknown, cwd: string | undefined): string {
+/** The E.12 subject for a call, a control character in it drawn as a visible mark: the rows measure it so. */
+export const subjectOf = (tool: string, input: unknown, cwd: string | undefined): string => showControls(subjectText(tool, input, cwd))
+
+function subjectText(tool: string, input: unknown, cwd: string | undefined): string {
   const i = rec(input)
 
   // The command only (13.4): its `cd <dir> &&` prefix is the drawer's `in <dir>`; of a joined command, the statement
