@@ -459,9 +459,11 @@ Each is `what · why · evidence · cost if wrong`. Each task carries its own.
   - `site/src/motion/head.ts`;
   - `site/src/layouts/Page.astro` (`boot?: boolean`, `data-boot-page`);
   - `site/src/pages/index.astro`;
-  - `site/src/frame/Hero.astro` (the curtain inside the stage; an `id` on the mascot's eye group);
+  - `site/src/frame/Hero.astro` (the curtain inside the stage; as built, a frame copy docks over the real frame and
+    the slit opens onto the real eyes, so the eye group takes no `id`);
   - `site/src/content/words.ts` (`boot`, from `content.ts:250-270` and the board);
-  - `site/src/styles/tokens.css` (the boot timings).
+  - `site/src/styles/page-tokens/landing.css` (the boot timings, as built: one page's first viewport, not
+    `tokens.css`).
 
 **Interfaces:**
 
