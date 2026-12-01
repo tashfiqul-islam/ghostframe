@@ -90,17 +90,19 @@ hooks {
       ["commitlint"] { check = "bun run --cwd tools commitlint --edit {{commit_msg_file}}" }
     }
   }
+  // Each pre-push check runs with git's variables cleared (tools/scripts/git-env.ts): the hook exports GIT_DIR, and a spec
+  // that runs git in a throwaway repository would otherwise act on this one.
   ["pre-push"] {
     steps {
       // Specs that assert a time limit register nothing under this flag (tests/support/prepush.ts): a push checks
       // correctness, and CI, which never sets it, checks every limit.
       ["check"] {
         env = new Mapping { ["GHOSTFRAME_PREPUSH"] = "1" }
-        check = "bun run --cwd tools check"
+        check = "bun tools/scripts/git-env.ts bun run --cwd tools check"
       }
       ["site"] {
         glob = List("site/**")
-        check = "mise -C site run test"
+        check = "bun tools/scripts/git-env.ts mise -C site run test"
       }
     }
   }
