@@ -50,10 +50,28 @@ const entries = (v: unknown): [string, unknown][] => (isRecord(v) ? Object.entri
  * @param input what it reads on stdin (a request body for `--input -`)
  * @returns what it printed
  */
-function gh(a: readonly string[], input?: string): string {
-  const r = spawnSync('gh', a, { cwd: ROOT, encoding: 'utf8', ...(input === undefined ? {} : { input }) })
+const gh = (a: readonly string[], input?: string): string => runProgram('gh', a, input)
 
-  if (r.status !== 0) throw new Error(`gh ${a.slice(0, 4).join(' ')}: ${(r.stderr || r.stdout).trim()}`)
+/**
+ * A program's output, or a throw naming the command and what went wrong: its spawn error (ENOENT, ENOBUFS) or what it
+ * said, so a failure is never blank.
+ * @param program the program
+ * @param a its arguments
+ * @param input what it reads on stdin
+ * @returns what it printed
+ */
+export function runProgram(program: string, a: readonly string[], input?: string): string {
+  // A pull request's files with their patches pass Node's default 1 MiB (#137's were 1.4 MB): read up to 256 MiB.
+  const r = spawnSync(program, a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...(input === undefined ? {} : { input }) })
+
+  if (r.error !== undefined || r.status !== 0) {
+    // A spawn error's partial output (ENOBUFS: the first 256 MiB) is no message: only its stderr is.
+    const spawned = r.error === undefined ? undefined : `${'code' in r.error ? String(r.error.code) : 'spawn error'} (${r.error.message})`
+
+    throw new Error(
+      `${program} ${a.slice(0, 4).join(' ')}: ${[spawned, (r.stderr || (spawned === undefined ? r.stdout : '') || '').trim()].filter(Boolean).join(': ')}`
+    )
+  }
 
   return r.stdout
 }
@@ -729,6 +747,19 @@ function selfTest(): void {
 
   eq(block.startsWith('`````text\n') && block.endsWith('\n`````\n'), true, 'fenced: a fence longer than the text`s longest backtick run')
   eq(block.split('\n').filter(l => /^`{3,}/.test(l)).length, 3, 'fenced: the text`s own run stays inside the block')
+  // gh's output: past Node's default 1 MiB it is read whole, and a spawn error is named, never blank.
+  eq(
+    runProgram(process.execPath, ['-e', 'process.stdout.write("x".repeat(2 * 1024 * 1024))']).length,
+    2 * 1024 * 1024,
+    'runProgram: output past 1 MiB, read whole'
+  )
+  let spawnError = ''
+  try {
+    runProgram('gf-no-such-program', ['api'])
+  } catch (e) {
+    spawnError = e instanceof Error ? e.message : String(e)
+  }
+  eq(spawnError.includes('ENOENT'), true, `runProgram: a spawn error is named (${spawnError})`)
   console.log('ci.ts self-test: ok')
 }
 
