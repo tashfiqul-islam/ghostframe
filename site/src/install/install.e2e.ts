@@ -128,24 +128,33 @@ for (const width of [600, 768, 1023, 1024, 1200, 1280]) {
   test.describe(`the install section at ${String(width)}`, () => {
     test.use({ viewport: { width, height: 900 } })
 
-    test('every command shows whole, the plugin rows also while they say COPIED ✓', async ({ page }) => {
-      // The width is the subject here, not the clipboard: the system clipboard, shared by parallel workers, can stall a
-      // write under load, so this page's write always succeeds (copy-button.e2e.ts covers the real clipboard).
-      await page.addInitScript(() => {
-        Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() } })
-      })
+    test('every command shows whole, the plugin rows also while they say COPIED ✓', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
       await page.goto('/')
       const cut = () => page.locator('[data-command]').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent))
       expect(await cut()).toEqual([])
       // COPIED ✓ widens the copy button; the command makes room by wrapping, not by an ellipsis.
       // One well at a time, measured while it still says COPIED ✓ (it holds 1.2 s).
+      // A real pointer click, once the page holds still: the section enters by an 8 px rise when it comes into view
+      // (section.ts), and while anything moves the button Playwright retries its click, scrolling the button to the
+      // window's top on a retry, where the docked bar slides over it (on loaded runs the press then lands on the bar).
       const wells = await section(page).locator('[data-step="1"] [data-command-block]').all()
+      await wells[0]!.scrollIntoViewIfNeeded()
+      await expect(section(page)).toHaveAttribute('data-entered', /./)
+      const still = () =>
+        page.evaluate(() =>
+          Promise.all(
+            document
+              .getAnimations()
+              .filter(a => a.timeline === document.timeline && Number.isFinite(a.effect?.getComputedTiming().endTime))
+              .map(a => a.finished)
+          )
+        )
       await wells.reduce<Promise<void>>(
         (done, well) =>
           done.then(async () => {
-            // A click event, not a pointer at coordinates: on the gate's loaded runs a pointer click at 1200 missed the
-            // second well three times in a row (state stayed idle); the subject here is the room the command gets.
-            await well.getByRole('button', { name: words.copy.label }).dispatchEvent('click')
+            await still()
+            await well.getByRole('button', { name: words.copy.label }).click()
             await expect(well).toHaveAttribute('data-state', 'copied')
             return expect(await cut()).toEqual([])
           }),
