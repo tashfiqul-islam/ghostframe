@@ -885,6 +885,21 @@ function selfTest(): void {
   eq(toolsMissing(['bun'], commandsOf('mise -C site run check', tasks), pinned), ['lychee'], 'tools: through a site task and its depends')
   eq(toolsMissing(['bun'], ['bun tools/x.ts --hk-off', 'zizmor-like'], pinned), [], 'tools: a name inside another word is no call')
   eq(toolsMissing(['bun'], ['zizmor --offline .github'], pinned), ['zizmor'], 'tools: a direct call')
+
+  // The deploy job runs only on main, after the site gates, behind the owner's SITE_DEPLOY switch (ADR 0035): its
+  // condition read literally from ci.yml, so a weakened one fails here, and never on a pull request.
+  const deploy = field(field(Bun.YAML.parse(readFileSync(join(WORKFLOWS, 'ci.yml'), 'utf8')), 'jobs'), 'site-deploy')
+
+  eq(list(field(deploy, 'needs')), ['changes', 'site', 'site-e2e', 'site-lighthouse'], 'deploy: needs the site gates')
+  eq(
+    text(field(deploy, 'if')),
+    "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.SITE_DEPLOY == 'on' && needs.site.result == 'success' && needs.site-e2e.result == 'success' && needs.site-lighthouse.result == 'success'",
+    'deploy: runs only on main, after the site gates, behind SITE_DEPLOY'
+  )
+  eq(text(field(deploy, 'environment')), 'site', 'deploy: its secrets live in the site environment')
+  eq(field(deploy, 'permissions'), { contents: 'read' }, 'deploy: reads the repo, nothing more')
+  eq(field(deploy, 'concurrency'), { group: 'site-deploy', 'cancel-in-progress': false }, 'deploy: one at a time, the newer last')
+  eq(JOBS.find(j => j.job === 'site-deploy')?.runs, 'never', 'deploy: never runs on a pull request')
   console.log('ci.ts self-test: ok')
 }
 

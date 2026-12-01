@@ -421,6 +421,22 @@ export const JOBS: readonly Job[] = [
       { id: 'desktop', name: 'Run Lighthouse on desktop', run: 'mise -C site run lighthouse-desktop' }
     ]
   },
+  // ADR 0035: the rebuild deploys only when it equals the build the gates tested (site-dist, downloaded to
+  // site/dist-tested/). `mise run ci:run` never runs it: the deploy needs the owner's Cloudflare token.
+  {
+    workflow: 'ci.yml',
+    job: 'site-deploy',
+    name: 'Website deploy',
+    runs: 'never',
+    why: 'pushes to main once the site gates pass, when the owner has turned it on',
+    steps: [
+      SITE_INSTALL,
+      { id: 'build', name: 'Build the site', run: 'mise -C site run build' },
+      { id: 'compare', name: 'Compare with the tested build', run: 'diff -r site/dist site/dist-tested' },
+      { id: 'deploy', name: 'Deploy the site', run: 'mise -C site run deploy' },
+      { id: 'deployed', name: 'Check the deployed site', run: 'mise -C site run deployed' }
+    ]
+  },
   {
     workflow: 'ci.yml',
     job: 'settings',
