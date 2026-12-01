@@ -1,7 +1,6 @@
 // The status line's I/O: git's answer, the rate-limit cache across sessions, the icons setting, colour depth.
-import { describe, expect, test } from 'bun:test'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { afterAll, describe, expect, test } from 'bun:test'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 
 import { ansi, depthOf, xterm256 } from './ansi.ts'
@@ -24,14 +23,16 @@ import {
 } from './io.ts'
 import { len, render } from './render.ts'
 import { NORMAL, PRESSURE } from './samples.ts'
-import { specEnv } from './testenv.ts'
+import { removeTemp, specEnv, tempDir } from './testenv.ts'
 import type { Seg } from './render.ts'
 import { timed } from '../tests/support/prepush.ts'
 
 const timing = timed(test)
 
 const NOW = Date.UTC(2026, 10, 26, 12, 0, 0)
-const dir = mkdtempSync(join(tmpdir(), 'gf-statusline-spec-'))
+const dir = tempDir('gf-statusline-spec-')
+
+afterAll(removeTemp)
 const text = (row: readonly Seg[] | undefined): string => (row ?? []).map(s => s.t).join('')
 
 describe('git', () => {
@@ -44,7 +45,7 @@ describe('git', () => {
     if (r.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr.toString()}`)
   }
   const repo = (): string => {
-    const at = mkdtempSync(join(tmpdir(), 'gf-git-'))
+    const at = tempDir('gf-git-')
 
     git(at, 'init', '-q', '-b', 'main')
     writeFileSync(join(at, 'a.txt'), 'one\n')
@@ -53,12 +54,12 @@ describe('git', () => {
 
     return at
   }
-  const fresh = (): string => mkdtempSync(join(tmpdir(), 'gf-git-cache-'))
+  const fresh = (): string => tempDir('gf-git-cache-')
   /** What the status line shows for a folder once git has answered: the branch, and whether anything is uncommitted. */
   const stateOf = (at: string): { branch: string | null; dirty: boolean | null } => ({ branch: headOf(at), dirty: dirtyOf(at) })
 
   test('outside a repository: null, no git run asked for, and nothing thrown', () => {
-    const outside = mkdtempSync(join(tmpdir(), 'gf-not-a-repo-'))
+    const outside = tempDir('gf-not-a-repo-')
     const asked: string[] = []
 
     expect(gitOf(outside, NOW, dir, d => asked.push(d))).toBeNull()
@@ -249,7 +250,7 @@ describe('git', () => {
 
     test('a folder inside the repository, a linked worktree, a detached HEAD and a repository with no commits yet', () => {
       const r = repo()
-      const linked = join(mkdtempSync(join(tmpdir(), 'gf-git-wt-')), 'wt')
+      const linked = join(tempDir('gf-git-wt-'), 'wt')
 
       mkdirSync(join(r, 'sub', 'deeper'), { recursive: true })
       expect(stateOf(join(r, 'sub', 'deeper'))).toEqual({ branch: 'main', dirty: false })
@@ -258,7 +259,7 @@ describe('git', () => {
       git(r, 'checkout', '-q', '--detach')
       expect(headOf(r)).toBe('detached')
 
-      const empty = mkdtempSync(join(tmpdir(), 'gf-git-empty-'))
+      const empty = tempDir('gf-git-empty-')
 
       git(empty, 'init', '-q', '-b', 'trunk')
       expect(stateOf(empty)).toEqual({ branch: 'trunk', dirty: false })
@@ -336,7 +337,7 @@ describe('the cache folder (SECURITY.md, T7)', () => {
   })
 
   test('the first write creates the folder; on Linux and macOS only its user can read the folder or the file', () => {
-    const cache = join(mkdtempSync(join(tmpdir(), 'gf-cache-')), 'ghostframe')
+    const cache = join(tempDir('gf-cache-'), 'ghostframe')
     const file = join(cache, 'limits.json')
 
     writeLimits({ five_hour: { used_percentage: 12, resets_at: Math.floor((NOW + 3600e3) / 1000) } }, file)
@@ -351,7 +352,7 @@ describe('the cache folder (SECURITY.md, T7)', () => {
   })
 
   test('a link planted where a cache file goes is not followed', () => {
-    const cache = mkdtempSync(join(tmpdir(), 'gf-cache-'))
+    const cache = tempDir('gf-cache-')
     const target = join(cache, 'elsewhere.json')
     const link = join(cache, 'limits.json')
 
@@ -370,7 +371,7 @@ describe('the cache folder (SECURITY.md, T7)', () => {
 
 describe('the icons setting', () => {
   test('GF_ICONS wins; else statuslineIcons in the user settings; else on', () => {
-    const cfg = mkdtempSync(join(tmpdir(), 'gf-cfg-'))
+    const cfg = tempDir('gf-cfg-')
 
     expect(iconsOn({ CLAUDE_CONFIG_DIR: cfg })).toBe(true)
     writeFileSync(join(cfg, 'settings.json'), JSON.stringify({ pluginConfigs: { 'ghostframe@market': { options: { statuslineIcons: false } } } }))
@@ -469,7 +470,7 @@ describe('the opened repository (SECURITY.md, T2 and T8)', () => {
     if (r.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr.toString()}`)
   }
   const clean = (): string => {
-    const at = mkdtempSync(join(tmpdir(), 'gf-git-'))
+    const at = tempDir('gf-git-')
 
     git(at, 'init', '-q', '-b', 'main')
     writeFileSync(join(at, 'a.txt'), 'one\n')
@@ -481,7 +482,7 @@ describe('the opened repository (SECURITY.md, T2 and T8)', () => {
 
   test('a git.exe in the current folder never runs: git comes from an absolute folder on PATH', () => {
     const repo = clean()
-    const planted = mkdtempSync(join(tmpdir(), 'gf-planted-'))
+    const planted = tempDir('gf-planted-')
 
     // A program that is not git and exits 1, which `diff-index --quiet` would read as "changed".
     if (isWindows) copyFileSync(join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'whoami.exe'), join(planted, 'git.exe'))
@@ -511,7 +512,7 @@ describe('the opened repository (SECURITY.md, T2 and T8)', () => {
   })
 
   test('a .git file past 4 KiB is not read: a long blank run once took a quadratic match on every render', () => {
-    const at = mkdtempSync(join(tmpdir(), 'gf-git-'))
+    const at = tempDir('gf-git-')
 
     writeFileSync(join(at, '.git'), `gitdir: a${' '.repeat(65_536)}b`)
     const start = performance.now()
@@ -530,7 +531,7 @@ describe('the opened repository (SECURITY.md, T2 and T8)', () => {
 
   test.skipIf(!isWindows)('Windows: a .git file naming its git folder by a \\\\?\\ path is no branch, though the folder is real', () => {
     const repo = clean()
-    const linked = mkdtempSync(join(tmpdir(), 'gf-git-'))
+    const linked = tempDir('gf-git-')
 
     writeFileSync(join(linked, '.git'), `gitdir: \\\\?\\${join(repo, '.git')}\n`)
     expect(headOf(repo)).toBe('main')
@@ -540,7 +541,7 @@ describe('the opened repository (SECURITY.md, T2 and T8)', () => {
   test.skipIf(isWindows)(
     'a HEAD that is a pipe with no writer is no branch, and never holds the render',
     () => {
-      const at = mkdtempSync(join(tmpdir(), 'gf-git-'))
+      const at = tempDir('gf-git-')
 
       mkdirSync(join(at, 'g'))
       writeFileSync(join(at, '.git'), 'gitdir: g\n')

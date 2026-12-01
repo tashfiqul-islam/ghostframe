@@ -1,0 +1,3 @@
+# `bun test` in tools/live (the harness's own specs): the same guard as the root's.
+[test]
+preload = ["../leaks.preload.ts"]

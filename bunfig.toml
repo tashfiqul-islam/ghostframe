@@ -1,0 +1,4 @@
+# `bun test` from the repository root (the status line's specs): each run gets a temp folder of its own and fails if a
+# spec leaves a `gf-*` folder in it. tools/ci/leaks.ts says how.
+[test]
+preload = ["./tools/leaks.preload.ts"]
