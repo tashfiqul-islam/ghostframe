@@ -60,9 +60,41 @@ describe('the release notes as Markdown', () => {
     expect(text).toContain('- **cockpit:** Cockpit, the redesigned chat UI (6a07220)')
   })
 
-  test('gives the install commands on the newest release, and the start of history on the oldest, last', () => {
-    for (const command of facts.commands.slice(0, facts.commands.indexOf(facts.statusLineCommand) + 1)) expect(text).toContain(`- \`${command}\``)
+  test("gives the README's install commands, through the status line's, and ends on the start of history", () => {
+    const at = lines.indexOf('### Install')
+    expect(lines.slice(at, at + 6)).toEqual([
+      '### Install',
+      '',
+      '- `/plugin marketplace add tashfiqul-islam/ghostframe`',
+      '- `/plugin install ghostframe@ghostframe`',
+      '- `/ghostframe-statusline install`',
+      ''
+    ])
     expect(text.endsWith('\nstart of history · 18 Nov 2026 · 22234d3\n')).toBe(true)
+  })
+
+  // Review Focus 2: with two releases, the install block is the newest's and the start of history the oldest's.
+  test('with two releases, puts the install block under the newest alone and the start of history after the oldest alone', () => {
+    const newer: ReleaseEntry = { ...entry, version: '1.1.0', doc: { ...doc, also: doc.also.slice(0, 1) } }
+    const older: ReleaseEntry = { ...entry, state: { kind: 'dated', date: '2026-11-28' } }
+    const two = releasesMarkdown([newer, older], facts, start).split('\n')
+    const at = (line: string) => two.flatMap((l, i) => (l === line ? [i] : []))
+    expect(at('## 1.1.0 · latest · 28 Nov 2026')).toHaveLength(1)
+    expect(at('## 1.0.0 · 28 Nov 2026')).toHaveLength(1)
+    expect([...two.join('\n').matchAll(/^### Also in (.+)$/gm)].map(m => m[1])).toEqual(['1.1.0', '1.0.0'])
+    const install = at('### Install')
+    expect(install).toHaveLength(1)
+    expect(install[0]!).toBeLessThan(at('## 1.0.0 · 28 Nov 2026')[0]!)
+    expect(at('start of history · 18 Nov 2026 · 22234d3')).toEqual([two.length - 2])
+    expect(at(QUOTED)).toHaveLength(2)
+    expect(at(UNQUOTED)).toHaveLength(2)
+  })
+
+  test('a release with no doc and no change row has no quoted block', () => {
+    const bare = releasesMarkdown([{ ...entry, doc: null, groups: [] }], facts, start)
+    expect(bare).not.toContain(QUOTED)
+    expect(bare).not.toContain(UNQUOTED)
+    expect(bare).toContain('\n21 commits · 0 in the notes · compare 128622c..v1.0.0\n\n### Install\n')
   })
 
   test('says an untagged release is on main and not tagged yet, with no date', () => {

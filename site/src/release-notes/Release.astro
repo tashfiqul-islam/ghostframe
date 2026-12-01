@@ -4,6 +4,7 @@
 // in", one list per changelog group (Internal closed), Requirements and Known limits side by side, the install block
 // on the newest release, and the start of history on the oldest. The release's words (CHANGELOG.md and its release doc)
 // are quoted history; the version, state, counts, range and commands are what the site states now, outside it.
+import { installCommands } from '#build/facts/facts'
 import { inlineHtml } from '#build/release-notes/release-doc'
 import { type ReleaseEntry, formatDay } from '#build/release-notes/releases'
 import { siteData } from '#build/site-data/site-data'
@@ -24,10 +25,9 @@ const { release, newest, start } = Astro.props
 const { version, state, doc, history, groups } = release
 const said = words.releaseNotes
 const entry = said.entry
-const { repository, commands, statusLineCommand } = siteData().facts
-// The install block: the README's commands up to the status line's, as the install section shows them (the rest undo).
-const install = newest ? commands.slice(0, commands.indexOf(statusLineCommand) + 1) : []
-if (newest && install.length === 0) throw new Error('fact "commands": README.md gives no status line command')
+const { facts } = siteData()
+const { repository } = facts
+const install = newest ? installCommands(facts) : []
 const id = (key: string) => `v${version}-${key}`
 const key = (group: string) => group.toLowerCase()
 // The changelog group Internal opens on demand (plan ruling 10).

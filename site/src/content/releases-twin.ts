@@ -3,7 +3,7 @@
 // between a `<!-- quoted -->` line and a `<!-- /quoted -->` line, quoted history as the page's [data-quoted] is; the
 // version, state, counts, range, install commands and start of history are what the site states now, outside it. The
 // site checks read this file as a page (build/checks, textAsPage turns the markers into <div data-quoted>).
-import type { Facts } from '#build/facts/facts'
+import { type Facts, installCommands } from '#build/facts/facts'
 import { QUOTED, UNQUOTED } from '#build/page-text/page-text'
 import { type ReleaseEntry, formatDay, releaseNotesPage } from '#build/release-notes/releases'
 import { words } from './words'
@@ -17,20 +17,11 @@ export function releasesMarkdown(releases: ReleaseEntry[], facts: Facts, start: 
   const said = words.releaseNotes
   const { entry } = said
   const { notes } = releaseNotesPage(releases)
-  // The install block shows the README's commands up to the status line's, as the page's does (Release.astro).
-  const install = facts.commands.slice(0, facts.commands.indexOf(facts.statusLineCommand) + 1)
-  if (install.length === 0) throw new Error('fact "commands": README.md gives no status line command')
 
   const body = releases.flatMap(({ version, state, doc, history, groups }, i) => {
     const status =
       state.kind === 'untagged' ? said.states.untagged : state.kind === 'latest' ? `${said.states.latest} · ${formatDay(state.date)}` : formatDay(state.date)
-    return [
-      '',
-      `## ${version} · ${status}`,
-      '',
-      `${history.commits} ${said.commits} · ${notes[i]!} ${said.notes} · ${entry.compare} ${history.from}..${history.to}`,
-      '',
-      QUOTED,
+    const quoted = [
       ...(doc ? doc.summary.flatMap(p => ['', p]) : []),
       ...part(entry.highlights, doc?.highlights.map(h => titled(h.title, h.text)) ?? []),
       ...part(`${entry.also} ${version}`, doc?.also.flatMap(a => [titled(a.title, a.text), ...a.items.map(item => `  - ${item}`)]) ?? []),
@@ -41,13 +32,20 @@ export function releasesMarkdown(releases: ReleaseEntry[], facts: Facts, start: 
         )
       ),
       ...part(entry.requirements, doc?.requirements.map(r => `- ${r}`) ?? []),
-      ...part(entry.limits, doc?.limits.map(l => `- ${l}`) ?? []),
+      ...part(entry.limits, doc?.limits.map(l => `- ${l}`) ?? [])
+    ]
+    return [
       '',
-      UNQUOTED,
+      `## ${version} · ${status}`,
+      '',
+      `${history.commits} ${said.commits} · ${notes[i]!} ${said.notes} · ${entry.compare} ${history.from}..${history.to}`,
+      // A release with no doc and no change row quotes nothing, so it has no quoted block.
+      ...(quoted.length > 0 ? ['', QUOTED, ...quoted, '', UNQUOTED] : []),
+      // The install block shows on the newest release, as the page's does (Release.astro).
       ...(i === 0
         ? part(
             entry.install,
-            install.map(c => `- \`${c}\``)
+            installCommands(facts).map(c => `- \`${c}\``)
           )
         : []),
       ...(i === releases.length - 1 ? ['', `${entry.start} · ${formatDay(start.date)} · ${start.commit}`] : [])
