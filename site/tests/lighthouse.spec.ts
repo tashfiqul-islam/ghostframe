@@ -12,15 +12,18 @@ import { join } from 'node:path'
 import { builtFile, builtPages } from '#build/page-text/pages'
 import { chromeFlags } from './chrome-flags'
 import {
+  AGENTIC_COUNTED,
   agentic,
   categoryScores,
+  failures,
+  JS_CEILING_BYTES,
+  LCP_BUDGET_MS,
   lcpElement,
   markdownTable,
   medianIndex,
   presetOf,
   reportSchema,
   networkScriptBytes,
-  sameEntries,
   scriptBytes,
   shortfalls,
   summarise,
@@ -89,35 +92,12 @@ function lighthouse(path: string, preset: Preset): Report {
   }
 }
 
-// Agentic Browsing is scored as a fraction: an audit counts unless Lighthouse marks it not applicable, informative or
-// manual (report-utils.js, calculateCategoryFraction). The budget is every counted audit passing, and exactly these
-// counted: the site serves no ard.json and registers no WebMCP tools (ADR 0028), so those audits never count.
-const AGENTIC_COUNTED = ['agent-accessibility-tree', 'cumulative-layout-shift', 'llms-txt']
-
-const JS_CEILING_BYTES = 120 * 1024
 const ALL_ONE = { performance: 1, accessibility: 1, 'best-practices': 1, seo: 1 }
 /** A page's built HTML, whose inline scripts the script budget counts beside the network's. */
 const html = (path: string): string => readFileSync(builtFile(join(site, 'dist'), path), 'utf8')
-const LCP_BUDGET_MS = 1800
 
 /** The counted Agentic Browsing audits of a run, each "pass" or "fail". */
 const counted = (run: Report): Record<string, string> => Object.fromEntries(Object.entries(agentic(run)).filter(([, r]) => r === 'pass' || r === 'fail'))
-
-/** Whether one run meets every budget below; the report shows it for all three runs, the tests assert it on the median. */
-function passes(run: Report, path: string, preset: Preset): boolean {
-  const clean = Object.values(shortfalls(run)).every(ids => ids.length === 0) && Object.values(categoryScores(run)).every(s => s === 1)
-  const agenticOk = sameEntries(counted(run), Object.fromEntries(AGENTIC_COUNTED.map(id => [id, 'pass'])))
-  const lcp = run.audits['largest-contentful-paint']?.numericValue
-  return (
-    clean &&
-    agenticOk &&
-    agentic(run)['webmcp-registered-tools'] === 'informative' &&
-    networkScriptBytes(run) > 0 &&
-    scriptBytes(run, html(path)) < JS_CEILING_BYTES &&
-    run.audits['cumulative-layout-shift']?.numericValue === 0 &&
-    (preset === 'desktop' || (lcp !== undefined && lcp < LCP_BUDGET_MS))
-  )
-}
 
 interface Runs {
   all: Report[]
@@ -155,7 +135,8 @@ afterAll(() => {
     preset,
     done.map(path => {
       const { all, median } = results.get(`${preset} ${path}`) as Runs
-      const rows: Row[] = all.map((run, i) => ({ summary: summarise(run, html(path)), median: i === median, passed: passes(run, path, preset) }))
+      // Every run's failures, the same budgets the tests assert on the median, so a FAIL row says what failed it.
+      const rows: Row[] = all.map((run, i) => ({ summary: summarise(run, html(path)), median: i === median, failures: failures(run, html(path), preset) }))
       return { path, rows }
     })
   )

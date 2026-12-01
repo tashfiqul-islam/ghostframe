@@ -113,10 +113,43 @@ export function summarise(run: Report, html: string): Summary {
   }
 }
 
+// Agentic Browsing is scored as a fraction: an audit counts unless Lighthouse marks it not applicable, informative or
+// manual (report-utils.js, calculateCategoryFraction). The budget is every counted audit passing, and exactly these
+// counted: the site serves no ard.json and registers no WebMCP tools (ADR 0028), so those audits never count.
+export const AGENTIC_COUNTED = ['agent-accessibility-tree', 'cumulative-layout-shift', 'llms-txt']
+export const JS_CEILING_BYTES = 120 * 1024
+export const LCP_BUDGET_MS = 1800
+
+/**
+ * Why one run misses the budget, as the ids of what failed it, in this order: a category below 1, a scored audit below
+ * 1, a counted Agentic Browsing audit not passing (or one counted that should not be, or not counted that should), the
+ * WebMCP flag not taking (`webmcp-registered-tools`), no network script (`network-scripts`), scripts over the ceiling
+ * (`scripts`), any layout shift, and on the phone run an LCP over budget. Empty when the run passes.
+ */
+export function failures(run: Report, html: string, preset: Preset): string[] {
+  const found = new Set<string>()
+  for (const [id, score] of Object.entries(categoryScores(run))) if (score !== 1) found.add(id)
+  for (const ids of Object.values(shortfalls(run))) for (const id of ids) found.add(id)
+  const results = agentic(run)
+  for (const [id, result] of Object.entries(results)) {
+    const counts = result === 'pass' || result === 'fail'
+    if (counts ? result === 'fail' || !AGENTIC_COUNTED.includes(id) : AGENTIC_COUNTED.includes(id)) found.add(id)
+  }
+  for (const id of AGENTIC_COUNTED) if (!(id in results)) found.add(id)
+  if (results['webmcp-registered-tools'] !== 'informative') found.add('webmcp-registered-tools')
+  if (networkScriptBytes(run) === 0) found.add('network-scripts')
+  else if (scriptBytes(run, html) >= JS_CEILING_BYTES) found.add('scripts')
+  if (run.audits['cumulative-layout-shift']?.numericValue !== 0) found.add('cumulative-layout-shift')
+  const lcp = run.audits['largest-contentful-paint']?.numericValue
+  if (preset === 'mobile' && !(lcp !== undefined && lcp < LCP_BUDGET_MS)) found.add('largest-contentful-paint')
+  return [...found]
+}
+
 export interface Row {
   summary: Summary
   median: boolean
-  passed: boolean
+  /** What failed the run (`failures`); empty when it passed. */
+  failures: string[]
 }
 
 /** One Markdown table for a preset: a row per page and run. */
@@ -139,7 +172,7 @@ export function markdownTable(preset: string, pages: { path: string; rows: Row[]
   ]
   const lines = [`### Lighthouse, ${preset}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => ' --- ').join('|')}|`]
   for (const { path, rows } of pages) {
-    rows.forEach(({ summary: s, median, passed }, i) => {
+    rows.forEach(({ summary: s, median, failures: failed }, i) => {
       const counted = Object.entries(s.agentic).filter(([, r]) => r === 'pass' || r === 'fail')
       const cells = [
         path,
@@ -152,7 +185,7 @@ export function markdownTable(preset: string, pages: { path: string; rows: Row[]
         `${s.inlineScriptBytes + s.networkScriptBytes} (${s.inlineScriptBytes} + ${s.networkScriptBytes})`,
         Math.round(s.fcp),
         Math.round(s.tti),
-        passed ? 'pass' : 'FAIL'
+        failed.length === 0 ? 'pass' : `FAIL: ${failed.join(', ')}`
       ]
       lines.push(`| ${cells.join(' | ')} |`)
     })

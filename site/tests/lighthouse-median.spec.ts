@@ -1,7 +1,9 @@
 // The median-run helper, on literal fixtures: small fake reports with only the audits the helper reads.
 import { expect, test } from 'bun:test'
 import {
+  AGENTIC_COUNTED,
   categoryScores,
+  failures,
   lcpElement,
   markdownTable,
   medianIndex,
@@ -107,13 +109,65 @@ test('each of the four category scores is read as it is, a null kept null', () =
   expect(categoryScores(run)).toEqual({ performance: 0.99, accessibility: 1, 'best-practices': 1, seo: null })
 })
 
-test('the table has one row per run, marks the median, and says whether it passed', () => {
-  const rows = [0, 1, 2].map(i => ({ summary: summarise(fake(800 + i, 1500), html), median: i === 1, passed: i !== 2 }))
+test('the table has one row per run, marks the median, and names why a run failed', () => {
+  const rows = [0, 1, 2].map(i => ({
+    summary: summarise(fake(800 + i, 1500), html),
+    median: i === 1,
+    failures: i === 2 ? ['total-blocking-time', 'webmcp-registered-tools'] : []
+  }))
   const lines = markdownTable('mobile', [{ path: '/', rows }]).split('\n')
   expect(lines[0]).toBe('### Lighthouse, mobile')
   expect(lines.filter(l => l.startsWith('| /'))).toHaveLength(3)
   expect(lines.find(l => l.includes('| 2 '))).toContain('median')
-  expect(lines.find(l => l.includes('| 3 '))).toContain('FAIL')
+  expect(lines.find(l => l.includes('| 2 '))).toEndWith('| pass |')
+  expect(lines.find(l => l.includes('| 3 '))).toEndWith('| FAIL: total-blocking-time, webmcp-registered-tools |')
+})
+
+/** A run meeting every budget: 1 in the four categories, the three counted Agentic Browsing audits passing. */
+function perfect(): Report {
+  const run = fake(800, 1500)
+  run.categories['performance']!.score = 1
+  run.categories['performance']!.auditRefs = [{ id: 'total-blocking-time', weight: 30 }]
+  run.categories['agentic-browsing']!.auditRefs = AGENTIC_COUNTED.map(id => ({ id, weight: 1 })).concat({ id: 'webmcp-registered-tools', weight: 0 })
+  run.audits['agent-accessibility-tree'] = { score: 1, scoreDisplayMode: 'binary' }
+  run.audits['cumulative-layout-shift']!.scoreDisplayMode = 'numeric'
+  return run
+}
+
+test('a run meeting every budget has no failure', () => {
+  expect(failures(perfect(), html, 'mobile')).toEqual([])
+})
+
+// A run can score 100 everywhere and still fail: a scored audit at 0.99 rounds into a 100, and the Agentic Browsing,
+// WebMCP, script, CLS and LCP budgets have no category score to show. Each failure names its audit.
+test('a run scoring 100 everywhere names each audit that failed it', () => {
+  const run = perfect()
+  run.audits['total-blocking-time']!.score = 0.99
+  run.audits['llms-txt']!.score = 0
+  run.audits['webmcp-registered-tools']!.scoreDisplayMode = 'notApplicable'
+  run.audits['cumulative-layout-shift']!.numericValue = 0.01
+  run.audits['largest-contentful-paint']!.numericValue = 1800
+  expect(summarise(run, html).scores).toEqual({ performance: 100, accessibility: 100, 'best-practices': 100, seo: 100 })
+  expect(failures(run, html, 'mobile')).toEqual([
+    'total-blocking-time',
+    'llms-txt',
+    'webmcp-registered-tools',
+    'cumulative-layout-shift',
+    'largest-contentful-paint'
+  ])
+  // The LCP budget is the phone run's only.
+  expect(failures(run, html, 'desktop')).not.toContain('largest-contentful-paint')
+})
+
+test('a category below 1, and a script total over the ceiling or blind to the network, are named too', () => {
+  const run = perfect()
+  run.categories['seo']!.score = 0.98
+  expect(failures(run, html, 'desktop')).toEqual(['seo'])
+  run.categories['seo']!.score = 1
+  run.audits['network-requests']!.details = { items: [{ resourceType: 'Script', transferSize: 130 * 1024 }] }
+  expect(failures(run, html, 'desktop')).toEqual(['scripts'])
+  run.audits['network-requests']!.details = { items: [] }
+  expect(failures(run, html, 'desktop')).toEqual(['network-scripts'])
 })
 
 test('counted audits compare by entries, not key order', () => {
