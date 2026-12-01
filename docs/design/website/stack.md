@@ -382,7 +382,7 @@ under `site/`, to a site input (the `site-input` area) or to the workflow turns 
 `mise -C site run check` runs, task for task (`build/checks/tasks.spec.ts` holds the two together); each step calls the
 site's tasks as a person at the repository root does. Actions are pinned by hash, and no checkout keeps credentials.
 
-**Website build** builds once and checks everything but Lighthouse:
+**Website build** builds once and checks everything but the browser tests and Lighthouse:
 
 1. **Check out code**, with `fetch-depth: 0` (the sitemap and the road to 1.0.0 read git history).
 2. **Fetch the pending changelog**, when `CHANGELOG.md` is missing: the open release pull request's branch holds it
@@ -393,8 +393,17 @@ site's tasks as a person at the repository root does. Actions are pinned by hash
 5. **Check the site code**: `typecheck`, `lint`, `fmt-check` and `test`, together.
 6. **Build the site**: `build`, the one build; the later tasks find its sources unchanged and skip it.
 7. **Check the built site**: `checks` and `links`.
-8. **Run the browser tests**: `e2e`, with the runner's own Chrome; no browser download.
+8. **Check the test projects**: `e2e-projects`, which holds the Playwright projects to the tests tagged for them.
 9. **Upload the built site**: `site/dist` as the `site-dist` artifact, kept one day.
+
+**Website browser tests · Desktop 1** to **4** and **· Timing**, one matrix job that needs the build: check out code
+(with history, and the pending changelog: the tests read the site's data), install the toolchain and the site packages,
+**Download the built site**, then the one step of its label: **Run the first desktop shard** to **the fourth**
+(`e2e-desktop-1` to `-4`, `playwright test --project=desktop --shard=n/4`) or **Run the timing tests**
+(`e2e-timing`, `--project=timing --no-deps`), with the runner's own Chrome; no browser download. The timing project
+has a job of its own because Playwright runs a dependency project whole in every shard, and because its tests measure the
+page's main thread, which nothing else on the machine should compete for. `mise run e2e` runs the five in turn, and
+`tests/playwright-config.spec.ts` holds them to the whole list: every test runs once.
 
 **Website Lighthouse · Mobile** and **· Desktop**, one matrix job that needs the build: check out code, install the
 toolchain and the site packages, **Download the built site**, then **Run Lighthouse on mobile** (`lighthouse-mobile`,
@@ -402,7 +411,10 @@ the LCP budget included) or **on desktop** (`lighthouse-desktop`). The spec audi
 names and stops on a missing or unknown one; each task sets it, and `mise run lighthouse` runs both. Every page and
 preset still takes the median of three runs, at the owner's request.
 
-The budget is 4 minutes per job, and each job's `timeout-minutes: 8` stands. The single job before the split took
+The budget is 4 minutes per job, and each job's `timeout-minutes: 8` stands. The browser tests were a step of the build
+job until 2026-12-01: 458 tests on two workers took 7.6 and 7.7 min of its 8 (runs 46613017120 and 46615956230, each
+cancelled at the limit; another run took 5.0 min), so the limit was a coin flip on a slow runner. The five jobs
+share them: each holds about a quarter of the desktop tests, or the 11 timing tests. The single job before the Lighthouse split took
 5 min 1 s on Linux (run 46248286208, 4 min 44 s in the check step), over the budget, because the three Lighthouse runs
 per page and preset roughly tripled the Lighthouse step. The split jobs' times on Linux (run 46306149863): Website
 build 1 min 34 s, Website Lighthouse · Mobile 2 min 8 s, Website Lighthouse · Desktop 2 min 28 s, each under the
@@ -595,6 +607,13 @@ Where the build settled something this file states otherwise, the build's choice
   768px, `--bp-wide` 1439px. `--bp-phone` is gone.
 - **Lighthouse runs three times per page and preset** and asserts on Lighthouse's `computeMedianRun`. A crashed run fails
   with no rerun. Every run is recorded in the job summary.
+- **The mobile TBT on `/` was the page's first layout inside the hero's script** (CI run 46615956230, 92 and 66 ms on two
+  of three runs). The footer is a size container, so a style read waits on layout, and the hero's script read
+  `--bp-narrow` and the glyph field's tokens with `getComputedStyle` before the first frame: 35 ms of layout inside a
+  script task, which Lighthouse's simulation counts after first paint, 4x on the phone preset. Both now start in
+  `afterFirstFrame`, as the 404's search frame does, and `first-frame.e2e.ts` counts a style read (`getPropertyValue`)
+  among the reads a script may not make before the first frame. The Lighthouse table's last column names each run's long
+  tasks, so a TBT miss says whose it is.
 - **The earlier TBT flake was Chrome's first compositor frame** (`ProxyMain::RequestNewLayerTreeFrameSink`, 23 to 30 ms
   real, also on a blank page), which the median absorbs. **NO_NAVSTART** came from Chrome's spare renderer racing the
   trace; the fix is `--disable-features=<chrome-launcher defaults>,SpareRendererForSitePerProcess`, since Chrome honours

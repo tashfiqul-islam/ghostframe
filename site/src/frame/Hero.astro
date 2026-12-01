@@ -665,10 +665,15 @@ const restReadout = hero.readout.replace('{col}', '54').replace('{row}', '9')
 <script>
   import field from '../mascot/field.json'
   import { drawField } from '../mascot/glyph-field'
+  import { afterFirstFrame } from '../page/first-frame'
   import { wireLens } from './lens'
 
   const hero = document.querySelector<HTMLElement>('[data-hero]')
   if (!hero) throw new Error('the landing page has no [data-hero]')
-  wireLens(hero)
-  void drawField(field, [...hero.querySelectorAll<HTMLCanvasElement>('canvas[data-field]')])
+  // Both read tokens with getComputedStyle, and the footer is a size container, so before the first frame that read lays
+  // out the whole page inside this script (35 ms, 4x that on a phone: mobile TBT 92 on /). After it the layout is done.
+  afterFirstFrame(() => {
+    wireLens(hero)
+    void drawField(field, [...hero.querySelectorAll<HTMLCanvasElement>('canvas[data-field]')])
+  })
 </script>

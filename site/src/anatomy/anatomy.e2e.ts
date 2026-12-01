@@ -15,10 +15,12 @@ test.describe('the anatomy', () => {
     await page.goto('/')
     const drawing = page.locator('#anatomy [data-schematic]')
     const box = await drawing.boundingBox()
-    // 144 columns by 40 rows (Page-1440-a: 720 x 360).
-    expect([box?.width, box?.height]).toEqual([Number(cols) * 5, 40 * 9])
+    // 144 columns by 40 rows (Page-1440-a: 720 x 360). A box is a layout float: Chrome read the aspect-ratio height as
+    // 360.0001220703125 (CI run 46613189326), so each size is held to a hundredth of a pixel, not to the bit.
+    expect(box?.width).toBeCloseTo(Number(cols) * 5, 2)
+    expect(box?.height).toBeCloseTo(40 * 9, 2)
     const pane = await drawing.locator('[data-part="C"]').boundingBox()
-    expect(pane?.width).toBe(Number(paneCols) * 5)
+    expect(pane?.width).toBeCloseTo(Number(paneCols) * 5, 2)
     await expect(page.locator('#anatomy')).toContainText(anatomy.cols.replace('{cols}', cols))
     await expect(page.locator('#anatomy')).toContainText(anatomy.pane.text.replace('{paneCols}', paneCols))
     await expect(page.locator('#anatomy')).toContainText(anatomy.scale)
@@ -61,6 +63,6 @@ test('at 390 the anatomy reads its short words, and only those', async ({ page }
   await expect(section.getByText(anatomy.pane.short.replace('{paneCols}', paneCols), { exact: true })).toBeVisible()
   // The drawing fills the column, still 144 by 40 at 5 : 9 (Page-390-a: 350 x 175).
   const box = await section.locator('[data-schematic]').boundingBox()
-  expect(box?.width).toBe(350)
+  expect(box?.width).toBeCloseTo(350, 2)
   expect(box?.height).toBeCloseTo(175, 0)
 })

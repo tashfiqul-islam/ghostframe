@@ -91,6 +91,24 @@ export interface Summary {
   networkScriptBytes: number
   fcp: number
   tti: number
+  /** The tasks behind the TBT: see `tasksOf`. */
+  tasks: string
+}
+
+const timedTask = z.object({ startTime: z.number(), duration: z.number() })
+const longTask = timedTask.extend({ url: z.string() })
+
+/**
+ * The main-thread tasks a TBT miss needs named, which a bare TBT number does not: Lighthouse's long tasks (as it
+ * simulates the phone run, each over 50 ms) as `start+length` and the page they belong to, then the observed tasks of
+ * 20 ms or more as `start+length` after "seen". All in ms; empty when the run has none.
+ */
+export function tasksOf(run: Report): string {
+  const long = z.object({ items: z.array(longTask) }).safeParse(run.audits['long-tasks']?.details).data?.items ?? []
+  const seen = z.object({ items: z.array(timedTask) }).safeParse(run.audits['main-thread-tasks']?.details).data?.items ?? []
+  const at = (t: { startTime: number; duration: number }): string => `${Math.round(t.startTime)}+${Math.round(t.duration)}`
+  const parts = [...long.map(t => `${at(t)} ${t.url.split('/').at(-1) || '/'}`), ...seen.filter(t => t.duration >= 20).map(t => `seen ${at(t)}`)]
+  return parts.join(', ')
 }
 
 export function summarise(run: Report, html: string): Summary {
@@ -103,7 +121,8 @@ export function summarise(run: Report, html: string): Summary {
     inlineScriptBytes: inlineScriptBytes(html),
     networkScriptBytes: networkScriptBytes(run),
     fcp: value(run, 'first-contentful-paint'),
-    tti: value(run, 'interactive')
+    tti: value(run, 'interactive'),
+    tasks: tasksOf(run)
   }
 }
 
@@ -177,6 +196,7 @@ export function markdownTable(preset: string, pages: { path: string; rows: Row[]
     'JS bytes (inline + network)',
     'FCP ms',
     'TTI ms',
+    'Long tasks (start+ms)',
     'Result'
   ]
   const lines = [`### Lighthouse, ${preset}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => ' --- ').join('|')}|`]
@@ -194,6 +214,7 @@ export function markdownTable(preset: string, pages: { path: string; rows: Row[]
         `${s.inlineScriptBytes + s.networkScriptBytes} (${s.inlineScriptBytes} + ${s.networkScriptBytes})`,
         Math.round(s.fcp),
         Math.round(s.tti),
+        s.tasks,
         failed.length === 0 ? 'pass' : `FAIL: ${failed.join(', ')}`
       ]
       lines.push(`| ${cells.join(' | ')} |`)

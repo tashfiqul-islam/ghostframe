@@ -14,7 +14,8 @@ export default defineConfig({
   // The timing tests (tagged @timing: tests/inp.e2e.ts, the glyph field's long-frame test and the copy button's and
   // nav frame's ten-load transition tests) measure the page's main thread and frames or race ten loads, so they run in
   // their own project, one at a time, once every other test is done: sibling workers competing for the CPU are not
-  // what they measure (tests/playwright-config.spec.ts holds this).
+  // what they measure (tests/playwright-config.spec.ts holds this). CI runs the two apart, the desktop project in
+  // shards and the timing project with --no-deps in a job of its own (site/mise.toml), so there too nothing competes.
   projects: [
     { name: 'desktop', grepInvert: /@timing/, use: desktop },
     { name: 'timing', grep: /@timing/, fullyParallel: false, workers: 1, dependencies: ['desktop'], use: desktop }

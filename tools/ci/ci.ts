@@ -764,10 +764,19 @@ function selfTest(): void {
 
   eq(
     siteRows.map(l => l.split(' | ').slice(0, 2).join(' | ')),
-    ['| Website build | yes', '| Website Lighthouse · Mobile | yes', '| Website Lighthouse · Desktop | yes'],
-    'plan: the website build and a Lighthouse row per preset'
+    [
+      '| Website build | yes',
+      '| Website browser tests · Desktop 1 | yes',
+      '| Website browser tests · Desktop 2 | yes',
+      '| Website browser tests · Desktop 3 | yes',
+      '| Website browser tests · Desktop 4 | yes',
+      '| Website browser tests · Timing | yes',
+      '| Website Lighthouse · Mobile | yes',
+      '| Website Lighthouse · Desktop | yes'
+    ],
+    'plan: the website build, a browser-test row per part and a Lighthouse row per preset'
   )
-  eq(siteRows[2]?.endsWith('`mise run ci:run -- site-lighthouse` |'), true, 'plan: a matrix row runs its job here')
+  eq(siteRows[7]?.endsWith('`mise run ci:run -- site-lighthouse` |'), true, 'plan: a matrix row runs its job here')
 
   const report = reportOf(docsOnly, { changes: 'success', check: 'skipped', docs: 'failure', tests: 'skipped', dependencies: 'success' }, 'https://x/runs/42')
 
@@ -785,6 +794,7 @@ function selfTest(): void {
       docs: 'skipped',
       settings: 'skipped',
       site: 'success',
+      'site-e2e': 'success',
       'site-lighthouse': 'success',
       tests: 'success',
       dependencies: 'success'
@@ -794,7 +804,16 @@ function selfTest(): void {
       failed: [{ name: 'Lint, types and format', local: 'mise run ci:run -- check' }],
       // The site's privacy fact scans statusline/, so the website's jobs run too.
       areas: ['perf', 'site', 'statusline'],
-      ran: ['Lint, types and format', 'Test suite', 'Website build', 'Website Lighthouse', 'Dependency review', 'Title format', 'Benchmark budgets'],
+      ran: [
+        'Lint, types and format',
+        'Test suite',
+        'Website build',
+        'Website browser tests',
+        'Website Lighthouse',
+        'Dependency review',
+        'Title format',
+        'Benchmark budgets'
+      ],
       skipped: ['Docs and links', 'Repo settings'],
       shared: []
     },

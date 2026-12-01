@@ -156,12 +156,12 @@ const changed = (input: string): string => (statSync(join(import.meta.dir, '..',
 describe("the website's CI jobs", () => {
   const website = JOBS.filter(j => j.runs === 'site')
 
-  test('are the build and Lighthouse, both on the site decision', () => {
-    expect(website.map(j => j.name)).toEqual(['Website build', 'Website Lighthouse'])
+  test('are the build, the browser tests and Lighthouse, all on the site decision', () => {
+    expect(website.map(j => j.name)).toEqual(['Website build', 'Website browser tests', 'Website Lighthouse'])
   })
 
   test.each([...SITE_INPUTS])('all run when %s changes', input => {
     const plan = planOf([changed(input)])
-    expect(website.map(j => runsIn(j, plan))).toEqual([true, true])
+    expect(website.map(j => runsIn(j, plan))).toEqual([true, true, true])
   })
 })

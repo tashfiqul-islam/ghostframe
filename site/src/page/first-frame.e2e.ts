@@ -8,7 +8,10 @@ const pages = builtPages(join(import.meta.dirname, '..', '..', 'dist'))
 // that script. Lighthouse's mobile run then counts the layout as the script's own long task, after first paint: on
 // /releases/ the nav's frame measuring its link and on /404.html the search frame were 70 and 40 ms of blocking time.
 // After the first frame (first-frame.ts) the layout is done and a read costs nothing. The init script records every
-// layout read a script makes before the head script marks the first frame, with the line that made it.
+// layout read a script makes before the head script marks the first frame, with the line that made it. A style read
+// counts too: the footer is a size container (container-type: inline-size), so a style update waits on its layout, and the
+// hero's getComputedStyle(...).getPropertyValue('--bp-narrow') was 35 ms of layout inside its script (CI run
+// 46615956230, mobile TBT 92 on /).
 const recordEarlyReads = () => {
   const reads: string[] = []
   Object.assign(window, { earlyLayoutReads: reads })
@@ -34,6 +37,12 @@ const recordEarlyReads = () => {
         }
       })
     }
+  }
+  const getPropertyValue: unknown = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'getPropertyValue')?.value
+  if (typeof getPropertyValue !== 'function') throw new Error('no getPropertyValue method to watch')
+  CSSStyleDeclaration.prototype.getPropertyValue = function (this: CSSStyleDeclaration, name: string): string {
+    note('getPropertyValue')
+    return String(Reflect.apply(getPropertyValue, this, [name]))
   }
   for (const name of ['getBoundingClientRect', 'getClientRects'] as const) {
     const method = Element.prototype[name] as (this: Element) => unknown

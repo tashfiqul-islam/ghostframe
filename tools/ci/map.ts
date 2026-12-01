@@ -365,20 +365,37 @@ export const JOBS: readonly Job[] = [
       { id: 'runtimes', name: 'Test the Node status line', run: 'bun tools/dist/runtimes.ts --self-test && bun tools/dist/runtimes.ts' }
     ]
   },
-  // The site's own gate, `mise -C site run check` (site/mise.toml), split over two jobs so each fits its budget: its
-  // tasks, called as a person at the repo root calls them. site/build/checks/tasks.spec.ts holds the two together.
+  // The site's own gate, `mise -C site run check` (site/mise.toml), split over three jobs so each fits its budget: its
+  // tasks, called as a person at the repo root calls them. site/build/checks/tasks.spec.ts holds them together.
   {
     workflow: 'ci.yml',
     job: 'site',
     name: 'Website build',
     runs: 'site',
-    why: `${DECISIONS.site.guards}: its code checks, one build, the built site's checks and the browser tests`,
+    why: `${DECISIONS.site.guards}: its code checks, one build, the built site's checks and the browser tests' projects`,
     steps: [
       SITE_INSTALL,
       { id: 'code', name: 'Check the site code', run: 'mise -C site run typecheck ::: lint ::: fmt-check ::: test' },
       { id: 'build', name: 'Build the site', run: 'mise -C site run build' },
       { id: 'built', name: 'Check the built site', run: 'mise -C site run checks ::: links' },
-      { id: 'e2e', name: 'Run the browser tests', run: 'mise -C site run e2e' }
+      { id: 'projects', name: 'Check the test projects', run: 'mise -C site run e2e-projects' }
+    ]
+  },
+  {
+    workflow: 'ci.yml',
+    job: 'site-e2e',
+    name: 'Website browser tests',
+    matrix: ['Desktop 1', 'Desktop 2', 'Desktop 3', 'Desktop 4', 'Timing'],
+    runs: 'site',
+    why: `${DECISIONS.site.guards}: the browser tests on the build job's site, the desktop project in four shards and the timing project alone, so no job nears its time limit`,
+    // CI runs the step of its matrix label; here, all five.
+    steps: [
+      SITE_INSTALL,
+      { id: 'desktop-1', name: 'Run the first desktop shard', run: 'mise -C site run e2e-desktop-1' },
+      { id: 'desktop-2', name: 'Run the second desktop shard', run: 'mise -C site run e2e-desktop-2' },
+      { id: 'desktop-3', name: 'Run the third desktop shard', run: 'mise -C site run e2e-desktop-3' },
+      { id: 'desktop-4', name: 'Run the fourth desktop shard', run: 'mise -C site run e2e-desktop-4' },
+      { id: 'timing', name: 'Run the timing tests', run: 'mise -C site run e2e-timing' }
     ]
   },
   {

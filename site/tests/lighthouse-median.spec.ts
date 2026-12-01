@@ -13,6 +13,7 @@ import {
   scriptBytes,
   shortfalls,
   summarise,
+  tasksOf,
   type Report
 } from './lighthouse-median'
 
@@ -83,7 +84,8 @@ test('summarise reads the scores, counted audits, timings and gzipped script byt
     inlineScriptBytes: 46,
     networkScriptBytes: 1500,
     fcp: 800,
-    tti: 1500
+    tti: 1500,
+    tasks: ''
   })
 })
 
@@ -220,4 +222,31 @@ test('misses groups what a run misses by the test that asserts it, and failures 
   })
   expect(failures(run, html, 'mobile')).toEqual(['seo', 'total-blocking-time', 'llms-txt', 'scripts', 'cumulative-layout-shift', 'largest-contentful-paint'])
   expect(misses(perfect(), html, 'mobile')).toEqual({ categories: [], agentic: [], scripts: [], lcp: [] })
+})
+
+test('the tasks behind a TBT miss are named: the long tasks with their page, then the observed tasks of 20 ms or more', () => {
+  const run = fake(800, 1500)
+  run.audits['long-tasks'] = {
+    score: null,
+    scoreDisplayMode: 'informative',
+    details: {
+      items: [
+        { url: 'http://localhost:4410/', startTime: 837.6, duration: 109.4 },
+        { url: 'Unattributable', startTime: 757, duration: 80 }
+      ]
+    }
+  }
+  run.audits['main-thread-tasks'] = {
+    score: null,
+    scoreDisplayMode: 'informative',
+    details: {
+      items: [
+        { startTime: 82, duration: 54.4 },
+        { startTime: 49, duration: 19.9 },
+        { startTime: 149, duration: 20 }
+      ]
+    }
+  }
+  expect(tasksOf(run)).toBe('838+109 /, 757+80 Unattributable, seen 82+54, seen 149+20')
+  expect(tasksOf(fake(800, 1500))).toBe('')
 })

@@ -314,8 +314,9 @@ jobs:
 
   # The website (site/, ADR 0029). Its inputs are SITE_INPUTS (site/build/site-data/site-data.ts); the map sends each
   # of them to the site decision, and site-data.spec.ts holds the two together. The site's gate (`mise -C site run
-  # check`) runs over two jobs, each within its budget: this one builds once and checks everything but Lighthouse, and
-  # uploads the build; the Lighthouse job audits that build, one preset per matrix job.
+  # check`) runs over three jobs, each within its budget: this one builds once and checks everything but the browser
+  # tests and Lighthouse, and uploads the build; the browser-test job and the Lighthouse job audit that build, the
+  # first in five parts, the second one preset per matrix job.
   site:
     name: Website build
     needs: changes
@@ -366,10 +367,9 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bun tools/ci/ci.ts step site built
 
-      # Playwright uses the runner's own Chrome (channel: chrome), so no browser download.
-      - name: Run the browser tests
+      - name: Check the test projects
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: bun tools/ci/ci.ts step site e2e
+        run: bun tools/ci/ci.ts step site projects
 
       - name: Upload the built site
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -379,6 +379,84 @@ jobs:
           path: site/dist/
           retention-days: 1
           if-no-files-found: error
+
+  # The browser tests (site/src and site/tests, *.e2e.ts), on the build job's site, in five parts: the desktop project
+  # in four shards, and the timing project alone, as it measures the page's main thread and wants no sibling. Together
+  # they ran 7.6 min of one job's 8 on two workers; a shard takes a quarter of that. It needs the history and the
+  # changelog the build job has: the tests read the site's data. Skipped as a whole with the site decision (ADR 0029).
+  site-e2e:
+    name: 'Website browser tests · ${{ matrix.label }}'
+    needs: [changes, site]
+    if: needs.changes.outputs.site == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Desktop 1
+            part: desktop-1
+          - label: Desktop 2
+            part: desktop-2
+          - label: Desktop 3
+            part: desktop-3
+          - label: Desktop 4
+            part: desktop-4
+          - label: Timing
+            part: timing
+    runs-on: ubuntu-24.04
+    # Budget 4 minutes (docs/design/website/stack.md, the CI jobs); twice that, so a hang fails fast.
+    timeout-minutes: 8
+    permissions:
+      contents: read # check out this repo
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the site's data reads git history
+          persist-credentials: false
+
+      - name: Fetch the pending changelog
+        if: hashFiles('CHANGELOG.md') == ''
+        run: |
+          git fetch --no-tags origin release-please--branches--main--components--ghostframe
+          git show FETCH_HEAD:CHANGELOG.md > CHANGELOG.md
+
+      - name: Install the toolchain
+        id: setup
+        uses: $/.github/actions/setup
+
+      - name: Install site packages
+        id: install
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun tools/ci/ci.ts step site-e2e install
+
+      - name: Download the built site
+        id: download
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-dist
+          path: site/dist/
+
+      # Playwright uses the runner's own Chrome (channel: chrome), so no browser download.
+      - name: Run the first desktop shard
+        if: ${{ !cancelled() && steps.download.outcome == 'success' && matrix.part == 'desktop-1' }}
+        run: bun tools/ci/ci.ts step site-e2e desktop-1
+
+      - name: Run the second desktop shard
+        if: ${{ !cancelled() && steps.download.outcome == 'success' && matrix.part == 'desktop-2' }}
+        run: bun tools/ci/ci.ts step site-e2e desktop-2
+
+      - name: Run the third desktop shard
+        if: ${{ !cancelled() && steps.download.outcome == 'success' && matrix.part == 'desktop-3' }}
+        run: bun tools/ci/ci.ts step site-e2e desktop-3
+
+      - name: Run the fourth desktop shard
+        if: ${{ !cancelled() && steps.download.outcome == 'success' && matrix.part == 'desktop-4' }}
+        run: bun tools/ci/ci.ts step site-e2e desktop-4
+
+      - name: Run the timing tests
+        if: ${{ !cancelled() && steps.download.outcome == 'success' && matrix.part == 'timing' }}
+        run: bun tools/ci/ci.ts step site-e2e timing
 
   # The Lighthouse budgets (site/tests/lighthouse.spec.ts), the median of three runs per page, on the build job's
   # site: one preset per job, so each fits its budget. Skipped as a whole when the site decision is off (ADR 0029), it
@@ -458,7 +536,7 @@ jobs:
   # performance-comment.yml, to the pull request's one comment.
   ci:
     name: Merge gate
-    needs: [changes, check, docs, settings, tests, site, site-lighthouse, dependencies]
+    needs: [changes, check, docs, settings, tests, site, site-e2e, site-lighthouse, dependencies]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

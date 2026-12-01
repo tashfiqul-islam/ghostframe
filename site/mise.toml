@@ -100,9 +100,37 @@ depends = ["build"]
 run = "bun test ./tests/playwright-config.spec.ts"
 
 [tasks.e2e]
-description = "Run the browser tests (Playwright with Chrome and axe) against dist/, served on port 4400"
+description = "Run the browser tests (Playwright with Chrome and axe) against dist/: the four desktop shards, then the timing project"
 depends = ["build", "e2e-projects"]
-run = "playwright test"
+# CI runs these five as jobs of their own, on the build the build job uploads (tests/playwright-config.spec.ts holds the
+# shards to the desktop project). One run took 7.6 min of its job's 8 on two workers; a shard takes a quarter of it.
+run = [{ task = "e2e-desktop-1" }, { task = "e2e-desktop-2" }, { task = "e2e-desktop-3" }, { task = "e2e-desktop-4" }, { task = "e2e-timing" }]
+
+# None of the five builds or lists the projects (the build job does): each runs the dist/ there is, served on port 4400.
+[tasks.e2e-desktop-1]
+description = "Run shard 1 of 4 of the desktop browser tests against dist/"
+run = "playwright test --project=desktop --shard=1/4"
+sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts", "package.json", "bun.lock"]
+
+[tasks.e2e-desktop-2]
+description = "Run shard 2 of 4 of the desktop browser tests against dist/"
+run = "playwright test --project=desktop --shard=2/4"
+sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts", "package.json", "bun.lock"]
+
+[tasks.e2e-desktop-3]
+description = "Run shard 3 of 4 of the desktop browser tests against dist/"
+run = "playwright test --project=desktop --shard=3/4"
+sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts", "package.json", "bun.lock"]
+
+[tasks.e2e-desktop-4]
+description = "Run shard 4 of 4 of the desktop browser tests against dist/"
+run = "playwright test --project=desktop --shard=4/4"
+sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts", "package.json", "bun.lock"]
+
+[tasks.e2e-timing]
+description = "Run the timing browser tests, one at a time, alone on the machine, against dist/"
+# --no-deps: the project waits for the desktop one only so that sibling workers are done; CI's job has no siblings.
+run = "playwright test --project=timing --no-deps"
 sources = ["dist/**/*", "src/**/*.e2e.ts", "tests/**/*", "playwright.config.ts", "package.json", "bun.lock"]
 
 [tasks.lighthouse]
@@ -153,4 +181,16 @@ outputs = ["public/fonts/**/*", "src/styles/fonts.css"]
 [tasks.check]
 description = "The whole site gate, in order: the fast checks together, then the site checks, browser tests, Lighthouse"
 # One step at a time: the browser tests and Lighthouse each serve dist/ on a fixed port.
-run = [{ tasks = ["typecheck", "lint", "fmt-check", "test"] }, { task = "checks" }, { task = "links" }, { task = "e2e" }, { task = "lighthouse" }]
+run = [
+  { tasks = [
+    "typecheck",
+    "lint",
+    "fmt-check",
+    "test"
+  ] },
+  { task = "checks" },
+  { task = "links" },
+  { task = "e2e-projects" },
+  { task = "e2e" },
+  { task = "lighthouse" }
+]

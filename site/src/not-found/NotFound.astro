@@ -548,9 +548,12 @@ const [first, second] = notFoundLines
 </style>
 
 <script>
+  import { afterFirstFrame } from '../page/first-frame'
   import { wireSearchFrame } from './search-frame'
 
   const stage = document.querySelector<HTMLElement>('[data-search-stage]')
   if (!stage) throw new Error('the 404 has no [data-search-stage]')
-  wireSearchFrame(stage)
+  // Its --bp-narrow read is a style read, and the board is a size container: before the first frame that read lays out
+  // the page inside this script (see the hero's script).
+  afterFirstFrame(() => wireSearchFrame(stage))
 </script>

@@ -54,7 +54,7 @@ Every workflow has a short uppercase tag and every job a 2 to 4 word name in sen
 comes from a display label in its matrix (`Test suite · Ubuntu`), never the runner image, so an image upgrade never
 renames a check; the map lists each matrix job's labels, and `ci:plan` shows a row for each. The job always starts and
 skips its steps when not needed, since a matrix job skipped as a whole reports under its unexpanded name. The one
-exception is `Website Lighthouse · Mobile` and `· Desktop`:
+exception is the website's matrix jobs, `Website browser tests · …` and `Website Lighthouse · Mobile` and `· Desktop`:
 [ADR 0029](../decisions/0029-website-ci-job-gated-by-the-map.md) gates the website's jobs as a whole, so a change that
 leaves the site alone starts no runner for them, and the skipped job shows once under its unexpanded name; only the
 Merge gate reads it. Every step has a name: an imperative phrase of 2 to 5 words in sentence case that says what it

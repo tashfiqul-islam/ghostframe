@@ -2,7 +2,9 @@
 // and the usage range's 240 ms crossing) run in a project of their own, one at a time, after every other browser test: they measure the page's main
 // thread and frames, or race ten loads, which sibling workers' CPU would otherwise skew (task 7, fix round 2; task 2c). Read from Playwright's own listing, so the config and the tags are checked together.
 import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { z } from 'astro/zod'
 import config from '../playwright.config'
 
 const site = join(import.meta.dir, '..')
@@ -54,3 +56,28 @@ test("the timing project holds every INP test, the long-frame test of the glyph 
   // Two Playwright listings, each a cold Node start that loads every browser test: under the pre-push gate's parallel
   // load they took over bun's 5 s default.
 }, 30_000)
+
+// CI runs the desktop project in shards, one job each (tools/ci/map.ts), and the timing project alone: the mise tasks
+// are those commands. Together they must run every test once. Playwright shards a project's tests but runs a
+// dependency project whole in every shard, which is why the timing task passes --no-deps and the shards name their project.
+test('the desktop shards and the timing task together run every browser test once', () => {
+  const { tasks } = z
+    .object({ tasks: z.record(z.string(), z.object({ run: z.unknown() })) })
+    .parse(Bun.TOML.parse(readFileSync(join(site, 'mise.toml'), 'utf8')))
+  const shards = Object.keys(tasks)
+    .filter(name => /^e2e-desktop-\d+$/.test(name))
+    .toSorted()
+  expect(shards.length).toBeGreaterThan(1)
+  expect(shards.map(name => tasks[name]?.run)).toEqual(shards.map((_, i) => `playwright test --project=desktop --shard=${i + 1}/${shards.length}`))
+  expect(tasks['e2e-timing']?.run).toBe('playwright test --project=timing --no-deps')
+  const listing = (...args: string[]): string[] => {
+    const run = Bun.spawnSync([playwright, 'test', '--list', ...args], { cwd: site })
+    if (run.exitCode !== 0) throw new Error(`playwright --list failed: ${run.stderr.toString()}`)
+    return run.stdout
+      .toString()
+      .split('\n')
+      .filter(line => line.includes(' › '))
+  }
+  const run = [...shards.flatMap((_, i) => listing('--project=desktop', `--shard=${i + 1}/${shards.length}`)), ...listing('--project=timing', '--no-deps')]
+  expect(run.toSorted()).toEqual([...listing('--project=desktop'), ...listing('--project=timing', '--no-deps')].toSorted())
+}, 60_000)
