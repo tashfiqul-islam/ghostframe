@@ -14,7 +14,7 @@ const { change, repository } = Astro.props
 ---
 
 <li class="change" data-change>
-  <span class:list={['scope', change.scope]} data-scope>{change.scope}</span>
+  <span class="scope" data-scope={change.scope}>{change.scope}</span>
   <span class="text" data-text set:html={inlineHtml(change.text)} />
   {
     change.pullRequest === null ? (
@@ -41,24 +41,25 @@ const { change, repository } = Astro.props
     box-sizing: border-box;
     padding-block: var(--pad-change);
     border-top: 1px solid var(--line-1);
-    font: var(--weight-mono) var(--type-change) / 1.4 var(--mono);
+    font: var(--weight-mono) var(--type-change) / var(--leading-change) var(--mono);
   }
+  /* By the scope's name in data-scope, never as a class: a scope may share a layout class's name. */
   .scope {
     grid-area: scope;
     color: var(--scope-other);
   }
-  .hooks {
+  [data-scope='hooks'] {
     color: var(--scope-hooks);
   }
-  .cockpit {
+  [data-scope='cockpit'] {
     color: var(--scope-cockpit);
   }
-  .statusline {
+  [data-scope='statusline'] {
     color: var(--scope-statusline);
   }
   .text {
     grid-area: text;
-    font: var(--weight-lead) var(--type-release-text) / 1.4 var(--sans);
+    font: var(--weight-lead) var(--type-release-text) / var(--leading-change) var(--sans);
     color: var(--text);
   }
   .text :global(code) {
@@ -82,8 +83,10 @@ const { change, repository } = Astro.props
   a {
     text-decoration: none;
   }
-  a:hover {
-    color: var(--gold);
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      color: var(--gold);
+    }
   }
   /* --bp-narrow: Releases-390 stacks the row, the scope and the numbers over the sentence. */
   @media (max-width: 1023px) {

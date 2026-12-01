@@ -82,6 +82,32 @@ export function rawValues(css: string): string[] {
   return found
 }
 
+const FINE_POINTER = /^@media\b[^{]*\(\s*hover\s*:\s*hover\s*\)[^{]*\(\s*pointer\s*:\s*fine\s*\)/
+
+/**
+ * Each rule in `css` whose selector holds :hover with no `@media (hover: hover) and (pointer: fine)` around it (PR 1's
+ * rule): a tap on a touch screen would leave the hover state stuck. Named by its selector, in order.
+ */
+export function bareHovers(css: string): string[] {
+  const text = stripComments(css)
+  const found: string[] = []
+  const open: string[] = []
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (char === '{') {
+      const prelude = text.slice(start, i).trim().replace(/\s+/g, ' ')
+      if (prelude.includes(':hover') && !open.some(p => FINE_POINTER.test(p))) found.push(`${prelude} outside @media (hover: hover) and (pointer: fine)`)
+      open.push(prelude)
+      start = i + 1
+    } else if (char === '}') {
+      open.pop()
+      start = i + 1
+    } else if (char === ';') start = i + 1
+  }
+  return found
+}
+
 function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, '')
 }

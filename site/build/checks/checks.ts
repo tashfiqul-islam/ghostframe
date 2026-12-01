@@ -6,7 +6,7 @@ import { checkFacts } from '../facts/facts'
 import { pageText } from '../page-text/page-text'
 import { BRAND_FILES, readSiteData } from '../site-data/site-data'
 import { BELOW_FOLD } from '../css/below-fold'
-import { PAGE_TOKENS, rawValues, readSiteTokens, readTokens, tokenFiles, undeclaredBreakpoints, undeclaredTokens } from '../tokens/tokens'
+import { PAGE_TOKENS, bareHovers, rawValues, readSiteTokens, readTokens, tokenFiles, undeclaredBreakpoints, undeclaredTokens } from '../tokens/tokens'
 
 export interface Inputs {
   /** The site/ folder, holding dist/ after a build. */
@@ -69,6 +69,7 @@ export function checkSite({ site, repo }: Inputs): string[] {
     for (const name of undeclaredTokens(css, tokens)) at(file, `undeclared token ${name}`)
     for (const width of undeclaredBreakpoints(css, tokens)) at(file, `breakpoint ${width} is not a --bp-* token in tokens.css`)
     if (!VALUE_SOURCES.test(relative(site, file).replaceAll('\\', '/'))) for (const finding of rawValues(styleOf(file, css))) at(file, finding)
+    for (const finding of bareHovers(styleOf(file, css))) at(file, finding)
   }
   return findings
 }

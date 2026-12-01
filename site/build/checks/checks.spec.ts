@@ -160,6 +160,14 @@ describe('checkSite', () => {
     expect(checkSite({ site, repo })).toEqual(['src/page/b.astro: undeclared token --golden'])
   })
 
+  test('names a :hover rule outside the fine-pointer query, and passes one inside it', () => {
+    const site = siteWith({
+      ...clean,
+      'src/page/b.astro': '<style>.b:hover { color: var(--gold); } @media (hover: hover) and (pointer: fine) { .c:hover { color: var(--gold); } }</style>'
+    })
+    expect(checkSite({ site, repo })).toEqual(['src/page/b.astro: .b:hover outside @media (hover: hover) and (pointer: fine)'])
+  })
+
   test("reads a group's own token file, and names a module outside that group that uses one of its tokens", () => {
     const site = siteWith({
       ...clean,

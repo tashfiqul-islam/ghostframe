@@ -20,6 +20,9 @@
   --type-release-text: 15.5px;
   --type-release-text-phone: 15px;
   --type-highlight-title-phone: 17px;
+  --track-highlight-title: -0.01em;
+  /* The fourth highlight's tiles set at the status rail's 1.3 leading. */
+  --leading-highlight-tiles: 1.3;
   --gap-highlight-title-phone: 14px;
   --gap-highlight-text: 6px;
   --type-also-title: 17px;
@@ -36,6 +39,7 @@
      the sentence in sans; scope colours (HANDOFF 16): hooks teal, cockpit gold (the gold rule's one exception), statusline
      amber, the rest grey. */
   --type-change: 13px;
+  --leading-change: 1.4;
   --type-change-phone: 11px;
   --pad-change: 7px;
   --pad-change-phone: 12px;

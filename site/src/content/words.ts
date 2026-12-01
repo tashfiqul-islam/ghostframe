@@ -385,8 +385,7 @@ export const words = {
       start: 'start of history',
       changes: 'changes',
       show: '+ show',
-      hide: '- hide',
-      noPullRequest: 'no pull request'
+      hide: '- hide'
     }
   },
   // From the handoff's content.ts `notFound`; the label over the frame and the readout from the NotFound artboard. The

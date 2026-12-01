@@ -123,9 +123,13 @@ const said = words.releaseNotes.entry
     background: var(--bg);
     box-shadow: 0 0 0 1px var(--line-3);
   }
-  a:hover,
   a[aria-current] {
     color: var(--text);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      color: var(--text);
+    }
   }
   .count {
     color: var(--text-3);

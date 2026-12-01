@@ -57,6 +57,16 @@ test.describe('the release entry at 1440', () => {
     for (const s of shapes) expect(s.body).toBeLessThanOrEqual(976)
   })
 
+  test('the rail sticks 96 px from the top while its article scrolls past', async ({ page }) => {
+    await page.goto('/releases/')
+    // A group halfway down the newest entry: the article's top has scrolled away, its end is still below.
+    const groups = entry(page, newest).locator('[data-group]')
+    await groups.nth(Math.floor(newest.groups.length / 2)).scrollIntoViewIfNeeded()
+    const rail = entry(page, newest).locator('[data-release-rail]')
+    expect(await entry(page, newest).evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(0)
+    await expect.poll(() => rail.evaluate(el => el.getBoundingClientRect().top)).toBe(96)
+  })
+
   test('the title is 48 px, tracked as the boards draw it', async ({ page }) => {
     await page.goto('/releases/')
     const title = entry(page, newest).getByRole('heading', { level: 2 })
@@ -100,9 +110,9 @@ test.describe('the release entry at 1440', () => {
   })
 
   test('Internal is a closed details', async ({ page }) => {
+    test.skip(!newest.groups.some(g => g.name === 'Internal'), 'the newest release has no Internal group')
     await page.goto('/releases/')
     const internal = entry(page, newest).locator('[data-group="internal"] details')
-    if (!newest.groups.some(g => g.name === 'Internal')) return
     await expect(internal).toHaveCount(1)
     await expect(internal).not.toHaveAttribute('open')
     await expect(internal.locator('[data-change]').first()).toBeHidden()
