@@ -31,10 +31,11 @@ const canonical = new URL(Astro.url.pathname, origin).href
 // The brand kit's social cards, shipped as exported (BRAND_FILES); a share card needs an absolute URL.
 const card = (file: string) => new URL(`/brand/social/${file}`, origin).href
 // A meta tag cannot read a custom property, so the build writes --bg's value into it.
-const themeColour = readTokens(tokensCss).get('--bg')
+const tokens = readTokens(tokensCss)
+const themeColour = tokens.get('--bg')
 if (!themeColour) throw new Error('tokens.css has no --bg')
 // The head script reads no style before first paint, so the build hands it the breakpoint the boot curtain needs.
-const bpNarrow = readTokens(tokensCss).get('--bp-narrow')
+const bpNarrow = tokens.get('--bp-narrow')
 if (!bpNarrow) throw new Error('tokens.css has no --bp-narrow')
 ---
 
