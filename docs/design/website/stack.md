@@ -615,8 +615,8 @@ Where the build settled something this file states otherwise, the build's choice
      phone preset. Both now start in `afterFirstFrame`, as the 404's search frame does, and `first-frame.e2e.ts`
      counts a style read (`getPropertyValue`) among the reads a script may not make before the first frame.
   2. _The first run is cold._ In six reruns of one job, run 1 of `/` read TBT 57 to 442 (observed tasks of 130 to 150 ms)
-     and runs 2 and 3 read 0 to 77 (tasks of 20 to 30 ms): the first Chrome to start on a fresh runner reads its binary
-     from a cold disk. The spec now audits `/404.html` once before the counted runs and discards the report. It is a
+     and runs 2 and 3 read 0 to 77 (tasks of 20 to 30 ms): the first load of the page on a fresh runner is slow (the cause is not isolated: an
+     audit of /404.html first did not remove it). The spec now audits `/` once before the counted runs and discards the report. It is a
      warm-up, not a retry: every page still takes the median of its own three runs.
   3. _Left: the first layout itself._ It is one task of about 27 ms on a runner, 54 ms as Lighthouse simulates it, so
      it sits on the 50 ms line, and TBT reads 5 to 77 across warm runs; the budget (every audit exactly 1) fails near 60.
