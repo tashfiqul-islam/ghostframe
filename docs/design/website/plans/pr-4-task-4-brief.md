@@ -157,6 +157,40 @@ Each is `what · why · evidence · cost if wrong`.
 5. **Two quick pushes to main:** deploys run one at a time, and the newer commit ends live. Ruling 4; the owner checks
    it on the first week's pushes.
 
+## Controller rulings (preflight, 2026-12-02)
+
+These override the text around them. Main changed after this plan was written: the browser tests left the Website
+build job (#184), the build now uploads the changelog it read (#189), and the owner has not chosen a host.
+
+- **P1.** The deploy job needs the browser tests too. The `needs` list is `[changes, site, site-e2e, site-lighthouse]`,
+  and `if:` also requires `needs.site-e2e.result == 'success'`. · Since #184 the browser tests run in the
+  `site-e2e` matrix, not in the build job. · Cost if wrong: none.
+- **P2.** The deploy job downloads the build's `site-changelog` artifact into the root. It does not fetch the pending
+  changelog itself. · Since #189 the tested site was built from that file, and release-please can move the pending one
+  between the two jobs, which would fail the `diff -r` for no real change. · Cost if wrong: none.
+- **P3.** The real origin is the owner's repository variable `SITE_ORIGIN`, for example `https://<SITE_HOST>`. Task 4
+  does not wait for a host:
+  - `src/site.ts` reads `SITE_ORIGIN` when it is set and not empty, and otherwise keeps the workers.dev placeholder,
+    so local and pull-request builds work as today.
+  - Every website job in `ci.yml` (build, browser tests, Lighthouse, deploy) gets `SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}`
+    in its job `env:`. The build, the tests and the deploy's rebuild then agree.
+  - The deploy refuses a placeholder origin before it uploads anything. A host that is `localhost` or ends `.example`,
+    `.invalid` or `.test` fails with `the site origin is still a placeholder: set the repository variable SITE_ORIGIN`.
+  - `wrangler.jsonc` carries no `routes`, with `workers_dev: false` and `preview_urls: false`. The `deploy` task runs
+    `wrangler deploy --domain <host of the origin>`; wrangler's `--domain` flag attaches a Custom Domain (workers-sdk
+    `deploy/index.ts`). A spec holds the task's command to the origin's host.
+
+  · Why: the owner asked for the real origin to be built and merged now, and the host is theirs. With the variable,
+  they set one value beside the secrets, and no code changes. · Evidence: stack.md's owner list item 2 (no domain
+  chosen yet). · Cost if wrong: if a workers.dev origin is wanted instead, the deploy task needs a second branch.
+
+- **P4.** The new job's `permissions:` is `contents: read`, as every website job writes it. It adds no permission, so
+  merging it is not a workflow-permissions change, and Task 3's "stop for the owner's review" is replaced by the
+  controller's whole-branch review. The owner delegated merging PR 4 up to the deploy itself. · Cost if wrong: the
+  owner reviews the merged job after the fact.
+- **P5.** Pin wrangler and Node to versions older than the repo's three-day release-age rule (`site/bunfig.toml`
+  `minimumReleaseAge`), and read each version from the lockfile after installing.
+
 ## Your task
 
 ### Task 4: The real origin (waits for the owner's host)
