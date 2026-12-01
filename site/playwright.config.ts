@@ -10,6 +10,8 @@ export default defineConfig({
   // CI prints the browser's GPU once (tests/gpu-info.ts). A failed test keeps its trace locally; CI does not upload it,
   // and the timing tests (inp, glyph-field) run untraced because tracing slows them.
   ...(process.env['CI'] ? { globalSetup: './tests/gpu-info.ts' } : {}),
+  // Every test's line and duration, in CI too (its default is dots): a slow runner or a slow test shows in the log.
+  reporter: 'list',
   use: { baseURL: 'http://localhost:4400', channel: 'chrome', trace: 'retain-on-failure' },
   // The timing tests (tagged @timing: tests/inp.e2e.ts, the glyph field's long-frame test and the copy button's and
   // nav frame's ten-load transition tests) measure the page's main thread and frames or race ten loads, so they run in
