@@ -9,10 +9,11 @@ const curtain = (page: Page) => page.locator('[data-boot-curtain]')
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-/** Records each layout shift, each LCP entry (whether its element sits inside the curtain), when the curtain's clock
- * starts (its animations' start time) and when it leaves the document, from before the page's first script. */
+/** Records each layout shift, each LCP entry (whether its element sits inside the curtain) and, on the curtain's own
+ * clock, when its boot-gone ended (document timeline time less that animation's start time) and whether the node was
+ * gone in the task after, from before the page's first script. */
 const record = () => {
-  const log = { shifts: [] as number[], lcp: [] as { tag: string; inCurtain: boolean }[], removedAt: -1, start: -1 }
+  const log = { shifts: [] as number[], lcp: [] as { tag: string; inCurtain: boolean }[], goneAt: -1, removed: false }
   Object.assign(window, { bootLog: log })
   new PerformanceObserver(list => {
     for (const entry of list.getEntries()) log.shifts.push(Number(Reflect.get(entry, 'value')))
@@ -22,25 +23,26 @@ const record = () => {
       if (entry instanceof LargestContentfulPaint)
         log.lcp.push({ tag: entry.element?.tagName ?? '(none)', inCurtain: entry.element?.closest('[data-boot-curtain]') != null })
   }).observe({ type: 'largest-contentful-paint', buffered: true })
-  const started = () => {
-    const time = document.querySelector('[data-boot-curtain]')?.getAnimations()[0]?.startTime
-    if (typeof time === 'number') log.start = time
-    else requestAnimationFrame(started)
-  }
-  document.addEventListener('DOMContentLoaded', started)
-  let seen = false
-  new MutationObserver((_, observer) => {
-    const present = document.querySelector('[data-boot-curtain]') !== null
-    seen ||= present
-    if (seen && !present) {
-      log.removedAt = performance.now()
-      observer.disconnect()
-    }
-  }).observe(document, { childList: true, subtree: true })
+  // Window capture runs before the curtain's own listener, so its animations are still there to read.
+  addEventListener(
+    'animationend',
+    event => {
+      const node = document.querySelector('[data-boot-curtain]')
+      if (!node || !(event instanceof AnimationEvent) || event.target !== node || !event.animationName.endsWith('boot-gone')) return
+      const gone = node.getAnimations().find(a => a instanceof CSSAnimation && a.animationName.endsWith('boot-gone'))
+      const now = document.timeline.currentTime
+      if (typeof gone?.startTime === 'number' && typeof now === 'number') log.goneAt = now - gone.startTime
+      setTimeout(() => (log.removed = document.querySelector('[data-boot-curtain]') === null))
+    },
+    true
+  )
 }
 
-type BootLog = { shifts: number[]; lcp: { tag: string; inCurtain: boolean }[]; removedAt: number; start: number }
+type BootLog = { shifts: number[]; lcp: { tag: string; inCurtain: boolean }[]; goneAt: number; removed: boolean }
 const bootLog = (page: Page) => page.evaluate((): BootLog => Reflect.get(window, 'bootLog'))
+
+/** Waits two frames in the page, so a style change has been applied and its animation events have fired. */
+const twoFrames = (page: Page) => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
 
 /** Opens / with the curtain playing, then acts: true when the curtain was gone by the time the input event reached
  * a listener of the page's added after the curtain's own, in the same dispatch, so it ended at once. */
@@ -81,10 +83,11 @@ test.describe('the boot curtain', () => {
     await page.goto('/')
     await expect(curtain(page)).toHaveCount(0, { timeout: 4000 })
     const log = await bootLog(page)
-    // Removed 2400 ms after its clock starts, at its first frame, give or take a frame or two.
-    expect(log.start).toBeGreaterThan(0)
-    expect(log.removedAt - log.start).toBeGreaterThan(2400 - 20)
-    expect(log.removedAt - log.start).toBeLessThan(2400 + 100)
+    // Its boot-gone ends 2400 ms into its own clock (the frame that crosses it, so within a few frames after), and the
+    // node is gone in the same dispatch.
+    expect(log.goneAt).toBeGreaterThanOrEqual(2400)
+    expect(log.goneAt).toBeLessThan(2400 + 100)
+    expect(log.removed).toBe(true)
     expect(log.shifts.reduce((sum, value) => sum + value, 0)).toBe(0)
   })
 
@@ -174,6 +177,60 @@ test.describe('the boot curtain', () => {
     expect(lcp.length).toBeGreaterThan(0)
     expect(lcp.filter(entry => entry.inCurtain)).toEqual([])
     expect(lcp.at(-1)?.tag).toBe('H1')
+  })
+
+  test('if its node is never removed, nothing of it stays visible after boot-gone', async ({ page }) => {
+    // The curtain's script never hears its boot-gone end, as if the module had failed.
+    await page.addInitScript(() => {
+      addEventListener(
+        'animationend',
+        event => {
+          if (!(event instanceof AnimationEvent) || !event.animationName.endsWith('boot-gone')) return
+          event.stopImmediatePropagation()
+          Object.assign(window, { goneEnded: true })
+        },
+        true
+      )
+    })
+    await page.goto('/')
+    await expect.poll(() => page.evaluate(() => Reflect.has(window, 'goneEnded')), { timeout: 4000 }).toBe(true)
+    const visible = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-boot-curtain], [data-boot-curtain] *')]
+        .filter(el => getComputedStyle(el).visibility === 'visible')
+        .map(el => el.className)
+    )
+    expect(visible).toEqual([])
+  })
+
+  test.describe('across --bp-narrow (1023 px)', () => {
+    test('a first view below it arms nothing: widened later without input, no curtain plays and gf-boot stays unspent', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto('/')
+      await expect(page.locator('html')).not.toHaveAttribute('data-boot')
+      await expect(curtain(page)).toBeHidden()
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await twoFrames(page)
+      const after = await page.evaluate(() => {
+        const node = document.querySelector('[data-boot-curtain]')
+        return { display: node ? getComputedStyle(node).display : '(none)', running: node?.getAnimations({ subtree: true }).length ?? 0 }
+      })
+      expect(after).toEqual({ display: 'none', running: 0 })
+      // Unspent: it never showed, so the next wide view in the session is the first.
+      expect(await page.evaluate(() => sessionStorage.getItem('gf-boot'))).toBeNull()
+      await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('data-boot', '')
+    })
+
+    test('narrowed mid-curtain, it ends for good: widened again, nothing replays', async ({ page }) => {
+      await page.goto('/')
+      await expect(curtain(page)).toBeVisible()
+      await page.setViewportSize({ width: 390, height: 844 })
+      await twoFrames(page)
+      expect(await page.evaluate(() => document.querySelector('[data-boot-curtain]') === null)).toBe(true)
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await twoFrames(page)
+      await expect(curtain(page)).toHaveCount(0)
+    })
   })
 
   test('axe is clean while it plays', async ({ page }) => {

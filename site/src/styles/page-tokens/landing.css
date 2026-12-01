@@ -1,9 +1,9 @@
 /* The landing page's own tokens: only its first viewport uses them, so BootCurtain.astro imports this file and it is
    inline on / alone (build/tokens/tokens.ts, PAGE_TOKENS; stack.md, render path). */
 :root {
-  /* The boot curtain's timeline (HANDOFF 10.1): the command types from 120 ms, the log reads at 420 ms, resolves at 630 (each log line 210 ms after the
-     one before), the frame docks at 1300, the eyes wake at 1500, the curtain cuts at 1650 and leaves at 2400. The gold
-     slit's glow (Boot board). */
+  /* The boot curtain's timeline (HANDOFF 10.1): the command types from 120 ms, the log reads at 420 ms, resolves at 630
+     (each log line 210 ms after the one before), the frame docks at 1300, the eyes wake at 1500, the curtain cuts at 1650
+     and leaves at 2400. The gold slit's glow (Boot board). */
   --boot-type: 120ms;
   --boot-read: 420ms;
   --boot-resolve: 630ms;

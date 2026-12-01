@@ -4,8 +4,8 @@
 // from the first paint (ADR 0025). A terminal log types and the page's own copy scrolls by in hex, the targeting lines
 // cross, a copy of the frame docks on the lens's rest cell (432, 144) at 1300 ms and closes over the eyes, a gold slit
 // reopens them at 1500 ms, and the curtain cuts at 1650 ms. The real hero shows through everywhere else: the board's
-// full-stage noise veil, its frame hold and its flash repainted most of the viewport for 1.8 s, which cost desktop Speed
-// Index its score of 1 (PR 3 task 6, ruling round). Only CSS keyframes, each run once; boot-curtain.ts removes
+// full-stage noise veil, its frame hold and its flash repainted most of the viewport for 1.8 s, which cost desktop
+// Speed Index its score of 1 (PR 3 task 6, ruling round). Only CSS keyframes, each run once; boot-curtain.ts removes
 // it. It shows only while <html data-boot> (motion/head.ts) and from --bp-narrow up: the Boot board is the 1440 stage.
 // Every text block is one line, so none is a larger paint than the headline (ruling 16: no LCP candidate).
 import field from '../mascot/field.json'
@@ -106,7 +106,8 @@ const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
     left: calc(126 * var(--cell-w));
     transform-origin: 0 100%;
   }
-  /* The frame's copy snaps from 105% onto the real frame at the dock; its shutters part from a gold slit at the wake. */
+  /* The frame's copy snaps from 105% onto the real frame at the dock; its shutters part from a gold slit at the
+     wake. */
   .dock {
     left: calc(54 * var(--cell-w));
     top: calc(6 * var(--cell-w));
@@ -254,8 +255,9 @@ const dump = hexDump(boot.dump.replace('{command}', statusLineCommand), 40)
     visibility: hidden;
     animation: boot-shown calc(var(--boot-resolve) - var(--boot-read)) calc(var(--t) + 174ms);
   }
+  /* Inherit, not visible: the curtain's boot-gone then hides it too, should the node never be removed. */
   .pct:last-child {
-    visibility: visible;
+    visibility: inherit;
     animation: boot-hidden calc(var(--t) + 174ms);
   }
   /* The hex dump (Boot.dc.html at 1096, 128): 40 rows, scrolled 16 rows in 16 steps from 260 ms. */

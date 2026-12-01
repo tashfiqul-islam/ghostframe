@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { readSiteData } from '../site-data/site-data'
 import { llmsTxt } from './llms'
+import { words } from '../../src/content/words'
 
 const data = readSiteData(join(import.meta.dir, '..', 'site-data', 'fixtures', 'repo'))
 const origin = 'https://ghostframe.example.workers.dev'
@@ -9,6 +10,11 @@ const summary = 'A Claude Code plugin: a turn timeline, a docked pane and a stat
 const text = llmsTxt(data, { origin, summary })
 
 describe('llmsTxt', () => {
+  test("carries none of the boot curtain's story: its command, log or hex dump text", () => {
+    for (const line of [words.boot.command, ...words.boot.lines.map(l => l.split('{')[0]!), words.boot.dump.split('{')[0]!.trim()])
+      expect(text).not.toContain(line)
+  })
+
   test('opens with the H1 and the one-line summary as a blockquote, as llmstxt.org lays it out', () => {
     expect(text.split('\n').slice(0, 3)).toEqual(['# ghostframe', '', `> ${summary}`])
   })

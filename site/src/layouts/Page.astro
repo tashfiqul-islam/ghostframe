@@ -33,6 +33,9 @@ const card = (file: string) => new URL(`/brand/social/${file}`, origin).href
 // A meta tag cannot read a custom property, so the build writes --bg's value into it.
 const themeColour = readTokens(tokensCss).get('--bg')
 if (!themeColour) throw new Error('tokens.css has no --bg')
+// The head script reads no style before first paint, so the build hands it the breakpoint the boot curtain needs.
+const bpNarrow = readTokens(tokensCss).get('--bp-narrow')
+if (!bpNarrow) throw new Error('tokens.css has no --bp-narrow')
 ---
 
 <html lang="en" data-boot-page={boot ? '' : undefined}>
@@ -63,7 +66,7 @@ if (!themeColour) throw new Error('tokens.css has no --bg')
     <meta name="twitter:image" content={card('twitter-card.png')} />
     <meta name="twitter:image:alt" content={words.social.xImageAlt} />
     <!-- Set before first paint: head.ts's function inlined at build time, hashed into the CSP by build/headers. -->
-    <script is:inline set:html={`(${beforePaint.toString()})()`} />
+    <script is:inline set:html={`(${beforePaint.toString()})(${JSON.stringify(bpNarrow)})`} />
     <slot name="head" />
   </head>
   <body>
