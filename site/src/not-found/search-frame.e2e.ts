@@ -36,8 +36,8 @@ const NARROW_GHOST = { x: 288, y: 390 }
 
 /** Checks the frame's corner marks lie inside the visible stage (the stage clipped by its window), once it settles. */
 async function frameInside(page: Page): Promise<void> {
-  // Wait out the frame's eased move.
-  await page.waitForTimeout(400)
+  // Wait out the frame's eased move: its transitions end.
+  await page.locator('[data-search-stage] .lens').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
   const { frame, visible } = await page.evaluate(() => {
     const [tl, br, stage, fit] = ['[data-search-stage] .corner.tl', '[data-search-stage] .corner.br', '[data-search-stage]', '[data-search-board] .fit'].map(
       sel => {
@@ -231,6 +231,8 @@ test.describe('the search frame', () => {
     await expect(readout(page)).toHaveText(readoutOf(102, 14))
     await page.setViewportSize({ width: 1023, height: 900 })
     await expect(narrowReadout(page)).toHaveText(readoutOf(6, 2))
+    // The frame jumps to the new geometry: nothing slides it from the old one's coordinates (fix wave item 10).
+    expect(await page.locator('[data-search-stage] .lens').evaluate(el => el.getAnimations().length)).toBe(0)
     const frame = await page.locator('[data-search-stage] .frame').boundingBox()
     expect({ width: frame?.width, height: frame?.height }).toEqual({ width: 288, height: 224 })
     await page.setViewportSize({ width: 1024, height: 900 })

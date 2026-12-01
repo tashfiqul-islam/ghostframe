@@ -121,6 +121,14 @@ export function wireSearchFrame(stage: HTMLElement): void {
     settle()
     stage.toggleAttribute('data-live', !reduced.matches)
   })
-  // Crossing --bp-narrow swaps the stage's pixels; the frame starts over in the new one.
-  narrow.addEventListener('change', settle)
+  // Crossing --bp-narrow swaps the stage's pixels; the frame starts over in the new one, at once: a transition would
+  // slide it between two geometries that share no coordinates, and leave it between cells while it ran.
+  narrow.addEventListener('change', () => {
+    const live = stage.hasAttribute('data-live')
+    stage.toggleAttribute('data-live', false)
+    settle()
+    // The jump lands in this style update, before transitions switch back on.
+    void stage.getBoundingClientRect()
+    stage.toggleAttribute('data-live', live)
+  })
 }
