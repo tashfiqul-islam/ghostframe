@@ -89,5 +89,14 @@ describe('ReleaseNotes', () => {
     expect(values('data-filter')).toEqual(['all', 'breaking-changes', 'bug-fixes', 'features'])
     // Every in-page link lands on an id.
     for (const fragment of fragments) expect(ids).toContain(fragment)
+    // A row with no scope draws none: no empty scope element, its sentence and commit as any row's.
+    const rows = [...html.matchAll(/<li class="change"[^>]*>([\s\S]*?)<\/li>/g)].map(m => m[1]!)
+    const scopeless = rows.filter(row => row.includes('drop the old install command') || row.includes('link working'))
+    expect(scopeless).toHaveLength(2)
+    for (const row of scopeless) {
+      expect(row).not.toContain('data-scope')
+      expect(row).toContain('data-commit')
+    }
+    expect(values('data-scope')).toEqual(['statusline', 'hooks', 'statusline'])
   })
 })

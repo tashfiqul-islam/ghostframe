@@ -14,7 +14,8 @@ const { change, repository } = Astro.props
 ---
 
 <li class="change" data-change>
-  <span class="scope" data-scope={change.scope}>{change.scope}</span>
+  {/* A commit with no scope draws none: its column stays empty, so the sentence keeps its place. */}
+  {change.scope !== null && <span class="scope" data-scope={change.scope}>{change.scope}</span>}
   <span class="text" data-text set:html={inlineHtml(change.text)} />
   {
     change.pullRequest === null ? (

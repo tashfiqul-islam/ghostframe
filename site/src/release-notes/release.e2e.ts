@@ -136,11 +136,15 @@ test.describe('the release entry at 1440', () => {
     const changes = newest.groups.flatMap(g => g.changes)
     const rows = entry(page, newest).locator('[data-change]')
     await expect(rows.first()).toHaveCSS('grid-template-columns', /^104px \d+(\.\d+)?px 48px 72px$/)
+    // A row with no scope draws none (release-please writes a commit with no scope so).
     const colours = await rows.locator('[data-scope]').evaluateAll(els => els.map(el => getComputedStyle(el).color))
-    expect(colours).toEqual(changes.map(c => SCOPE[c.scope] ?? GREY))
-    const withPr = changes.findIndex(c => c.pullRequest !== null)
+    expect(colours).toEqual(changes.flatMap(c => (c.scope === null ? [] : [SCOPE[c.scope] ?? GREY])))
+    // Every sentence starts in the same column, scope or none.
+    const starts = await rows.locator('[data-text]').evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().left)))
+    expect(new Set(starts).size).toBe(1)
+    const withPr = changes.findIndex(c => c.pullRequest !== null && c.scope !== null)
     const row = rows.nth(withPr)
-    await expect(row.locator('[data-scope]')).toHaveText(changes[withPr]!.scope)
+    await expect(row.locator('[data-scope]')).toHaveText(changes[withPr]!.scope!)
     await expect(row.locator('[data-pr]')).toHaveText(`#${changes[withPr]!.pullRequest}`)
     await expect(row.locator('[data-pr]')).toHaveAttribute('href', `${facts.repository}/pull/${changes[withPr]!.pullRequest}`)
     await expect(row.locator('[data-commit]')).toHaveAttribute('href', `${facts.repository}/commit/${changes[withPr]!.commit}`)
@@ -216,12 +220,24 @@ test.describe('the release entry at 390', () => {
 
   test('a change row stacks: the scope and numbers on one line, the sentence under them', async ({ page }) => {
     await page.goto('/releases/')
-    const row = entry(page, newest).locator('[data-change]').first()
+    const row = entry(page, newest).locator('[data-change]:has([data-scope])').first()
     const scope = (await row.locator('[data-scope]').boundingBox())!
     const commit = (await row.locator('[data-commit]').boundingBox())!
     const text = (await row.locator('[data-text]').boundingBox())!
     expect(Math.abs(scope.y + scope.height - (commit.y + commit.height))).toBeLessThan(2)
     expect(text.y).toBeGreaterThanOrEqual(scope.y + scope.height)
+    // Every row, with a scope or none: the sentence under its numbers, in one column.
+    const rows = await entry(page, newest)
+      .locator('[data-change]')
+      .evaluateAll(els =>
+        els.map(el => {
+          const t = el.querySelector('[data-text]')!.getBoundingClientRect()
+          const c = el.querySelector('[data-commit]')!.getBoundingClientRect()
+          return { left: Math.round(t.left), below: t.top >= c.bottom - 0.5 }
+        })
+      )
+    expect(new Set(rows.map(r => r.left)).size).toBe(1)
+    expect(rows.every(r => r.below)).toBe(true)
   })
 
   test('a highlight visual clips under a fade', async ({ page }) => {

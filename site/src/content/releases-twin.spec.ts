@@ -60,6 +60,14 @@ describe('the release notes as Markdown', () => {
     expect(text).toContain('- **cockpit:** Cockpit, the redesigned chat UI (6a07220)')
   })
 
+  test('writes a row with no scope as its sentence alone, a ⚠ BREAKING CHANGES row too', () => {
+    const [breaking] = readReleases(readFileSync(join(import.meta.dir, '../../build/release-notes/fixtures/breaking.md'), 'utf8'))
+    const md = releasesMarkdown([{ ...entry, ...breaking!, doc: null }], facts, start)
+    expect(md).toContain('### ⚠ BREAKING CHANGES\n\n- **statusline:** ')
+    expect(md).toContain('\n- drop the old install command (cde3456)\n')
+    expect(md).toContain('\n- keep a `README` link working (#181, def4567)\n')
+  })
+
   test("gives the README's install commands, through the status line's, and ends on the start of history", () => {
     const at = lines.indexOf('### Install')
     expect(lines.slice(at, at + 6)).toEqual([

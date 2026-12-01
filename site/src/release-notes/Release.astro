@@ -128,7 +128,7 @@ if (new Set(parts.map(p => p.key)).size !== parts.length) throw new Error(`relea
                 <span>
                   {g.changes.length} {entry.changes}{' '}
                   <span class="scopes" data-quoted>
-                    · {[...new Set(g.changes.map(c => c.scope))].join(', ')}
+                    · {[...new Set(g.changes.flatMap(c => (c.scope === null ? [] : [c.scope])))].join(', ')}
                   </span>
                 </span>
                 <span class="show">{entry.show}</span>

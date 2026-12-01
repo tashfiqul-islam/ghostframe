@@ -29,6 +29,21 @@ describe('a changelog with a breaking change', () => {
   test("reads release-please's ⚠ BREAKING CHANGES group, and keys every chip by its slug", () => {
     const releases = readReleases(breaking)
     expect(releases[0]!.groups.map(g => g.name)).toEqual(['⚠ BREAKING CHANGES', 'Bug Fixes'])
+    // release-please writes a commit with no scope as a row with none: it reads, its scope null.
+    expect(releases[0]!.groups.map(g => g.changes.map(c => [c.scope, c.text, c.pullRequest, c.commit]))).toEqual([
+      [
+        ['statusline', "read the status line's config from its own file", 190, 'abc1234'],
+        [null, 'drop the old install command', null, 'cde3456']
+      ],
+      [
+        ['hooks', "keep the turn's receipt when a hook times out", 180, 'bcd2345'],
+        [null, 'keep a `README` link working', 181, 'def4567']
+      ]
+    ])
+    // The feed writes a scopeless row as its sentence alone.
+    const feed = atomFeed(releases, 'https://site.example', '2026-11-18')
+    expect(feed).toContain('&lt;li&gt;drop the old install command&lt;/li&gt;')
+    expect(feed).toContain('&lt;li&gt;statusline: read the status line')
     expect(releaseNotesPage(entries(releases)).chips.map(c => [c.key, c.label])).toEqual([
       ['all', 'ALL'],
       ['breaking-changes', '⚠ BREAKING CHANGES'],
@@ -94,7 +109,7 @@ describe('readReleases', () => {
   })
 
   test('fails on a change row it cannot read, naming the line', () => {
-    expect(() => readReleases('## 1.0.0 (2026-11-28)\n\n### Fixes\n\n* a row with no scope\n')).toThrow('cannot read change row: * a row with no scope')
+    expect(() => readReleases('## 1.0.0 (2026-11-28)\n\n### Fixes\n\n* a row with no commit\n')).toThrow('cannot read change row: * a row with no commit')
   })
 })
 

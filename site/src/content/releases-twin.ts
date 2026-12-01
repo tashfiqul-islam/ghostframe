@@ -28,7 +28,7 @@ export function releasesMarkdown(releases: ReleaseEntry[], facts: Facts, start: 
       ...groups.flatMap(g =>
         part(
           g.name,
-          g.changes.map(c => `- **${c.scope}:** ${c.text} (${c.pullRequest === null ? '' : `#${c.pullRequest}, `}${c.commit})`)
+          g.changes.map(c => `- ${c.scope === null ? '' : `**${c.scope}:** `}${c.text} (${c.pullRequest === null ? '' : `#${c.pullRequest}, `}${c.commit})`)
         )
       ),
       ...part(entry.requirements, doc?.requirements.map(r => `- ${r}`) ?? []),

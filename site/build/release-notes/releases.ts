@@ -4,7 +4,8 @@ import type { ReleaseDoc } from './release-doc'
 import { words } from '../../src/content/words'
 
 export interface Change {
-  scope: string
+  /** The commit's scope, or null for a commit release-please wrote with none. */
+  scope: string | null
   text: string
   pullRequest: number | null
   commit: string
@@ -43,8 +44,9 @@ export interface ReleaseEntry extends Release {
 // `## 1.0.0 (2026-11-28)` or `## [1.1.0](compare link) (2026-12-05)`
 const releaseHeading = /^## (?:\[(\d+\.\d+\.\d+)\]\([^)]*\)|(\d+\.\d+\.\d+)) \((\d{4}-\d{2}-\d{2})\)$/
 const groupHeading = /^### (.+)$/
-// `* **scope:** sentence ([#50](link)) ([efc94ae](link))`, the pull request optional
-const changeRow = /^\* \*\*([\w-]+):\*\* (.+?)(?: \(\[#(\d+)\]\([^)]*\)\))? \(\[([0-9a-f]{7,40})\]\([^)]*\)\)$/
+// `* **scope:** sentence ([#50](link)) ([efc94ae](link))`, the scope and the pull request optional: release-please writes
+// a commit with no scope as `* sentence ([efc94ae](link))`, a breaking change's too.
+const changeRow = /^\* (?:\*\*([\w-]+):\*\* )?(.+?)(?: \(\[#(\d+)\]\([^)]*\)\))? \(\[([0-9a-f]{7,40})\]\([^)]*\)\)$/
 
 /** Every release in `changelog`, newest first, as written. Throws on a line it cannot read and on no release at all. */
 export function readReleases(changelog: string): Release[] {
@@ -66,7 +68,7 @@ export function readReleases(changelog: string): Release[] {
     const row = changeRow.exec(line)
     const current = release.groups.at(-1)
     if (!row || !current) throw new Error(`cannot read change row: ${line}`)
-    current.changes.push({ scope: row[1]!, text: row[2]!, pullRequest: row[3] ? Number(row[3]) : null, commit: row[4]!.slice(0, 7) })
+    current.changes.push({ scope: row[1] ?? null, text: row[2]!, pullRequest: row[3] ? Number(row[3]) : null, commit: row[4]!.slice(0, 7) })
   }
   if (releases.length === 0) throw new Error('CHANGELOG.md has no release')
   return releases
@@ -80,7 +82,9 @@ export function atomFeed(releases: Release[], origin: string, start: string): st
   const page = `${origin}/releases/`
   const entries = releases.map(r => {
     const html = r.groups
-      .map(g => `<h3>${escape(g.name)}</h3><ul>${g.changes.map(c => `<li>${escape(c.scope)}: ${escape(c.text)}</li>`).join('')}</ul>`)
+      .map(
+        g => `<h3>${escape(g.name)}</h3><ul>${g.changes.map(c => `<li>${c.scope === null ? '' : `${escape(c.scope)}: `}${escape(c.text)}</li>`).join('')}</ul>`
+      )
       .join('')
     return [
       '  <entry>',
