@@ -46,8 +46,13 @@ PR 1's and PR 2's constraints stand ([pr-1.md](pr-1.md), [pr-2.md](pr-2.md), Glo
 - **Release text.** It comes from release-please (`CHANGELOG.md`) and from the release doc
   (`docs/development/releases/<version>.md`, ruling 1). Git supplies numbers, dates and short commits only, never a
   commit subject (ADR 0019).
-- **Gold.** PR 1's gold rule gains one exception: the `cockpit` scope in a change row, as `Releases-1440` draws it
-  (HANDOFF §16: hooks teal, cockpit gold, statusline amber, the rest grey).
+- **Gold.** PR 1's gold rule gains release-page exceptions, each as `Releases-1440` and `Releases-390` draw it
+  (handoff-vs-export row 72):
+  - the `cockpit` scope in a change row (HANDOFF §16: hooks teal, cockpit gold, statusline amber, the rest grey);
+  - the part counts beside each heading;
+  - the compare range's `..`;
+  - Internal's `+ show` and `- hide`;
+  - a link's hover colour in a change row and the header's links.
 - **Reading page.** The release notes page is a reading page: no boot curtain, and no scan band outside the version
   frame (HANDOFF §16). The scan band inside the frame carries `data-ambient`.
 - **Render path (ADR 0033).**
