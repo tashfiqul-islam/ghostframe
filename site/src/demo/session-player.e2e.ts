@@ -155,6 +155,29 @@ test.describe('the demo player at 1440', () => {
     await expect(terminal).toBeVisible()
     await expect(version).toBeHidden()
   })
+
+  // Review I1: the swap must not restart the turn. A finished turn comes back finished, the counter where it was; a
+  // paused one comes back as it was paused, not blank at its first keyframe.
+  for (const paused of [false, true]) {
+    test(`Read as text and back keeps the finished turn${paused ? ', paused' : ''}`, async ({ page }) => {
+      await page.goto('/')
+      await section(page).scrollIntoViewIfNeeded()
+      const end = demo.progress.replace('{step}', '23').replace('{steps}', '23')
+      const terminal = section(page).locator('[data-terminal]')
+      await expect(counter(page)).toHaveText(end, { timeout: 5000 })
+      await expect.poll(() => terminal.evaluate(el => el.getAnimations({ subtree: true }).every(a => a.playState === 'finished'))).toBe(true)
+      if (paused) await button(page, demo.pause).click()
+      const read = button(page, demo.readAsText)
+      await read.click()
+      await expect(terminal).toBeHidden()
+      await read.click()
+      await expect(terminal).toBeVisible()
+      await expect(counter(page)).toHaveText(end)
+      const unlanded = await terminal.locator('[data-land]').evaluateAll(list => list.filter(el => getComputedStyle(el).opacity !== '1').length)
+      expect(unlanded).toBe(0)
+      expect(await terminal.evaluate(el => el.getAnimations({ subtree: true }).filter(a => a.playState === 'running').length)).toBe(0)
+    })
+  }
 })
 
 test.describe('the demo player under reduced motion', () => {

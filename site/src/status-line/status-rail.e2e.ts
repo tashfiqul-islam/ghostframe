@@ -13,7 +13,8 @@ test('the 404 draws the status rail empty: the slot, its words and three tiles w
   await page.goto('/404.html')
   const rail = page.locator('[data-status-rail]')
   await expect(rail.getByText(statusRail.empty)).toBeVisible()
-  await expect(rail.getByText(statusRail.docked)).toBeVisible()
+  // No dock claim: the 404 has no journey (fix wave item 3).
+  await expect(rail.getByText(/dock/i)).toHaveCount(0)
   await expect(rail.locator('[data-slot]')).toBeVisible()
   await expect(rail.getByText(notFound.code, { exact: true })).toBeVisible()
   const tiles = rail.getByRole('img')
@@ -63,18 +64,20 @@ test.describe('the 404 rail is unchanged', () => {
   test('at 390', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/404.html')
+    // One label line (14.3 px) shorter than at 7402b3a: the dock claim that wrapped to a second line is gone (fix wave
+    // item 3); everything under it moves up by that line and nothing else moves.
     expect(await railBoxes(page)).toEqual({
-      height: 152.5,
-      slot: [[20, 45.6, 48, 44]],
+      height: 138.2,
+      slot: [[20, 31.3, 48, 44]],
       tiles: [
-        [20, 97.6, 111.3, 46.9],
-        [139.3, 97.6, 111.3, 46.9],
-        [258.7, 97.6, 111.3, 46.9]
+        [20, 83.3, 111.3, 46.9],
+        [139.3, 83.3, 111.3, 46.9],
+        [258.7, 83.3, 111.3, 46.9]
       ],
       meters: [
-        [29, 126.5, 94.3, 12],
-        [148.3, 126.5, 94.3, 12],
-        [267.7, 126.5, 94.3, 12]
+        [29, 112.2, 94.3, 12],
+        [148.3, 112.2, 94.3, 12],
+        [267.7, 112.2, 94.3, 12]
       ]
     })
   })
@@ -118,8 +121,9 @@ test('the rail reads the sample session at 1440', async ({ page }) => {
   // Page-1440-a: the rail spans the stage's foot, 800 px down the board and 100 px tall. The board's 0 is the page's
   // top (its first 96 px are the nav band, which the stage starts under).
   expect([box.x, box.y, box.width, box.height]).toEqual([0, 800, 1440, 100])
-  await expect(rail.getByText(hero.railNote)).toBeVisible()
-  await expect(rail.getByText(statusRail.docked)).toBeVisible()
+  // Only the sample's label: the frame docks under the ghost, not here (plan ruling 9; fix wave item 3).
+  await expect(rail.getByText('sample session', { exact: true })).toBeVisible()
+  await expect(rail.getByText(/dock/i)).toHaveCount(0)
   const texts = [
     sample.model.name,
     sample.model.effortWord,

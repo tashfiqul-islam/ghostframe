@@ -90,9 +90,10 @@ export function wirePlayer(figure: HTMLElement): void {
     play()
   })
   read.addEventListener('click', () => {
-    terminal.hidden = !terminal.hidden
-    version.hidden = !terminal.hidden
-    pressed(read, terminal.hidden)
+    // Away, not hidden: display: none would end every row's animation and replay the turn on return (review I1).
+    const away = terminal.toggleAttribute('data-away')
+    version.hidden = !away
+    pressed(read, away)
   })
 
   // A pointer's tab change slides the new tab's underline (its pane's first accent run) from the tab it left, --move

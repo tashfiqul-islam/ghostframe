@@ -226,6 +226,13 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
   .terminal[data-play='on'] :global([data-light]) {
     animation-name: demo-light;
   }
+  /* Read as text (session-player.ts): the terminal steps out of the flow and out of sight, its animations kept, while
+     the text version takes its place. */
+  .terminal[data-away] {
+    position: absolute;
+    inset: 0 0 auto;
+    visibility: hidden;
+  }
   .terminal[data-paused] :global([data-land]),
   .terminal[data-paused] .conversation :global(.card) {
     animation-play-state: paused;

@@ -103,7 +103,7 @@ export const words = {
     secondary: { text: 'View source', short: 'Source' },
     // Page-390-a, under the command: the status line's one-line fallback.
     narrow: 'under {oneLine} cols, one plain line',
-    railNote: 'the frame docks here when you scroll · sample session',
+    railNote: 'sample session',
     // Page-1440-a: the hero mascot's alt text.
     mascot: 'The ghostframe mascot, seen through the frame',
     // The frame's labels (D-hero, Page-1440-a): over it, beside it and under it; at 390 the pair over it (Page-390-a).
@@ -368,7 +368,6 @@ export const words = {
   // the status line's names; a tile with no reading shows a dash.
   statusRail: {
     empty: 'the slot is empty · nothing to report',
-    docked: 'docked for the whole visit',
     context: 'context',
     fiveHour: '5-hour',
     week: 'week',

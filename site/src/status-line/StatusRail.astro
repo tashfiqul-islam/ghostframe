@@ -52,7 +52,6 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
         {props.note !== undefined && (
           <div class="labels wide">
             <span>{props.note}</span>
-            <span>{statusRail.docked}</span>
           </div>
         )}
         <div class="row wide">
@@ -120,7 +119,6 @@ const effort = reading ? `[data-effort='${reading.model.effort}']{--effort:${rea
       <div class="column">
         <div class="labels">
           <span>{empty}</span>
-          <span>{statusRail.docked}</span>
         </div>
         <div class="row">
           <i class="slot" data-slot aria-hidden="true" />

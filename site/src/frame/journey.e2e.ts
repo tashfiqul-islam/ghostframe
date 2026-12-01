@@ -212,6 +212,17 @@ test.describe('the journey at 1440', () => {
     await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
   })
 
+  test("docked, the ghost's slot draws no corners of its own: one gold frame, the dock's", async ({ page }) => {
+    await page.goto('/')
+    const slotCorners = page.locator('#ghost [data-still="ghost"] .corners')
+    await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
+    expect(await slotCorners.evaluate(el => getComputedStyle(el).display)).toBe('none')
+    await page.evaluate(() => document.querySelector('#install')?.scrollIntoView())
+    await expect(page.locator('html')).toHaveAttribute('data-journey', 'docked')
+    await expect(page.locator('[data-dock]')).toBeVisible()
+    expect(await slotCorners.evaluate(el => getComputedStyle(el).display)).toBe('none')
+  })
+
   test('a window that only grows taller re-centres the stops: the frame meets the tile again', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('html')).toHaveAttribute('data-journey', 'on')
