@@ -384,7 +384,9 @@ export const JOBS: readonly Job[] = [
       SITE_INSTALL,
       { id: 'code', name: 'Check the site code', run: 'mise -C site run typecheck ::: lint ::: fmt-check ::: test' },
       { id: 'build', name: 'Build the site', run: 'mise -C site run build' },
-      { id: 'built', name: 'Check the built site', run: 'mise -C site run checks ::: links ::: e2e-projects' }
+      { id: 'built', name: 'Check the built site', run: 'mise -C site run checks ::: links ::: e2e-projects' },
+      // wrangler's dry run uploads nothing and needs no Cloudflare credentials, so every pull request runs it.
+      { id: 'deploy-check', name: 'Dry-run the deploy', run: 'mise -C site run deploy-check' }
     ]
   },
   // One job ran every browser test in about 5 minutes, and 7.7 on a slow runner, past its 8-minute limit (#182). Each
