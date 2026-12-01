@@ -28,6 +28,20 @@ test("the deploy attaches the origin's host as its Custom Domain", () => {
   expect(deployArgs(origin, ['--dry-run'])).toEqual(['wrangler', 'deploy', '--domain', new URL(origin).host, '--dry-run'])
 })
 
+// Pull requests dry-run the deploy with the stand-in origin; only the real deploy needs the owner's.
+test('the deploy refuses a placeholder origin, and its dry run allows one', () => {
+  const refusal = 'the site origin is still a placeholder: set the repository variable SITE_ORIGIN'
+  expect(() => deployArgs('https://ghostframe.example.workers.dev', [])).toThrow(refusal)
+  expect(() => deployArgs('https://a.test', ['--verbose'])).toThrow(refusal)
+  expect(deployArgs('https://ghostframe.example.workers.dev', ['--dry-run'])).toEqual([
+    'wrangler',
+    'deploy',
+    '--domain',
+    'ghostframe.example.workers.dev',
+    '--dry-run'
+  ])
+})
+
 // The dry run goes through the same script, so CI proves the deploy's own command on every pull request.
 test('the deploy task and its dry run run the deploy script', () => {
   expect(tasks.deploy.run).toBe('bun build/deploy/deploy.ts')
