@@ -50,6 +50,9 @@ function fail(what: string): never {
   throw new Error(`git-env self-test: ${what}`)
 }
 
+/** A git command that writes a value into the config of the repository at `spec`, or of the one GIT_DIR names. */
+const probe = (spec: string): string[] => ['git', '-C', spec, 'config', 'probe.leak', 'yes']
+
 function selfTest(): void {
   const checks = prePushChecks(readFileSync('hk.pkl', 'utf8'))
 
@@ -64,20 +67,25 @@ function selfTest(): void {
   const config = join(victim, '.git', 'config')
   const before = readFileSync(config, 'utf8')
   const hooked = { ...clean, GIT_DIR: join(victim, '.git') }
-  // The incident: `git init` in a spec's own folder, with the hook's GIT_DIR, writes that folder into the victim's config.
-  const probe = ['git', 'init', '-q']
+  // A spec's own throwaway repository, where its git command means to write. With the hook's GIT_DIR, the write lands in
+  // the victim's config instead, on every system (the incident's `git init` rewrites core.worktree only on some).
+  const specRepo = (): string => {
+    const spec = mkdtempSync(join(tmpdir(), 'git-env-spec-'))
+
+    if (run(['git', 'init', '-q'], spec, clean) !== 0) fail('git init failed')
+    return spec
+  }
 
   // Each pre-push check's own prefix, run as hk runs it (from the repository root), with the probe as its command.
   for (const check of checks) {
     const prefix = check.slice(0, PREFIX.length).trim().split(' ')
-    const spec = mkdtempSync(join(tmpdir(), 'git-env-spec-'))
 
-    if (run([...prefix, 'git', '-C', spec, ...probe.slice(1)], process.cwd(), hooked) !== 0) fail(`"${check}" did not run its command`)
+    if (run([...prefix, ...probe(specRepo())], process.cwd(), hooked) !== 0) fail(`"${check}" did not run its command`)
     if (readFileSync(config, 'utf8') !== before) fail(`"${check}" let GIT_DIR reach its command: the repository's config changed`)
   }
 
   // The probe is sharp: without the prefix, the same command does change the config.
-  run(probe, mkdtempSync(join(tmpdir(), 'git-env-spec-')), hooked)
+  run(probe(specRepo()), process.cwd(), hooked)
   if (readFileSync(config, 'utf8') === before) fail('the probe did not reach GIT_DIR without the prefix, so it proves nothing')
   console.log('git-env self-test: ok')
 }
