@@ -595,6 +595,10 @@ Where the build settled something this file states otherwise, the build's choice
   768px, `--bp-wide` 1439px. `--bp-phone` is gone.
 - **Lighthouse runs three times per page and preset** and asserts on Lighthouse's `computeMedianRun`. A crashed run fails
   with no rerun. Every run is recorded in the job summary.
+- **Run 1 of `/` is cold on a runner, so the Lighthouse spec audits `/` once first and discards it.** In 10 of 10 mobile
+  jobs run 1 read TBT 57 to 1233 and FCP 1.1 to 2.6 s, while runs 2 and 3 read TBT 2 to 29 and FCP 0.9 to 1.0 s. The median
+  of three is chosen by FCP and TTI, not TBT, and picked the cold run once in four (TBT 174, a failed job). The warm-up
+  is not a retry: its report is never read, and every page still takes the median of its own three counted runs.
 - **The earlier TBT flake was Chrome's first compositor frame** (`ProxyMain::RequestNewLayerTreeFrameSink`, 23 to 30 ms
   real, also on a blank page), which the median absorbs. **NO_NAVSTART** came from Chrome's spare renderer racing the
   trace; the fix is `--disable-features=<chrome-launcher defaults>,SpareRendererForSitePerProcess`, since Chrome honours

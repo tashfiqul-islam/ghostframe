@@ -49,7 +49,12 @@ let server: ReturnType<typeof Bun.spawn>
 beforeAll(async () => {
   server = Bun.spawn(['bun', join(site, 'tests/serve.ts'), join(site, 'dist'), String(port)], { stdout: 'ignore' })
   await serverUp(100)
-})
+  // A warm-up, not a retry: one audit of the landing page, its report thrown away whatever it says. Run 1 of `/` is slow
+  // on a fresh runner (TBT 57 to 1233 in 10 of 10 mobile jobs (reruns of CI runs 46703141343 and 46712833522), FCP 1.1 to 2.6 s against
+  // 0.9 to 1.0 s for runs 2 and 3), and the median of three picked it whenever the other two differed in FCP (TBT 174,
+  // a failed job). The three counted runs of every page are unchanged.
+  lighthouse('/', preset)
+}, TEST_TIMEOUT_MS)
 
 /** Waits for the server's health route rather than a fixed sleep: one try every 100 ms, `left` tries in all. */
 async function serverUp(left: number): Promise<void> {
