@@ -299,6 +299,7 @@ const GATE_STEPS: readonly Step[] = [
     name: 'Check the dist branch',
     run: 'bun tools/dist/build.ts --self-test && bun tools/dist/build.ts --check && bun tools/dist/build.ts --out "$CI_TMP/dist" && claude plugin validate "$CI_TMP/dist"'
   },
+  { id: 'git-env', name: "Check the hook's environment", run: 'bun tools/scripts/git-env.ts --self-test' },
   { id: 'rating-rules', name: 'Check the rating rules', run: 'bun tools/bench/compare.ts --self-test' },
   { id: 'drift-guard', name: 'Check the drift guard', run: 'bun tools/bench/drift.ts --self-test' },
   { id: 'properties', name: 'Run the property tests', run: 'bun run --cwd tools test:properties' },
