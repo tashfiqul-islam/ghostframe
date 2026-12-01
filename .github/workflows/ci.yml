@@ -380,6 +380,17 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+      # The changelog this build read: the browser tests check the built pages against it, and release-please can move
+      # its pending one between this job's fetch and theirs.
+      - name: Upload the changelog it read
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-changelog
+          path: CHANGELOG.md
+          retention-days: 1
+          if-no-files-found: error
+
   # The browser tests (site/playwright.config.ts) on the build job's site: the desktop project split in thirds, two
   # workers per job as before, and the timing project after the last third, alone. Skipped as a whole when the site
   # decision is off (ADR 0029), it shows once under its unexpanded name; no required check reads it, only the Merge gate.
@@ -403,18 +414,19 @@ jobs:
     permissions:
       contents: read # check out this repo
     steps:
-      # The tests read the site's facts as the build does (site/build/site-data): the history and the changelog too.
+      # The tests read the site's facts as the build does (site/build/site-data): the history, and the changelog the
+      # build read, never a newer pending one (#182's follow-up: release-please moved it between the two fetches).
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the road to 1.0.0 counts commits per day, and the base must be reachable
           persist-credentials: false
 
-      - name: Fetch the pending changelog
-        if: hashFiles('CHANGELOG.md') == ''
-        run: |
-          git fetch --no-tags origin release-please--branches--main--components--ghostframe
-          git show FETCH_HEAD:CHANGELOG.md > CHANGELOG.md
+      - name: Download the build's changelog
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-changelog
+          path: .
 
       - name: Install the toolchain
         id: setup
