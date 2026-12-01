@@ -38,3 +38,4 @@ Short records of decisions already made: the context, the decision, and what fol
 | [0032](0032-website-mono-bold.md)                      | The website's mono subset carries weight 700                                                         |
 | [0033](0033-website-render-path.md)                    | The website inlines the first viewport's styles and links each below-fold section's in its body      |
 | [0034](0034-website-release-doc-prose.md)              | The release notes read the release doc for their prose                                               |
+| [0035](0035-website-deploys-from-ci.md)                | The website deploys from CI on main, rebuilt and compared with the tested build                      |
