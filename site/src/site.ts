@@ -7,7 +7,7 @@
 const STAND_IN = 'https://ghostframe.example.workers.dev'
 
 export function siteOrigin(value: string): string {
-  if (value === '') throw new Error("set the site's origin in site/src/site.ts")
+  if (value === '') throw new Error('the site origin is empty: set the repository variable SITE_ORIGIN')
   const url = new URL(value)
   if (url.protocol !== 'https:') throw new Error(`the site origin must be https://, not ${JSON.stringify(value)}`)
   if (url.pathname !== '/' || url.search || url.hash) throw new Error(`the site origin is scheme and host only, not ${JSON.stringify(value)}`)

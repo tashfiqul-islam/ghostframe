@@ -3,7 +3,7 @@ import { isPlaceholderOrigin, originFrom, siteOrigin } from './site'
 
 describe('siteOrigin', () => {
   test('fails the build while the origin is unset', () => {
-    expect(() => siteOrigin('')).toThrow("set the site's origin in site/src/site.ts")
+    expect(() => siteOrigin('')).toThrow('the site origin is empty: set the repository variable SITE_ORIGIN')
   })
 
   test('accepts only an https origin', () => {
