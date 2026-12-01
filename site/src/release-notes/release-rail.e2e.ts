@@ -1,0 +1,80 @@
+import { expect, test, type Page } from '@playwright/test'
+import { siteData } from '#build/site-data/site-data'
+
+// The rail marker (GLOSSARY: rail marker; HANDOFF 16, step 4): as a part of the release crosses the band 20% to 30%
+// down the window, the gold marker slides to its rail link, translateY(index * 36px) over 380 ms --ease-weight (no
+// transition under reduced motion), and that link is aria-current="location". An IntersectionObserver drives it: no
+// scroll handler, so nothing reads layout on scroll.
+
+const { releases } = siteData()
+const newest = releases[0]!
+const rail = (page: Page) => page.locator(`article[id="v${newest.version}"] [data-release-rail]`)
+const marker = (page: Page) => rail(page).locator('[data-rail-marker]')
+const twoFrames = (page: Page) => page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+
+/** Scrolls the part's top to 25% down the window, inside the observer's band. */
+async function toPart(page: Page, part: string): Promise<void> {
+  await page.evaluate(id => {
+    const el = document.getElementById(id)!
+    scrollTo(0, el.getBoundingClientRect().top + scrollY - innerHeight * 0.25)
+  }, `v${newest.version}-${part}`)
+}
+
+type TraceEvent = { name: string; ts: number; dur?: number; tid: number; args?: { data?: { type?: string } } }
+const isTraceEvent = (e: unknown): e is TraceEvent => typeof e === 'object' && e !== null && 'name' in e && 'ts' in e && 'tid' in e
+
+test.describe('the rail marker at 1440', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+  test.skip(!newest.groups.some(g => g.name === 'Fixes'), 'the newest release has no Fixes group')
+
+  test('scrolling to Fixes slides the marker to its link over 380 ms --ease-weight, and marks the link current', async ({ page }) => {
+    await page.goto('/releases/')
+    const parts = await rail(page)
+      .locator('a[data-part]')
+      .evaluateAll(els => els.map(el => el.getAttribute('data-part')))
+    const index = parts.indexOf('fixes')
+    await toPart(page, 'fixes')
+    await expect(rail(page).locator('a[data-part="fixes"]')).toHaveAttribute('aria-current', 'location')
+    await expect(rail(page).locator('a[aria-current]')).toHaveCount(1)
+    await expect(marker(page)).toHaveCSS('transition-duration', '0.38s')
+    await expect(marker(page)).toHaveCSS('transition-timing-function', 'cubic-bezier(0.16, 1, 0.3, 1)')
+    await expect(marker(page)).toHaveCSS('transition-property', 'transform')
+    await expect.poll(() => marker(page).evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m42)).toBe(index * 36)
+  })
+
+  test('under reduced motion the marker jumps', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/releases/')
+    await toPart(page, 'fixes')
+    await expect(rail(page).locator('a[data-part="fixes"]')).toHaveAttribute('aria-current', 'location')
+    await expect(marker(page)).toHaveCSS('transition-duration', '0s')
+  })
+
+  test('no layout reads on scroll: a trace of scrolling the entry holds no layout inside a scroll handler', async ({ page }) => {
+    await page.goto('/releases/')
+    const first = await rail(page).locator('a[data-part]').first().getAttribute('data-part')
+    await toPart(page, first!)
+    await expect(rail(page).locator('a[aria-current]')).toHaveAttribute('data-part', first!)
+    await page.mouse.move(720, 450)
+    const cdp = await page.context().newCDPSession(page)
+    const events: TraceEvent[] = []
+    cdp.on('Tracing.dataCollected', ({ value }) => events.push(...(value as unknown[]).filter(isTraceEvent)))
+    const done = new Promise<void>(resolve => cdp.once('Tracing.tracingComplete', () => resolve()))
+    await cdp.send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline', transferMode: 'ReportEvents' })
+    await Array.from({ length: 12 }).reduce<Promise<void>>(async before => {
+      await before
+      await page.mouse.wheel(0, 300)
+      await twoFrames(page)
+    }, Promise.resolve())
+    await cdp.send('Tracing.end')
+    await done
+    // The marker moved on while the trace was on.
+    await expect(rail(page).locator('a[aria-current]')).not.toHaveAttribute('data-part', first!)
+    const scrolls = events.filter(e => e.name === 'EventDispatch' && e.args?.data?.type === 'scroll' && e.dur !== undefined)
+    expect(scrolls.length).toBeGreaterThan(0)
+    const inside = events.filter(
+      e => (e.name === 'Layout' || e.name === 'UpdateLayoutTree') && scrolls.some(s => s.tid === e.tid && e.ts >= s.ts && e.ts <= s.ts + (s.dur ?? 0))
+    )
+    expect(inside.map(e => e.name)).toEqual([])
+  })
+})

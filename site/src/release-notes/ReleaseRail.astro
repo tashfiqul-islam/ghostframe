@@ -24,7 +24,7 @@ const said = words.releaseNotes.entry
   <div class="tag">
     <span class="version">v{version}</span>
     <select class="picker" data-section-picker aria-label={`${said.picker} ${version}`}>
-      {parts.map(p => <option value={`#v${version}-${p.key}`}>{p.label}</option>)}
+      {parts.map(p => <option value={`#v${version}-${p.key}`} data-part={p.key}>{p.label}</option>)}
     </select>
   </div>
   <div class="parts">
@@ -101,6 +101,12 @@ const said = words.releaseNotes.entry
     background: var(--gold);
     box-shadow: var(--rail-mark-glow);
   }
+  /* release-rail.ts slides it to the part in view (HANDOFF 16: 380 ms, --ease-weight); under reduced motion it jumps. */
+  @media (prefers-reduced-motion: no-preference) {
+    .marker {
+      transition: transform var(--slide) var(--ease-weight);
+    }
+  }
   a {
     position: relative;
     display: flex;
@@ -122,6 +128,10 @@ const said = words.releaseNotes.entry
     height: 5px;
     background: var(--bg);
     box-shadow: 0 0 0 1px var(--line-3);
+  }
+  /* A group the filters hide takes its link with it (filters.ts); display: flex above would keep it showing. */
+  a[hidden] {
+    display: none;
   }
   a[aria-current] {
     color: var(--text);
@@ -168,3 +178,10 @@ const said = words.releaseNotes.entry
     }
   }
 </style>
+
+<script>
+  import { wireReleaseRail } from './release-rail'
+  import { wireSectionPicker } from './section-picker'
+  for (const rail of document.querySelectorAll<HTMLElement>('[data-release-rail]')) wireReleaseRail(rail)
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-section-picker]')) wireSectionPicker(select)
+</script>

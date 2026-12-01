@@ -370,6 +370,8 @@ export const words = {
     filters: 'Filter changes',
     order: 'newest first',
     hint: { before: 'press', key: 'f', after: 'to filter' },
+    // The control beside the hint that turns the f key off and on (plan ruling 9; WCAG 2.1.4).
+    filterKey: { label: 'f key', on: 'on', off: 'off' },
     // One release's entry (Releases-1440, Releases-390; HANDOFF 16, step 4): the rail's name and its parts, in the
     // entry's order. Group names come from the changelog, the rest of the text from the release doc.
     entry: {

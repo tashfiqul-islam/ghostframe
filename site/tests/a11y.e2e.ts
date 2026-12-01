@@ -9,7 +9,9 @@ const pages = builtPages(join(import.meta.dirname, '..', 'dist'))
 /**
  * Brings every section in, as a visitor scrolling the page does, and waits for what that starts to end: until a
  * landing section enters (every one but the hero), its content waits at opacity 0, where axe cannot judge its
- * contrast at all (fix wave item 8). Animations without an end (ambient loops, scroll timelines) are left running.
+ * contrast at all (fix wave item 8). Animations without an end (ambient loops, scroll timelines) are left running. A
+ * transition the scroll retargets (the release rail's marker) is cancelled, and its `finished` rejects: it has ended
+ * too, so each is waited for until it settles.
  */
 async function bringIn(page: Page): Promise<void> {
   // Only the landing page's sections enter (section.ts numbers their children's stagger, --i); the others always show.
@@ -19,12 +21,12 @@ async function bringIn(page: Page): Promise<void> {
     if (entering) await expect(section).toHaveAttribute('data-entered', /./)
   }
   await page.evaluate(() =>
-    Promise.all(
+    Promise.allSettled(
       document
         .getAnimations()
         .filter(a => a.timeline === document.timeline && Number.isFinite(a.effect?.getComputedTiming().endTime))
         .map(a => a.finished)
-    )
+    ).then(() => undefined)
   )
 }
 

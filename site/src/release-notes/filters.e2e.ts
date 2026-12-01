@@ -1,0 +1,155 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { siteData } from '#build/site-data/site-data'
+import { words } from '../content/words'
+
+// The release filters (GLOSSARY: filter chip; plan rulings 8 and 9; design inventory row 43): one chip per group,
+// mirrored as ?show=<group>; filtering hides the other groups and their rail links, and keeps the highlights. The f key
+// focuses the first chip, and the off control beside the hint turns it off, remembered in localStorage['gf-filter-key'].
+
+const { releases } = siteData()
+const newest = releases[0]!
+const groups = [...new Set(releases.flatMap(r => r.groups.map(g => g.name.toLowerCase())))]
+const said = words.releaseNotes
+
+const chips = (page: Page) => page.getByRole('group', { name: said.filters }).getByRole('button')
+const chip = (page: Page, group: string) => page.locator(`[data-filter="${group}"]`)
+const keyControl = (page: Page) => page.locator('[data-filter-key]')
+/** Each element's key (its ttribute) and whether it shows, in page order. */
+const keyed = (locator: Locator, attribute: string) =>
+  locator.evaluateAll((els, name) => els.map(el => [el.getAttribute(name) ?? '', el.checkVisibility()] as [string, boolean]), attribute)
+const shown = (page: Page) => keyed(page.locator('section[data-group]'), 'data-group')
+const everyGroupShown = () => releases.flatMap(r => r.groups.map(g => [g.name.toLowerCase(), true]))
+const only = (group: string) => releases.flatMap(r => r.groups.map(g => [g.name.toLowerCase(), g.name.toLowerCase() === group]))
+
+async function showsAll(page: Page, query: string): Promise<void> {
+  await page.goto(`/releases/${query}`)
+  await expect(chip(page, 'all')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-filter][aria-pressed="true"]')).toHaveCount(1)
+  expect(await shown(page)).toEqual(everyGroupShown())
+}
+
+test.describe('the release filters at 1440', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('pressing FIXES presses it alone, hides every other group and its rail link, keeps the highlights, and writes ?show=fixes', async ({ page }) => {
+    test.skip(!groups.includes('fixes'), 'no release has a Fixes group')
+    await page.goto('/releases/')
+    const entries = await page.evaluate(() => history.length)
+    await chip(page, 'fixes').click()
+    await expect(chip(page, 'fixes')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('[data-filter][aria-pressed="true"]')).toHaveCount(1)
+    await expect.poll(() => shown(page)).toEqual(only('fixes'))
+    const rail = page.locator(`article[id="v${newest.version}"] [data-release-rail] a[data-part]`)
+    const links = await keyed(rail, 'data-part')
+    expect(links.filter(([part]) => groups.includes(part))).toEqual(newest.groups.map(g => [g.name.toLowerCase(), g.name.toLowerCase() === 'fixes']))
+    expect(links.filter(([part]) => !groups.includes(part)).every(([, visible]) => visible)).toBe(true)
+    if (newest.doc?.highlights.length) await expect(page.locator(`[id="v${newest.version}-highlights"]`)).toBeVisible()
+    expect(new URL(page.url()).searchParams.get('show')).toBe('fixes')
+    expect(await page.evaluate(() => history.length)).toBe(entries)
+    // ALL shows every group again.
+    await chip(page, 'all').click()
+    await expect.poll(() => shown(page)).toEqual(everyGroupShown())
+  })
+
+  test('?show=FIXES loads Fixes alone; ?show=nope and an empty ?show= load ALL', async ({ page }) => {
+    test.skip(!groups.includes('fixes'), 'no release has a Fixes group')
+    await page.goto('/releases/?show=FIXES')
+    await expect(chip(page, 'fixes')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => shown(page)).toEqual(only('fixes'))
+    await showsAll(page, '?show=nope')
+    await showsAll(page, '?show=')
+  })
+
+  test('INTERNAL opens its details', async ({ page }) => {
+    test.skip(!groups.includes('internal'), 'no release has an Internal group')
+    await page.goto('/releases/')
+    await chip(page, 'internal').click()
+    await expect(page.locator('section[data-group="internal"] details').first()).toHaveAttribute('open')
+  })
+
+  test('f focuses the first chip, but not from inside a select, nor with Ctrl held', async ({ page }) => {
+    await page.goto('/releases/')
+    await page.locator('h1').click()
+    await page.keyboard.press('Control+f')
+    await expect(chips(page).first()).not.toBeFocused()
+    await page.keyboard.press('f')
+    await expect(chips(page).first()).toBeFocused()
+    // A select inside the page (the rail's picker, shown here so it can take focus).
+    await page.evaluate(() => {
+      const select = document.querySelector<HTMLSelectElement>('[data-section-picker]')!
+      select.style.display = 'block'
+      select.focus()
+    })
+    await page.keyboard.press('f')
+    await expect(page.locator('[data-section-picker]').first()).toBeFocused()
+  })
+
+  test('the off control turns f off, and a reload keeps it off', async ({ page }) => {
+    await page.goto('/releases/')
+    await expect(keyControl(page)).toHaveAttribute('aria-pressed', 'true')
+    await keyControl(page).click()
+    await expect(keyControl(page)).toHaveAttribute('aria-pressed', 'false')
+    await page.locator('h1').click()
+    await page.keyboard.press('f')
+    await expect(chips(page).first()).not.toBeFocused()
+    await page.reload()
+    await expect(keyControl(page)).toHaveAttribute('aria-pressed', 'false')
+    await page.locator('h1').click()
+    await page.keyboard.press('f')
+    await expect(chips(page).first()).not.toBeFocused()
+    // And back on.
+    await keyControl(page).click()
+    await expect(keyControl(page)).toHaveAttribute('aria-pressed', 'true')
+    await page.reload()
+    await expect(keyControl(page)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('with localStorage throwing, the off control works for the visit and nothing is logged', async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    page.on('pageerror', error => errors.push(error.message))
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('blocked', 'SecurityError')
+        }
+      })
+    })
+    await page.goto('/releases/')
+    await expect(keyControl(page)).toHaveAttribute('aria-pressed', 'true')
+    await keyControl(page).click()
+    await expect(keyControl(page)).toHaveAttribute('aria-pressed', 'false')
+    await page.locator('h1').click()
+    await page.keyboard.press('f')
+    await expect(chips(page).first()).not.toBeFocused()
+    expect(errors).toEqual([])
+  })
+
+  test('nothing animates on a chip press', async ({ page }) => {
+    await page.goto('/releases/')
+    const group = groups.at(-1)!
+    await chip(page, group).click()
+    await expect(chip(page, group)).toHaveAttribute('aria-pressed', 'true')
+    const running = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter(a => a.playState === 'running')
+        .map(a =>
+          a.effect instanceof KeyframeEffect ? (a.effect.target?.closest('[data-filter-bar], section[data-group]') ? 'filters' : 'elsewhere') : 'other'
+        )
+    )
+    expect(running.filter(where => where === 'filters')).toEqual([])
+  })
+})
+
+test.describe('the release filters without JavaScript', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } })
+
+  test('show every group, even with ?show=', async ({ page }) => {
+    await page.goto('/releases/?show=fixes')
+    expect(await shown(page)).toEqual(everyGroupShown())
+    await expect(page.locator('[data-filter-bar]')).toBeHidden()
+  })
+})
