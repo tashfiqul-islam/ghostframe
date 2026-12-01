@@ -75,4 +75,8 @@ describe('placeBelowFold', () => {
   test('fails on a stylesheet link outside the head, rather than guess where it belongs', () => {
     expect(() => placeBelowFold(page('').replace('<main>', `<main>${link('demo')}`))).toThrow('a stylesheet link outside <head>')
   })
+
+  test('fails on a page with no </head>, as mergeValueStyles does', () => {
+    expect(() => placeBelowFold(`<head>${link('demo')}<body><section id="demo"></section></body>`)).toThrow('a page has no </head>')
+  })
 })

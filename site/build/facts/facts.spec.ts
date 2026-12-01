@@ -247,13 +247,28 @@ describe('readFacts, privacy', () => {
     ['hooks/serve.ts', 'Bun.serve({ fetch: handle })'],
     ['statusline/udp.ts', 'const socket = await Bun.udpSocket({})'],
     ['hooks/xhr.ts', 'const request = new XMLHttpRequest()'],
-    ['statusline/undici.ts', "import { request } from 'undici'"]
+    ['statusline/undici.ts', "import { request } from 'undici'"],
+    // A network tool started as a child process opens the network as surely (fix wave item 28).
+    ['hooks/curl.ts', "const run = Bun.spawn(['curl', '-s', url])"],
+    ['statusline/wget.ts', "spawnSync('wget', [url])"],
+    ['hooks/gh.ts', "execSync('gh api repos/x/y')"],
+    ['hooks/shell.ts', 'await Bun.$`curl -s ${url}`'],
+    ['hooks/spaced.ts', "await fetch ('https://example.com')"],
+    // And in JavaScript as in TypeScript.
+    ['hooks/plain.js', "await fetch('https://example.com')"],
+    ['statusline/module.mjs', "import http from 'node:http'"],
+    ['hooks/common.cjs', "const net = require('net')"]
   ])('fails when %s opens the network', (path, line) => {
     const root = repoWith(r => {
       mkdirSync(dirname(join(r, path)), { recursive: true })
       writeFileSync(join(r, path), `// one line before\n${line}\n`)
     })
     expect(() => readFacts(root)).toThrow(`fact "privacy": ${path}:2 opens the network`)
+  })
+
+  test('leaves a child process that is no network tool alone', () => {
+    const root = repoWith(r => writeFileSync(join(r, 'hooks/x.ts'), "Bun.spawn(['git', 'status'])\nexecSync('bun --version')\n"))
+    expect(readFacts(root).privacy.statement).toContain('makes no network requests')
   })
 
   test('leaves a URL string and a word like prefetch alone', () => {

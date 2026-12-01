@@ -56,6 +56,7 @@ const HREF = /\bhref=["']?([^"'\s>]+)/
 /** A built page with each below-fold stylesheet link moved from <head> to just before its section. */
 export function placeBelowFold(html: string): string {
   const headEnd = html.indexOf('</head>')
+  if (headEnd < 0) throw new Error('a page has no </head>')
   const body = html.slice(headEnd)
   if (body.match(STYLESHEET)) throw new Error('a stylesheet link outside <head>: placeBelowFold places only links Astro put in the head')
   let head = html.slice(0, headEnd)

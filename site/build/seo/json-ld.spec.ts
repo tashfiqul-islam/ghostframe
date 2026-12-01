@@ -21,7 +21,8 @@ test("the landing page's JSON-LD: the site, and the plugin from the facts, with 
         license: 'MIT',
         url: 'https://ghostframe.example.workers.dev/',
         codeRepository: 'https://github.com/tashfiqul-islam/ghostframe',
-        softwareRequirements: 'Claude Code 2.1.329 up to 2.2.0'
+        // "below" is exclusive: 2.2.0 itself is outside the range (fix wave item 26; llms.txt says the same).
+        softwareRequirements: 'Claude Code 2.1.329 or later, below 2.2.0'
       }
     ]
   })

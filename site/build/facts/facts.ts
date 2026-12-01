@@ -67,9 +67,20 @@ const colourRule = 'True colour is best; the status line falls back to 256 colou
 const iconsRule = /or turn \*\*([^*]+)\*\* off/
 // The README's note: "> **Private by design.** <sentence> [The threat model →](...)", over blockquote lines.
 const privacyNote = /\*\*Private by design\.\*\*\s+([^[]+?)\s*\[/
-// What opens the network from TypeScript: fetch, XMLHttpRequest, a socket or server, or an import of a network module.
-const network =
-  /\bfetch\(|\bXMLHttpRequest\b|\bWebSocket\(|\bBun\.(?:connect|listen|serve|udpSocket)\(|(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"](?:node:)?(?:http|https|http2|net|tls|dgram|undici)['"]/
+// What opens the network from TypeScript or JavaScript: fetch, XMLHttpRequest, a socket or server, an import of a
+// network module, or a network tool started as a child process (spawn, exec or Bun's shell).
+const NETWORK_TOOLS = '(?:curl|wget|gh|nc|ncat|ssh|scp|sftp|rsync|ftp|telnet)'
+const network = new RegExp(
+  [
+    String.raw`\bfetch\s*\(`,
+    String.raw`\bXMLHttpRequest\b`,
+    String.raw`\bWebSocket\(`,
+    String.raw`\bBun\.(?:connect|listen|serve|udpSocket)\(`,
+    String.raw`(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"](?:node:)?(?:http|https|http2|net|tls|dgram|undici)['"]`,
+    String.raw`\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(\s*\[?\s*['"\`]${NETWORK_TOOLS}\b`,
+    String.raw`\$\`\s*${NETWORK_TOOLS}\b`
+  ].join('|')
+)
 const SCANNED = ['hooks', 'statusline']
 const COMPATIBILITY = 'docs/guide/compatibility.md'
 // The guide's wording of how far a surface has been checked, by how the cell starts.
@@ -84,7 +95,7 @@ const agentTools = /ghostframe does not run in other agent tools such as ([^:]+)
 function networkCall(root: string): string | undefined {
   for (const dir of SCANNED) {
     const paths = readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
-      .filter(p => /\.tsx?$/.test(p))
+      .filter(p => /\.(?:tsx?|[cm]?js)$/.test(p))
       .toSorted()
     for (const path of paths) {
       const at = readFileSync(join(root, dir, path), 'utf8')

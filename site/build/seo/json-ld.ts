@@ -27,7 +27,7 @@ export function landingJsonLd(facts: Facts, { origin, description }: JsonLdOptio
         license: facts.licence,
         url,
         codeRepository: facts.repository,
-        softwareRequirements: `Claude Code ${facts.claudeCode.from} up to ${facts.claudeCode.below}`
+        softwareRequirements: `Claude Code ${facts.claudeCode.from} or later, below ${facts.claudeCode.below}`
       }
     ]
   }

@@ -480,7 +480,7 @@ Each is `what · why · cost if wrong`. Each task carries its own.
 - [ ] **Step 1: Write the failing specs.**
   - JSON-LD: `WebSite {name, url}` and `SoftwareApplication {name, description, applicationCategory:
     "DeveloperApplication", softwareVersion: facts.version, license: facts.licence, url, codeRepository:
-    facts.repository, softwareRequirements: "Claude Code <from> up to <below>"}`, with no `offers` or rating, asserted
+    facts.repository, softwareRequirements: "Claude Code <from> or later, below <below>"}`, with no `offers` or rating, asserted
     as literal JSON.
   - `llms.txt` carries `statusLineNeeds` and links `/index.md`.
   - The checks read `index.md`.
