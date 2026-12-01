@@ -532,8 +532,17 @@
   --copied-hold: 1200ms;
   /* The meters boot (Motion: after a copy in Install): each meter's segments draw in left to right, 30 ms per segment. */
   --meters-boot: 30ms;
-  /* The eye state changes colour over 240 ms with `ease` (Motion: eye state; handoff-vs-export row 9). */
+  /* The eye state changes colour over 240 ms with `ease` (Motion: eye state; handoff-vs-export row 9), on the status
+     line section and on the journey's corners. */
+  --eye-state: 240ms;
   --ease-eye-state: ease;
+  /* Under reduced motion the ghost's stills and the static frames (the terminal's, the context tile's) crossfade in on
+     enter, opacity only, 240 ms (plan ruling 6; handoff-vs-export row 8). */
+  --crossfade: 240ms;
+  /* Motion (mascot to ghost): with scroll timelines the ghost section pins for 900 px of scroll, 96 px down, clear of
+     the docked bar; the journey's frame holds the ghost's slot through it. */
+  --ghost-pin: 900px;
+  --ghost-pin-top: var(--space-8);
 }
 /* --bp-narrow: the 390 layout. */
 @media (max-width: 1023px) {

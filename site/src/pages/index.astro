@@ -12,6 +12,8 @@ import HowItWorks from '../how-it-works/HowItWorks.astro'
 import Privacy from '../privacy/Privacy.astro'
 import Faq from '../faq/Faq.astro'
 import { words } from '../content/words'
+import '../styles/tokens/journey.css'
+import '../frame/journey.css'
 ---
 
 <Page title={words.landing.title} description={words.landing.description}>
@@ -48,6 +50,11 @@ import { words } from '../content/words'
   <section id="faq">
     <Faq />
   </section>
+  {/* The journey's frame (journey.ts): fixed, so it stands outside every section, whose content rises in by transform. */}
+  <div class="journey" data-journey-frame aria-hidden="true">
+    <i data-edge="top"></i><i data-edge="right"></i><i data-edge="bottom"></i><i data-edge="left"></i>
+    <i data-corner="tl"><i></i></i><i data-corner="tr"><i></i></i><i data-corner="bl"><i></i></i><i data-corner="br"><i></i></i>
+  </div>
 </Page>
 
 <style>
@@ -124,5 +131,11 @@ import { words } from '../content/words'
 
 <script>
   import { wireSections } from '../page/section'
+  import { afterFirstFrame } from '../page/first-frame'
+  import { journeyRuns, wireJourney } from '../frame/journey'
   wireSections(document)
+  const journey = document.querySelector<HTMLElement>('[data-journey-frame]')
+  if (!journey) throw new Error('the landing page has no [data-journey-frame]')
+  // The journey reads the page's layout, so it starts after the first frame (stack.md, render path).
+  if (journeyRuns()) afterFirstFrame(() => wireJourney(journey))
 </script>

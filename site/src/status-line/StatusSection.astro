@@ -397,6 +397,22 @@ const [first, ...rest] = statusLine.heading
       transition: --lit var(--eye-state) var(--ease-eye-state);
     }
   }
+  /* Reduced motion (plan ruling 6; handoff-vs-export row 8): the frame fades from the terminal's to the context tile's,
+     as the terminal's does (Terminal.astro). */
+  @media (prefers-reduced-motion: reduce) {
+    :global(html[data-js]) :global(section:not([data-entered])) .frame {
+      outline-color: transparent;
+    }
+    :global(html[data-js]) :global(section:not([data-entered])) .corners {
+      opacity: 0;
+    }
+    :global(section[data-entered='view']) .frame {
+      transition: outline-color var(--crossfade) var(--ease-eye-state);
+    }
+    :global(section[data-entered='view']) .corners {
+      transition: opacity var(--crossfade) var(--ease-eye-state);
+    }
+  }
   /* --bp-narrow: the 390 layout (Page-390-a): one column; no states in words, no tile note, no line under pressure. */
   @media (max-width: 1023px) {
     .status {

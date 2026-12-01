@@ -1,0 +1,8 @@
+/* The journey's own tokens: only its below-fold group uses them, so they ride in that group's stylesheet (stack.md,
+   render path; tokens.css keeps the first viewport's and the shared ones). */
+:root {
+  /* The travelling frame stacks over the stages (--z-stage) and under the docked bar (--z-docked-bar). */
+  --z-journey: 2;
+  /* It docks in the status rail's slot in 320 ms, ease-out (HANDOFF 6.3). */
+  --dock: 320ms;
+}

@@ -47,7 +47,4 @@
   --radius-handle-touch: 6px;
   --handle-edge: 2px;
   --usage-track: 2px;
-
-  /* The eye state changes colour over 240 ms with `ease` (Motion: eye state; handoff-vs-export row 9). */
-  --eye-state: 240ms;
 }

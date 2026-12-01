@@ -38,7 +38,10 @@ export const BELOW_FOLD: readonly BelowFoldGroup[] = [
   carried('how-it-works', /[\\/]src[\\/]how-it-works[\\/]/, '<section id="how-it-works"'),
   carried('privacy', /[\\/]src[\\/]privacy[\\/]/, '<section id="privacy"'),
   carried('faq', /[\\/]src[\\/]faq[\\/]/, '<section id="faq"'),
-  carried('footer', /[\\/]src[\\/](?:footer|motion)[\\/]/, '<footer class="footer"')
+  carried('footer', /[\\/]src[\\/](?:footer|motion)[\\/]/, '<footer class="footer"'),
+  // The journey's frame is drawn only once its script has wired it, after the first frame; its dock in the ghost
+  // section is hidden until then too, so its styles can arrive last.
+  carried('journey', /[\\/]src[\\/]frame[\\/]journey\.css/, '<div class="journey"')
 ]
 
 /** The below-fold group a built stylesheet belongs to, by its file name: `<group>.<hash>.css`. */

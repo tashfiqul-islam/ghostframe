@@ -47,7 +47,11 @@ const [first, ...rest] = ghost.heading
         <figcaption><span class="name">{cells.name}</span><span class="size"><Words of={cells.size} /></span></figcaption>
       </figure>
     </div>
-    <div class="line-under"><StatusRail reading={samples.rail} /></div>
+    <div class="line-under">
+      <StatusRail reading={samples.rail} />
+      {/* Where the journey's frame docks (src/frame/journey.css): hidden until it does. */}
+      <i class="dock" data-dock aria-hidden="true"><i data-corner="tl"></i><i data-corner="tr"></i><i data-corner="bl"></i><i data-corner="br"></i></i>
+    </div>
   </div>
 </div>
 
@@ -173,7 +177,9 @@ const [first, ...rest] = ghost.heading
       linear-gradient(var(--bg) 0 0) left bottom / var(--c) var(--c) no-repeat,
       linear-gradient(var(--bg) 0 0) right bottom / var(--c) var(--c) no-repeat;
   }
+  /* The box the journey's dock stands in. */
   .line-under {
+    position: relative;
     margin-top: var(--gap-stage-rail);
   }
   /* --bp-narrow: the 390 layout (Page-390-b): three stills sharing the column, no arrows, smaller art and words. */

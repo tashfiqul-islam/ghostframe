@@ -251,6 +251,23 @@ const playback = [`[data-terminal]{--chars:${String(prompt[1].length)}}`, ...Arr
       color: var(--line-2);
     }
   }
+  /* Reduced motion (plan ruling 6; handoff-vs-export row 8): the frame fades from the hero's to the terminal's. Until the
+     section enters, the terminal's corners and outline wait; then they fade in, and nothing runs at load. Entering by
+     keyboard focus shows them at once (section.ts). */
+  @media (prefers-reduced-motion: reduce) {
+    :global(html[data-js]) :global(section:not([data-entered])) .terminal {
+      outline-color: transparent;
+    }
+    :global(html[data-js]) :global(section:not([data-entered])) .terminal::after {
+      opacity: 0;
+    }
+    :global(section[data-entered='view']) .terminal {
+      transition: outline-color var(--crossfade) var(--ease-eye-state);
+    }
+    :global(section[data-entered='view']) .terminal::after {
+      transition: opacity var(--crossfade) var(--ease-eye-state);
+    }
+  }
   /* --bp-narrow: the 390 crop (Page-390-a), in the column. */
   @media (max-width: 1023px) {
     .terminal {
