@@ -1,24 +1,15 @@
 // The built site, served the way Workers static assets serves it, for the browser tests and Lighthouse: gzip, the
-// 404 page with a 404 status, and the headers in dist/_headers, so the tests run under the CSP that ships.
+// 404 page with a 404 status, wrangler's content types (tests/content-type.ts) and the headers in dist/_headers over
+// them, so the tests run under the CSP and with the types that ship.
 // Usage: bun tests/serve.ts <distDir> <port>. GET /__health answers "ok" once the server is up.
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path'
+import { edgeContentType } from './content-type'
 
 const [dirArg, portArg] = Bun.argv.slice(2)
 if (!dirArg || !portArg) throw new Error('usage: bun tests/serve.ts <distDir> <port>')
 const dir: string = resolvePath(dirArg)
 
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.woff2': 'font/woff2',
-  '.xml': 'application/atom+xml; charset=utf-8',
-  '.json': 'application/json',
-  '.txt': 'text/plain; charset=utf-8'
-}
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.xml', '.json', '.txt'])
 
 interface Rule {
@@ -66,7 +57,7 @@ Bun.serve({
     }
     if (!file) throw new Error('dist has no 404.html')
     const ext = extname(file)
-    const headers = new Headers({ 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': 'public, max-age=0, must-revalidate' })
+    const headers = new Headers({ 'content-type': edgeContentType(file), 'cache-control': 'public, max-age=0, must-revalidate' })
     for (const rule of rules) if (matches(rule.pattern, url.pathname)) for (const [name, value] of rule.headers) headers.set(name, value)
     const body = await Bun.file(file).bytes()
     if (COMPRESSIBLE.has(ext) && (req.headers.get('accept-encoding') ?? '').includes('gzip')) {

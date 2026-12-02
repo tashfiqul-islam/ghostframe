@@ -17,8 +17,11 @@ const project = [
   { label: releases.long ?? releases.label, href: releases.href }
 ]
 const page = [cockpit, statusLine, install].map(link => ({ label: link.label, href: link.href }))
-// The lattice tile is a data URI built in TypeScript; this inline <style> is hashed into the CSP like every other.
-const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
+// The lattice tile is a data URI built in TypeScript; this inline <style> is hashed into the CSP like every other. It
+// also hides the footer until footer.css shows it: Firefox and Safari parse and draw what follows a body stylesheet
+// before the file arrives (ADR 0033); Chrome waits for the file either way. If footer.css never arrives, the fail-safe
+// shows the footer after --enter-fail-safe, as the sections' does (index.astro); footer.css cancels it.
+const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}[data-footer]{visibility:hidden;animation:footer-fail-safe 0s var(--enter-fail-safe) forwards}@keyframes footer-fail-safe{to{visibility:visible}}`
 ---
 
 <style is:inline set:html={lattice}></style>
@@ -88,6 +91,9 @@ const lattice = `:root{--hex-lattice:url("${HEX_LATTICE}")}`
   /* Footer artboard and Page-1440-b's last band; Page-390-b's below --bp-narrow. k = width / 1440, capped at 1, sizes
      the two lights: 50cqw is 720 px times k, 72.2222cqw is 1040 px times k. */
   .footer {
+    /* Shown once this stylesheet applies: the inline style above hides the footer until then, and its fail-safe is off. */
+    visibility: visible;
+    animation: none;
     position: relative;
     container-type: inline-size;
     /* Fluid columns (HANDOFF section 9): the 96 px gaps close to 32 px at 1024, so the columns clear the hero copy. */

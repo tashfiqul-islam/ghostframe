@@ -145,6 +145,8 @@ function painter(): Worker {
  */
 export async function drawField(field: Field, targets: readonly HTMLCanvasElement[]): Promise<void> {
   if (targets.length === 0) throw new Error('drawField needs a canvas to paint the glyph field into')
+  // No OffscreenCanvas transfer (Safari before 16.4): the field stays as the page draws it with no script, unpainted.
+  if (!('transferControlToOffscreen' in HTMLCanvasElement.prototype)) return
   if (broken) throw broken
 
   // Everything that can throw is read before the canvases are handed over: a canvas transferred is the worker's for good.

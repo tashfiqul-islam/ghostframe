@@ -7,5 +7,8 @@ test-results-lighthouse/
 playwright-report/
 # The checker proofs' scratch projects
 .run-*/
+# Wrangler's local state, and the deploy job's download of the tested site
+.wrangler/
+dist-tested/
 # Copied from docs/design/brand at build time
 public/brand/

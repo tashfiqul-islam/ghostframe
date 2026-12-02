@@ -96,6 +96,12 @@ describe('siteHeaders', () => {
     expect(headers).toContain('/sitemap.xml\n  Content-Type: application/xml')
   })
 
+  // wrangler types each asset by its extension at upload (getContentType: mime's type, plus a charset on text/*), so
+  // .xml would answer application/xml; a _headers rule replaces that type for the feed.
+  test("names the feed's Atom type", () => {
+    expect(headers).toContain('/releases/feed.xml\n  Content-Type: application/atom+xml; charset=utf-8')
+  })
+
   // RFC 7763: Markdown is text/markdown; the default for an unknown extension would make a browser download it.
   test("names the Markdown copies' content type", () => {
     expect(headers).toContain('/index.md\n  Content-Type: text/markdown; charset=utf-8')

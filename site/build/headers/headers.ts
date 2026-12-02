@@ -50,6 +50,9 @@ export function siteHeaders(dist: string): string {
     '  Content-Type: text/plain; charset=utf-8',
     '/sitemap.xml',
     '  Content-Type: application/xml',
+    // wrangler would type it application/xml, by its extension.
+    '/releases/feed.xml',
+    '  Content-Type: application/atom+xml; charset=utf-8',
     '/index.md',
     '  Content-Type: text/markdown; charset=utf-8',
     '/releases/index.md',

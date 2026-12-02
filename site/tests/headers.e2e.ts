@@ -18,6 +18,13 @@ test('/releases/index.md answers as Markdown', async ({ request }) => {
   expect(response.headers()['content-type']).toBe('text/markdown; charset=utf-8')
 })
 
+// The edge types .xml as application/xml (wrangler, tests/content-type.ts); the feed's own _headers rule makes it Atom.
+test('/releases/feed.xml answers as Atom', async ({ request }) => {
+  const response = await request.get('/releases/feed.xml')
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toBe('application/atom+xml; charset=utf-8')
+})
+
 for (const path of builtPages(dist)) {
   test(`${path} is served under the CSP the build wrote`, async ({ request }) => {
     const response = await request.get(path)

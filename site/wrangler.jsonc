@@ -1,0 +1,15 @@
+// The site as an assets-only Cloudflare Worker (ADR 0020): no `main`, so Cloudflare serves dist/ and runs no code.
+// No host here: the deploy task attaches src/site.ts's origin host as a Custom Domain (build/deploy/deploy.ts), and
+// build/deploy/wrangler.spec.ts holds both. With workers.dev and preview URLs off, that host is the only copy.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ghostframe-site",
+  "compatibility_date": "2026-12-02",
+  "assets": {
+    "directory": "./dist/",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  "workers_dev": false,
+  "preview_urls": false
+}

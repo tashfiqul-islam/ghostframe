@@ -384,7 +384,9 @@ export const JOBS: readonly Job[] = [
       SITE_INSTALL,
       { id: 'code', name: 'Check the site code', run: 'mise -C site run typecheck ::: lint ::: fmt-check ::: test' },
       { id: 'build', name: 'Build the site', run: 'mise -C site run build' },
-      { id: 'built', name: 'Check the built site', run: 'mise -C site run checks ::: links ::: e2e-projects' }
+      { id: 'built', name: 'Check the built site', run: 'mise -C site run checks ::: links ::: e2e-projects' },
+      // wrangler's dry run uploads nothing and needs no Cloudflare credentials, so every pull request runs it.
+      { id: 'deploy-check', name: 'Dry-run the deploy', run: 'mise -C site run deploy-check' }
     ]
   },
   // One job ran every browser test in about 5 minutes, and 7.7 on a slow runner, past its 8-minute limit (#182). Each
@@ -417,6 +419,28 @@ export const JOBS: readonly Job[] = [
       SITE_INSTALL,
       { id: 'mobile', name: 'Run Lighthouse on mobile', run: 'mise -C site run lighthouse-mobile' },
       { id: 'desktop', name: 'Run Lighthouse on desktop', run: 'mise -C site run lighthouse-desktop' }
+    ]
+  },
+  // ADR 0035: the rebuild deploys only when it equals the build the gates tested (site-dist, downloaded to
+  // site/dist-tested/). `mise run ci:run` never runs it: the deploy needs the owner's Cloudflare token.
+  {
+    workflow: 'ci.yml',
+    job: 'site-deploy',
+    name: 'Website deploy',
+    runs: 'never',
+    why: 'pushes to main once the site gates pass, when the owner has turned it on',
+    steps: [
+      SITE_INSTALL,
+      { id: 'build', name: 'Build the site', run: 'mise -C site run build' },
+      { id: 'compare', name: 'Compare with the tested build', run: 'diff -rq site/dist site/dist-tested' },
+      // A rerun of an older main run would deploy an older site over a newer one: only main's head deploys.
+      {
+        id: 'head',
+        name: 'Check main has not moved',
+        run: 'git fetch --no-tags --quiet origin main && head=$(git rev-parse FETCH_HEAD) && if [ "$head" != "$GITHUB_SHA" ]; then echo "error: this run deploys $GITHUB_SHA, but main is now at $head: rerun only the latest main run" >&2; exit 1; fi'
+      },
+      { id: 'deploy', name: 'Deploy the site', run: 'mise -C site run deploy' },
+      { id: 'deployed', name: 'Check the deployed site', run: 'mise -C site run deployed' }
     ]
   },
   {
