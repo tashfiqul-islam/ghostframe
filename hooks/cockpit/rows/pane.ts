@@ -161,6 +161,14 @@ export type Head = {
   duration: string
 }
 
+/** The stats row's items as parts: each count in `text` (`no` for none), its words `dim`, 4 cells between items. */
+const statParts = (items: readonly Stat[]): Part[] =>
+  items.flatMap((s, i): Part[] => [
+    ...(i > 0 ? [sp(4)] : []),
+    { t: s.n === 0 ? 'no' : String(s.n), color: s.color ?? TOKEN.text },
+    s.color === undefined ? dim(` ${s.word}`) : { t: ` ${s.word}`, color: s.color }
+  ])
+
 /**
  * The head card (8.2): the pill, `TURN n` and the range; the summary; the sparkline; the stats, 4 cells apart, the
  * duration at the right (accent while live, warn while it waits on you).
@@ -171,11 +179,14 @@ export type Head = {
 export function headCard(h: Head, width: number): Part[][] {
   const inner = width - 3
   const timeColor = h.state === 'live' ? TOKEN.accent : h.state === 'needsYou' ? TOKEN.warn : TOKEN.machineDim
-  const stats = h.stats.flatMap((s, i): Part[] => [
-    ...(i > 0 ? [sp(4)] : []),
-    { t: s.n === 0 ? 'no' : String(s.n), color: s.color ?? TOKEN.text },
-    s.color === undefined ? dim(` ${s.word}`) : { t: ` ${s.word}`, color: s.color }
-  ])
+  // Short of room, whole items go from the least important end (the list's last), never one's label alone: the first
+  // stays, cut if it must. One cell stays free before the duration.
+  const room = inner - widthOf(h.duration) - 1
+  let kept = h.stats
+
+  while (kept.length > 1 && partsWidth(statParts(kept)) > room) kept = kept.slice(0, -1)
+
+  const stats = statParts(kept)
 
   return paneCard(
     [
