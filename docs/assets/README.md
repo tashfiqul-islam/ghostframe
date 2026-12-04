@@ -18,8 +18,8 @@ makes them.
   The README shows `readme-hero.png` instead to anyone who asks for reduced motion.
 - `readme-demo-phone.webp` and `readme-demo-phone.png`: the demo for screens up to 600px, cut from the same frames to the
   left 32 columns of Cockpit's pane so its text is as large as the README's own, and its still for reduced motion.
-- `readme/`: the README's designed images (banner, chip, dividers, feature strip, section bands, footer), drawn by
-  `tools/scripts/readme-art.ts`.
+- `readme/`: the README's designed images (banner, platform chip, website button, dividers, feature strip, section
+  bands, footer), drawn by `tools/scripts/readme-art.ts`.
 - `diagrams/`: the design diagrams the README, `SECURITY.md` and `docs/architecture.md` show, each in a dark and a
   light version. The `.html` files are the sources, drawn with the diagram-design skill in the `ghostframe` profile
   (`/.diagram-design`); `diagrams.ts` renders each one's `<svg>` to the `.png` beside it, at 2x.

@@ -8,6 +8,7 @@
 //   the block, so both are rewritten and nothing else is.
 // - Decorative images (the banner, dividers, feature strip, section bands and footer) sit in a <picture> and inside no
 //   link, so GitHub does not turn them into links to the raw file.
+// - The website button is the exception: a link to another page, with alt text that names it, in a <picture>.
 // - Each section band is its section's heading, an <h3> after an `<a name>` anchor, and no visible heading repeats it.
 //
 //   bun tools/scripts/readme.ts --check       README.md passes both (the gate runs this)
@@ -117,6 +118,40 @@ export function linkProblems(markdown: string): string[] {
   return problems
 }
 
+/** The website button, the one designed image that is a link: it must be one, and be named. */
+const BUTTON = /docs\/assets\/readme\/visit-/
+
+/**
+ * Where a button is not a named link. Unlike a decorative image, the website button sits inside a link to another page
+ * (an absolute https address) and its alt text is the link's name, so a button outside a link, linked to the page
+ * itself, or with no alt text, is a problem. It stays in a <picture> for its dark version, as the other art does.
+ * @param markdown a Markdown file's text
+ * @returns one problem per misplaced or unnamed button
+ */
+export function buttonProblems(markdown: string): string[] {
+  const problems: string[] = []
+  const pictures = [...markdown.matchAll(/<picture>[\s\S]*?<\/picture>/g)]
+
+  for (const img of markdown.matchAll(/<img\b[^>]*>/g)) {
+    if (!BUTTON.test(img[0])) continue
+    const shown = img[0].slice(0, 80)
+    const pic = pictures.find(m => img.index >= m.index && img.index < m.index + m[0].length)
+
+    if (pic === undefined) {
+      problems.push(`a button outside a <picture>, so it has no dark version: ${shown}`)
+      continue
+    }
+    if (/\balt="\s*"/.test(img[0]) || !/\balt="/.test(img[0])) problems.push(`a button with no alt text, so its link has no name: ${shown}`)
+    const before = markdown.slice(0, pic.index)
+    const open = before.lastIndexOf('<a ')
+    const link = open >= 0 && !before.slice(open).includes('</a>') ? before.slice(open) : ''
+
+    if (!/^<a [^>]*href="https:\/\/[^"\s]+"/.test(link)) problems.push(`a button that is not inside a link to another page: ${shown}`)
+  }
+
+  return problems
+}
+
 /**
  * What is wrong with the section headings. Each band is its section's heading: an <h3> holding only the band's
  * <picture>, its <img> alt text the section's name, right after an `<a name>` anchor for the section's links. No
@@ -154,6 +189,13 @@ export function headingProblems(markdown: string): string[] {
 
 const fail = (what: string): never => {
   throw new Error(`readme self-test: ${what}`)
+}
+
+/** The website button as the README writes it: in a link (to `href`, or none when it is ''), with its alt text. */
+const buttonOf = (o: { alt?: string; href?: string } = {}): string => {
+  const picture = `<picture><source srcset="docs/assets/readme/visit-dark.svg"><img alt="${o.alt ?? 'Visit the ghostframe website'}" src="docs/assets/readme/visit-light.svg"></picture>`
+
+  return o.href === '' ? picture : `<a href="${o.href ?? 'https://use-ghostframe.dev'}">${picture}</a>`
 }
 
 /** A band heading as the README writes it, with all four sources, the narrow ones first. */
@@ -208,6 +250,15 @@ function selfTest(): void {
     fail('a badge with its link was refused')
   }
 
+  if (linkProblems(buttonOf()).length > 0 || buttonProblems(buttonOf()).length > 0) fail('a linked website button was refused')
+  if (buttonProblems(buttonOf({ href: '' })).length === 0) fail('a button outside a link passed')
+  if (buttonProblems(buttonOf({ alt: '' })).length === 0) fail('a linked button with no alt text passed')
+  if (buttonProblems(buttonOf({ href: '#top' })).length === 0) fail('a button linked to the page itself passed')
+  if (buttonProblems(`${buttonOf()}\n${buttonOf({ alt: '' })}`).length === 0) fail('a second, unnamed button was masked by the first')
+  if (buttonProblems(`<a href="https://x.test">text</a>${buttonOf({ href: '' })}`).length === 0)
+    fail('a link that closed before the button counted as its link')
+  if (buttonProblems(`<a href="#x">${divider}</a>`).length > 0) fail('a decorative image was read as a button')
+
   if (headingProblems(bandOf('install', 'Install')).length > 0) fail('a band heading was refused')
   if (headingProblems(`${bandOf('install', 'Install')}\n## Install\n`).length === 0) fail('a visible heading repeating the band passed')
   if (headingProblems(bandOf('install', '')).length === 0) fail('a band heading with no name passed')
@@ -228,12 +279,14 @@ if (mode === '--self-test') {
   const marker = markerProblem(readme)
 
   if (marker !== undefined) problems.push(marker)
-  problems.push(...linkProblems(readme), ...headingProblems(readme))
+  problems.push(...linkProblems(readme), ...buttonProblems(readme), ...headingProblems(readme))
   if (problems.length > 0) {
     console.error(`readme: README.md:\n${problems.map(p => `  ${p}`).join('\n')}`)
     process.exit(1)
   }
-  console.log('readme: boxes square, the release-please block the release badge alone, decorative images unlinked, one heading per section.')
+  console.log(
+    'readme: boxes square, the release-please block the release badge alone, decorative images unlinked, the website button a named link, one heading per section.'
+  )
 } else {
   console.error('usage: bun tools/scripts/readme.ts --check | --self-test')
   process.exit(2)
