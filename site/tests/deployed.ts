@@ -2,8 +2,10 @@
 // for the injected-script scan, and one GET on a hashed stylesheet for its compression. checkDeployed holds the rules;
 // deployed.spec.ts tests them.
 // Usage: bun tests/deployed.ts [origin]. The origin defaults to src/site.ts's. Prints each finding; exits 1 on any.
-// shortcut: no retry. A first deploy whose certificate is still pending fails, and the owner reruns the job; add a
-// bounded retry if that happens on deploys after the first.
+// A first deploy creates the domain's DNS record seconds before this runs, so a name that does not resolve yet (curl
+// exit 6) is retried with a backoff for up to 3 minutes (retryResolve); any other failure ends the run at once.
+// shortcut: a certificate still pending on a first deploy (curl exit 35 or 60) is not retried; add it to retryResolve if
+// that happens.
 import { readdirSync, readFileSync } from 'node:fs'
 import { devNull } from 'node:os'
 import { join } from 'node:path'
@@ -141,12 +143,47 @@ export function checkDeployed(responses: Responses, built: { csp: string; dist: 
   return findings
 }
 
+export interface CurlRun {
+  exitCode: number
+  stdout: string
+  stderr: string
+}
+
+/** curl's exit code when it could not resolve the host. */
+const COULD_NOT_RESOLVE = 6
+const RESOLVE_BUDGET_MS = 180_000
+const FIRST_WAIT_MS = 2000
+const LONGEST_WAIT_MS = 30_000
+
+/**
+ * Runs `run`, and while it fails with curl's "could not resolve host" runs it again after a wait that doubles from 2
+ * seconds to 30, until another wait would pass 3 minutes in all. Returns the last run: the caller fails on any exit but 0.
+ * Every other exit is returned at once, and `clock` is replaceable for the spec.
+ */
+export function retryResolve(
+  run: () => CurlRun,
+  clock: { now: () => number; sleep: (ms: number) => void } = { now: () => performance.now(), sleep: ms => Bun.sleepSync(ms) }
+): CurlRun {
+  const start = clock.now()
+  let wait = FIRST_WAIT_MS
+  for (;;) {
+    const result = run()
+    if (result.exitCode !== COULD_NOT_RESOLVE || clock.now() - start + wait > RESOLVE_BUDGET_MS) return result
+    clock.sleep(wait)
+    wait = Math.min(wait * 2, LONGEST_WAIT_MS)
+  }
+}
+
 /** Runs curl (by name: curl.exe on Windows, curl on Linux) and fails on any transport error. Each request ends within
- * 30 seconds, so a stalled edge fails the job, not hangs it; a proxy's CONNECT reply is left out of the header blocks. */
+ * 30 seconds, so a stalled edge fails the job, not hangs it; a proxy's CONNECT reply is left out of the header blocks.
+ * A name that does not resolve yet is retried (retryResolve). */
 function curl(args: string[]): string {
-  const run = Bun.spawnSync(['curl', '--max-time', '30', '--suppress-connect-headers', ...args], { stdout: 'pipe', stderr: 'pipe' })
-  if (run.exitCode !== 0) throw new Error(`curl ${args.join(' ')} failed (${run.exitCode}): ${run.stderr.toString().trim()}`)
-  return run.stdout.toString()
+  const run = retryResolve(() => {
+    const spawned = Bun.spawnSync(['curl', '--max-time', '30', '--suppress-connect-headers', ...args], { stdout: 'pipe', stderr: 'pipe' })
+    return { exitCode: spawned.exitCode, stdout: spawned.stdout.toString(), stderr: spawned.stderr.toString() }
+  })
+  if (run.exitCode !== 0) throw new Error(`curl ${args.join(' ')} failed (${run.exitCode}): ${run.stderr.trim()}`)
+  return run.stdout
 }
 
 if (import.meta.main) {
