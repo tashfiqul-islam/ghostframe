@@ -349,3 +349,81 @@ test('docked: an answer right under a call`s `↗` row keeps one blank row betwe
   await row.unmount()
   await pane.unmount()
 })
+
+test('docked: an answer right under a background launch keeps one blank row from the engine`s own launch list above it', ON, async ($, on) => {
+  // Claude Code 2.1.335 draws `● 9 background agents launched (↓ to manage)` and a `├ ` row per agent at column 0, a row
+  // of its own that raises no render site (spec 7.14): Cockpit cannot move it onto the spine, but it keeps the answer
+  // below from touching it.
+  const clock = { now: T0 }
+  const launch: Call = {
+    id: 'a1',
+    tool: 'Agent',
+    input: { description: 'Verifier v3-01', prompt: 'go', run_in_background: true },
+    result: { result: { status: 'async_launched', agentId: 'x', description: 'x' }, text: 'launched' },
+    ms: 1_000
+  }
+  engine(on, [launch], clock)
+  on('agent.spawn', (_, e) => ({ model: 'haiku', agentId: `ag-${e.description}` }))
+  on('ui.log', () => ({ value: undefined }))
+  const pane = await $.ui.mount(PANE)
+  await $.prompt.submit({ text: 'verify it', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'verify it', turnId: 't1' })
+  await $.session.append(respond([use('a1', 'Agent', launch.input)], 'r1'))
+  await $.tool.call({ tool: 'Agent', ...launch.input, tool_use_id: 'a1' } as never)
+  await $.agent.spawn({
+    tool_use_id: 'a1',
+    prompt: 'go',
+    description: 'Verifier v3-01',
+    subagentType: 'general-purpose',
+    provider: { plugin: 'engine', tier: 'core' },
+    parentModel: 'haiku',
+    background: true,
+    fork: false
+  } as never)
+  await $.session.append(respond([text('Nine verifiers are running.')], 'r2'))
+  clock.now = T0 + 9_000
+  await $.turn.complete({ answer: 'x', durationMs: 9_000, isAborted: false, turnId: 't1', reason: 'answer' })
+
+  const ui = await $.ui.mount(message('Nine verifiers are running.'))
+  expect(leadOf(await rowsIn(ui))).toBe(1)
+  await ui.unmount()
+  await pane.unmount()
+})
+
+test('docked: an answer right under a foreground agent gets no blank row for a launch list the engine does not draw', ON, async ($, on) => {
+  // A foreground agent returns its report in the call: the engine draws no list of launches, so no row stands for one.
+  const clock = { now: T0 }
+  const launch: Call = {
+    id: 'a1',
+    tool: 'Agent',
+    input: { description: 'Verifier v3-01', prompt: 'go' },
+    result: { result: { status: 'async_launched', agentId: 'x', description: 'x' }, text: 'launched' },
+    ms: 1_000
+  }
+  engine(on, [launch], clock)
+  on('agent.spawn', (_, e) => ({ model: 'haiku', agentId: `ag-${e.description}` }))
+  on('ui.log', () => ({ value: undefined }))
+  const pane = await $.ui.mount(PANE)
+  await $.prompt.submit({ text: 'verify it', wait: false, origin: { kind: 'composer' } })
+  await $.turn.start({ text: 'verify it', turnId: 't1' })
+  await $.session.append(respond([use('a1', 'Agent', launch.input)], 'r1'))
+  await $.tool.call({ tool: 'Agent', ...launch.input, tool_use_id: 'a1' } as never)
+  await $.agent.spawn({
+    tool_use_id: 'a1',
+    prompt: 'go',
+    description: 'Verifier v3-01',
+    subagentType: 'general-purpose',
+    provider: { plugin: 'engine', tier: 'core' },
+    parentModel: 'haiku',
+    background: false,
+    fork: false
+  } as never)
+  await $.session.append(respond([text('Nine verifiers are running.')], 'r2'))
+  clock.now = T0 + 9_000
+  await $.turn.complete({ answer: 'x', durationMs: 9_000, isAborted: false, turnId: 't1', reason: 'answer' })
+
+  const ui = await $.ui.mount(message('Nine verifiers are running.'))
+  expect(leadOf(await rowsIn(ui))).toBe(0)
+  await ui.unmount()
+  await pane.unmount()
+})

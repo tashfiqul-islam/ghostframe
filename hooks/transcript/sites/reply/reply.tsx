@@ -305,10 +305,15 @@ async function drawReply($: EngineInterface, e: RenderInput<'AssistantMessage', 
     const thought = isOpener ? await openerThought($, o => inTurn(o.turn, place?.turn)) : 0
     // Footnotes are the `[n]` references Claude wrote (7.4); Cockpit numbers no link or bare URL of its own.
     const { body, notes } = claudeFootnotes(e.props.text)
+    // The engine draws its own list of the agents a call launched (`● 9 background agents launched (↓ to manage)`) at the
+    // left edge, a row that raises no render site and ends with no blank row of its own: one stands above the answer.
+    // A foreground agent draws no such list: only a call stamped as a background launch counts (a read of the roster here
+    // would break the row's cached redraw).
+    const isLaunchAbove = prev?.kind === 'tool' && prev.turn === place?.turn && prev.launch === true
     const rows: Part[][] = [
-      ...(thought >= THOUGHT_SHOWN_MS ? [thoughtRow(thought), spineOnly()] : []),
+      ...(thought >= THOUGHT_SHOWN_MS ? [...(isLaunchAbove ? [spineOnly()] : []), thoughtRow(thought), spineOnly()] : []),
       // A blank row after the event rows a call drew; a call that drew nothing leaves the blank row above it alone (7.4).
-      ...(prev?.kind === 'tool' && prev.turn === place?.turn && thought < THOUGHT_SHOWN_MS && drewEventRows(prev.key) ? [spineOnly()] : []),
+      ...(prev?.kind === 'tool' && prev.turn === place?.turn && thought < THOUGHT_SHOWN_MS && (drewEventRows(prev.key) || isLaunchAbove) ? [spineOnly()] : []),
       ...answerRows(body, { width: cells, hasLead: isOpener, blockWidth: leftBlockCells(e) }),
       ...(notes.length > 0 ? [spineOnly(), ...footnoteRows(notes, cells)] : []),
       ...(receipt === undefined ? [spineOnly()] : [])

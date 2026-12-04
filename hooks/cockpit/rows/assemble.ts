@@ -163,6 +163,12 @@ function turnsText(turnNos: readonly number[]): string {
   return all.length === 1 ? `turn ${all[0] ?? ''}` : `turns ${all.slice(0, -1).join(', ')} and ${all.at(-1) ?? ''}`
 }
 
+/**
+ * Whether the typed turn goes on past its last engine turn's end: a notice or an agent's report came while idle and
+ * Claude Code is starting the engine turn for it (8.2). Never for a pinned or kept turn, or one the person stopped.
+ */
+const isResuming = (i: PaneInput, shown: Shown): boolean => i.pinned === undefined && i.remains === undefined && !shown.isCut && i.log.isResuming === true
+
 /** The head card's facts (8.2). */
 function headOf(i: PaneInput, shown: Shown): Head {
   const steps = shown.steps
@@ -172,7 +178,8 @@ function headOf(i: PaneInput, shown: Shown): Head {
   // A turn that ended with its background agents still running waits on them (amendment 1, 8.2): it is live until
   // its receipt draws, so its pill is `● LIVE` and its range ends `now`.
   const waiting = i.pinned === undefined && !shown.isCut ? waitingOn(i.roster, i.log.turnNo) : 0
-  const isLive = shown.isLive || waiting > 0
+  const resumes = !shown.isLive && isResuming(i, shown)
+  const isLive = shown.isLive || waiting > 0 || resumes
   // An interrupted turn is that, whatever its steps said: a failure in it never makes its head FAILED (8.2).
   const state: Head['state'] = isLive
     ? asked
@@ -217,7 +224,9 @@ function headOf(i: PaneInput, shown: Shown): Head {
       : 'Working'
     : waiting > 0
       ? `Waiting on ${count(waiting, 'agent')}`
-      : (i.pinned?.last?.story ?? i.log.last?.story ?? '')
+      : resumes
+        ? 'Working'
+        : (i.pinned?.last?.story ?? i.log.last?.story ?? '')
 
   return {
     state,
@@ -284,7 +293,7 @@ function timeline(i: PaneInput, shown: Shown, room: number): Line[] {
   const turns = new Set<string>([...(i.pinned?.turns ?? []), ...(i.pinned === undefined ? engineTurnsOf(i.log) : [])])
   // Waiting on agents after the answer, the turn is still live (8.2): its track runs to now and its end label says so,
   // as the agents' bars do.
-  const isWaiting = !shown.isLive && i.pinned === undefined && !shown.isCut && waitingOn(i.roster, i.log.turnNo) > 0
+  const isWaiting = !shown.isLive && i.pinned === undefined && !shown.isCut && (waitingOn(i.roster, i.log.turnNo) > 0 || isResuming(i, shown))
   const span = Math.max(1, isWaiting && shown.startedAt !== null ? i.now - shown.startedAt : shown.durationMs)
   const decisive = new Map(
     i.details.flatMap(d =>

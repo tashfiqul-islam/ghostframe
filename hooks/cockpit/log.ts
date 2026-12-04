@@ -31,6 +31,7 @@ import {
   noteAgentWork,
   noteChanged,
   noteMode,
+  noteResuming,
   noteSaid,
   receiptOf,
   settleLaunch,
@@ -324,6 +325,17 @@ export async function logTurnStart(
 }
 
 /**
+ * A notice or an agent's report reached the idle session: Claude Code starts an engine turn for it, which carries the
+ * typed turn on. The turn is live from now, not from that turn's start, a moment later (8.2).
+ * @param $ the engine interface
+ */
+export async function logResuming($: EngineInterface): Promise<void> {
+  if (!isOn()) return
+
+  await updateLog($, noteResuming)
+}
+
+/**
  * Agents still running here that the engine's own list says ended (correction M: the list is the roster's second
  * source), for a run whose report never came. A list the engine cannot give leaves them as they are.
  * @param $ the engine interface
@@ -563,18 +575,23 @@ export async function logSaid($: EngineInterface, content: readonly { type: stri
  * @param isAborted whether it was interrupted (correction G: no receipt; `[ LAST ]` carries the state)
  * @param answer the id of the turn's last answer row, where its receipt is drawn ('' when it wrote none)
  * @param isError whether the turn ended in an error (an API or engine error): FAILED (13.1)
+ * @param turn the engine turn that ended: an end that comes after the typed turn's next engine turn started ends nothing
  */
-export async function logTurnEnd($: EngineInterface, durationMs: number, isAborted: boolean, answer = '', isError = false): Promise<void> {
+export async function logTurnEnd($: EngineInterface, durationMs: number, isAborted: boolean, answer = '', isError = false, turn?: string): Promise<void> {
   if (!isOn()) return
 
   // The turn's calls' files are noted after each call returns: the receipt and history count them all.
   await workSettled()
   const now = await $.clock.now()
   const [, agents] = await Promise.all([
-    updateLog($, log => endTurn(log, durationMs, isAborted, now, isError)),
+    updateLog($, log => endTurn(log, durationMs, isAborted, now, isError, turn)),
     update($, roster, list => endTurnAgents(list, isAborted, now))
   ])
   const ended = await logNow($)
+
+  // A newer engine turn of the typed turn runs (its start came before this end was noted): its end writes the receipt.
+  if (ended.isTurnRunning) return
+
   // Only this typed turn's agents hold its receipt back: one an earlier turn launched has that turn's (7.12).
   const waiting = waitingOn(agents, ended.turnNo)
 

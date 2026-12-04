@@ -96,7 +96,9 @@ async function noteFlow($: EngineInterface, content: Content, row: string | unde
       links.push(...own.map(c => c.url))
       footnotes.push(...claudeFootnotes(b.text).notes.map(f => ({ url: f.url, title: '' })))
     } else if (b.type === 'tool_use' && typeof b.id === 'string' && typeof b.name === 'string') {
-      items.push({ turn, kind: 'tool', key: b.id, tool: b.name })
+      const isLaunch = (b.name === 'Agent' || b.name === 'Task') && isObject(b.input) && b.input['run_in_background'] === true
+
+      items.push({ turn, kind: 'tool', key: b.id, tool: b.name, ...(isLaunch ? { launch: true as const } : {}) })
     }
   }
 
