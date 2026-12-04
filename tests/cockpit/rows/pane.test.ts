@@ -234,3 +234,32 @@ test('item 4: a push row says what was pushed, the commit subject (its branch th
     ['shipped', 'Count graphemes, not code units', 'PR #12']
   ])
 })
+
+test('8.2: a stats row short of room drops whole items from its end, never a label alone (live: `36 agents  69  48m 59s`)', () => {
+  const head = {
+    state: 'live' as const,
+    turnNo: 1,
+    range: '13:52:36 → now',
+    summary: 'Working',
+    spark: [0],
+    stats: [
+      { n: 181, word: 'steps' },
+      { n: 7, word: 'fixed' },
+      { n: 36, word: 'agents' },
+      { n: 69, word: 'files' }
+    ],
+    duration: '48m 59s'
+  }
+  const statsAt = (width: number) =>
+    shown(headCard(head, width))
+      .find(r => /^ {2}\d+ steps/.test(r))
+      ?.trimEnd() ?? ''
+
+  expect(statsAt(72)).toBe(`  181 steps    7 fixed    36 agents    69 files${' '.repeat(17)}48m 59s`)
+  // Room for three whole items and the time: the fourth goes whole, not its label.
+  expect(statsAt(55)).toMatch(/^ {2}181 steps {4}7 fixed {4}36 agents +48m 59s$/)
+  expect(statsAt(55)).not.toMatch(/\b69\b/)
+  // Room for two: the agents go too (at 44 they still fit, with one space left). The first item stays, whatever the room.
+  expect(statsAt(40)).toMatch(/^ {2}181 steps {4}7 fixed +48m 59s$/)
+  expect(statsAt(26)).toMatch(/^ {2}181 steps/)
+})
