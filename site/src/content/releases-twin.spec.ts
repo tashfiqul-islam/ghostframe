@@ -73,7 +73,7 @@ describe('the release notes as Markdown', () => {
     expect(lines.slice(at, at + 6)).toEqual([
       '### Install',
       '',
-      '- `/plugin marketplace add tashfiqul-islam/ghostframe`',
+      '- `/plugin marketplace add tashfiqul-islam/ghostframe#dist`',
       '- `/plugin install ghostframe@ghostframe`',
       '- `/ghostframe-statusline install`',
       ''
