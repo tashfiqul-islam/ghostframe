@@ -1,0 +1,44 @@
+{
+  "name": "ghostframe",
+  "version": "1.0.0",
+  "description": "The cockpit for Claude Code: a turn timeline, a docked pane with the turn's steps, files, sources, to-do and agents, and a two-row status line.",
+  "author": {
+    "name": "Tashfiqul Islam",
+    "url": "https://github.com/tashfiqul-islam"
+  },
+  "homepage": "https://github.com/tashfiqul-islam/ghostframe#readme",
+  "repository": "https://github.com/tashfiqul-islam/ghostframe",
+  "license": "MIT",
+  "keywords": [
+    "cockpit",
+    "tui",
+    "terminal-ui",
+    "transcript",
+    "status-line",
+    "statusline"
+  ],
+  "engines": {
+    "claude-code": ">=2.1.329 <2.2.0"
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "cockpit": {
+      "type": "boolean",
+      "title": "Cockpit pane",
+      "description": "The Cockpit pane beside the transcript (timeline, files, sources, to-do, agents). On by default. GHOSTFRAME_COCKPIT=0 turns it off for one session, GHOSTFRAME_COCKPIT=1 on.",
+      "default": true
+    },
+    "pastePreview": {
+      "type": "boolean",
+      "title": "Paste previews",
+      "description": "A long paste in your message shows its first lines and a count of the rest, instead of only [Pasted text #1 +N lines]. A paste that looks like it holds a key, token or password keeps the plain label. On by default.",
+      "default": true
+    },
+    "statuslineIcons": {
+      "type": "boolean",
+      "title": "Status line icons",
+      "description": "Nerd Font icons in ghostframe's status line (branch, PR, cache). Off draws the same layout without them. The status line reads this on every update.",
+      "default": true
+    }
+  }
+}
