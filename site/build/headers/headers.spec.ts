@@ -96,6 +96,12 @@ describe('siteHeaders', () => {
     expect(headers).toContain('/sitemap.xml\n  Content-Type: application/xml')
   })
 
+  // Cloudflare's assets serve a .txt as `text/plain` with no charset; a rule per text file the site ships adds it.
+  test('names the UTF-8 charset of llms.txt and the font licences', () => {
+    expect(headers).toContain('/llms.txt\n  Content-Type: text/plain; charset=utf-8')
+    expect(headers).toContain('/fonts/OFL-*.txt\n  Content-Type: text/plain; charset=utf-8')
+  })
+
   // wrangler types each asset by its extension at upload (getContentType: mime's type, plus a charset on text/*), so
   // .xml would answer application/xml; a _headers rule replaces that type for the feed.
   test("names the feed's Atom type", () => {

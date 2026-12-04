@@ -48,6 +48,11 @@ export function siteHeaders(dist: string): string {
     // assets default, which revalidates.
     '/robots.txt',
     '  Content-Type: text/plain; charset=utf-8',
+    // Assets answer a .txt as plain `text/plain`, so each text file names its charset.
+    '/llms.txt',
+    '  Content-Type: text/plain; charset=utf-8',
+    '/fonts/OFL-*.txt',
+    '  Content-Type: text/plain; charset=utf-8',
     '/sitemap.xml',
     '  Content-Type: application/xml',
     // wrangler would type it application/xml, by its extension.
