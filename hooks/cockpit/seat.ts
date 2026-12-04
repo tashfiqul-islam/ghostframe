@@ -32,12 +32,14 @@ export function paneColumns(columns: number): number {
 }
 
 /**
- * The terminal's columns, from what a Pane render reads: docked, the viewport is the transcript beside the pane.
+ * The terminal's columns, from what a Pane render reads: docked, the viewport is the transcript beside the pane. Any
+ * seat but `inline` is read as `dock` (the engine's own advice); `full`, a pane opened over the whole window, is one
+ * Cockpit never opens, and Claude Code 2.1.335's types name it.
  * @param placement the pane's seat
  * @param viewport the render's `viewport.columns`
  * @param body the pane's `bodyColumns`
  * @returns the terminal's columns
  */
-export function terminalColumns(placement: 'dock' | 'inline' | 'widget', viewport: number, body: number): number {
+export function terminalColumns(placement: 'dock' | 'inline' | 'widget' | 'full', viewport: number, body: number): number {
   return placement === 'inline' ? viewport : viewport + body + DIVIDER
 }

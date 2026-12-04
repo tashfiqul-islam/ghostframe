@@ -32,4 +32,7 @@ test('the terminal width from the pane: the transcript, the body and the divider
   expect(terminalColumns('dock', 127, 72)).toBe(200)
   expect(terminalColumns('dock', 66, 53)).toBe(120)
   expect(terminalColumns('inline', 109, 105)).toBe(109)
+  // Any other seat reads as `dock`, as the engine's types advise; `full` is in the types of Claude Code 2.1.335 and later.
+  expect(terminalColumns('full', 127, 72)).toBe(200)
+  expect(terminalColumns('widget', 127, 72)).toBe(200)
 })
