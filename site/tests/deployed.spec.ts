@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { checkDeployed, parseHead, type Responses } from './deployed'
+import { checkDeployed, parseHead, retryResolve, type CurlRun, type Responses } from './deployed'
 
 const CSS = '/_astro/site.Ab12Cd34.css'
 const BUILT_HTML = '<!doctype html><html><head><script type="module" src="/_astro/a.js"></script></head><body><script>1</script></body></html>'
@@ -51,6 +51,74 @@ describe('parseHead', () => {
 
   test('fails on output with no status line', () => {
     expect(() => parseHead('curl: (7) Failed to connect')).toThrow('no HTTP status line')
+  })
+})
+
+// A deploy that has just created the domain's DNS record can be checked before the name resolves: curl exits 6 then.
+// Only that exit is retried; every other failure is a real answer and ends the run at once.
+describe('retryResolve', () => {
+  const run = (exitCode: number): CurlRun => ({ exitCode, stdout: exitCode === 0 ? 'HTTP/2 200\n\n' : '', stderr: exitCode === 0 ? '' : `curl: (${exitCode})` })
+
+  /** A fake clock: `sleep` moves time forward, and the sleeps are kept. */
+  function clock() {
+    let at = 0
+    const sleeps: number[] = []
+    return {
+      sleeps,
+      now: () => at,
+      sleep: (ms: number) => {
+        sleeps.push(ms)
+        at += ms
+      }
+    }
+  }
+
+  /** `retryResolve` over a script of exit codes (the last repeats), with the number of runs it made. */
+  function over(exits: number[]) {
+    const c = clock()
+    let runs = 0
+    const result = retryResolve(() => run(exits[Math.min(runs++, exits.length - 1)]!), c)
+    return { result, runs, sleeps: c.sleeps }
+  }
+
+  test('runs once and returns when the name resolves at the first try', () => {
+    const { result, runs, sleeps } = over([0])
+    expect(result.exitCode).toBe(0)
+    expect(runs).toBe(1)
+    expect(sleeps).toEqual([])
+  })
+
+  test('retries exit 6 with a doubling backoff, and returns the first run that resolves', () => {
+    const { result, runs, sleeps } = over([6, 6, 6, 0])
+    expect(result.exitCode).toBe(0)
+    expect(runs).toBe(4)
+    expect(sleeps).toEqual([2000, 4000, 8000])
+  })
+
+  test('caps one wait at 30 seconds', () => {
+    const { sleeps } = over([6, 6, 6, 6, 6, 6, 6, 0])
+    expect(sleeps).toEqual([2000, 4000, 8000, 16000, 30000, 30000, 30000])
+  })
+
+  test('gives up after 3 minutes of waiting, returning the exit 6 for the caller to fail on', () => {
+    const { result, sleeps } = over([6])
+    expect(result.exitCode).toBe(6)
+    expect(sleeps.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(180_000)
+    expect(sleeps.reduce((a, b) => a + b, 0)).toBeGreaterThan(180_000 - 30_000)
+  })
+
+  test.each([7, 22, 28, 35, 60])('fails at once on curl exit %i, with no retry and no wait', code => {
+    const { result, runs, sleeps } = over([code, 0])
+    expect(result.exitCode).toBe(code)
+    expect(runs).toBe(1)
+    expect(sleeps).toEqual([])
+  })
+
+  test('fails at once on another exit after resolving errors', () => {
+    const { result, runs, sleeps } = over([6, 28, 0])
+    expect(result.exitCode).toBe(28)
+    expect(runs).toBe(2)
+    expect(sleeps).toEqual([2000])
   })
 })
 
