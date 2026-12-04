@@ -46,6 +46,8 @@ export type FlowStamp = {
   key: string
   row?: string
   tool?: string
+  /** A call that launched an agent in the background (`run_in_background`): the engine draws its list of launches under it. */
+  launch?: true
   cites?: { url: string; title: string; listed?: boolean; marked?: boolean }[]
 }
 
@@ -174,6 +176,11 @@ export type StepLog = {
    * narration's flow stamps are its first engine turn's. Absent in a log kept before this: `turn` alone stands.
    */
   engineTurns?: string[]
+  /**
+   * A notice or an agent's report came while idle: the engine is starting an engine turn that carries the typed turn
+   * on, and has not yet (8.2). The pane head is LIVE from then; the turn's start, or its end, clears it.
+   */
+  isResuming?: boolean
 }
 
 /** A failure nothing fixed by the end of its turn: its `still failing` row above the receipt (spec E.5). */

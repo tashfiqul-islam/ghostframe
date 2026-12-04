@@ -118,11 +118,14 @@ export function groupsOf(steps: readonly TimedStep[], sentences: readonly Senten
     // A group with no sentence of its own is named by the step that decides it: the failing one, if one fails; a launch
     // by its agents (`3 agents launched`). A fix's own row names its step, so it reads as the rerun of the × above it.
     const isOwnFix = to - from === 1 && isFix(from)
+    // The steps right after a launch are Claude's, a row of their own (8.3): the launch row keeps the sentence, and these
+    // read as what they are, never as the verifiers it says run.
+    const isAfterLaunch = steps[from - 1]?.step.kind === 'agent'
     const shipLabel = glyph === 'shipped' && shipped !== undefined ? shipTitle(shipped.step, all.slice(0, all.indexOf(shipped.step) + 1)) : undefined
     const title =
       shipLabel !== undefined
         ? shipLabel
-        : !isOwnFix && said !== undefined && (said.at === from || (k > 0 && launch === undefined))
+        : !isOwnFix && said !== undefined && (said.at === from || (k > 0 && launch === undefined && !isAfterLaunch))
           ? titleOf(said.text)
           : decisive.step.kind === 'agent'
             ? `${count(decisive.step.calls?.length ?? 1, 'agent')} launched`

@@ -3,7 +3,7 @@
 import type { EngineInterface, On } from 'claude-code'
 import { noteOwnTime } from '../../shared/budget'
 
-import { logBackgroundEnd, logMode, logTurnEnd, logTurnStart, readLog } from '../../cockpit/log'
+import { logBackgroundEnd, logMode, logResuming, logTurnEnd, logTurnStart, readLog } from '../../cockpit/log'
 import { isOn, noticeSink } from '../../cockpit/switch'
 import { flowNow } from '../../shared/flow'
 import { NO_CAPS, NO_TALLY, tallyText } from '../live'
@@ -209,6 +209,15 @@ export function registerTurns(on: On): void {
       const task = e.origin.kind === 'task-notification' ? taskNoticeOf(e.text) : undefined
 
       if (task !== undefined) await noteTaskNotice($, task)
+      // A notice or an agent's message to an idle session starts an engine turn that carries the typed turn on: the
+      // pane head is live from now, not from that turn's start.
+      if ((e.origin.kind === 'task-notification' || e.origin.kind === 'peer') && e.turnId === undefined) {
+        try {
+          await logResuming($)
+        } catch {
+          // The head says DONE a moment longer, nothing more.
+        }
+      }
       // An agent's notice while idle: the turn it starts may be its report's own (8.2), by its Agent call.
       if (e.origin.kind === 'task-notification' && e.turnId === undefined) pendingReport = /<tool-use-id>([^<]+)<\/tool-use-id>/.exec(e.text)?.[1]?.trim()
       // A command run in the background ended: its step settles, by the call its notice names.
@@ -269,7 +278,7 @@ export function registerTurns(on: On): void {
 
           try {
             // The turn's last answer row: its receipt is drawn under it, and again there after a resume.
-            await logTurnEnd($, e.durationMs, e.isAborted, answerRowOf(e.turnId), e.reason === 'error')
+            await logTurnEnd($, e.durationMs, e.isAborted, answerRowOf(e.turnId), e.reason === 'error', e.turnId)
           } catch {
             // A step left running reads `running` until the next turn starts.
           }

@@ -94,6 +94,7 @@ export function continueTurn(log: StepLog, turn: string, at: number): StepLog {
     // A report turn carries the typed turn on: its engine turns are all the typed turn's (#132).
     engineTurns: [...new Set([...engineTurnsOf(log), turn])],
     isTurnRunning: true,
+    isResuming: false,
     segmentStart: at,
     segmentFrom: log.steps.length + log.dropped,
     segmentMs: 0,
@@ -110,6 +111,29 @@ export function continueTurn(log: StepLog, turn: string, at: number): StepLog {
  * @returns their ids
  */
 export const engineTurnsOf = (log: StepLog): string[] => log.engineTurns ?? (log.turn === null ? [] : [log.turn])
+
+/**
+ * A notice or an agent's report reached an idle session (8.2): the engine will start an engine turn for it, which
+ * carries the typed turn on. From now the turn is live, though that turn has not started. A session with no typed
+ * turn yet has nothing to resume. A notice to an idle session that comes while the log still reads running is the end
+ * of the engine turn before it, not yet noted (its note waits on the files the turn changed): the flag stays through
+ * that end, and the next engine turn's start clears it.
+ * @param log the step log
+ * @returns the log, resuming
+ */
+export function noteResuming(log: StepLog): StepLog {
+  return log.turnNo > 0 ? { ...log, isResuming: true } : log
+}
+
+/**
+ * Whether an engine turn's end comes after a newer engine turn of the typed turn has started (8.2): its end waited on
+ * the notes of the files it changed, and a notice started the next engine turn in the meantime. The newer turn is the
+ * one whose end ends the typed turn.
+ * @param log the step log
+ * @param turn the engine turn that ended
+ * @returns whether a newer engine turn of this typed turn is running
+ */
+export const isSuperseded = (log: StepLog, turn: string): boolean => log.isTurnRunning && log.turn !== turn && engineTurnsOf(log).includes(turn)
 
 /** Claude said something in this turn: its first sentence is `[ NOW ]`'s row 1. */
 export function noteSaid(log: StepLog, text: string): StepLog {
@@ -214,7 +238,7 @@ export function noteChanged(log: StepLog, id: string, paths: readonly string[]):
   const at = log.steps.findIndex(s => s.id === id)
   const s = log.steps[at]
 
-  return s === undefined ? log : { ...log, steps: log.steps.with(at, { ...s, changed: [...paths] }) }
+  return s === undefined ? log : restated({ ...log, steps: log.steps.with(at, { ...s, changed: [...paths] }) })
 }
 
 /**
@@ -459,7 +483,7 @@ export function endLaunched(log: StepLog, call: string, isFailed: boolean, at: n
   const settle = (steps: readonly LogStep[], clockAt: number | undefined) => settleLaunch(steps, call, isFailed, clockAt)
   const own = settle(log.steps, clockOf(log, at))
 
-  if (own !== undefined) return { ...log, steps: own }
+  if (own !== undefined) return restated({ ...log, steps: own })
 
   const prev = log.prev === null ? undefined : settle(log.prev.steps, undefined)
 
@@ -493,7 +517,7 @@ export function endBackground(log: StepLog, call: string, exit: number | null, m
   }
   const own = settle(log.steps)
 
-  if (own !== undefined) return { ...log, steps: own }
+  if (own !== undefined) return restated({ ...log, steps: own })
 
   const prev = log.prev === null ? undefined : settle(log.prev.steps)
 
@@ -537,13 +561,32 @@ function verdict(steps: readonly LogStep[], isAborted: boolean, isError = false,
 }
 
 /**
+ * An ended turn's verdict again from its steps as they are now (8.2): a step that settles after the turn ended (a
+ * background command's notice, a late agent, the files a step changed) can fix a failure the summary names, and the
+ * stats row, read from the steps, would say so while the summary did not. A running turn has no verdict yet; an
+ * interrupted one is that, whatever its steps say.
+ * @param log the step log
+ * @returns the log with its `last` made from the steps now
+ */
+function restated(log: StepLog): StepLog {
+  if (log.isTurnRunning || log.last === null || log.last.state === 'interrupted') return log
+
+  const isError = log.last.isError === true
+
+  return { ...log, last: { ...log.last, ...verdict(log.steps, false, isError, log.said) } }
+}
+
+/**
  * An engine turn ended: a step still running was cut (an interrupted turn has no receipt; correction G), its clock
  * the turn's end, or where it started when the turn's start is unknown. The head turns to `[ LAST ]`. One clock:
  * `endedAt` (Cockpit's) makes the engine turn's time `endedAt − segmentStart`, the one value its receipt and the
  * live row read; `[ LAST ]` adds the typed turn's earlier engine turns (`workedMs`). Without `endedAt`, or without
  * a known start, the engine's `engineMs` stands.
  */
-export function endTurn(log: StepLog, engineMs: number, isAborted = false, endedAt?: number, isError = false): StepLog {
+export function endTurn(log: StepLog, engineMs: number, isAborted = false, endedAt?: number, isError = false, turn?: string): StepLog {
+  // The end of an engine turn the typed turn has already left behind ends nothing (8.2).
+  if (turn !== undefined && isSuperseded(log, turn)) return log
+
   const segmentMs = endedAt !== undefined && log.segmentStart !== null ? Math.max(0, endedAt - log.segmentStart) : engineMs
   const turnEnd = log.startedAt === null ? undefined : endedAt !== undefined ? Math.max(0, endedAt - log.startedAt) : log.workedMs + segmentMs
   // A launch still running when the turn ends ran its agents in the background: it settles when they report.

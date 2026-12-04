@@ -59,5 +59,6 @@ removing the worktree deletes ignored files.
 | 13    | The status line, normal and under pressure                    | 200, 100 |
 | 14    | The README's screenshots ([docs/assets](../assets/README.md)) | 200      |
 | 15    | The README's demo ([docs/assets](../assets/README.md))        | 144      |
+| 16    | Two batches of background agents in one typed turn            | 200, 280 |
 
 `tools/live/steps.ts` is the full list, with each check's name.

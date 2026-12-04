@@ -23,6 +23,7 @@ import type { Session } from './session.ts'
 import { demo } from './demo.ts'
 import { shots } from './shots.ts'
 import { statusline } from './statusline.ts'
+import { waves } from './waves.ts'
 
 /** A group of steps run in one session, at each of its widths (200 and 100 columns unless it names one). */
 export type Suite = {
@@ -831,5 +832,6 @@ export const SUITES: Suite[] = [
   flood('J', 100, '12'),
   statusline,
   shots,
-  demo
+  demo,
+  waves
 ]

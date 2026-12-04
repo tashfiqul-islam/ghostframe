@@ -86,3 +86,22 @@ test('13.1: a gate run in the background gets its gate flag when its notice says
   expect(failed.steps[1]?.gate).toBeUndefined()
   expect(failureCounts(failed.steps).open).toEqual(['bun · test · hooks/a.test.ts', 'mise · ·'])
 })
+
+test('8.2, 13.1: a failure a command fixes after its turn ended leaves the turn`s summary: it names only failures still standing (#120)', () => {
+  const command = 'git check-ignore -q tmp.log'
+  let log = newTurn(newLog(null, null), 't1', 0)
+  log = startStep(log, { id: 'f1', tool: 'Bash', input: { command }, at: 1_000 }, PROJECT)
+  log = settleStep(log, { id: 'f1', tool: 'Bash', input: { command }, outcome: { isError: true, text: 'Exit code 1' }, at: 1_500 })
+  // The same command again, in the background: its notice comes after the turn's end.
+  log = startStep(log, { id: 'b2', tool: 'Bash', input: { command, run_in_background: true }, at: 2_000 }, PROJECT)
+  log = settleStep(log, { id: 'b2', tool: 'Bash', input: { command, run_in_background: true }, outcome: LAUNCHED, at: 2_100 })
+  const ended = endTurn(log, 0, false, 3_000)
+
+  expect(failureCounts(ended.steps)).toMatchObject({ open: [], stray: [ended.steps[0]?.key] })
+  expect(ended.last?.story).toBe('shell git check-ignore -q tmp.log failed')
+
+  const fixed = endBackground(ended, 'b2', 0, 1_000, 5_000)
+
+  expect(failureCounts(fixed.steps)).toMatchObject({ open: [], stray: [] })
+  expect(fixed.last).toMatchObject({ state: 'done', story: 'shell git check-ignore -q tmp.log' })
+})
