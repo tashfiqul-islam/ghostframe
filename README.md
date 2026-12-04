@@ -37,6 +37,10 @@
   <a href="docs/guide/compatibility.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/platforms-dark.svg"><img alt="Runs on Windows, macOS and Linux" src="docs/assets/readme/platforms-light.svg"></picture></a>
 </p>
 
+<p align="center">
+  <a href="https://use-ghostframe.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/visit-dark.svg"><img alt="Visit the ghostframe website" src="docs/assets/readme/visit-light.svg"></picture></a>
+</p>
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/divider-dark.svg"><img alt="" src="docs/assets/readme/divider-light.svg"></picture></p>
 
 <p align="center">

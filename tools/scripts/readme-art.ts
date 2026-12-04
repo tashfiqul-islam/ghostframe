@@ -1,5 +1,5 @@
 // The README's designed images, drawn from the brand's tokens and the brand's SVGs, as SVG under docs/assets/readme/,
-// each in a dark and a light version: the banner, the platform chip, the divider, the feature strip (wide, and stacked
+// each in a dark and a light version: the banner, the platform chip, the website button, the divider, the feature strip (wide, and stacked
 // for narrow screens), the Claude Code range ruler (wide, and two bars for narrow screens), a band above each numbered
 // section (wide, and narrow without its caption) and the footer card.
 //
@@ -43,6 +43,7 @@ const KB = 1024
 const IMAGES: readonly { stem: string; limit: number }[] = [
   { stem: 'banner', limit: 150 * KB },
   { stem: 'platforms', limit: 15 * KB },
+  { stem: 'visit', limit: 8 * KB },
   { stem: 'divider', limit: 5 * KB },
   { stem: 'features', limit: 48 * KB },
   { stem: 'features-narrow', limit: 48 * KB },
@@ -135,6 +136,10 @@ const PLATFORMS = [
   { icon: 'apple', name: 'macOS' },
   { icon: 'linux', name: 'Linux' }
 ] as const
+
+/** The website button's label, and its alt text, which is the link's name (tools/scripts/readme.ts holds the README to it). */
+const VISIT_LABEL = 'Visit the website'
+const VISIT_ALT = 'Visit the ghostframe website'
 
 /** A number to the hundredths every coordinate is written in. */
 const r2 = (v: number): number => Math.round(v * 100) / 100
@@ -321,6 +326,8 @@ function selfTest(): void {
 
     if (contrast(r.label, r.dormant) < 4.5) fail(`the ${t} ruler's labels are under 4.5:1 on its dormant segments`)
     if (contrast(BAND[t].capText, BAND[t].caption) < 4.5) fail(`the ${t} band captions are under 4.5:1 on their segment`)
+    if (contrast(C[t].chipText, C[t].chipSurface) < 4.5) fail(`the ${t} website button's label is under 4.5:1 on its surface`)
+    if (contrast(C[t].gold, C[t].chipLabel) < 3) fail(`the ${t} website button's arrow is under 3:1 on its segment`)
   }
   console.log('readme-art self-test: ok')
 }
@@ -916,6 +923,45 @@ function platforms(t: Theme): string {
   })
 }
 
+// ─── The website button ───
+
+/**
+ * The README's link to the site: the platform chip's shape (a pill, its right end a darker segment behind a hairline)
+ * with the label and an arrow in that segment. The arrow nudges right and back twice, then rests; with reduced motion
+ * it rests. The README wraps it in the link, and its alt text is the link's name.
+ */
+function visit(t: Theme): string {
+  const c = C[t]
+  const h = 30
+  const pad = 14
+  const face = { weight: 600 } as const
+  const labelW = Math.ceil(pad + widthOf(VISIT_LABEL, face, 13) + pad)
+  // The arrow segment is whole pixels wide, so its hairline falls on the pixel grid.
+  const arrowW = 34
+  const width = labelW + arrowW
+  const r = (h - 1) / 2
+  const g = new Glyphs()
+  const baseline = h / 2 + capOf(face, 13) / 2
+  // A 10 x 8 arrow centred in its segment: a shaft and a head, round-capped so it stays soft at 1.75px.
+  const arrow = `M-5 0H5M1.5-3.75L5.25 0L1.5 3.75`
+
+  // The label first: the glyph definitions are whatever it used.
+  const body =
+    `<g clip-path="url(#c1)"><rect width="${n(width)}" height="${h}" fill="${c.chipSurface}"/><rect x="${labelW}" width="${arrowW}" height="${h}" fill="${c.chipLabel}"/></g>` +
+    g.text(VISIT_LABEL, { ...face, size: 13, x: pad, y: baseline, fill: c.chipText }) +
+    `<line x1="${labelW + 0.5}" y1="0" x2="${labelW + 0.5}" y2="${h}" stroke="${c.chipBorder}"/>` +
+    `<g class="nx"><path transform="translate(${labelW + arrowW / 2} ${h / 2})" d="${arrow}" fill="none" stroke="${c.gold}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></g>` +
+    `<rect x=".5" y=".5" width="${n(width - 1)}" height="${n(h - 1)}" rx="${n(r)}" fill="none" stroke="${c.chipBorder}"/>`
+
+  return svg(width, h, {
+    style:
+      '@keyframes nx{0%,45%,100%{transform:translateX(0)}58%{transform:translateX(3px)}71%{transform:translateX(0)}84%{transform:translateX(3px)}97%{transform:translateX(0)}}.nx{animation:nx 2.6s ease-in-out infinite}',
+    defs: `<clipPath id="c1"><rect x=".5" y=".5" width="${n(width - 1)}" height="${n(h - 1)}" rx="${n(r)}"/></clipPath>${g.defsContent}`,
+    body,
+    label: VISIT_ALT
+  })
+}
+
 // ─── The brand's mascot and mark, with eyes that cycle ───
 
 /** The three eye states, as the brand's SVGs are named and id-prefixed. */
@@ -1272,6 +1318,7 @@ mkdirSync(out, { recursive: true })
 for (const t of THEMES) {
   writeFileSync(join(out, `banner-${t}.svg`), banner(t))
   writeFileSync(join(out, `platforms-${t}.svg`), platforms(t))
+  writeFileSync(join(out, `visit-${t}.svg`), visit(t))
   writeFileSync(join(out, `divider-${t}.svg`), divider(t))
   writeFileSync(join(out, `features-${t}.svg`), features(t, false))
   writeFileSync(join(out, `features-narrow-${t}.svg`), features(t, true))
