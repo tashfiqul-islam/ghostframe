@@ -156,9 +156,12 @@ label.
 
 Both jobs post as ghostframe-ci, with a token for this repo alone: Pull requests and Issues for the labeller (a pull
 request's labels and assignees) and for the sync (the repo's labels, and every open pull request's). Without the app
-they do nothing. The labeller runs on `pull_request_target`, so it starts on title edits, pushes and drafts made ready
-alike, and runs main's workflow and main's code: it checks out main's tools and never the pull request's head, and
-reads the pull request from the API, so the token never meets code the pull request wrote.
+they do nothing. The labeller runs on `pull_request` (GitHub restricts `pull_request_target` on public repositories by
+default), so it starts on title edits, pushes and drafts made ready alike. It checks out main's tools and never the
+pull request's head, and reads the pull request from the API, so the token never meets code the pull request wrote.
+The workflow file itself is the pull request's, which is why a change to it labels its own pull request. A pull request
+from a fork or from Dependabot gets no secrets, so the labeller finds no key, skips every step after the check-out and
+labels nothing there.
 
 ## Reading a failure
 
