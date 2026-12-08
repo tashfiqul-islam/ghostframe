@@ -9,7 +9,7 @@
     "typecheck": "../node_modules/.bin/tsrs -p ."
   },
   "devDependencies": {
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.4.5",
     "@xterm/addon-unicode11": "0.9.0",
     "@xterm/headless": "6.0.0",
     "node-pty": "1.1.0"
